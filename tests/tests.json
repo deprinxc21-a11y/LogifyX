@@ -1,0 +1,83 @@
+[
+  {
+    "name": "Browse the subscription storefront and filter products",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": ["Affordable Logs-inspired storefront sections", "Telegram Premium category shortcuts", "subscription product catalogue", "category filtering", "search", "shopping bag entry"],
+    "description": "Verifies the updated marketplace landing sections and subscription catalogue remain usable.",
+    "steps": ["Open the marketplace", "Choose Telegram Premium from the quick-action cards", "Search for a listed subscription", "Add a result to the shopping bag"],
+    "expected": "The Telegram Premium category filters correctly, matching products are shown, and a selected product can be added to the shopping bag."
+  },
+  {
+    "name": "Owner reviews and edits imported draft catalogue listings",
+    "viewport": "desktop",
+    "covers": ["admin-only draft catalogue", "source-labelled product drafts", "price can remain unset while hidden", "publishing requires a price"],
+    "description": "Verifies the owner can view and edit the five imported reference listings while they remain hidden and cannot publish them without setting a price.",
+    "steps": ["Sign in as the app owner", "Open Storefront management", "Locate the X/Twitter, Facebook and Tutorials draft listings", "Edit a draft and keep it unpublished with price zero", "Attempt to publish it without a price"],
+    "expected": "The five reference listings appear as hidden drafts, edits can be saved, and a draft with no price cannot be published."
+  },
+  {
+    "name": "Sign in and view a private customer dashboard",
+    "viewport": "mobile",
+    "covers": ["AppDeploy authentication", "customer dashboard", "user-scoped order history", "responsive dashboard"],
+    "description": "Verifies a signed-in customer can open their dashboard and only sees their own orders.",
+    "steps": ["Tap Sign in and complete AppDeploy sign-in", "Wait for the marketplace to restore the signed-in session", "Open My account and view Order history"],
+    "expected": "The customer dashboard opens and displays only orders associated with the signed-in user."
+  },
+  {
+    "name": "Owner adds inventory manually and by CSV",
+    "viewport": "desktop",
+    "covers": ["owner-only inventory access", "manual inventory creation", "CSV bulk inventory import", "inventory validation"],
+    "description": "Verifies the app owner can add account credentials manually and import multiple validated inventory rows.",
+    "steps": ["Sign in as deprinxc21@gmail.com", "Open My account and choose Admin inventory", "Add one account manually for a product", "Import a CSV containing two valid account rows", "Refresh and inspect current stock"],
+    "expected": "The manually added and CSV-imported accounts appear as available inventory; deprinxc21@gmail.com can access admin inventory and the previous admin email is denied."
+  },
+  {
+    "name": "Verified payment assigns stock and reveals credentials to the buyer",
+    "viewport": "desktop",
+    "covers": ["Paystack server verification", "atomic stock assignment", "automatic digital account fulfillment", "private delivered credentials", "order fulfillment state"],
+    "description": "Verifies only a matching successful Paystack payment assigns available stock and the buyer sees their assigned account details.",
+    "steps": ["Add inventory for a product as the app owner", "Complete a Paystack test checkout for that product while signed in", "Return to LogifyX and wait for payment verification", "Open My account and choose My products"],
+    "expected": "The order is marked paid, one available account is assigned to it, and only the purchasing customer can see the delivered login and password."
+  },
+  {
+    "name": "Insufficient stock does not expose credentials or partially assign inventory",
+    "viewport": "mobile",
+    "covers": ["out-of-stock fulfillment state", "no partial inventory assignment", "credential privacy", "mobile dashboard"],
+    "description": "Verifies an order remains awaiting stock when the complete quantity is unavailable and no account details are shown to the customer.",
+    "steps": ["Purchase a product quantity greater than the available stock in test mode", "Return to LogifyX after Paystack reports success", "Open My account and inspect the order and My products"],
+    "expected": "The order shows awaiting stock, no partial stock is assigned, and no credentials are exposed until the full order can be fulfilled."
+  },
+  {
+    "name": "Fund wallet only after verified Paystack payment",
+    "viewport": "mobile",
+    "covers": ["authenticated wallet funding", "Paystack amount and currency verification", "wallet balance credit", "wallet ledger history"],
+    "description": "Verifies a signed-in customer can fund a wallet and the balance changes only after a successful, matching Paystack verification.",
+    "steps": ["Sign in and open Wallet", "Enter a funding amount of at least ₦100", "Complete a Paystack test payment", "Return to LogifyX and refresh Wallet"],
+    "expected": "The exact verified NGN amount is credited once and appears in the customer's wallet transaction history."
+  },
+  {
+    "name": "Customer sends a support request and admin replies",
+    "viewport": "mobile",
+    "covers": ["customer support ticket creation", "user-scoped support history", "admin-only support inbox", "admin reply visible to customer", "persistent support conversation"],
+    "description": "Verifies a customer can send a message, the owner can reply from the admin inbox, and the customer can read the reply after reloading.",
+    "steps": ["Sign in as a customer and open Customer support", "Send a message asking to speak to a manager", "Sign in as the app owner and open Support inbox", "Reply to the customer's message", "Return to the customer account and refresh support conversations"],
+    "expected": "The customer message appears in the owner-only inbox, the owner's reply is saved, and the customer sees the reply in their own support conversation."
+  },
+  {
+    "name": "Wallet funding webhook cannot credit twice",
+    "viewport": "desktop",
+    "covers": ["wallet top-up idempotency", "duplicate Paystack webhook protection"],
+    "description": "Verifies repeated delivery of the same successful funding event does not duplicate a wallet credit.",
+    "steps": ["Complete one wallet top-up in Paystack test mode", "Deliver the same successful webhook event again", "Refresh the wallet balance and ledger"],
+    "expected": "The wallet contains one credit ledger entry and the balance reflects the top-up exactly once."
+  },
+  {
+    "name": "Wallet purchase debits balance and fulfils the cart",
+    "viewport": "mobile",
+    "covers": ["server-priced wallet checkout", "atomic wallet debit", "insufficient balance guard", "wallet purchase order", "digital product fulfilment"],
+    "description": "Verifies customers can pay for cart items from their wallet without trusting a client-supplied price.",
+    "steps": ["Sign in and fund the wallet in test mode", "Add a published product to the shopping bag", "Choose Pay with LogifyX wallet", "Open My account and inspect the order and wallet history"],
+    "expected": "The server checks the catalogue total and balance, debits the exact amount once, records the order, and fulfils eligible products."
+  }
+]
