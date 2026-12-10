@@ -443,3 +443,43 @@
 @media(max-width:380px) {
   .storefront-quick-grid { grid-template-columns:1fr; }
 }
+
+
+/* ============================================================
+   LOGIFYX - OPAY ONLY PAYMENT STYLES
+   Account: OPay - TIMOTHY CHISOM OGUGBUAJA - 6111768308
+   Language: American English Only
+   ============================================================ */
+.opay-banner{background:#5A2D8A;color:#fff;text-align:center;padding:10px 16px;font-size:13px;font-weight:800;letter-spacing:.03em;line-height:1.5}
+.opay-banner span{color:#ffd966}
+.opay-badge{display:inline-block;background:#5A2D8A;color:#fff;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800;letter-spacing:.04em}
+.payment-section{max-width:1380px;margin:0 auto;padding:10px clamp(18px,5vw,76px) 40px}
+.payment-card{background:#fff;border:1px solid #e9e3d8;border-radius:16px;padding:26px;box-shadow:0 10px 30px rgba(12,30,52,.045)}
+.payment-card .payment-kicker{color:#a17b3e;font-size:11px;font-weight:800;letter-spacing:.16em}
+.payment-card h2{margin:8px 0 16px;color:#102541;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em}
+.payment-step{background:#f9f9f9;border:1px solid #efeae0;padding:12px 14px;border-radius:10px;font-size:14px;line-height:1.6;color:#334155;margin-bottom:10px}
+.payment-step b{color:#102541}
+.payment-step .status-pending{color:#f68b1e;font-weight:800}
+.payment-step .status-approved{color:#18794e;font-weight:800}
+.bank-box{background:#f0e6ff;border:2px dashed #6a0dad;padding:18px;border-radius:12px;margin:18px 0;text-align:center;line-height:1.8;color:#102541}
+.bank-box .bank-name{font-size:18px;font-weight:900}
+.bank-box .account-number{font-size:22px;font-weight:900;letter-spacing:1px;color:#102541}
+.bank-box button,.copy-account-button{margin-top:10px;padding:11px 18px;border:0;border-radius:8px;background:#f68b1e;color:#fff;font-size:13px;font-weight:800;cursor:pointer}
+.bank-box button:hover,.copy-account-button:hover{filter:brightness(1.05)}
+.warning-box{background:#fff3cd;border:1px solid #ffc107;padding:14px 16px;border-radius:10px;font-size:14px;line-height:1.65;color:#664d03}
+.warning-box b{color:#664d03}
+.warning-box .warning-title{display:block;margin-bottom:6px;font-size:14px;font-weight:900;letter-spacing:.02em}
+.footer-opay{display:inline-block;background:#5A2D8A;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:800;line-height:1.5;margin:16px 0}
+.footer-warning{max-width:620px;background:#fff3cd;border:1px solid #ffc107;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.6;color:#664d03}
+.opay-modal-bank{background:#f5f7fa;border:1px solid #e3e8ef;border-radius:13px;padding:16px;display:grid;gap:10px;color:#102746}
+.opay-modal-bank small{color:#68778b}
+.opay-modal-bank b{display:block}
+.opay-modal-bank .opay-amount{font-size:24px;color:#a77b32}
+.opay-modal-bank .opay-status{color:#f68b1e;font-weight:800}
+.cart-warning{background:#fff3cd;border:1px solid #ffc107;padding:10px 12px;border-radius:8px;font-size:12px;line-height:1.5;color:#664d03;margin-top:10px}
+@media(max-width:760px){
+  .payment-section{padding:10px 15px 30px}
+  .payment-card{padding:20px 16px}
+  .bank-box .account-number{font-size:19px}
+  .opay-banner{font-size:12px}
+}
