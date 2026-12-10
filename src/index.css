@@ -312,3 +312,134 @@
 @media (max-width: 380px) {
   .storefront-quick-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Approved LogifyX premium marketplace storefront */
+.storefront-overview {
+  max-width: 1380px;
+  padding: 38px clamp(18px, 5vw, 76px) 30px;
+}
+.storefront-welcome {
+  min-height: 300px;
+  padding: 32px clamp(22px, 4vw, 54px);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 86% 30%, rgba(196,158,91,.20), transparent 24%),
+    linear-gradient(112deg, #07182f 0%, #102c4d 62%, #1c4163 100%);
+  color: #fff;
+  overflow: hidden;
+  position: relative;
+}
+.storefront-welcome > div:first-child { position:relative; z-index:1; }
+.storefront-welcome .storefront-kicker { color:#e0bd7d; }
+.storefront-welcome h1 {
+  color:#fff;
+  max-width:720px;
+  margin:18px 0 14px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size:clamp(42px,6vw,70px);
+  line-height:1.02;
+  letter-spacing:-.045em;
+}
+.storefront-welcome h1 em { color:#e2bd79; font-style:normal; }
+.storefront-welcome p { color:#d7e0eb; max-width:590px; font-size:15px; }
+.storefront-support-card {
+  background:rgba(255,255,255,.97);
+  border:1px solid rgba(226,190,121,.55);
+  border-radius:16px;
+  box-shadow:0 18px 44px rgba(0,0,0,.18);
+}
+.storefront-featured {
+  margin-top:22px;
+  border:1px solid #e9e2d5;
+  border-radius:16px;
+  background:#fff;
+  color:#102541;
+  box-shadow:0 10px 30px rgba(12,30,52,.045);
+}
+.storefront-featured .storefront-label { color:#a17b3e; }
+.storefront-featured h2 { color:#102541; }
+.storefront-featured p { color:#697687; }
+.storefront-featured button { background:#d8b36e; color:#102541; }
+.storefront-quick-heading { margin-top:34px; }
+.storefront-quick-heading h2 { font-size:23px; }
+.storefront-quick-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.storefront-quick-grid button {
+  min-height:158px;
+  background:#fff;
+  border:1px solid #e8e2d7;
+  border-radius:14px;
+  box-shadow:0 8px 24px rgba(10,27,48,.035);
+}
+.storefront-quick-grid button:hover {
+  border-color:#c9a96d;
+  box-shadow:0 14px 30px rgba(10,27,48,.08);
+}
+.quick-icon { background:#f5f0e6; color:#9a7538; }
+.storefront-quick-grid em { color:#98743b; }
+.storefront-fast-actions { display:none; }
+.storefront-sample-note { display:none; }
+.trust-strip {
+  display:grid !important;
+  max-width:1240px;
+  margin:8px auto 30px;
+  padding:20px clamp(18px,5vw,54px);
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:16px;
+  background:#f8f6f1;
+  border:1px solid #eee8dc;
+  border-radius:14px;
+}
+.trust-strip > div { display:flex; align-items:center; gap:12px; color:#9a7538; }
+.trust-strip span { display:flex; flex-direction:column; gap:4px; }
+.trust-strip b { color:#142943; font-size:12px; }
+.trust-strip small { color:#778291; font-size:10px; }
+.shop-section {
+  max-width:1380px;
+  margin:0 auto;
+  padding:30px clamp(18px,5vw,76px) 70px;
+}
+.shop-section .section-heading h2 { color:#102541; font-size:clamp(28px,3.4vw,42px); }
+.shop-section .section-heading h2 em { color:#a17b3e; }
+.shop-layout { gap:26px; }
+.sidebar {
+  background:#fff;
+  border:1px solid #e9e3d8;
+  border-radius:14px;
+  padding:20px 14px;
+}
+.catalog-toolbar .search-box,
+.catalog-toolbar .sort-box {
+  border-radius:9px;
+  border-color:#e5e0d6;
+}
+.product-grid { gap:18px; }
+.product-card {
+  overflow:hidden;
+  border:1px solid #e9e3d8;
+  border-radius:14px;
+  background:#fff;
+  box-shadow:0 8px 24px rgba(10,27,48,.035);
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.product-card:hover { transform:translateY(-3px); box-shadow:0 16px 34px rgba(10,27,48,.09); }
+.product-visual { min-height:185px; }
+.product-info { padding:18px; }
+.product-info h3 { color:#142943; }
+.product-bottom strong { color:#102541; }
+.product-bottom button { background:#102b4b; color:#fff; border-radius:8px; }
+@media(max-width:760px) {
+  .storefront-overview { padding:18px 15px 22px; }
+  .storefront-welcome { min-height:0; padding:30px 22px; border-radius:16px; }
+  .storefront-welcome h1 { font-size:clamp(39px,10vw,52px); }
+  .storefront-welcome p { font-size:13px; }
+  .storefront-support-card { margin-top:22px; }
+  .storefront-featured { margin-top:14px; }
+  .storefront-quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .storefront-quick-grid button { min-height:148px; }
+  .trust-strip { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 15px 22px; padding:16px; }
+  .shop-section { padding:26px 15px 50px; }
+}
+@media(max-width:380px) {
+  .storefront-quick-grid { grid-template-columns:1fr; }
+}
