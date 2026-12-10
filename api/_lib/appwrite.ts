@@ -123,7 +123,7 @@ export async function createRecord(tableId: string, id: string, record: Record<s
   });
 }
 
-export async function updateRecord(tableId: string, id: string, patch: Record<string, any>): Promise<StoredRecord> {
+export async function updateRecord(tableId: string, id: string, patch: Record<string, any>, transactionId?: string): Promise<StoredRecord> {
   const current = await getRecord(tableId, id);
   if (!current) throw new Error('Record not found.');
   const updated = { ...current, ...patch, id };
@@ -132,6 +132,7 @@ export async function updateRecord(tableId: string, id: string, patch: Record<st
     tableId,
     rowId: id,
     data: rowData(updated),
+    ...(transactionId ? { transactionId } : {}),
   });
   return updated;
 }
