@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, auth } from '@appdeploy/client';
+import { api } from './api';
+import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
 import {
   ArrowRight,
@@ -229,9 +230,15 @@ function App() {
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [walletTab, setWalletTab] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
 
   useEffect(() => {
-    auth.getUser().then(setAccountUser).catch(() => setAccountUser(null));
+    getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) setProducts(data.products.map((item: Record<string, unknown>) => {
         const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
@@ -242,8 +249,8 @@ function App() {
 
   const openAccount = async () => {
     if (accountUser) { setAccountOpen(true); return; }
-    try { await auth.signInWithRedirect(); }
-    catch (error) { setNotice(error instanceof Error ? error.message : 'Sign-in could not start. Please try again.'); }
+    setAuthMode('signin');
+    setAuthOpen(true);
   };
 
   useEffect(() => {
@@ -266,6 +273,25 @@ function App() {
       .catch(() => setNotice('We could not confirm this payment yet. Please try again shortly.'))
       .finally(() => window.history.replaceState({}, '', window.location.pathname + window.location.hash));
   }, []);
+
+  const submitAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setAuthBusy(true);
+    try {
+      const user = authMode === 'signup'
+        ? await signUp(authName, authEmail, authPassword)
+        : await signIn(authEmail, authPassword);
+      setAccountUser(user);
+      setAuthOpen(false);
+      setAuthPassword('');
+      setAccountOpen(true);
+      setNotice(authMode === 'signup' ? 'Your LogifyX account has been created.' : 'You are signed in.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Authentication failed. Please check your details.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const payWithWallet = async () => {
     if (!accountUser) {
@@ -789,6 +815,26 @@ function App() {
         </div>
       </footer>
 
+      {authOpen && (
+        <div className="drawer-backdrop" role="presentation" onClick={() => setAuthOpen(false)} style={{ zIndex: 1200 }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="lx-auth-title" onClick={event => event.stopPropagation()} style={{ width: 'min(440px, calc(100% - 32px))', margin: 'auto', padding: 28, borderRadius: 20, background: '#fff', boxShadow: '0 24px 80px rgba(5,18,38,.28)' }}>
+            <button type="button" onClick={() => setAuthOpen(false)} aria-label="Close sign in" style={{ float: 'right', border: 0, background: 'transparent', fontSize: 24, cursor: 'pointer' }}>×</button>
+            <span style={{ color: '#b58b43', fontSize: 11, letterSpacing: '.16em', fontWeight: 800 }}>LOGIFYX ACCOUNT</span>
+            <h2 id="lx-auth-title" style={{ color: '#102746', margin: '8px 0' }}>{authMode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
+            <p style={{ color: '#68778b', margin: '0 0 22px', fontSize: 14 }}>Sign in to manage orders, wallet and digital purchases.</p>
+            <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+              {authMode === 'signup' && <input required autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} placeholder="Full name" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />}
+              <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+              <input required type="password" minLength={8} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder="Password (at least 8 characters)" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+              <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
+            </form>
+            <p style={{ textAlign: 'center', color: '#68778b', fontSize: 13, margin: '18px 0 0' }}>
+              {authMode === 'signin' ? 'New to LogifyX?' : 'Already have an account?'}{' '}
+              <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
+            </p>
+          </section>
+        </div>
+      )}
       {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={walletTab ? 'wallet' : 'orders'} onClose={() => { setAccountOpen(false); setWalletTab(false); }} />}
       {notice && (
         <div className="toast">
