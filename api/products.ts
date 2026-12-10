@@ -50,21 +50,21 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       const id = Number(key);
       const override = overrides.get(id);
       return {
-        id,
         imageUrl: '',
         rating: 4.8,
         featured: false,
         ...product,
         ...(override ?? {}),
+        id,
         availableStock: available.get(id) ?? 0,
       };
     });
     const custom = saved.filter(item => !PRODUCTS[Number(item.id)]).map(item => ({
-      id: Number(item.id),
       imageUrl: '',
       rating: 4.8,
       featured: false,
       ...item,
+      id: Number(item.id),
       availableStock: available.get(Number(item.id)) ?? 0,
     }));
     response.status(200).json({ products: [...base, ...custom].filter(product => product.published !== false) });
