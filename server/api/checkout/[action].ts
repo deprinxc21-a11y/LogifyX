@@ -10,7 +10,7 @@ type Order = StoredRecord & {
   transferReference?: string; paymentStatus?: string; deliveredAccounts?: unknown[]; deliveredFiles?: unknown[];
 };
 
-const BANK = { bankName: 'OPay', accountName: 'Timothy Chisom Ogugbuaja', accountNumber: '9128448230' };
+const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
 const BASE_PRODUCTS: Record<number, { name: string; price: number; published: boolean }> = {
   1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true },
   2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, published: true },
