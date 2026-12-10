@@ -1,4 +1,4 @@
-import { createRecord, getAuthenticatedUser, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite';
+import { createRecord, getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 type Ticket=StoredRecord & {userId:string;customerEmail:string;status:string;messages:Array<{sender:string;body:string;createdAt:string}>;createdAt:string;updatedAt:string};
 export default async function handler(request:Request,response:ApiResponse){
