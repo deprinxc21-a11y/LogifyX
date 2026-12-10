@@ -1,6 +1,9 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+type ApiResponse = {
+  status: (code: number) => ApiResponse;
+  json: (body: Record<string, unknown>) => void;
+};
 
-export default function handler(_request: VercelRequest, response: VercelResponse) {
+export default function handler(_request: unknown, response: ApiResponse) {
   const configured = Boolean(
     process.env.APPWRITE_ENDPOINT &&
     process.env.APPWRITE_PROJECT_ID &&
