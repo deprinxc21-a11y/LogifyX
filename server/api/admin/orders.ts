@@ -1,0 +1,8 @@
+import { listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite';
+type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
+export default async function handler(request:Request,response:ApiResponse){
+ try{await requireAdmin(request);if(request.method!=='GET'){response.status(405).json({error:'Method not allowed.'});return;}
+ const orders=await listRecords<StoredRecord>(TABLES.orders);
+ response.status(200).json({orders:orders.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))});
+ }catch(error){const msg=error instanceof Error?error.message:'Could not load orders.';response.status(msg.includes('Administrator')?403:401).json({error:msg});}
+}
