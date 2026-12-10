@@ -6,7 +6,7 @@ import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, Refr
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
 type DeliveredFile = { productId: number; productName: string; fileName: string };
-type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string };
+type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string; paymentMethod?: string; paymentStatus?: string; transferReference?: string };
 type Inventory = { id: string; productId: number; account: string; notes: string; status: string; createdAt: string };
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
 type SupportTicket = { id: string; customerEmail: string; status: string; messages: Array<{ sender: string; body: string; createdAt: string }>; createdAt: string; updatedAt: string };
@@ -29,14 +29,14 @@ const styles = {
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
 export default function AccountDashboard({ user, onClose, initialTab = 'orders' }: { user: AccountUser; onClose: () => void; initialTab?: 'orders' | 'wallet' }) {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);\n  const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletTransactions, setWalletTransactions] = useState<Array<{ id: string; type: string; amountKobo: number; description: string; status: string; createdAt: string }>>([]);
   const [topupAmount, setTopupAmount] = useState('1000');
   const [walletBusy, setWalletBusy] = useState(false);
   const [inventory, setInventory] = useState<Inventory[]>([]);
-  const [tab, setTab] = useState<'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet'>(initialTab);
+  const [tab, setTab] = useState<'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments'>(initialTab);
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -93,7 +93,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         const allowed = Boolean(adminResponse.data.allowed);
         setAdmin(allowed);
         if (allowed) {
-          const productsResponse = await api.get('/api/admin/products');
+          try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }\n          const productsResponse = await api.get('/api/admin/products');
           setManagedProducts(productsResponse.data.products ?? []);
           try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
           try {
@@ -110,6 +110,25 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
     } finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
+
+  const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
+    const order = adminOrders.find(item => item.id === reference);
+    if (!order) return;
+    const confirmation = action === 'approve'
+      ? 'Have you personally confirmed the exact payment has arrived in your OPay account? Only approve after checking your OPay transaction history.'
+      : 'Reject this payment submission?';
+    if (!window.confirm(confirmation)) return;
+    setBusy(true);
+    try {
+      const result = await api.post(`/api/admin/orders/${encodeURIComponent(reference)}/${action}`, {});
+      setMessage(action === 'approve'
+        ? (result.data.fulfillmentStatus === 'delivered' ? 'Payment approved and order fulfilled.' : 'Payment approved. Order is awaiting stock.')
+        : 'Payment submission rejected.');
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Order review could not be completed.');
+    } finally { setBusy(false); }
+  };
 
   const startWalletTopup = async () => {
     const amount = Number(topupAmount);
@@ -271,7 +290,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         {admin && <button onClick={() => setTab('marketing')} className={tab === 'marketing' ? 'active' : ''}><Bot size={15} /> AI marketing</button>}
         <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>
         {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
-        {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
+        {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}\n        {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
         {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
       </div>
       {tab === 'wallet' && <section style={styles.card}>
@@ -360,6 +379,24 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         </div>
         <h3>Existing products</h3>
         {managedProducts.map(product => <div key={product.id} className="lx-stock-list"><div><b>{product.name}</b><small>{product.category} · {Number(product.price) > 0 ? '₦' + Number(product.price).toLocaleString('en-NG') : 'Price not set'} · {product.published ? 'Published' : 'Draft / hidden'}</small><button style={{ ...styles.button, marginTop: 8 }} onClick={() => { setEditProduct({ id: String(product.id), name: product.name, category: product.category, price: String(product.price), description: product.description, imageUrl: product.imageUrl, oldPrice: String(product.oldPrice ?? ''), badge: product.badge ?? '', tag: product.tag ?? '', published: product.published, featured: product.featured }); setDigitalFilePath(''); setDigitalFileName(''); }}>Edit this product</button></div></div>)}
+      </section>}
+      {tab === 'payments' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>OPay transfer verification</h2>
+        <p style={{ color: '#778397' }}>Check your OPay account transaction history first. A customer's transfer reference alone is not proof of payment. Approve only when the exact amount has arrived.</p>
+        <button style={{ ...styles.button, marginBottom: 16 }} onClick={() => void load()}><RefreshCw size={15} /> Refresh orders</button>
+        {adminOrders.filter(order => order.paymentMethod === 'opay_manual_transfer').length ? adminOrders.filter(order => order.paymentMethod === 'opay_manual_transfer').map(order => <div key={order.id} className="lx-credential" style={{ marginBottom: 14 }}>
+          <b>{order.items.map(item => item.name + ' × ' + item.quantity).join(', ')}</b>
+          <small>Order: {order.id}</small>
+          <small>Customer: {order.email}</small>
+          <strong style={{ color: '#a77b32', fontSize: 20 }}>{naira(order.amount)}</strong>
+          <small>Status: {order.status.toUpperCase()} · {String(order.paymentStatus || 'awaiting_customer_transfer').replaceAll('_', ' ').toUpperCase()}</small>
+          <small>Transfer reference: {order.transferReference || 'Not submitted yet'}</small>
+          {order.paymentStatus === 'awaiting_verification' && order.status !== 'paid' && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button disabled={busy} style={styles.button} onClick={() => void reviewOrder(order.id, 'approve')}>Confirm funds & approve</button>
+            <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewOrder(order.id, 'reject')}>Reject</button>
+          </div>}
+          {order.status === 'paid' && <small style={{ color: '#16804a', fontWeight: 700 }}>APPROVED · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>}
+        </div>) : <p style={{ color: '#778397' }}>No OPay orders have been created yet.</p>}
       </section>}
       {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
         <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
