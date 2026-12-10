@@ -11,6 +11,17 @@ type Order = StoredRecord & {
 };
 
 const BANK = { bankName: 'OPay', accountName: 'Timothy Chisom Ogugbuaja', accountNumber: '9128448230' };
+const BASE_PRODUCTS: Record<number, { name: string; price: number; published: boolean }> = {
+  1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true },
+  2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, published: true },
+  3: { name: 'Telegram Premium Gift — 12 Months', price: 55000, published: true },
+  4: { name: 'Canva Pro — 30-Day Subscription', price: 7500, published: true },
+  5: { name: 'CapCut Pro — 30-Day Subscription', price: 8000, published: true },
+  6: { name: 'Spotify Premium — 30-Day Plan', price: 6500, published: true },
+  7: { name: 'YouTube Premium — 30-Day Plan', price: 8500, published: true },
+  8: { name: 'Microsoft 365 Personal — 30 Days', price: 12000, published: true },
+};
+
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
 async function fulfil(reference: string, order: Order) {
@@ -106,7 +117,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       let amount = 0;
       for (const raw of body.items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
-        const product = products.find(p => Number(p.id) === id);
+        const product = products.find(p => Number(p.id) === id) ?? (BASE_PRODUCTS[id] ? { id: String(id), ...BASE_PRODUCTS[id] } as Product : undefined);
         if (!product || product.published === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
