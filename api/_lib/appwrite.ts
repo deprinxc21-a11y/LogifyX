@@ -123,9 +123,10 @@ export async function createRecord(tableId: string, id: string, record: Record<s
   });
 }
 
-export async function updateRecord(tableId: string, id: string, patch: Record<string, any>, transactionId?: string): Promise<StoredRecord> {
+export async function updateRecord(tableId: string, id: string, patch: Record<string, any>, transactionId?: string, expected?: Record<string, any>): Promise<StoredRecord> {
   const current = await getRecord(tableId, id);
   if (!current) throw new Error('Record not found.');
+  if (expected && Object.entries(expected).some(([key, value]) => current[key] !== value)) throw new Error('Record changed before transaction staging.');
   const updated = { ...current, ...patch, id };
   await getTablesDB().updateRow({
     databaseId: DATABASE_ID,
