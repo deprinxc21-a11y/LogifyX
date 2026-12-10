@@ -198,3 +198,180 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
       setGeneratedCopy(result.data.description ?? 'No description was returned.');
     } catch (e) { setGeneratedCopy(e instanceof Error ? e.message : 'The AI copywriter is temporarily unavailable.'); }
     finally { setAiBusy(false); }
+  };
+  const loadSalesInsights = async () => {
+    setAiBusy(true); setSalesInsights('');
+    try { const result = await api.post('/api/admin/ai/sales-insights', {}); setSalesInsights(result.data.insights ?? 'No insights were returned.'); }
+    catch (e) { setSalesInsights(e instanceof Error ? e.message : 'Sales insights are temporarily unavailable.'); }
+    finally { setAiBusy(false); }
+  };
+  const uploadProductImage = async (file?: File) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 5 * 1024 * 1024) { setMessage('Choose a JPG, PNG, WEBP or GIF image under 5 MB.'); return; }
+    setImageBusy(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] ?? ''); reader.onerror = () => reject(new Error('Could not read image.')); reader.readAsDataURL(file); });
+      const result = await api.post('/api/admin/product-image', { fileName: file.name, contentType: file.type, base64 });
+      setEditProduct(p => ({ ...p, imageUrl: result.data.imageUrl })); setMessage('Image uploaded. Save the product to publish it.');
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Image upload failed.'); }
+    finally { setImageBusy(false); }
+  };
+  const uploadDigitalFile = async (file?: File) => {
+    if (!file) return;
+    const allowed = ['application/pdf','application/zip','application/x-zip-compressed','application/octet-stream','text/plain','application/epub+zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation'];
+    if (!allowed.includes(file.type) || file.size > 10 * 1024 * 1024) { setMessage('Choose a PDF, ZIP, TXT, EPUB or Office document up to 10 MB.'); return; }
+    setFileBusy(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] ?? ''); reader.onerror = () => reject(new Error('Could not read file.')); reader.readAsDataURL(file); });
+      const result = await api.post('/api/admin/digital-file', { fileName: file.name, contentType: file.type, base64 });
+      setDigitalFilePath(result.data.path); setDigitalFileName(result.data.fileName); setMessage('Digital file uploaded. Save the product to attach it to the listing.');
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Digital file upload failed.'); }
+    finally { setFileBusy(false); }
+  };
+  const downloadPurchasedFile = async (reference: string, productId: number) => {
+    try { const result = await api.get(`/api/account/download/${encodeURIComponent(reference)}/${productId}`); window.open(result.data.url, '_blank', 'noopener,noreferrer'); }
+    catch (e) { setMessage(e instanceof Error ? e.message : 'Download could not be started.'); }
+  };
+  const saveProduct = async () => {
+    if (!editProduct.name.trim() || !editProduct.category.trim() || !Number.isFinite(Number(editProduct.price)) || Number(editProduct.price) < 0 || (editProduct.published && Number(editProduct.price) <= 0)) { setMessage('Enter a product name and category. Set a price before publishing; hidden drafts may remain at ₦0.'); return; }
+    setBusy(true);
+    try {
+      await api.post('/api/admin/products', { ...editProduct, id: Number(editProduct.id), price: Number(editProduct.price), oldPrice: Number(editProduct.oldPrice) || 0, digitalFilePath, digitalFileName });
+      const refreshed = await api.get('/api/admin/products'); setManagedProducts(refreshed.data.products ?? []);
+      setMessage('Product saved. The public marketplace and checkout now use the updated listing.');
+      setEditProduct({ id: String(Math.max(13, ...managedProducts.map(p => p.id)) + 1), name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false }); setDigitalFilePath(''); setDigitalFileName('');
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save product.'); }
+    finally { setBusy(false); }
+  };
+  const readFile = async (file?: File) => {
+    if (!file) return;
+    setCsv(await file.text());
+  };
+
+  return <div style={styles.shell}>
+    <div style={styles.top}>
+      <button onClick={onClose} style={{ ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 8 }}><ArrowLeft size={17} /> Back to marketplace</button>
+      <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 12 }}><div><b style={{ color: '#102746', letterSpacing: '.12em' }}>LOGIFYX</b><div style={{ fontSize: 12, color: '#758398' }}>{user.email ?? user.name ?? 'Customer account'}</div></div><button onClick={async () => { try { await auth.signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }}>Log out</button></div>
+    </div>
+    <div className="lx-dashboard-layout"><main className="lx-dashboard-main">
+      <div className="lx-dashboard-welcome"><div><div className="lx-dashboard-kicker">CUSTOMER ACCOUNT</div><h1>Welcome back.</h1><p>Manage your wallet, track orders and access your purchased products.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Customer'}</b><small>{user.email || 'Your account'}</small></span><ShieldCheck size={19} /></div></div>
+      <div className="lx-dash-stats">
+        <button onClick={() => setTab('wallet')} style={{ ...styles.card, textAlign: 'left', border: '1px solid #eadfc9', cursor: 'pointer', color: '#172940' }}><Wallet color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>LOGIFYX WALLET</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(walletBalance)}</strong><small style={{ display: 'block', color: '#8b95a4' }}>Tap to fund or view transactions</small></button>
+        <div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{orders.length}</strong></div>
+        <div style={styles.card}><KeyRound color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>DELIVERED ACCOUNTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{delivered.length}</strong></div>
+      </div>
+      {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
+      <div className="lx-dash-section-label">ACCOUNT OVERVIEW</div><div className="lx-dash-tabs">
+        <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>
+        <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>
+        <button onClick={() => setTab('products')} className={tab === 'products' ? 'active' : ''}>My products</button>
+        <button onClick={() => setTab('assistant')} className={tab === 'assistant' ? 'active' : ''}><Bot size={15} /> Product assistant</button>
+        {admin && <button onClick={() => setTab('storefront')} className={tab === 'storefront' ? 'active' : ''}>Storefront management</button>}
+        {admin && <button onClick={() => setTab('marketing')} className={tab === 'marketing' ? 'active' : ''}><Bot size={15} /> AI marketing</button>}
+        <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>
+        {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
+        {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
+        {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
+      </div>
+      {tab === 'wallet' && <section style={styles.card}>
+        <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Wallet color="#b58d47" /> My LogifyX Wallet</h2>
+        <div style={{ background: '#102746', color: '#fff', borderRadius: 16, padding: 22, marginBottom: 20 }}>
+          <small style={{ letterSpacing: '.14em', color: '#d8c49d' }}>AVAILABLE BALANCE</small>
+          <div style={{ fontSize: 34, fontWeight: 800, marginTop: 8 }}>{naira(walletBalance)}</div>
+          <small style={{ color: '#d4dce6' }}>Fund now and use your balance for a future purchase.</small>
+        </div>
+        <label>Amount to fund (₦)<input type="number" min="100" max="5000000" step="1" style={styles.input} value={topupAmount} onChange={e => setTopupAmount(e.target.value)} /></label>
+        <button style={{ ...styles.button, marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8 }} disabled={walletBusy} onClick={() => void startWalletTopup()}>{walletBusy ? 'Preparing secure payment…' : 'Fund wallet with Paystack'} <Plus size={16} /></button>
+        <p style={{ color: '#778397', fontSize: 12 }}>Minimum ₦100. Your wallet is credited only after Paystack confirms a successful payment.</p>
+        <h3 style={{ marginTop: 28 }}>Wallet transactions</h3>
+        {walletTransactions.length ? walletTransactions.map(item => <div key={item.id} className="lx-order-row"><div><b>{item.description}</b><small>{new Date(item.createdAt).toLocaleString()}</small></div><div><b style={{ color: item.type === 'credit' ? '#16804a' : '#a33' }}>{item.type === 'credit' ? '+' : '−'}{naira(item.amountKobo)}</b><small>{String(item.status).toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No wallet transactions yet. Fund your wallet when you are ready.</p>}
+        <button style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} onClick={() => void load()}><RefreshCw size={15} /> Refresh wallet</button>
+      </section>}
+      {tab === 'orders' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Transaction history</h2>{busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No purchases are linked to this account yet. Sign in before your next checkout so orders appear here.</p>}</section>}
+      {tab === 'products' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Purchased account details</h2>{delivered.length || orders.some(order => (order.deliveredFiles ?? []).length) ? <>{delivered.map((item, index) => <div key={item.orderId + index} className="lx-credential"><div><span>{item.productName}</span><small>{productDetails(item.productId)?.category || 'Purchased product'} · Order {item.orderId}</small>{productDetails(item.productId)?.description && <p className="lx-product-description">{productDetails(item.productId)?.description}</p>}</div><div className="lx-secret-row"><b>Account</b><code>{item.account}</code><button onClick={() => void copy(item.account)}><Copy size={14} /> Copy</button></div><div className="lx-secret-row"><b>Password</b><code>{item.password}</code><button onClick={() => void copy(item.password)}><Copy size={14} /> Copy</button></div>{item.notes && <p>{item.notes}</p>}</div>)}{orders.flatMap(order => (order.deliveredFiles ?? []).map(file => ({ ...file, orderId: order.id }))).map((file, index) => <div key={file.orderId + '-file-' + index} className="lx-credential"><b>{file.productName}</b><small>{productDetails(file.productId)?.category || 'Digital product'} · {file.fileName} · Order {file.orderId}</small>{productDetails(file.productId)?.description && <p className="lx-product-description">{productDetails(file.productId)?.description}</p>}<button style={styles.button} onClick={() => void downloadPurchasedFile(file.orderId, file.productId)}><Package size={14} /> Download purchase</button></div>)}</> : <p style={{ color: '#778397' }}>Your delivered purchases will appear here after successful payment and fulfilment.</p>}</section>}
+      {tab === 'support' && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>LogifyX Customer Support</h2><p style={{ color: '#778397' }}>Ask about products, payments, orders or downloads. Answers use the current catalogue and your own signed-in order records.</p>
+        <label>How can we help?<textarea style={{ ...styles.input, minHeight: 92 }} value={supportQuestion} maxLength={700} onChange={e => setSupportQuestion(e.target.value)} placeholder="I paid but cannot see my download." /></label>
+        <button style={{ ...styles.button, marginTop: 12 }} disabled={aiBusy} onClick={() => void askCustomerSupport()}><Send size={15} /> {aiBusy ? 'Checking…' : 'Ask customer support'}</button>
+        {supportAnswer && <div className="lx-ai-answer"><b>AI support response</b><p style={{ whiteSpace: 'pre-wrap' }}>{supportAnswer}</p></div>}
+        <div style={{ borderTop: '1px solid #e5eaf0', marginTop: 24, paddingTop: 20 }}>
+          <h3>Send a message to a human support agent</h3>
+          <p style={{ color: '#778397' }}>This message goes to the LogifyX admin support inbox. You can return here to read the reply.</p>
+          <textarea style={{ ...styles.input, minHeight: 90 }} value={supportDraft} maxLength={1000} onChange={e => setSupportDraft(e.target.value)} placeholder="I would like to speak to a manager about my order…" />
+          <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void sendHumanSupportMessage()}><Send size={15} /> {busy ? 'Sending…' : 'Send to human support'}</button>
+          <h3 style={{ marginTop: 24 }}>Your support conversations</h3>
+          {supportTickets.length ? supportTickets.map(ticket => <div key={ticket.id} className="lx-order-row" style={{ display: 'block' }}><b>Request · {ticket.status.toUpperCase()}</b>{ticket.messages.map((item, index) => <div key={index} style={{ background: item.sender === 'support' ? '#eef5ff' : '#f7f8fa', padding: 12, borderRadius: 10, marginTop: 8 }}><small>{item.sender === 'support' ? 'LogifyX Support' : 'You'} · {new Date(item.createdAt).toLocaleString()}</small><p style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>{item.body}</p></div>)}</div>) : <p style={{ color: '#778397' }}>You have not sent a message to human support yet.</p>}
+        </div>
+      </section>}
+      {tab === 'supportInbox' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>Customer Support Inbox</h2><p style={{ color: '#778397' }}>Read customer messages and reply directly. Replies appear in the customer’s dashboard.</p>
+        <button style={{ ...styles.button, marginBottom: 16 }} onClick={() => void load()}><RefreshCw size={15} /> Refresh inbox</button>
+        {adminSupportTickets.length ? adminSupportTickets.map(ticket => <div key={ticket.id} className="lx-credential" style={{ marginBottom: 16 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><b>{ticket.customerEmail || 'Customer'}</b><small>{ticket.status.toUpperCase()} · {new Date(ticket.updatedAt || ticket.createdAt).toLocaleString()}</small></div>{ticket.messages.map((item, index) => <div key={index} style={{ background: item.sender === 'support' ? '#eef5ff' : '#f7f8fa', padding: 12, borderRadius: 10, marginTop: 8 }}><small>{item.sender === 'support' ? 'You / Support' : 'Customer'} · {new Date(item.createdAt).toLocaleString()}</small><p style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>{item.body}</p></div>)}<textarea style={{ ...styles.input, minHeight: 76 }} value={adminReply} maxLength={1000} onChange={e => setAdminReply(e.target.value)} placeholder="Type your reply to this customer…" /><button style={{ ...styles.button, marginTop: 8 }} disabled={busy} onClick={() => void replyToSupportTicket(ticket.id)}><Send size={14} /> Send reply</button></div>) : <p style={{ color: '#778397' }}>No customer messages have arrived yet.</p>}
+      </section>}
+      {tab === 'marketing' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>AI Marketing Assistant</h2><p style={{ color: '#778397' }}>Generate promotional copy from actual published product details. Review drafts before posting.</p>
+        <label>Product<select style={styles.input} value={marketingProductId} onChange={e => setMarketingProductId(e.target.value)}>{managedProducts.filter(p => p.published).map(p => <option key={p.id} value={p.id}>{p.name} · ₦{Number(p.price).toLocaleString('en-NG')}</option>)}</select></label>
+        <div className="lx-admin-grid"><label>Platform<select style={styles.input} value={marketingChannel} onChange={e => setMarketingChannel(e.target.value)}><option>Facebook</option><option>Instagram</option><option>WhatsApp</option><option>TikTok</option><option>Email</option></select></label><label>Campaign goal<select style={styles.input} value={marketingGoal} onChange={e => setMarketingGoal(e.target.value)}><option>Product awareness</option><option>Drive sales</option><option>Product launch</option><option>Engagement</option></select></label><label>Tone<select style={styles.input} value={marketingTone} onChange={e => setMarketingTone(e.target.value)}><option>Engaging and professional</option><option>Luxury and premium</option><option>Friendly and simple</option><option>Bold and energetic</option></select></label></div>
+        <label>Offer or discount (optional)<input style={styles.input} value={marketingOffer} maxLength={300} onChange={e => setMarketingOffer(e.target.value)} placeholder="Only enter an offer you are actually running." /></label>
+        <button style={{ ...styles.button, marginTop: 12 }} disabled={aiBusy || !managedProducts.some(p => p.id === Number(marketingProductId) && p.published)} onClick={() => void generateMarketingCopy()}>{aiBusy ? 'Writing…' : 'Generate marketing copy'}</button>
+        {marketingCopy && <div className="lx-ai-answer"><b>Draft — review before publishing</b><p style={{ whiteSpace: 'pre-wrap' }}>{marketingCopy}</p><button style={styles.button} onClick={() => void copy(marketingCopy)}>Copy caption</button></div>}
+      </section>}
+      {tab === 'assistant' && <section style={styles.card}>
+        <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Bot color="#b58d47" /> LogifyX Product Assistant</h2>
+        <p style={{ color: '#778397' }}>Ask about products, pricing or how to place an order. Answers use the current catalogue; the assistant will say when a detail needs staff confirmation.</p>
+        <label style={{ display: 'block', fontWeight: 700, fontSize: 13 }}>Your question<textarea style={{ ...styles.input, minHeight: 92 }} value={aiQuestion} maxLength={700} onChange={e => setAiQuestion(e.target.value)} placeholder="Which product would help me launch a business website?" /></label>
+        <button style={{ ...styles.button, marginTop: 12, display: 'inline-flex', gap: 8, alignItems: 'center' }} disabled={aiBusy} onClick={() => void askProductAssistant()}><Send size={15} /> {aiBusy ? 'Thinking…' : 'Ask LogifyX'}</button>
+        {aiAnswer && <div className="lx-ai-answer"><b>LogifyX Assistant</b><p>{aiAnswer}</p></div>}
+      </section>}
+      {tab === 'sales' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><BarChart3 color="#b58d47" /> AI Stock Forecast Assistant</h2>
+        <p style={{ color: '#778397' }}>Owner-only stock planning based on paid orders and available inventory. It highlights restock priorities; it will not invent time-based demand forecasts when historical dated sales data is unavailable. Customer credentials are never sent to the AI analysis.</p>
+        <button style={{ ...styles.button, display: 'inline-flex', gap: 8, alignItems: 'center' }} disabled={aiBusy} onClick={() => void loadSalesInsights()}><Bot size={15} /> {aiBusy ? 'Analysing…' : 'Forecast stock and restock priorities'}</button>
+        {salesInsights && <div className="lx-ai-answer"><b>Owner insights</b><p style={{ whiteSpace: 'pre-wrap' }}>{salesInsights}</p></div>}
+      </section>}
+      {tab === 'storefront' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>Storefront management</h2>
+        <p style={{ color: '#778397' }}>Create new listings or edit an existing product. Drafts can stay hidden at ₦0 until you set a price. Publish only after confirming you can lawfully and reliably supply the product. Use a public HTTPS image link for the product image.</p>
+        <button type="button" style={{ ...styles.button, marginBottom: 16, background: '#b58d47', color: '#102746' }} onClick={() => setEditProduct(p => ({ ...p, id: String(Math.max(13, ...managedProducts.map(item => item.id)) + 1), name: 'NordVPN Premium Account — 1–2 Years', category: 'VPN', price: '25000', oldPrice: '', badge: 'Premium', tag: 'VPN ACCOUNT', description: 'NordVPN account login with a stated 1–2 year access period. Login details are delivered to the customer’s LogifyX account after successful payment. Please review applicable service and transfer terms before purchase.', published: true, featured: false }))}>Fill NordVPN product details</button>
+        <div className="lx-admin-grid">
+          <label>Product ID<input style={styles.input} value={editProduct.id} onChange={e => setEditProduct(p => ({ ...p, id: e.target.value }))} /></label>
+          <label>Product name<input style={styles.input} value={editProduct.name} onChange={e => setEditProduct(p => ({ ...p, name: e.target.value }))} /></label>
+          <label>Category<input style={styles.input} value={editProduct.category} onChange={e => setEditProduct(p => ({ ...p, category: e.target.value }))} /></label>
+          <label>Price (₦)<input type="number" min="0" style={styles.input} value={editProduct.price} onChange={e => setEditProduct(p => ({ ...p, price: e.target.value }))} /></label>
+          <label>Old price (₦)<input type="number" min="0" style={styles.input} value={editProduct.oldPrice} onChange={e => setEditProduct(p => ({ ...p, oldPrice: e.target.value }))} /></label>
+          <label>Badge<input style={styles.input} value={editProduct.badge} onChange={e => setEditProduct(p => ({ ...p, badge: e.target.value }))} placeholder="Bestseller / New" /></label>
+          <label>Product image<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ ...styles.input, padding: 9 }} disabled={imageBusy} onChange={e => void uploadProductImage(e.target.files?.[0])} /><small style={{ color: '#778397' }}>JPG, PNG, WEBP or GIF · maximum 5 MB</small></label>
+          <label>Digital product file<input type="file" accept=".pdf,.zip,.txt,.epub,.docx,.xlsx,.pptx" style={{ ...styles.input, padding: 9 }} disabled={fileBusy} onChange={e => void uploadDigitalFile(e.target.files?.[0])} /><small style={{ color: '#778397' }}>PDF, ZIP, TXT, EPUB or Office document · maximum 10 MB</small>{digitalFileName && <small style={{ display: 'block', color: '#16804a' }}>Uploaded: {digitalFileName}</small>}</label>
+          <label>Product tag<input style={styles.input} value={editProduct.tag} onChange={e => setEditProduct(p => ({ ...p, tag: e.target.value }))} /></label>
+        </div>
+        {editProduct.imageUrl && <img src={editProduct.imageUrl} alt="Product preview" style={{ display: 'block', width: 150, height: 110, objectFit: 'cover', borderRadius: 10, marginTop: 12 }} />}
+        <label style={{ display: 'block', marginTop: 12 }}>Description<textarea style={{ ...styles.input, minHeight: 90 }} value={editProduct.description} onChange={e => setEditProduct(p => ({ ...p, description: e.target.value }))} /></label>
+        <label style={{ display: 'inline-flex', gap: 8, margin: '14px 18px 14px 0' }}><input type="checkbox" checked={editProduct.published} onChange={e => setEditProduct(p => ({ ...p, published: e.target.checked }))} /> Published on marketplace</label>
+        <label style={{ display: 'inline-flex', gap: 8, margin: '14px 0' }}><input type="checkbox" checked={editProduct.featured} onChange={e => setEditProduct(p => ({ ...p, featured: e.target.checked }))} /> Featured product</label>
+        <button style={{ ...styles.button, display: 'block', marginBottom: 22 }} disabled={busy || imageBusy || fileBusy} onClick={() => void saveProduct()}><Plus size={15} /> Save product</button>
+        <div style={{ borderTop: '1px solid #e5eaf0', marginTop: 26, paddingTop: 20 }}>
+          <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Bot color="#b58d47" /> AI Product Description Writer</h3>
+          <p style={{ color: '#778397' }}>Fill in the product name and category above, then add factual details about what buyers receive. The AI will draft listing copy for you to review.</p>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: 13 }}>What is included? (facts only)<textarea style={{ ...styles.input, minHeight: 86 }} value={copyDetails} maxLength={1500} onChange={e => setCopyDetails(e.target.value)} placeholder="List the files, templates, formats or services actually included." /></label>
+          <label style={{ display: 'block', marginTop: 10, fontWeight: 700, fontSize: 13 }}>Writing tone<select style={styles.input} value={copyTone} onChange={e => setCopyTone(e.target.value)}><option>Professional and persuasive</option><option>Luxury and premium</option><option>Friendly and simple</option><option>Bold and energetic</option></select></label>
+          <button style={{ ...styles.button, marginTop: 12 }} disabled={aiBusy} onClick={() => void generateProductCopy()}><Bot size={15} /> {aiBusy ? 'Writing…' : 'Generate product description'}</button>
+          {generatedCopy && <div className="lx-ai-answer"><b>Generated copy — review before saving</b><p style={{ whiteSpace: 'pre-wrap' }}>{generatedCopy}</p><button style={styles.button} onClick={() => { setEditProduct(p => ({ ...p, description: generatedCopy })); setMessage('Generated copy added to the product description field. Review it, then save the product.'); }}>Use as product description</button><button style={{ ...styles.button, marginLeft: 8, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} onClick={() => void copy(generatedCopy)}>Copy text</button></div>}
+        </div>
+        <h3>Existing products</h3>
+        {managedProducts.map(product => <div key={product.id} className="lx-stock-list"><div><b>{product.name}</b><small>{product.category} · {Number(product.price) > 0 ? '₦' + Number(product.price).toLocaleString('en-NG') : 'Price not set'} · {product.published ? 'Published' : 'Draft / hidden'}</small><button style={{ ...styles.button, marginTop: 8 }} onClick={() => { setEditProduct({ id: String(product.id), name: product.name, category: product.category, price: String(product.price), description: product.description, imageUrl: product.imageUrl, oldPrice: String(product.oldPrice ?? ''), badge: product.badge ?? '', tag: product.tag ?? '', published: product.published, featured: product.featured }); setDigitalFilePath(''); setDigitalFileName(''); }}>Edit this product</button></div></div>)}
+      </section>}
+      {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
+        <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
+        <button style={{ ...styles.button, marginTop: 14 }} disabled={busy} onClick={() => void saveManual()}><Plus size={15} /> Add account manually</button>
+        <hr style={{ border: 0, borderTop: '1px solid #e4e9ef', margin: '24px 0' }} />
+        <h3>Bulk CSV upload</h3><p style={{ color: '#778397', fontSize: 13 }}>Format: productId,account,password,notes — one account per row. Use the product ID shown in the Product dropdown above.</p>
+        <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={e => void readFile(e.target.files?.[0])} />
+        <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'productId,account,password,notes\n2,user@example.com,Pass123,30-day access'} />
+        <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
+        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b></div>)}</div>
+      </section>}
+      {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
+      <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>
+    </main></div>
+  </div>;
+}
