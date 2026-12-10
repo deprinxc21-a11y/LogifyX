@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from './_lib/appwrite';
+import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
@@ -51,7 +51,7 @@ async function fulfil(reference: string, order: Order) {
 export default async function handler(request: Request, response: ApiResponse) {
   try {
     if (request.method === 'POST' && request.url?.includes('/admin/orders/')) {
-      const { requireAdmin } = await import('./_lib/appwrite');
+      const { requireAdmin } = await import('../_lib/appwrite');
       await requireAdmin(request);
       const match = request.url.match(/\/api\/admin\/orders\/([^/?]+)\/(approve|reject)/);
       if (!match) { response.status(404).json({ error: 'Order action not found.' }); return; }
@@ -76,7 +76,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     if (request.method === 'GET' && request.url?.includes('/admin/orders')) {
-      const { requireAdmin } = await import('./_lib/appwrite');
+      const { requireAdmin } = await import('../_lib/appwrite');
       await requireAdmin(request);
       const orders = await listRecords<Order>(TABLES.orders);
       response.status(200).json({ orders: orders.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))) });
@@ -93,7 +93,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       let user: { $id: string; email: string } | null = null;
       if (request.headers.get('authorization')) {
-        user = await (await import('./_lib/appwrite')).getAuthenticatedUser(request) as any;
+        user = await (await import('../_lib/appwrite')).getAuthenticatedUser(request) as any;
       }
       if (user && user.email.toLowerCase() !== email) {
         response.status(400).json({ error: 'Use the email address on your signed-in account.' }); return;
@@ -136,7 +136,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
       if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
       if (request.headers.get('authorization')) {
-        const user = await (await import('./_lib/appwrite')).getAuthenticatedUser(request);
+        const user = await (await import('../_lib/appwrite')).getAuthenticatedUser(request);
         if (order.userId && order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
       }
       await updateRecord(TABLES.orders, reference, {
