@@ -33,7 +33,7 @@ export function getStorage(): Storage {
 export async function getAuthenticatedUser(request: Request) {
   requireServerConfig();
   const authorization = request.headers.get('authorization') ?? '';
-  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) {
     throw new Error('Authentication required.');
   }
