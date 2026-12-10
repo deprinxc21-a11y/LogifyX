@@ -67,7 +67,7 @@ export type StoredRecord = Record<string, any> & { id: string };
 function parseRow(row: Record<string, any>): StoredRecord {
   let payload: Record<string, any> = {};
   try { payload = JSON.parse(String(row.payload ?? '{}')); } catch { /* malformed legacy row */ }
-  return { ...payload, id: String(row.$id ?? row.id ?? '') };
+  return { ...payload, ...(row.balanceKobo !== undefined ? { balanceKobo: Number(row.balanceKobo) } : {}), id: String(row.$id ?? row.id ?? '') };
 }
 
 function rowData(record: Record<string, any>) {
@@ -78,6 +78,7 @@ function rowData(record: Record<string, any>) {
     ...(Number.isInteger(record.productId) ? { productId: record.productId } : {}),
     ...(typeof record.email === 'string' ? { email: record.email.slice(0, 320) } : {}),
     ...(Number.isFinite(record.amount) ? { amount: Math.trunc(record.amount) } : {}),
+    ...(Number.isSafeInteger(record.balanceKobo) ? { balanceKobo: record.balanceKobo } : {}),
     ...(typeof record.createdAt === 'string' ? { createdAt: record.createdAt } : {}),
   };
 }
