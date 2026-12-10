@@ -94,12 +94,24 @@ export async function getRecord<T extends StoredRecord = StoredRecord>(tableId: 
 }
 
 export async function listRecords<T extends StoredRecord = StoredRecord>(tableId: string, queries: string[] = []): Promise<T[]> {
-  const result = await getTablesDB().listRows({
-    databaseId: DATABASE_ID,
-    tableId,
-    queries: [Query.limit(100).toString(), ...queries],
-  });
-  return (result.rows ?? []).map((row: any) => parseRow(row)) as T[];
+  const tablesDB = getTablesDB();
+  const allRows: Record<string, any>[] = [];
+  const pageSize = 100;
+  let offset = 0;
+
+  while (true) {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId,
+      queries: [Query.limit(pageSize).toString(), Query.offset(offset).toString(), ...queries],
+    });
+    const rows = (result.rows ?? []) as Record<string, any>[];
+    allRows.push(...rows);
+    if (rows.length < pageSize) break;
+    offset += rows.length;
+  }
+
+  return allRows.map(row => parseRow(row)) as T[];
 }
 
 export async function createRecord(tableId: string, id: string, record: Record<string, any>): Promise<void> {
