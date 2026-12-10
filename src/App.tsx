@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
+import { getCurrentUser, signIn, signUp } from './appwrite';
 import AccountDashboard from './AccountDashboard';
 import {
   ArrowRight,
