@@ -1,9 +1,8 @@
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite';
+import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, TABLES, type StoredRecord } from '../_lib/appwrite';
 import { Query } from 'node-appwrite';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
-type Ledger = StoredRecord & { userId: string; type: string; amountKobo: number; description: string; status: string; createdAt: string; reference?: string };
 
 async function ensureWallet(userId: string): Promise<Wallet> {
   const existing = await getRecord<Wallet>(TABLES.wallets, userId);
