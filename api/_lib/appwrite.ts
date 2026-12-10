@@ -101,14 +101,13 @@ export async function listRecords<T extends StoredRecord = StoredRecord>(tableId
   return (result.rows ?? []).map((row: any) => parseRow(row)) as T[];
 }
 
-export async function createRecord(tableId: string, id: string, record: Record<string, any>): Promise<TablesDB> {
+export async function createRecord(tableId: string, id: string, record: Record<string, any>): Promise<void> {
   await getTablesDB().createRow({
     databaseId: DATABASE_ID,
     tableId,
     rowId: id,
     data: rowData(record),
   });
-  return getTablesDB();
 }
 
 export async function updateRecord(tableId: string, id: string, patch: Record<string, any>): Promise<StoredRecord> {
