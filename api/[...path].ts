@@ -19,37 +19,74 @@ import walletAction from '../server/api/wallet/[action]';
 import wallet from '../server/api/wallet/index';
 import walletTopup from '../server/api/wallet/topup/[action]';
 
-type Handler = (request: any, response: any) => unknown;
+type Handler = (request: Request, response: any) => unknown;
+type VercelRequest = {
+  url?: string;
+  method?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  body?: unknown;
+};
 
 const routes: Array<{ match: (path: string, method: string) => boolean; handler: Handler }> = [
   { match: (p) => p === '/api/_healthcheck', handler: healthcheck },
   { match: (p) => p === '/api/products', handler: products },
   { match: (p) => p === '/api/account', handler: account },
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
-  { match: (p) => /^\/api\/account\/download\/[^/]+\/\d+$/.test(p), handler: accountDownload },
+  { match: (p) => /^\\/api\\/account\\/download\\/[^/]+\\/\\d+$/.test(p), handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
   { match: (p) => p === '/api/admin/products', handler: adminProducts },
   { match: (p) => p === '/api/admin/inventory', handler: adminInventory },
   { match: (p) => p === '/api/admin/product-image' || p === '/api/admin/digital-file', handler: adminUpload },
   { match: (p) => p === '/api/admin/orders', handler: adminOrders },
-  { match: (p) => /^\/api\/admin\/orders\/[^/]+\/(approve|reject)$/.test(p), handler: adminOrderAction },
+  { match: (p) => /^\\/api\\/admin\\/orders\\/[^/]+\\/(approve|reject)$/.test(p), handler: adminOrderAction },
   { match: (p) => p === '/api/admin/support/tickets', handler: adminSupport },
-  { match: (p) => /^\/api\/admin\/support\/tickets\/[^/]+\/reply$/.test(p), handler: adminSupportReply },
+  { match: (p) => /^\\/api\\/admin\\/support\\/tickets\\/[^/]+\\/reply$/.test(p), handler: adminSupportReply },
   { match: (p) => p.startsWith('/api/admin/ai/'), handler: adminAi },
   { match: (p) => p.startsWith('/api/ai/'), handler: ai },
-  { match: (p) => /^\/api\/checkout\/(initialize|verify)$/.test(p), handler: checkout },
+  { match: (p) => /^\\/api\\/checkout\\/(initialize|verify)$/.test(p), handler: checkout },
   { match: (p) => p === '/api/support/tickets', handler: support },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
   { match: (p) => p === '/api/wallet/purchase', handler: walletAction },
-  { match: (p) => /^\/api\/wallet\/topup\/(initialize|verify)$/.test(p), handler: walletTopup },
+  { match: (p) => /^\\/api\\/wallet\\/topup\\/(initialize|verify)$/.test(p), handler: walletTopup },
 ];
 
-export default async function handler(request: Request, response: any) {
-  const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
-  const route = routes.find((item) => item.match(path, request.method));
-  if (!route) {
-    response.status(404).json({ error: 'API endpoint not found.' });
-    return;
+export default async function handler(incoming: VercelRequest, response: any) {
+  try {
+    const method = (incoming.method || 'GET').toUpperCase();
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(incoming.headers || {})) {
+      if (Array.isArray(value)) headers.set(key, value.join(', '));
+      else if (typeof value === 'string') headers.set(key, value);
+    }
+
+    // Vercel's Node function request exposes a parsed body, while the route
+    // handlers use the standard Fetch Request API (json() and headers.get()).
+    let body: string | undefined;
+    if (method !== 'GET' && method !== 'HEAD' && incoming.body !== undefined) {
+      body = typeof incoming.body === 'string'
+        ? incoming.body
+        : JSON.stringify(incoming.body);
+      if (!headers.has('content-type')) headers.set('content-type', 'application/json');
+    }
+
+    const host = headers.get('host') || 'localhost';
+    const url = new URL(incoming.url || '/api', `https://${host}`);
+    const request = new Request(url, {
+      method,
+      headers,
+      ...(body !== undefined ? { body } : {}),
+    });
+
+    const path = url.pathname.replace(/\\/+$/, '') || '/';
+    const route = routes.find((item) => item.match(path, method));
+    if (!route) {
+      response.status(404).json({ error: 'API endpoint not found.' });
+      return;
+    }
+    return await route.handler(request, response);
+  } catch (error) {
+    response.status(500).json({
+      error: error instanceof Error ? error.message : 'Internal API error.',
+    });
   }
-  return route.handler(request, response);
 }
