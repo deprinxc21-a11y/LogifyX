@@ -36,7 +36,7 @@ export default async function handler(request:Request,response:ApiResponse){
       return;
     }
     if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
-    const match=path.match(/\\/api\\/admin\\/orders\\/([^/?]+)\\/(approve|reject)/);
+    const match=path.match(/\/api\/admin\/orders\/([^/?]+)\/(approve|reject)/);
     if(!match){response.status(404).json({error:'Order action not found.'});return;}
     const [,rawReference,action]=match;
     const reference=decodeURIComponent(rawReference);
