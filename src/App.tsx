@@ -226,7 +226,7 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [checkoutEmail, setCheckoutEmail] = useState('');
-  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);\n  const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);\n  const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [walletTab, setWalletTab] = useState(false);
@@ -332,6 +332,28 @@ function App() {
       window.location.assign(data.authorizationUrl);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Checkout could not start. Please try again.');
+      setCheckoutBusy(false);
+    }
+  };
+
+  const submitTransferReference = async () => {
+    if (!pendingOrder || transferReference.trim().length < 4) {
+      setNotice('Enter the OPay transfer reference from your receipt.');
+      return;
+    }
+    setCheckoutBusy(true);
+    try {
+      const { data } = await api.post('/api/checkout/verify', {
+        reference: pendingOrder.reference,
+        transferReference: transferReference.trim(),
+      });
+      setNotice(data.message || 'Transfer reference submitted. Your order is awaiting payment verification.');
+      setCart({});
+      setPendingOrder(null);
+      setCartOpen(false);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'We could not submit the transfer reference.');
+    } finally {
       setCheckoutBusy(false);
     }
   };
@@ -835,6 +857,28 @@ function App() {
           </section>
         </div>
       )}
+      {pendingOrder && (
+        <div className="drawer-backdrop" style={{ zIndex: 1400 }} onClick={() => setPendingOrder(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="lx-opay-title" onClick={event => event.stopPropagation()} style={{ width: 'min(480px, calc(100% - 28px))', maxHeight: '90vh', overflowY: 'auto', margin: 'auto', padding: 25, borderRadius: 20, background: '#fff', color: '#102746', boxShadow: '0 24px 80px rgba(5,18,38,.3)' }}>
+            <button type="button" onClick={() => setPendingOrder(null)} aria-label="Close transfer details" style={{ float: 'right', border: 0, background: 'transparent', fontSize: 24, cursor: 'pointer' }}>×</button>
+            <span style={{ color: '#b58b43', fontSize: 11, letterSpacing: '.16em', fontWeight: 800 }}>LOGIFYX · MANUAL BANK TRANSFER</span>
+            <h2 id="lx-opay-title" style={{ margin: '8px 0' }}>Complete your payment</h2>
+            <p style={{ color: '#68778b', fontSize: 14 }}>Transfer the exact amount below. Keep your OPay receipt; you will need its transfer reference.</p>
+            <div style={{ background: '#f5f7fa', border: '1px solid #e3e8ef', borderRadius: 13, padding: 16, display: 'grid', gap: 10 }}>
+              <div><small style={{ color: '#68778b' }}>Bank</small><b style={{ display: 'block' }}>{pendingOrder.bank.bankName}</b></div>
+              <div><small style={{ color: '#68778b' }}>Account name</small><b style={{ display: 'block' }}>{pendingOrder.bank.accountName}</b></div>
+              <div><small style={{ color: '#68778b' }}>Account number</small><b style={{ display: 'block', fontSize: 20, letterSpacing: 1 }}>{pendingOrder.bank.accountNumber}</b></div>
+              <div><small style={{ color: '#68778b' }}>Exact amount</small><b style={{ display: 'block', fontSize: 24, color: '#a77b32' }}>{money(pendingOrder.amount / 100)}</b></div>
+              <div><small style={{ color: '#68778b' }}>Order reference</small><b style={{ display: 'block', overflowWrap: 'anywhere' }}>{pendingOrder.reference}</b></div>
+            </div>
+            <label style={{ display: 'grid', gap: 7, marginTop: 16, fontSize: 13, fontWeight: 700 }}>OPay transfer reference
+              <input value={transferReference} onChange={event => setTransferReference(event.target.value)} placeholder="Enter reference shown on your receipt" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10, fontWeight: 400 }} />
+            </label>
+            <button type="button" disabled={checkoutBusy || transferReference.trim().length < 4} onClick={() => void submitTransferReference()} style={{ width: '100%', marginTop: 14, padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{checkoutBusy ? 'Submitting…' : 'I have transferred — submit reference'}</button>
+            <p style={{ color: '#68778b', fontSize: 12, lineHeight: 1.5, marginBottom: 0 }}>Submitting a reference does not confirm payment. Your order stays pending until LogifyX verifies the funds received in OPay.</p>
+          </section>
+        </div>
+      )}
       {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={walletTab ? 'wallet' : 'orders'} onClose={() => { setAccountOpen(false); setWalletTab(false); }} />}
       {notice && (
         <div className="toast">
@@ -891,7 +935,7 @@ function App() {
                     <b>{money(subtotal)}</b>
                   </div>
                   <small>
-                    Enter your email to receive your order confirmation. Payments are processed securely by Paystack.
+                    Enter your email to receive your order confirmation. Pay by OPay bank transfer. Orders are fulfilled only after payment is verified.
                   </small>
                   <label className="checkout-email-label">
                     Email address
@@ -917,7 +961,7 @@ function App() {
                     onClick={beginCheckout}
                     disabled={checkoutBusy || !cartItems.length}
                   >
-                    {checkoutBusy ? 'Preparing secure checkout…' : 'Continue to secure checkout'} <ArrowRight size={16} />
+                    {checkoutBusy ? 'Preparing order…' : 'Continue to OPay transfer'} <ArrowRight size={16} />
                   </button>
                 </div>
               </>
