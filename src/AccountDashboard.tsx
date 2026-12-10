@@ -29,7 +29,8 @@ const styles = {
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
 export default function AccountDashboard({ user, onClose, initialTab = 'orders' }: { user: AccountUser; onClose: () => void; initialTab?: 'orders' | 'wallet' }) {
-  const [orders, setOrders] = useState<Order[]>([]);\n  const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletTransactions, setWalletTransactions] = useState<Array<{ id: string; type: string; amountKobo: number; description: string; status: string; createdAt: string }>>([]);
@@ -93,7 +94,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         const allowed = Boolean(adminResponse.data.allowed);
         setAdmin(allowed);
         if (allowed) {
-          try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }\n          const productsResponse = await api.get('/api/admin/products');
+          try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
+          const productsResponse = await api.get('/api/admin/products');
           setManagedProducts(productsResponse.data.products ?? []);
           try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
           try {
@@ -290,7 +292,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         {admin && <button onClick={() => setTab('marketing')} className={tab === 'marketing' ? 'active' : ''}><Bot size={15} /> AI marketing</button>}
         <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>
         {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
-        {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}\n        {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
+        {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
+        {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
         {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
       </div>
       {tab === 'wallet' && <section style={styles.card}>
