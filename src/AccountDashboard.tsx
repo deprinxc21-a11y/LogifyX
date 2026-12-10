@@ -251,7 +251,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
     finally { setFileBusy(false); }
   };
   const downloadPurchasedFile = async (reference: string, productId: number) => {
-    try { const result = await api.get(`/api/account/download/${encodeURIComponent(reference)}/${productId}`); window.open(result.data.url, '_blank', 'noopener,noreferrer'); }
+    try { const blob = await api.download(`/api/account/download/${encodeURIComponent(reference)}/${productId}`); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `logifyx-${reference}-${productId}`; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000); }
     catch (e) { setMessage(e instanceof Error ? e.message : 'Download could not be started.'); }
   };
   const saveProduct = async () => {
