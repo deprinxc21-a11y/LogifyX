@@ -226,7 +226,9 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [checkoutEmail, setCheckoutEmail] = useState('');
-  const [checkoutBusy, setCheckoutBusy] = useState(false);\n  const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);\n  const [transferReference, setTransferReference] = useState('');
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);
+  const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [walletTab, setWalletTab] = useState(false);
