@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, auth } from '@appdeploy/client';
+import { api } from './api';
+import { signOut } from './appwrite';
 import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send } from 'lucide-react';
 
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
@@ -251,7 +252,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
   return <div style={styles.shell}>
     <div style={styles.top}>
       <button onClick={onClose} style={{ ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 8 }}><ArrowLeft size={17} /> Back to marketplace</button>
-      <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 12 }}><div><b style={{ color: '#102746', letterSpacing: '.12em' }}>LOGIFYX</b><div style={{ fontSize: 12, color: '#758398' }}>{user.email ?? user.name ?? 'Customer account'}</div></div><button onClick={async () => { try { await auth.signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }}>Log out</button></div>
+      <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 12 }}><div><b style={{ color: '#102746', letterSpacing: '.12em' }}>LOGIFYX</b><div style={{ fontSize: 12, color: '#758398' }}>{user.email ?? user.name ?? 'Customer account'}</div></div><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }}>Log out</button></div>
     </div>
     <div className="lx-dashboard-layout"><main className="lx-dashboard-main">
       <div className="lx-dashboard-welcome"><div><div className="lx-dashboard-kicker">CUSTOMER ACCOUNT</div><h1>Welcome back.</h1><p>Manage your wallet, track orders and access your purchased products.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Customer'}</b><small>{user.email || 'Your account'}</small></span><ShieldCheck size={19} /></div></div>
