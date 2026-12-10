@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from './_lib/appwrite';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
@@ -91,7 +92,9 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(400).json({ error: 'Enter a valid email address.' }); return;
       }
       let user: { $id: string; email: string } | null = null;
-      try { user = await (await import('./_lib/appwrite')).getAuthenticatedUser(request) as any; } catch { /* guest checkout is allowed */ }
+      if (request.headers.get('authorization')) {
+        user = await (await import('./_lib/appwrite')).getAuthenticatedUser(request) as any;
+      }
       if (user && user.email.toLowerCase() !== email) {
         response.status(400).json({ error: 'Use the email address on your signed-in account.' }); return;
       }
@@ -111,7 +114,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         amount += product.price * quantity * 100;
       }
       if (!Number.isSafeInteger(amount) || amount < 1) { response.status(400).json({ error: 'The order total is invalid.' }); return; }
-      const reference = 'lx' + crypto.randomUUID().replace(/-/g, '');
+      const reference = 'lx' + randomUUID().replace(/-/g, '');
       const now = new Date().toISOString();
       const order = {
         id: reference, ...(user ? { userId: user.$id } : {}), email, amount, currency: 'NGN',
@@ -132,10 +135,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       const order = await getRecord<Order>(TABLES.orders, reference);
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
       if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
-      try {
+      if (request.headers.get('authorization')) {
         const user = await (await import('./_lib/appwrite')).getAuthenticatedUser(request);
         if (order.userId && order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
-      } catch { /* guest checkout order is linked by unguessable reference */ }
+      }
       await updateRecord(TABLES.orders, reference, {
         transferReference, paymentStatus: 'awaiting_verification',
         transferSubmittedAt: new Date().toISOString(),
