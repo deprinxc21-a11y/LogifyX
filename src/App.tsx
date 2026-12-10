@@ -328,8 +328,10 @@ function App() {
         email,
         items: cartItems.map(product => ({ id: product.id, quantity: cart[product.id] })),
       });
-      if (!data.authorizationUrl) throw new Error('Checkout link was not returned.');
-      window.location.assign(data.authorizationUrl);
+      if (!data.reference || !data.bank || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
+      setPendingOrder(data);
+      setTransferReference('');
+      setNotice('Order created. Transfer the exact amount to the OPay account shown below.');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Checkout could not start. Please try again.');
       setCheckoutBusy(false);
