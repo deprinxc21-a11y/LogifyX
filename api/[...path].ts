@@ -77,7 +77,8 @@ export default async function handler(incoming: VercelRequest, response: any) {
       ...(body !== undefined ? { body } : {}),
     });
 
-    const path = url.pathname.replace(/\\/+$/, '') || '/';
+    let path = url.pathname || '/';
+    while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
     const route = routes.find((item) => item.match(path, method));
     if (!route) {
       response.status(404).json({ error: 'API endpoint not found.' });
