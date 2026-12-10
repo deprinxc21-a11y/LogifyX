@@ -4,6 +4,7 @@ import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
 type Topup = StoredRecord & { userId: string; amountKobo: number; currency: 'NGN'; status: string; createdAt: string };
+type Ledger = StoredRecord & { userId: string; status: string; amount: number; createdAt: string };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
 type Inventory = StoredRecord & { productId: number; status: string; account: string; password: string; notes: string };
 
