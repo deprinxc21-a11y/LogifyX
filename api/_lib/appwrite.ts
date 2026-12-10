@@ -1,8 +1,20 @@
-import { Account, Client, Databases, Storage } from 'node-appwrite';
+import { Account, Client, Query, Storage, TablesDB } from 'node-appwrite';
 
 const endpoint = process.env.APPWRITE_ENDPOINT;
 const projectId = process.env.APPWRITE_PROJECT_ID;
 const apiKey = process.env.APPWRITE_API_KEY;
+
+export const DATABASE_ID = 'logifyx';
+export const TABLES = {
+  catalogue: 'logifyx_catalogue',
+  orders: 'logifyx_orders',
+  inventory: 'logifyx_inventory',
+  wallets: 'logifyx_wallets',
+  topups: 'logifyx_wallet_topups',
+  ledger: 'logifyx_wallet_ledger',
+  tickets: 'logifyx_support_tickets',
+} as const;
+export const STORAGE_BUCKET_ID = 'logifyx_product_images';
 
 function requireServerConfig() {
   if (!endpoint || !projectId || !apiKey) {
@@ -12,31 +24,23 @@ function requireServerConfig() {
 
 export function getAdminClient(): Client {
   requireServerConfig();
-  return new Client()
-    .setEndpoint(endpoint!)
-    .setProject(projectId!)
-    .setKey(apiKey!);
+  return new Client().setEndpoint(endpoint!).setProject(projectId!).setKey(apiKey!);
 }
 
-export function getDatabases(): Databases {
-  return new Databases(getAdminClient());
+export function getTablesDB(): TablesDB {
+  return new TablesDB(getAdminClient());
 }
 
 export function getStorage(): Storage {
   return new Storage(getAdminClient());
 }
 
-/**
- * Verify the Appwrite user JWT sent by the browser.
- * Never accept a user ID or email supplied in the request body as identity.
- */
+/** Verify the Appwrite user JWT sent by the browser. Never trust identity in request bodies. */
 export async function getAuthenticatedUser(request: Request) {
   requireServerConfig();
   const authorization = request.headers.get('authorization') ?? '';
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!match) {
-    throw new Error('Authentication required.');
-  }
+  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  if (!match) throw new Error('Authentication required.');
 
   const userClient = new Client()
     .setEndpoint(endpoint!)
@@ -54,8 +58,68 @@ export function isAdminEmail(email?: string | null): boolean {
 
 export async function requireAdmin(request: Request) {
   const user = await getAuthenticatedUser(request);
-  if (!isAdminEmail(user.email)) {
-    throw new Error('Administrator access required.');
-  }
+  if (!isAdminEmail(user.email)) throw new Error('Administrator access required.');
   return user;
+}
+
+export type StoredRecord = Record<string, any> & { id: string };
+
+function parseRow(row: Record<string, any>): StoredRecord {
+  let payload: Record<string, any> = {};
+  try { payload = JSON.parse(String(row.payload ?? '{}')); } catch { /* malformed legacy row */ }
+  return { ...payload, id: String(row.$id ?? row.id ?? '') };
+}
+
+function rowData(record: Record<string, any>) {
+  return {
+    payload: JSON.stringify(record),
+    ...(typeof record.userId === 'string' ? { userId: record.userId } : {}),
+    ...(typeof record.status === 'string' ? { status: record.status } : {}),
+    ...(Number.isInteger(record.productId) ? { productId: record.productId } : {}),
+    ...(typeof record.email === 'string' ? { email: record.email.slice(0, 320) } : {}),
+    ...(Number.isFinite(record.amount) ? { amount: Math.trunc(record.amount) } : {}),
+    ...(typeof record.createdAt === 'string' ? { createdAt: record.createdAt } : {}),
+  };
+}
+
+export async function getRecord<T extends StoredRecord = StoredRecord>(tableId: string, id: string): Promise<T | null> {
+  try {
+    const row = await getTablesDB().getRow({ databaseId: DATABASE_ID, tableId, rowId: id });
+    return parseRow(row as unknown as Record<string, any>) as T;
+  } catch (error) {
+    if ((error as { code?: number })?.code === 404) return null;
+    throw error;
+  }
+}
+
+export async function listRecords<T extends StoredRecord = StoredRecord>(tableId: string, queries: string[] = []): Promise<T[]> {
+  const result = await getTablesDB().listRows({
+    databaseId: DATABASE_ID,
+    tableId,
+    queries: [Query.limit(100).toString(), ...queries],
+  });
+  return (result.rows ?? []).map((row: any) => parseRow(row)) as T[];
+}
+
+export async function createRecord(tableId: string, id: string, record: Record<string, any>): Promise<TablesDB> {
+  await getTablesDB().createRow({
+    databaseId: DATABASE_ID,
+    tableId,
+    rowId: id,
+    data: rowData(record),
+  });
+  return getTablesDB();
+}
+
+export async function updateRecord(tableId: string, id: string, patch: Record<string, any>): Promise<StoredRecord> {
+  const current = await getRecord(tableId, id);
+  if (!current) throw new Error('Record not found.');
+  const updated = { ...current, ...patch, id };
+  await getTablesDB().updateRow({
+    databaseId: DATABASE_ID,
+    tableId,
+    rowId: id,
+    data: rowData(updated),
+  });
+  return updated;
 }
