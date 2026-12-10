@@ -457,8 +457,8 @@ function App() {
           <div className="storefront-welcome">
             <div>
               <div className="storefront-kicker">LOGIFYX MARKETPLACE</div>
-              <h1>Subscriptions, services<br /><em>& digital essentials.</em></h1>
-              <p>Browse popular digital services and subscription plans, pay securely, and manage your purchases from one account.</p>
+              <h1>Your Trusted Digital<br /><em>Marketplace.</em></h1>
+              <p>Discover trusted digital products and services, enjoy a smooth checkout, and manage every order from one secure account.</p>
             </div>
             <div className="storefront-support-card">
               <span><Headphones size={17} /> CUSTOMER SUPPORT</span>
@@ -469,15 +469,15 @@ function App() {
           </div>
           <div className="storefront-featured">
             <div>
-              <span className="storefront-label">FEATURED CHECKOUT</span>
-              <h2>Telegram Premium gifts</h2>
-              <p>Choose a 3, 6 or 12-month gift plan. Recipient details and availability are confirmed before fulfilment.</p>
+              <span className="storefront-label">THE LOGIFYX EXPERIENCE</span>
+              <h2>Everything digital. Made simple.</h2>
+              <p>Explore useful digital subscriptions and services, with transparent Naira pricing and helpful support whenever you need it.</p>
             </div>
-            <button onClick={() => { setCategory('Telegram Premium'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>Browse Premium plans <ArrowRight size={16} /></button>
+            <button onClick={() => { setCategory('Telegram Premium'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>Explore the marketplace <ArrowRight size={16} /></button>
           </div>
           <div className="storefront-quick-heading">
-            <h2>Subscriptions &amp; others</h2>
-            <span>FAST ACTIONS</span>
+            <h2>Shop by category</h2>
+            <span>DISCOVER MORE</span>
           </div>
           <div className="storefront-quick-grid">
             <button onClick={() => { setCategory('Telegram Premium'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>
@@ -634,13 +634,13 @@ function App() {
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
-                <span /> THE MARKETPLACE
+                <span /> FEATURED PRODUCTS
               </div>
               <h2>
-                Find your next <em>favourite.</em>
+                Popular digital essentials
               </h2>
               <p>
-                Subscriptions, digital services and useful tools — all in one place.
+                Explore our current selection of digital subscriptions and services.
               </p>
             </div>
             <div className="catalog-note">
