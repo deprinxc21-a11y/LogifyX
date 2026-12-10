@@ -92,11 +92,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       try {
         await db.createRow({
           databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId,
-          data: { userId: user.$id, type: 'credit', amountKobo: topup.amountKobo, reference, description: 'Paystack wallet funding', status: 'successful', createdAt: now, payload: JSON.stringify({ userId: user.$id, type: 'credit', amountKobo: topup.amountKobo, reference, description: 'Paystack wallet funding', status: 'successful', createdAt: now }) },
+          data: { userId: user.$id, status: 'successful', amount: topup.amountKobo, createdAt: now, payload: JSON.stringify({ userId: user.$id, type: 'credit', amountKobo: topup.amountKobo, reference, description: 'Paystack wallet funding', status: 'successful', createdAt: now }) },
           transactionId: tx.$id,
         });
         await db.incrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: user.$id, column: 'balanceKobo', value: topup.amountKobo, transactionId: tx.$id });
-        await db.updateRow({ databaseId: 'logifyx', tableId: TABLES.topups, rowId: reference, data: { ...topup, status: 'credited', creditedAt: now, transactionId: String(transaction.id ?? ''), payload: JSON.stringify({ ...topup, status: 'credited', creditedAt: now, transactionId: String(transaction.id ?? '') }) }, transactionId: tx.$id });
+        await db.updateRow({ databaseId: 'logifyx', tableId: TABLES.topups, rowId: reference, data: { userId: topup.userId, status: 'credited', amount: topup.amountKobo, createdAt: topup.createdAt, payload: JSON.stringify({ ...topup, status: 'credited', creditedAt: now, transactionId: String(transaction.id ?? '') }) }, transactionId: tx.$id });
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
       } catch (error) {
         try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
@@ -161,12 +161,12 @@ export default async function handler(request: Request, response: ApiResponse) {
         await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: user.$id, column: 'balanceKobo', value: amount, min: 0, transactionId: tx.$id });
         const ledgerId = 'd' + reference;
         const ledger = { userId: user.$id, type: 'debit', amountKobo: amount, reference, description: 'Purchase from LogifyX marketplace', status: 'successful', createdAt: now };
-        await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId, data: { ...ledger, payload: JSON.stringify(ledger) }, transactionId: tx.$id });
+        await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId, data: { userId: user.$id, status: 'successful', amount, createdAt: now, payload: JSON.stringify(ledger) }, transactionId: tx.$id });
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.orders, rowId: reference, data: { userId: user.$id, email: user.email, amount, status: 'paid', createdAt: now, payload: JSON.stringify(order) }, transactionId: tx.$id });
         if (canDeliver) {
           for (const stock of claimed) {
             const updated = { ...stock, status: 'assigned', assignedOrder: reference, assignedTo: user.$id };
-            await db.updateRow({ databaseId: 'logifyx', tableId: TABLES.inventory, rowId: stock.id, data: { ...updated, payload: JSON.stringify(updated) }, transactionId: tx.$id });
+            await db.updateRow({ databaseId: 'logifyx', tableId: TABLES.inventory, rowId: stock.id, data: { userId: user.$id, status: 'assigned', productId: stock.productId, createdAt: stock.createdAt, payload: JSON.stringify(updated) }, transactionId: tx.$id });
           }
         }
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
