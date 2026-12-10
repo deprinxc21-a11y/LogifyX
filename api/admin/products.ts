@@ -31,10 +31,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       const overrides = new Map(saved.map(item => [Number(item.id), item]));
       const base = Object.entries(BASE).map(([key, product]) => {
         const id = Number(key);
-        return { id, imageUrl: '', rating: 4.8, featured: false, ...product, ...(overrides.get(id) ?? {}) };
+        return { imageUrl: '', rating: 4.8, featured: false, ...product, ...(overrides.get(id) ?? {}), id };
       });
       const custom = saved.filter(item => !BASE[Number(item.id)]).map(item => ({
-        id: Number(item.id), imageUrl: '', rating: 4.8, featured: false, ...item,
+        imageUrl: '', rating: 4.8, featured: false, ...item, id: Number(item.id),
       }));
       response.status(200).json({ products: [...base, ...custom] });
       return;
