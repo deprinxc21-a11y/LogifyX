@@ -28,7 +28,7 @@ async function buildFulfilment(order:Order) {
 
 export default async function handler(request:Request,response:ApiResponse){
   try{
-    await requireAdmin(request);
+    const admin = await requireAdmin(request);
     const path=request.url||'';
     if(request.method==='GET'){
       const orders=await listRecords<Order>(TABLES.orders);
@@ -65,7 +65,7 @@ export default async function handler(request:Request,response:ApiResponse){
         paymentStatus:'approved_manually',
         paidAt:now,
         approvedAt:now,
-        approvedBy:'deprinxc21@gmail.com',
+        approvedBy:admin.email,
         fulfillmentStatus:plan.status,
         ...(plan.status==='delivered'?{deliveredAccounts:plan.deliveredAccounts,deliveredFiles:plan.deliveredFiles,deliveredAt:now}:{})
       },tx.$id,{status:order.status,paymentStatus:order.paymentStatus,transferReference:order.transferReference});
