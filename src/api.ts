@@ -1,0 +1,25 @@
+import { getUserJwt } from './appwrite';
+
+type ApiResponse<T = any> = { data: T };
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
+  const jwt = await getUserJwt();
+  const response = await fetch(path, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof data.error === 'string' ? data.error : data.message || `Request failed (${response.status})`);
+  }
+  return { data } as ApiResponse<T>;
+}
+
+export const api = {
+  get: <T = any>(path: string) => request<T>('GET', path),
+  post: <T = any>(path: string, body?: unknown) => request<T>('POST', path, body),
+};
