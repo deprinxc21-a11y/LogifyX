@@ -742,7 +742,7 @@ function App() {
               </form>
             ) : recoveryMode === 'complete' ? (
               <form onSubmit={finishPasswordRecovery} style={{ display: 'grid', gap: 12 }}>
-                <input required type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={recoveryCode} onChange={event => setRecoveryCode(event.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="6-digit code from your email" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                <input required type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={recoveryCode} onChange={event => setRecoveryCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code from your email" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
                 <input required type="password" minLength={8} autoComplete="new-password" value={recoveryPassword} onChange={event => setRecoveryPassword(event.target.value)} placeholder="New password (at least 8 characters)" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
                 <input required type="password" minLength={8} autoComplete="new-password" value={recoveryConfirm} onChange={event => setRecoveryConfirm(event.target.value)} placeholder="Confirm new password" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
                 <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700 }}>{authBusy ? 'Updating…' : 'Update password'}</button>
