@@ -9,6 +9,7 @@ type DeliveredFile = { productId: number; productName: string; fileName: string 
 type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string; paymentMethod?: string; paymentStatus?: string; transferReference?: string };
 type Inventory = { id: string; productId: number; account: string; notes: string; status: string; createdAt: string };
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
+type WalletTopupRequest = { id: string; userId: string; email?: string; amountKobo: number; transferReference?: string; status: string; createdAt: string; paymentMethod?: string };
 type SupportTicket = { id: string; customerEmail: string; status: string; messages: Array<{ sender: string; body: string; createdAt: string }>; createdAt: string; updatedAt: string };
 const catalog = [
   { id: 1, name: 'Telegram Premium Gift — 3 Months' },
@@ -36,8 +37,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
   const [walletTransactions, setWalletTransactions] = useState<Array<{ id: string; type: string; amountKobo: number; description: string; status: string; createdAt: string }>>([]);
   const [topupAmount, setTopupAmount] = useState('1000');
   const [walletBusy, setWalletBusy] = useState(false);
+  const [showBankTransfer, setShowBankTransfer] = useState(false);
+  const [transferReference, setTransferReference] = useState('');
+  const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
-  const [tab, setTab] = useState<'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments'>(initialTab);
+  const [tab, setTab] = useState<'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews'>(initialTab);
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -95,6 +99,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         setAdmin(allowed);
         if (allowed) {
           try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
+          try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
           const productsResponse = await api.get('/api/admin/products');
           setManagedProducts(productsResponse.data.products ?? []);
           try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
@@ -147,6 +152,41 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
       setMessage(e instanceof Error ? e.message : 'Wallet funding could not be started.');
       setWalletBusy(false);
     }
+  };
+  const submitBankTransfer = async () => {
+    const amount = Number(topupAmount);
+    if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
+      setMessage('Enter an amount between ₦100 and ₦5,000,000.');
+      return;
+    }
+    if (transferReference.trim().length < 5) {
+      setMessage('Enter the transfer reference from your bank receipt.');
+      return;
+    }
+    setWalletBusy(true);
+    try {
+      const result = await api.post('/api/wallet/bank-transfer-submit', { amount, transferReference: transferReference.trim() });
+      setTransferReference('');
+      setShowBankTransfer(false);
+      setMessage('Your bank-transfer request has been submitted. Your wallet will be credited after the owner verifies the payment.');
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Your bank-transfer request could not be submitted.');
+    } finally { setWalletBusy(false); }
+  };
+  const reviewWalletTopup = async (reference: string, action: 'approve' | 'reject') => {
+    const confirmation = action === 'approve'
+      ? 'Have you personally confirmed the exact amount has arrived in the OPay account? Approving will credit the customer wallet.'
+      : 'Reject this wallet funding request?';
+    if (!window.confirm(confirmation)) return;
+    setBusy(true);
+    try {
+      await api.post('/api/admin/wallet-topups/' + encodeURIComponent(reference) + '/' + action, {});
+      setMessage(action === 'approve' ? 'Wallet funding approved and credited.' : 'Wallet funding request rejected.');
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
+    } finally { setBusy(false); }
   };
   const delivered = useMemo(() => orders.flatMap(order => order.deliveredAccounts.map(item => ({ ...item, orderId: order.id }))), [orders]);
   const productDetails = (id: number) => productCatalog.find(product => product.id === id);
@@ -293,6 +333,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>
         {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
         {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
+        {admin && <button onClick={() => setTab('walletReviews')} className={tab === 'walletReviews' ? 'active' : ''}>Wallet transfers ({bankTopups.length})</button>}
         {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
         {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
       </div>
@@ -305,7 +346,21 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         </div>
         <label>Amount to fund (₦)<input type="number" min="100" max="5000000" step="1" style={styles.input} value={topupAmount} onChange={e => setTopupAmount(e.target.value)} /></label>
         <button style={{ ...styles.button, marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8 }} disabled={walletBusy} onClick={() => void startWalletTopup()}>{walletBusy ? 'Preparing secure payment…' : 'Fund wallet with Paystack'} <Plus size={16} /></button>
-        <p style={{ color: '#778397', fontSize: 12 }}>Minimum ₦100. Your wallet is credited only after Paystack confirms a successful payment.</p>
+        <p style={{ color: '#778397', fontSize: 12 }}>Minimum ₦100. Paystack credits your wallet after successful payment confirmation.</p>
+        <div style={{ marginTop: 18, padding: 16, border: '1px solid #e7dcc6', borderRadius: 14, background: '#fffdf8' }}>
+          <b style={{ color: '#172940' }}>Prefer bank transfer?</b>
+          <p style={{ color: '#778397', fontSize: 13, margin: '6px 0 12px' }}>Transfer directly to LogifyX through OPay. Your wallet is credited after manual verification.</p>
+          <button type="button" style={{ ...styles.button, background: '#b58d47', color: '#102746' }} disabled={walletBusy} onClick={() => setShowBankTransfer(value => !value)}>{showBankTransfer ? 'Hide bank details' : 'Fund with Bank Transfer'}</button>
+          {showBankTransfer && <div style={{ marginTop: 16 }}>
+            <div style={{ background: '#102746', color: '#fff', borderRadius: 12, padding: 16 }}>
+              <small style={{ color: '#d8c49d', letterSpacing: '.12em' }}>TRANSFER TO</small>
+              <div style={{ marginTop: 10, lineHeight: 1.9 }}><div>Bank: <b>OPay</b></div><div>Account name: <b>TIMOTHY CHISOM OGUGBUAJA</b></div><div>Account number: <b style={{ fontSize: 19, letterSpacing: '.04em' }}>6111768308</b></div><div>Amount: <b style={{ fontSize: 20, color: '#f0cf88' }}>₦{Number(topupAmount || 0).toLocaleString('en-NG')}</b></div></div>
+            </div>
+            <p style={{ color: '#778397', fontSize: 12, lineHeight: 1.6 }}>Transfer the exact amount above, then enter the transaction reference from your receipt. Do not submit until your transfer is complete. Your balance remains unchanged until the owner confirms receipt in OPay.</p>
+            <label>Transfer reference<input style={styles.input} value={transferReference} maxLength={100} onChange={e => setTransferReference(e.target.value)} placeholder="Enter bank transfer reference" /></label>
+            <button type="button" style={{ ...styles.button, marginTop: 12 }} disabled={walletBusy} onClick={() => void submitBankTransfer()}>{walletBusy ? 'Submitting request…' : 'I have transferred — submit for verification'}</button>
+          </div>}
+        </div>
         <h3 style={{ marginTop: 28 }}>Wallet transactions</h3>
         {walletTransactions.length ? walletTransactions.map(item => <div key={item.id} className="lx-order-row"><div><b>{item.description}</b><small>{new Date(item.createdAt).toLocaleString()}</small></div><div><b style={{ color: item.type === 'credit' ? '#16804a' : '#a33' }}>{item.type === 'credit' ? '+' : '−'}{naira(item.amountKobo)}</b><small>{String(item.status).toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No wallet transactions yet. Fund your wallet when you are ready.</p>}
         <button style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} onClick={() => void load()}><RefreshCw size={15} /> Refresh wallet</button>
@@ -400,6 +455,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
           </div>}
           {order.status === 'paid' && <small style={{ color: '#16804a', fontWeight: 700 }}>APPROVED · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>}
         </div>) : <p style={{ color: '#778397' }}>No OPay orders have been created yet.</p>}
+      </section>}
+      {tab === 'walletReviews' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>Wallet bank-transfer requests</h2>
+        <p style={{ color: '#778397' }}>Check the incoming transaction in OPay yourself. A submitted reference is not proof of payment. Only approve after confirming the exact amount has arrived.</p>
+        <button style={{ ...styles.button, marginBottom: 16 }} onClick={() => void load()}><RefreshCw size={15} /> Refresh requests</button>
+        {bankTopups.length ? bankTopups.map(item => <div key={item.id} className="lx-credential" style={{ marginBottom: 14 }}>
+          <b>Customer wallet funding</b><small>Request: {item.id}</small><small>Customer: {item.email || item.userId}</small>
+          <strong style={{ color: '#a77b32', fontSize: 20 }}>{naira(item.amountKobo)}</strong>
+          <small>Submitted: {new Date(item.createdAt).toLocaleString()}</small><small>Transfer reference: {item.transferReference || 'Not supplied'}</small>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button disabled={busy} style={styles.button} onClick={() => void reviewWalletTopup(item.id, 'approve')}>Confirm funds & credit wallet</button>
+            <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewWalletTopup(item.id, 'reject')}>Reject</button>
+          </div>
+        </div>) : <p style={{ color: '#778397' }}>No wallet bank-transfer requests are awaiting review.</p>}
       </section>}
       {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
         <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
