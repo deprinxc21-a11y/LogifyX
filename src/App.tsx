@@ -596,10 +596,6 @@ function App() {
                           </div>
                           <h3>{product.name}</h3>
                           <p>{product.description}</p>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 7, margin: '12px 0 4px', fontSize: 12, fontWeight: 800, letterSpacing: 0.4, color: product.availableStock === undefined ? '#777' : Number(product.availableStock) > 0 ? '#18794e' : '#c62828' }}>
-                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: product.availableStock === undefined ? '#999' : Number(product.availableStock) > 0 ? '#20a36b' : '#c62828', display: 'inline-block' }} />
-                            {product.availableStock === undefined ? 'CHECKING STOCK…' : product.availableStock > 0 ? `${product.availableStock} AVAILABLE` : 'OUT OF STOCK'}
-                          </div>
                           <div className="product-bottom">
                             <div>
                               <strong>{money(product.price)}</strong>
@@ -607,7 +603,7 @@ function App() {
                                 <del>{money(product.oldPrice)}</del>
                               )}
                             </div>
-                            {product.availableStock !== undefined && Number(product.availableStock) < 1 ? (
+                            {product.availableStock === undefined || Number(product.availableStock) < 1 ? (
                               <span className="product-out-of-stock">Out of stock</span>
                             ) : (
                               <button
