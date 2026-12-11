@@ -26,35 +26,20 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 
 async function fulfil(reference: string, order: Order) {
   if (order.fulfillmentStatus === 'delivered') return 'delivered';
-  const [products, inventory] = await Promise.all([
-    listRecords<Product>(TABLES.catalogue),
-    listRecords<Inventory>(TABLES.inventory),
-  ]);
+  const products = await listRecords<Product>(TABLES.catalogue);
   const productMap = new Map(products.map(p => [Number(p.id), p]));
-  const free = inventory.filter(x => x.status === 'available');
-  const claimed: Inventory[] = [];
-  const deliveredAccounts: unknown[] = [];
   const deliveredFiles: unknown[] = [];
   for (const line of order.items) {
     const product = productMap.get(line.id);
     const path = typeof product?.digitalFilePath === 'string' ? product.digitalFilePath : '';
-    if (path) {
-      deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product?.digitalFileName || 'download', storagePath: path });
-      continue;
-    }
-    const matches = free.filter(x => x.productId === line.id && !claimed.some(c => c.id === x.id));
-    if (matches.length < line.quantity) {
+    if (!path) {
       await updateRecord(TABLES.orders, reference, { fulfillmentStatus: 'awaiting_stock' });
       return 'awaiting_stock';
     }
-    for (const item of matches.slice(0, line.quantity)) {
-      claimed.push(item);
-      deliveredAccounts.push({ productId: line.id, productName: line.name, account: item.account, password: item.password, notes: item.notes });
-    }
+    deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product?.digitalFileName || 'download', storagePath: path });
   }
-  for (const item of claimed) await updateRecord(TABLES.inventory, item.id, { status: 'assigned', assignedOrder: reference, assignedTo: order.userId || order.email });
   await updateRecord(TABLES.orders, reference, {
-    fulfillmentStatus: 'delivered', deliveredAccounts, deliveredFiles, deliveredAt: new Date().toISOString(),
+    fulfillmentStatus: 'delivered', deliveredAccounts: [], deliveredFiles, deliveredAt: new Date().toISOString(),
   });
   return 'delivered';
 }
