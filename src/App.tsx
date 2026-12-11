@@ -655,7 +655,7 @@ function App() {
                           </div>
                           <h3>{product.name}</h3>
                           <p>{product.description}</p>
-                          <div className="product-bottom lx-product-bottom"><span className="lx-view-details">View details <ArrowRight size={14}/></span></div>
+                          <div className="product-bottom lx-product-bottom"><button type="button" className="lx-view-details" onClick={() => setSelectedProduct(product)} aria-label={`View details for ${product.name}`}>View details <ArrowRight size={14}/></button></div>
                         </div>
                       </article>
                     );
