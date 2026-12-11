@@ -470,10 +470,10 @@ function App() {
       <main>
         <section className="storefront-overview" id="home">
           <div className="approved-hero">
-            <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO LOGIFYX</div>
-              <h1>Your Trusted<br/><em>Digital Marketplace</em></h1>
-              <p>Premium digital products and services,<br/> fast, secure and affordable.</p>
-              <div className="hero-promises"><span><Check/> Instant Delivery</span><span><Check/> Secure Payments</span><span><Check/> 24/7 Support</span></div>
+            <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO</div>
+              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>Your Trusted Digital Marketplace</h2>
+              <p>Get the best digital services, fast, secure<br/> and reliable — all in one place.</p>
+              
               <a className="welcome-cta" href="#shop">Shop Now <ArrowRight size={18}/></a>
             </div>
             <div className="approved-hero-art" aria-label="Digital shopping illustration">
@@ -484,7 +484,7 @@ function App() {
           </div>
           <div className="hero-dots"><b/><i/><i/></div>
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
-            <div className="lx-quick-heading"><div><span>EXPLORE LOGIFYX</span><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div></div>
+            <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
             <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
               if (['Number History','Order History','Account History'].includes(item.title)) {
                 if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); }
@@ -495,16 +495,15 @@ function App() {
           </section>
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
-            <button onClick={() => {setCategory('Creative tools');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-creative"><Sparkles/></span><b>Creative Tools</b></button>
-            <button onClick={() => {setCategory('Productivity');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-productivity"><Monitor/></span><b>Productivity</b></button>
-            <button onClick={() => {setCategory('Streaming');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-streaming"><Headphones/></span><b>Streaming</b></button>
-            <button onClick={() => {setCategory('Telegram Premium');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-telegram"><Zap/></span><b>Premium Gifts</b></button>
-            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-learning"><BookOpen/></span><b>Learning</b></button>
-            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-business"><Code2/></span><b>Business Tools</b></button>
-            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-services"><Package/></span><b>Digital Services</b></button>
-            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-more"><Plus/></span><b>More Categories</b></button>
-          </div>
-        </section>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Numbers</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Instagram/></span><b>Social Media</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Smartphone/></span><b>eSIM</b></button>
+            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Telegram</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-learning"><Shield/></span><b>Proxies</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-business"><Clock3/></span><b>Rentals</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-services"><Smartphone/></span><b>SMS</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-more"><Package/></span><b>Others</b></button>
+          </div>       </section>
         <section className="trust-strip" id="benefits">
           <div>
             <ShieldCheck />
