@@ -607,15 +607,17 @@ function App() {
                                 <del>{money(product.oldPrice)}</del>
                               )}
                             </div>
-                            <button
-                              aria-label={'Add ' + product.name + ' to bag'}
-                              disabled={product.availableStock !== undefined && Number(product.availableStock) < 1}
-                              title={product.availableStock !== undefined && Number(product.availableStock) < 1 ? 'Out of stock' : 'Add to bag'}
-                              onClick={() => addToCart(product.id)}
-                              style={product.availableStock !== undefined && Number(product.availableStock) < 1 ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
-                            >
-                              <Plus size={18} />
-                            </button>
+                            {product.availableStock !== undefined && Number(product.availableStock) < 1 ? (
+                              <span className="product-out-of-stock">Out of stock</span>
+                            ) : (
+                              <button
+                                aria-label={'Add ' + product.name + ' to bag'}
+                                title="Add to bag"
+                                onClick={() => addToCart(product.id)}
+                              >
+                                <Plus size={18} />
+                              </button>
+                            )}
                           </div>
                         </div>
                       </article>
