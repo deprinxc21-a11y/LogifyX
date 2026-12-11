@@ -1,6 +1,6 @@
 import { ID, Permission, Role } from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
-import { getStorage, requireAdmin, STORAGE_BUCKET_ID } from '../_lib/appwrite';
+import { getStorage, requireAdmin, STORAGE_BUCKET_ID } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
