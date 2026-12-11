@@ -1,5 +1,4 @@
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, TABLES, type StoredRecord } from '../_lib/appwrite.js';
-import { Query } from 'node-appwrite';
+import { getAuthenticatedUser, getRecord, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
@@ -22,16 +21,11 @@ export default async function handler(request: Request, response: ApiResponse) {
     if (request.method !== 'GET') { response.status(405).json({ error: 'Method not allowed.' }); return; }
     const user = await getAuthenticatedUser(request);
     const wallet = await ensureWallet(user.$id);
-    const rows = await getTablesDB().listRows({
-      databaseId: 'logifyx',
-      tableId: TABLES.ledger,
-      queries: [Query.equal('userId', user.$id).toString(), Query.limit(50).toString()],
-    });
-    const transactions = (rows.rows ?? []).map((row: any) => {
-      let payload: any = {};
-      try { payload = JSON.parse(String(row.payload ?? '{}')); } catch {}
-      return { ...payload, id: String(row.$id) };
-    }).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const rows = await listRecords<StoredRecord>(TABLES.ledger);
+    const transactions = rows
+      .filter((row: any) => row.userId === user.$id)
+      .sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      .slice(0, 50);
     response.status(200).json({ balanceKobo: Number(wallet.balanceKobo) || 0, transactions });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Wallet could not be loaded.';
