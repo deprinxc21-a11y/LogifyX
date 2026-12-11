@@ -29,7 +29,6 @@ import {
   EyeOff,
   Zap,
   UserRound,
-  Wallet,
   Smartphone,
   Instagram,
   History,
@@ -367,28 +366,6 @@ function App() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'That code may have expired. Request a new one.');
     } finally { setAuthBusy(false); }
-  };
-
-  const payWithWallet = async () => {
-    if (!accountUser) {
-      setWalletTab(true);
-      setNotice('Please sign in to use your LogifyX wallet.');
-      await openAccount();
-      return;
-    }
-    setCheckoutBusy(true);
-    try {
-      const { data } = await api.post('/api/wallet/purchase', {
-        items: cartItems.map(product => ({ id: product.id, quantity: cart[product.id] })),
-      });
-      setCart({});
-      setCartOpen(false);
-      setNotice(data.fulfillmentStatus === 'delivered' ? 'Wallet payment successful. Your order is ready in My products.' : 'Wallet payment successful. Your order is being prepared.');
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Wallet payment could not be completed.');
-    } finally {
-      setCheckoutBusy(false);
-    }
   };
 
   const beginCheckout = async () => {
