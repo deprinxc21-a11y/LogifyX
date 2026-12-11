@@ -23,7 +23,7 @@ export default async function handler(_request: unknown, response: ApiResponse) 
   const startedAt = Date.now();
   try {
     const probe = await fetch(
-      `${endpoint}/tablesdb/logifyx/tables/logifyx_catalogue/rows?queries%5B%5D=limit(1)`,
+      `${endpoint}/tablesdb/logifyx/tables/logifyx_catalogue/rows`,
       {
         method: 'GET',
         signal: AbortSignal.timeout(10000),
@@ -34,6 +34,17 @@ export default async function handler(_request: unknown, response: ApiResponse) 
         }
       }
     );
+    const responseText = await probe.text();
+    let appwriteMessage = '';
+    try {
+      const parsed = JSON.parse(responseText);
+      appwriteMessage = typeof parsed.message === 'string' ? parsed.message : '';
+      if (!appwriteMessage && typeof parsed.code === 'number') {
+        appwriteMessage = `Appwrite error code ${parsed.code}`;
+      }
+    } catch {
+      appwriteMessage = 'Appwrite returned a non-JSON response.';
+    }
 
     response.status(probe.ok ? 200 : 502).json({
       ok: probe.ok,
@@ -42,6 +53,7 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       appwriteReachable: true,
       databaseAccess: probe.ok,
       appwriteHttpStatus: probe.status,
+      appwriteMessage: appwriteMessage.slice(0, 300),
       latencyMs: Date.now() - startedAt,
       message: probe.ok
         ? 'Vercel can reach Appwrite and read the LogifyX catalogue table.'
