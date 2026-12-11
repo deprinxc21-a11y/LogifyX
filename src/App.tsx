@@ -558,22 +558,6 @@ function App() {
           </div>
         </section>
 
-        {/* Homepage assurance copy removed to keep the approved front-page sequence focused. */}
-        <section className="lx-home-assurance" aria-labelledby="lx-home-assurance-title" style={{display:'none'}}>
-          <div className="lx-home-assurance-heading">
-            <span className="lx-home-eyebrow">A BETTER WAY TO SHOP DIGITAL</span>
-            <h2 id="lx-home-assurance-title">Digital essentials, made easier.</h2>
-            <p>Finding the right digital product should feel simple. LogifyX brings useful digital tools, subscriptions and services together in one organised marketplace, with clear Naira pricing and a straightforward way to manage your purchases.</p>
-          </div>
-          <div className="lx-home-assurance-grid">
-            <article><span>01</span><h3>Explore with clarity</h3><p>Browse organised categories, compare product details and check availability before placing an order. Listings show prices in Nigerian Naira so you can understand the cost upfront.</p></article>
-            <article><span>02</span><h3>Checkout with confidence</h3><p>Choose the available payment option at checkout. Bank-transfer orders remain pending until the payment is checked and confirmed by the LogifyX team.</p></article>
-            <article><span>03</span><h3>Keep everything together</h3><p>Create a customer account to review order history, check wallet activity, follow purchase updates and access eligible digital products from your dashboard.</p></article>
-            <article><span>04</span><h3>Get help when you need it</h3><p>Use the customer support area to ask product questions or send a message to the support team. We aim to make every step clear, helpful and straightforward.</p></article>
-          </div>
-          <div className="lx-home-assurance-note"><ShieldCheck size={20}/><p><b>Honest availability. Clear updates.</b> Products are subject to stock and supplier availability. We show unavailable items clearly and do not treat a submitted transfer reference as proof of payment.</p></div>
-        </section>
-
         <section className="shop-section" id="shop">
           <div className="section-heading">
             <div>
@@ -722,30 +706,10 @@ function App() {
           </div>
         </section>
 
-        <section className="closing-banner" style={{display:'none'}}>
-          <div className="closing-mark">
-            L<span>.</span>
-          </div>
-          <div>
-            <div className="eyebrow">
-              <span /> YOUR IDEAS, WELL EQUIPPED
-            </div>
-            <h2>
-              Good tools. Better <em>possibilities.</em>
-            </h2>
-            <p>
-              Make your next move with digital resources that work as hard as
-              you do.
-            </p>
-          </div>
-          <a href="#shop" className="button button-outline">
-            Explore the collection <ArrowRight size={17} />
-          </a>
-        </section>
       </main>
 
 
-        <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({title:'Learn About',description:'Learn more about LogifyX',icon:BookOpen,detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({title:'Ask Questions',description:'Ask our team a question',icon:Headphones,detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
+        <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Learn more about LogifyX',detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'Ask our team a question',detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
       <footer id="footer">
         <a className="brand footer-brand" href="#home">
           <span className="brand-mark">
