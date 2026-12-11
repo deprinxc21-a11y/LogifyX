@@ -1,3 +1,3 @@
-// Explicit nested route for admin AI endpoints.
-import handler from '../../../server/api/admin/ai/[...path].js';
+// Route through the shared adapter so Vercel Node requests become Fetch Requests.
+import handler from '../../../[...path].js';
 export default handler;
