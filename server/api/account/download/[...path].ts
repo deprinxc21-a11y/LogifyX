@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, getRecord, getStorage, TABLES, STORAGE_BUCKET_ID, type StoredRecord } from '../../_lib/appwrite';
+import { getAuthenticatedUser, getRecord, getStorage, TABLES, STORAGE_BUCKET_ID, type StoredRecord } from '../../_lib/appwrite.js';
 
 type ApiResponse = {
   status: (code: number) => ApiResponse;
