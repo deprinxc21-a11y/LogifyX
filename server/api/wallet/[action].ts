@@ -49,6 +49,27 @@ export default async function handler(request: Request, response: ApiResponse) {
     const body = await request.json() as Record<string, unknown>;
     const db = getTablesDB();
 
+    if (action === 'bank-transfer-submit' || action === 'bank-submit') {
+      const amount = Number(body.amount);
+      const transferReference = typeof body.transferReference === 'string' ? body.transferReference.trim() : '';
+      if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
+        response.status(400).json({ error: 'Enter an amount between ₦100 and ₦5,000,000.' }); return;
+      }
+      if (transferReference.length < 5 || transferReference.length > 100) {
+        response.status(400).json({ error: 'Enter the transfer reference shown on your bank receipt.' }); return;
+      }
+      await ensureWallet(user.$id);
+      const reference = 'lxwb' + ID.unique().replace(/-/g, '');
+      const now = new Date().toISOString();
+      await createRecord(TABLES.topups, reference, {
+        userId: user.$id, email: user.email ?? '', amountKobo: amount * 100, currency: 'NGN',
+        paymentMethod: 'opay_bank_transfer', transferReference, status: 'awaiting_verification',
+        createdAt: now,
+      });
+      response.status(201).json({ submitted: true, reference, status: 'awaiting_verification', amountKobo: amount * 100 });
+      return;
+    }
+
     if (action === 'initialize' || action === 'topup' || action === 'topup-initialize') {
       const amount = Number(body.amount);
       if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
