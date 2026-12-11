@@ -693,25 +693,7 @@ function App() {
                           </div>
                           <h3>{product.name}</h3>
                           <p>{product.description}</p>
-                          <div className="product-bottom">
-                            <div>
-                              <strong>{money(product.price)}</strong>
-                              {product.oldPrice && (
-                                <del>{money(product.oldPrice)}</del>
-                              )}
-                            </div>
-                            {product.availableStock === undefined || Number(product.availableStock) < 1 ? (
-                              <span className="product-out-of-stock">Out of stock</span>
-                            ) : (
-                              <button
-                                aria-label={'Add ' + product.name + ' to bag'}
-                                title="Add to bag"
-                                onClick={() => addToCart(product.id)}
-                              >
-                                <Plus size={18} />
-                              </button>
-                            )}
-                          </div>
+                          <div className="product-bottom lx-product-bottom"><span className="lx-view-details">View details <ArrowRight size={14}/></span></div>
                         </div>
                       </article>
                     );
@@ -763,8 +745,7 @@ function App() {
       </main>
 
 
-        <section className="approved-newsletter" id="about"><div className="newsletter-gift"><Package size={58}/><Sparkles size={19}/></div><div><h2>Get Exclusive Deals</h2><p>Subscribe to our newsletter and never miss out on the best offers!</p></div><form onSubmit={event => {event.preventDefault();setNotice('Thank you for subscribing to LogifyX updates.');}}><input type="email" required placeholder="Enter your email address" aria-label="Email address"/><button type="submit">Subscribe</button></form></section>
-        <section className="approved-support-strip"><Headphones size={34}/><div><b>Need Help?</b><small>Our support team is always ready to assist you.</small></div><button onClick={() => {setWalletTab(false);void openAccount();}}>Contact Support <ArrowRight size={16}/></button></section>
+        <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({title:'Learn About',description:'Learn more about LogifyX',icon:BookOpen,detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({title:'Ask Questions',description:'Ask our team a question',icon:Headphones,detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
       <footer id="footer">
         <a className="brand footer-brand" href="#home">
           <span className="brand-mark">
