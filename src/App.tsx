@@ -314,7 +314,7 @@ function App() {
 
   const finishPasswordRecovery = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!/^\\d{6}$/.test(recoveryCode.trim())) {
+    if (!/^\d{6}$/.test(recoveryCode.trim())) {
       setNotice('Enter the 6-digit code sent to your email.');
       return;
     }
@@ -737,7 +737,7 @@ function App() {
             {recoveryMode === 'request' ? (
               <form onSubmit={submitPasswordRecovery} style={{ display: 'grid', gap: 12 }}>
                 <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Registered email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-                <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700 }}>{authBusy ? 'Sending…' : 'Send reset code'}</button>
+                <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: authBusy ? 'wait' : 'pointer', touchAction: 'manipulation', minHeight: 48 }}>{authBusy ? 'Sending…' : 'Send reset code'}</button>
                 <button type="button" onClick={() => setRecoveryMode(null)} style={{ border: 0, background: 'none', color: '#a77b32' }}>Back to sign in</button>
               </form>
             ) : recoveryMode === 'complete' ? (
