@@ -555,3 +555,57 @@ button:disabled{opacity:.55;cursor:not-allowed}
  .section-heading h2{font-size:26px}
 }
 @media(max-width:390px){.product-grid{grid-template-columns:1fr}.brand-word{font-size:17px}.header-actions{gap:4px}}
+
+
+/* Approved storefront: single hero, clear shopping path, responsive controls */
+.storefront-welcome {
+  display:grid;
+  grid-template-columns:minmax(0,1.25fr) minmax(250px,.75fr);
+  align-items:center;
+  gap:clamp(24px,5vw,70px);
+}
+.storefront-welcome > div:first-child { max-width:680px; }
+.storefront-welcome .welcome-cta {
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  margin-top:16px;
+  min-height:48px;
+  padding:0 20px;
+  border-radius:8px;
+  background:#e2bd79;
+  color:#102541;
+  font-size:13px;
+  font-weight:850;
+  box-shadow:0 8px 20px rgba(0,0,0,.14);
+  transition:transform .18s ease,filter .18s ease;
+}
+.storefront-welcome .welcome-cta:hover { transform:translateY(-2px);filter:brightness(1.04); }
+.storefront-support-card {
+  justify-self:end;
+  width:min(100%,310px);
+  min-height:220px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:25px;
+  border:1px solid rgba(226,190,121,.7);
+  background:linear-gradient(145deg,#fff 0%,#f7f3e9 100%);
+}
+.storefront-support-card::before {
+  content:"LX";
+  align-self:flex-end;
+  margin-bottom:8px;
+  color:rgba(16,37,65,.10);
+  font-family:Georgia,serif;
+  font-size:66px;
+  font-weight:800;
+  line-height:.8;
+}
+.storefront-quick-heading { scroll-margin-top:100px; }
+@media(max-width:760px) {
+  .storefront-welcome { display:block; }
+  .storefront-support-card { width:100%;min-height:0;margin-top:22px; }
+  .storefront-support-card::before { font-size:46px; }
+  .storefront-welcome .welcome-cta { min-height:44px;padding:0 16px; }
+}
