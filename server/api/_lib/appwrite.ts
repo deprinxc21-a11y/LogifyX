@@ -39,7 +39,7 @@ export function getStorage(): Storage {
 export async function getAuthenticatedUser(request: Request) {
   requireServerConfig();
   const authorization = request.headers.get('authorization') ?? '';
-  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) throw new Error('Authentication required.');
 
   const userClient = new Client()
@@ -100,7 +100,7 @@ export async function listRecords<T extends StoredRecord = StoredRecord>(tableId
   let offset = 0;
 
   while (true) {
-    const url = new URL(`${endpoint!.replace(/\\/+$/, '')}/tablesdb/${encodeURIComponent(DATABASE_ID)}/tables/${encodeURIComponent(tableId)}/rows`);
+    const url = new URL(`${endpoint!.replace(/\/+$/, '')}/tablesdb/${encodeURIComponent(DATABASE_ID)}/tables/${encodeURIComponent(tableId)}/rows`);
     url.searchParams.append('queries[]', `limit(${pageSize})`);
     url.searchParams.append('queries[]', `offset(${offset})`);
     for (const query of queries) url.searchParams.append('queries[]', query);
