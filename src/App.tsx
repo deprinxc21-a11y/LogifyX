@@ -880,14 +880,6 @@ function App() {
                   </label>
                   <button
                     className="button button-gold checkout-button"
-                    onClick={payWithWallet}
-                    disabled={checkoutBusy || !cartItems.length}
-                    style={{ marginBottom: 9, background: '#102746' }}
-                  >
-                    {checkoutBusy ? 'Processing wallet payment…' : 'Pay with LogifyX wallet'} <Wallet size={16} />
-                  </button>
-                  <button
-                    className="button button-gold checkout-button"
                     onClick={beginCheckout}
                     disabled={checkoutBusy || !cartItems.length}
                   >
