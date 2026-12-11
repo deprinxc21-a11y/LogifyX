@@ -1,7 +1,6 @@
 import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
 type Order = StoredRecord & { status: string; paymentStatus?: string; transferReference?: string; fulfillmentStatus: string; email: string; items: Array<{id:number;name:string;quantity:number;unitPrice:number}> };
-type Inventory = StoredRecord & { productId:number; status:string; account:string; password:string; notes:string };
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
@@ -50,9 +49,6 @@ export default async function handler(request:Request,response:ApiResponse){
     const now=new Date().toISOString();
     const tx=await getTablesDB().createTransaction();
     try{
-      for(const item of plan.assigned){
-        await updateRecord(TABLES.inventory,item.id,{status:'assigned',assignedOrder:reference,assignedTo:order.email},tx.$id,{status:'available'});
-      }
       await updateRecord(TABLES.orders,reference,{
         status:'paid',
         paymentStatus:'approved_manually',
