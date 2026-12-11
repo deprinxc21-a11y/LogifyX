@@ -418,13 +418,13 @@ function App() {
             Home
           </a>
           <a href="#shop" onClick={() => setMobileOpen(false)}>
-            Marketplace
+            Shop
           </a>
-          <a href="#benefits" onClick={() => setMobileOpen(false)}>
-            Why LogifyX
+          <a href="#categories" onClick={() => setMobileOpen(false)}>
+            Categories
           </a>
           <a href="#footer" onClick={() => setMobileOpen(false)}>
-            Contact
+            Support
           </a>
         </nav>
         <div className="header-actions">
@@ -458,7 +458,7 @@ function App() {
             <div>
               <div className="storefront-kicker">LOGIFYX MARKETPLACE</div>
               <h1>Your Trusted Digital<br /><em>Marketplace.</em></h1>
-              <p>Discover trusted digital products and services, enjoy a smooth checkout, and manage every order from one secure account.</p>
+              <p>Shop premium subscriptions, creative tools and digital essentials with secure checkout, transparent Naira pricing and dependable customer support.</p><a className="welcome-cta" href="#shop">Explore products <ArrowRight size={17} /></a>
             </div>
             <div className="storefront-support-card">
               <span><Headphones size={17} /> CUSTOMER SUPPORT</span>
@@ -475,7 +475,7 @@ function App() {
             </div>
             <button onClick={() => { setCategory('Telegram Premium'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>Explore the marketplace <ArrowRight size={16} /></button>
           </div>
-          <div className="storefront-quick-heading">
+          <div className="storefront-quick-heading" id="categories">
             <h2>Shop by category</h2>
             <span>DISCOVER MORE</span>
           </div>
@@ -512,93 +512,6 @@ function App() {
           </div>
           <p className="storefront-sample-note">Sample catalogue and prices — confirm availability and update your rates before accepting customer orders.</p>
         </section>
-        <section className="hero" id="legacy-home">
-          <div className="hero-orbit orbit-one" />
-          <div className="hero-orbit orbit-two" />
-          <div className="hero-content">
-            <div className="eyebrow">
-              <span /> YOUR NEXT DIGITAL ADVANTAGE
-            </div>
-            <h1>
-              Make room for
-              <br />
-              <em>better ideas.</em>
-            </h1>
-            <p className="hero-copy">
-              Discover thoughtfully selected digital products, tools and
-              resources that help you work smarter and create with confidence.
-            </p>
-            <div className="hero-actions">
-              <a className="button button-gold" href="#shop">
-                Explore marketplace <ArrowRight size={17} />
-              </a>
-              <a className="text-link" href="#benefits">
-                Discover LogifyX <ChevronRight size={16} />
-              </a>
-            </div>
-            <div className="hero-proof">
-              <div className="proof-avatars">
-                <span>L</span>
-                <span>✦</span>
-                <span>✓</span>
-              </div>
-              <div>
-                <strong>A smarter way to shop digital</strong>
-                <small>Curated essentials for modern creators</small>
-              </div>
-            </div>
-          </div>
-          <div
-            className="hero-art"
-            aria-label="Abstract premium digital product display"
-          >
-            <div className="art-glow" />
-            <div className="art-card back-card">
-              <div className="mini-label">THE CREATOR EDITION</div>
-              <div className="back-lines" />
-              <div className="back-stamp">LX</div>
-            </div>
-            <div className="art-card main-card">
-              <div className="card-top">
-                <span className="tiny-brand">LOGIFYX / 001</span>
-                <span className="card-dot" />
-              </div>
-              <div className="card-emblem">
-                L<span>.</span>
-              </div>
-              <div className="card-title">
-                Digital
-                <br />
-                <i>essentials.</i>
-              </div>
-              <div className="card-bottom">
-                <span>CURATED FOR YOU</span>
-                <span>2026 — LX</span>
-              </div>
-            </div>
-            <div className="floating-chip chip-top">
-              <span className="chip-check">
-                <Check size={13} />
-              </span>
-              <div>
-                <b>Instant access</b>
-                <small>Digital convenience</small>
-              </div>
-            </div>
-            <div className="floating-chip chip-bottom">
-              <Star size={15} fill="currentColor" />
-              <div>
-                <b>Curated quality</b>
-                <small>Worth your time</small>
-              </div>
-            </div>
-          </div>
-          <div className="hero-foot">
-            <span>01 / DISCOVER</span>
-            <span>SCROLL TO EXPLORE ↓</span>
-          </div>
-        </section>
-
         <section className="trust-strip" id="benefits">
           <div>
             <ShieldCheck />
