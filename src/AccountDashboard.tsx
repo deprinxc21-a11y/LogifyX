@@ -29,7 +29,7 @@ const styles = {
   button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
-export default function AccountDashboard({ user, onClose, initialTab = 'orders' }: { user: AccountUser; onClose: () => void; initialTab?: 'orders' | 'wallet' }) {
+export default function AccountDashboard({ user, onClose, initialTab = 'orders' }: { user: AccountUser; onClose: () => void; initialTab?: 'orders' | 'wallet' | 'support' }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
