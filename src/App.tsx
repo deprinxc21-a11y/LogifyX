@@ -297,8 +297,7 @@ function App() {
       .catch(() => setNotice('We could not confirm this payment yet. Please try again shortly.'))
       .finally(() => window.history.replaceState({}, '', window.location.pathname + window.location.hash));
   }, []);
-  const submitAuth = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const submitAuth = async (event: React.FormEvent) => {    event.preventDefault();
     setAuthBusy(true);
     try {
       const user = authMode === 'signup'
@@ -597,8 +596,7 @@ function App() {
                   <Filter size={15} />
                   <span>Sort:</span>
                   <select                    value={sort}
-                    onChange={e => setSort(e.target.value)}
-                    aria-label="Sort products"
+                    onChange={e => setSort(e.target.value)}                    aria-label="Sort products"
                   >
                     <option value="featured">Featured</option>
                     <option value="low">Price: low to high</option>
@@ -886,19 +884,18 @@ function App() {
               </>
             ) : (
               <div className="cart-empty">
-                <BadgeCheck size={36} />
+                <BadgeCheck size={36} style={{ color: accountUser ? "#198754" : "#8793a4" }} />
                 {accountUser ? (
                   <>
                     <h3>You're successfully signed in{accountUser.name ? `, ${accountUser.name}` : ''}.</h3>
                     <p>Your LogifyX account is active. Your shopping bag is currently empty.</p>
-                    <span className="cart-signed-in"><Check size={14} /> Signed in{accountUser.email ? ` as ${accountUser.email}` : ''}</span>
+                    <span className="cart-signed-in" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 20, background: "#eaf7ef", color: "#187344", fontSize: 11, fontWeight: 800 }}><Check size={14} /> Signed in{accountUser.email ? ` as ${accountUser.email}` : ''}</span>
                   </>
                 ) : (
                   <>
                     <h3>Your bag is waiting.</h3>
                     <p>Add something useful to get started.</p>
-                  </>
-                )}
+                  </>                )}
                 <button
                   className="button button-gold"
                   onClick={() => {
