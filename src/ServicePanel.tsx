@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, ShieldCheck, X } from 'lucide-react';
 
 type Props = {
@@ -9,9 +9,10 @@ type Props = {
   onSupport: () => void;
 };
 
-const countries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
+type ProviderOption = { id: string; name: string };
+const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
-const services = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
+const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
 
 export default function ServicePanel({ title, detail, onClose, onRequireLogin, onSupport }: Props) {
   const [country, setCountry] = useState('United States');
@@ -24,6 +25,59 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [proxyType, setProxyType] = useState('Residential');
   const [plan, setPlan] = useState('1 GB');
   const [recipient, setRecipient] = useState('');
+  const [providerCountries, setProviderCountries] = useState<ProviderOption[]>([]);
+  const [providerServices, setProviderServices] = useState<ProviderOption[]>([]);
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [catalogueError, setCatalogueError] = useState('');
+
+  const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
+
+  useEffect(() => {
+    if (!usesNumberProvider) return;
+    let active = true;
+    setCatalogueLoading(true);
+    setCatalogueError('');
+    fetch('/api/surepluglogs/countries', { cache: 'no-store' })
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not load supported countries.');
+        return data as Record<string, string>;
+      })
+      .then(data => {
+        if (!active) return;
+        const options = Object.entries(data).map(([id, name]) => ({ id, name }));
+        setProviderCountries(options);
+        if (options.length) setCountry(current => options.some(item => item.id === current) ? current : options[0].id);
+        if (!options.length) setCatalogueError('The provider returned no supported countries.');
+      })
+      .catch(error => { if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load provider countries.'); })
+      .finally(() => { if (active) setCatalogueLoading(false); });
+    return () => { active = false; };
+  }, [usesNumberProvider]);
+
+  useEffect(() => {
+    if (!usesNumberProvider || !providerCountries.length || !providerCountries.some(item => item.id === country)) return;
+    let active = true;
+    setCatalogueLoading(true);
+    setCatalogueError('');
+    setProviderServices([]);
+    fetch('/api/surepluglogs/services?country=' + encodeURIComponent(country), { cache: 'no-store' })
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not load services for this country.');
+        return data as Record<string, string>;
+      })
+      .then(data => {
+        if (!active) return;
+        const options = Object.entries(data).map(([id, name]) => ({ id, name }));
+        setProviderServices(options);
+        if (options.length) setService(options[0].id);
+        if (!options.length) setCatalogueError('No services are currently listed for this country.');
+      })
+      .catch(error => { if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load provider services.'); })
+      .finally(() => { if (active) setCatalogueLoading(false); });
+    return () => { active = false; };
+  }, [country, providerCountries, usesNumberProvider]);
 
   const field = (label: string, child: React.ReactNode) => <label className="lx-service-field"><span>{label}</span>{child}</label>;
   const select = (value: string, setter: (v: string) => void, options: string[]) => <select value={value} onChange={e => setter(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select>;
@@ -31,11 +85,21 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const submit = (event: React.FormEvent) => event.preventDefault();
 
   let form: React.ReactNode = null;
-  if (title === 'Buy Numbers' || title === 'Temporary SMS') {
+  if (usesNumberProvider) {
+    const countryOptions = providerCountries.length ? providerCountries : [];
+    const serviceOptions = providerServices.length ? providerServices : [];
     form = <form className="lx-service-form" onSubmit={submit}>
-      {field('Country', select(country, setCountry, countries))}
-      {field('Service', select(service, setService, services))}
-      {title === 'Buy Numbers' && field('Number type', select('Standard', () => {}, ['Standard', 'Non-VoIP']))}
+      {field('Country', <select value={country} onChange={e => setCountry(e.target.value)} disabled={catalogueLoading && !countryOptions.length}>
+        {countryOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+        {!countryOptions.length && <option value="">{catalogueLoading ? 'Loading countries…' : 'Provider countries unavailable'}</option>}
+      </select>)}
+      {field('Service', <select value={service} onChange={e => setService(e.target.value)} disabled={!serviceOptions.length}>
+        {serviceOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+        {!serviceOptions.length && <option value="">{catalogueLoading ? 'Loading services…' : 'No services available'}</option>}
+      </select>)}
+      {title === 'Buy Numbers' && field('Number type', select('Standard', () => {}, ['Standard']))}
+      {catalogueLoading && <small className="lx-catalogue-loading">Checking provider catalogue…</small>}
+      {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       {unavailable}
       <button className="lx-panel-primary" type="button" disabled>Check availability <ArrowRight size={16}/></button>
     </form>;
@@ -55,22 +119,22 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     </form>;
   } else if (title === 'eSIM') {
     form = <form className="lx-service-form" onSubmit={submit}>
-      {field('Destination', select(country, setCountry, countries))}
+      {field('Destination', select(country, setCountry, fallbackCountries))}
       {field('Data package', select(plan, setPlan, ['1 GB', '3 GB', '5 GB', '10 GB', '20 GB', 'Unlimited (where available)']))}
       {field('Validity', select(duration, setDuration, ['7 days', '15 days', '30 days']))}
       {unavailable}<button className="lx-panel-primary" type="button" disabled>Find eSIM plans <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Rentals') {
     form = <form className="lx-service-form" onSubmit={submit}>
-      {field('Country', select(country, setCountry, countries))}
-      {field('Service', select(service, setService, services))}
+      {field('Country', select(country, setCountry, fallbackCountries))}
+      {field('Service', select(service, setService, fallbackServices))}
       {field('Rental duration', select(duration, setDuration, ['1 day', '3 days', '7 days', '14 days', '30 days']))}
       {unavailable}<button className="lx-panel-primary" type="button" disabled>Find rental numbers <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Proxies') {
     form = <form className="lx-service-form" onSubmit={submit}>
       {field('Proxy type', select(proxyType, setProxyType, ['Residential', 'Datacenter', 'Mobile', 'ISP']))}
-      {field('Location', select(country, setCountry, countries))}
+      {field('Location', select(country, setCountry, fallbackCountries))}
       {field('Plan duration', select(duration, setDuration, ['7 days', '30 days', '90 days']))}
       {unavailable}<button className="lx-panel-primary" type="button" disabled>Browse proxy plans <ArrowRight size={16}/></button>
     </form>;
