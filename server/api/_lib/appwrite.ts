@@ -1,4 +1,4 @@
-import { Account, Client, Query, Storage, TablesDB } from 'node-appwrite';
+import { Account, Client, Storage, TablesDB } from 'node-appwrite';
 
 const endpoint = process.env.APPWRITE_ENDPOINT;
 const projectId = process.env.APPWRITE_PROJECT_ID;
