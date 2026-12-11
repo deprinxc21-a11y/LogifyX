@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { getCurrentUser, signIn, signUp, requestPasswordRecovery, completePasswordRecovery } from './appwrite';
+import { getCurrentUser, signIn, signUp } from './appwrite';
 import AccountDashboard from './AccountDashboard';
 import {
   ArrowRight,
@@ -303,7 +303,8 @@ function App() {
     event.preventDefault();
     setAuthBusy(true);
     try {
-      const tokenId = await requestPasswordRecovery(authEmail);
+      const { data } = await api.post<{ tokenId: string }>('/api/auth/recovery/request', { email: authEmail });
+      const tokenId = data.tokenId;
       setRecoveryTokenId(tokenId);
       setRecoveryMode('complete');
       setNotice('A 6-digit password reset code has been sent if this email is registered. Check your inbox and spam folder.');
@@ -324,7 +325,7 @@ function App() {
     }
     setAuthBusy(true);
     try {
-      await completePasswordRecovery(recoveryTokenId, recoveryCode, recoveryPassword);
+      await api.post('/api/auth/recovery/complete', { tokenId: recoveryTokenId, secret: recoveryCode, password: recoveryPassword });
       setRecoveryMode(null);
       setRecoveryCode('');
       setRecoveryTokenId('');
