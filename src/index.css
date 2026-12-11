@@ -2,11 +2,7 @@
 
 /* LogifyX storefront refinement */
 
-.hero,
-.trust-strip,
-.closing-banner {
-  display: none !important;
-}
+/* Keep the agreed hero, trust strip and closing banner visible. */
 
 .storefront-overview {
   max-width: 1240px;
