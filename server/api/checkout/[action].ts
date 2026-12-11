@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite';
+import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
