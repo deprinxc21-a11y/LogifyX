@@ -50,7 +50,7 @@ export async function getAuthenticatedUser(request: Request) {
   return new Account(userClient).get();
 }
 
-const ADMIN_EMAILS = new Set(['deprinxc21@gmail.com']);
+const ADMIN_EMAILS = new Set(['deprinxc27@gmail.com']);
 
 export function isAdminEmail(email?: string | null): boolean {
   return ADMIN_EMAILS.has((email ?? '').trim().toLowerCase());
