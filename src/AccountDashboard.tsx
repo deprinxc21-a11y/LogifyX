@@ -165,7 +165,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
     }
     setWalletBusy(true);
     try {
-      const result = await api.post('/api/wallet/bank-transfer-submit', { amount, transferReference: transferReference.trim() });
+      await api.post('/api/wallet/bank-transfer-submit', { amount, transferReference: transferReference.trim() });
       setTransferReference('');
       setShowBankTransfer(false);
       setMessage('Your bank-transfer request has been submitted. Your wallet will be credited after the owner verifies the payment.');
