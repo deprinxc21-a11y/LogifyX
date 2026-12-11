@@ -30,6 +30,14 @@ import {
   Zap,
   UserRound,
   Wallet,
+  Smartphone,
+  Instagram,
+  History,
+  LifeBuoy,
+  Globe,
+  Radio,
+  Shield,
+  Clock3,
 } from 'lucide-react';
 
 type Product = {
@@ -218,6 +226,21 @@ const categories = [
 
 const money = (amount: number) => '₦' + amount.toLocaleString('en-NG');
 
+const quickLinks = [
+  { title: 'Buy Numbers', description: 'Get virtual numbers instantly', icon: Smartphone, detail: 'Choose a country and service to request a virtual number for SMS verification.' },
+  { title: 'Boost Socials', description: 'Grow followers and engagement', icon: Instagram, detail: 'Explore social media promotion options for Instagram, TikTok, YouTube and more.' },
+  { title: 'Social Logs', description: 'View social media logs', icon: Shield, detail: 'LogifyX does not sell passwords, cookies, private tokens or unauthorised access to social media accounts.' },
+  { title: 'Number History', description: 'Track past number usage', icon: History, detail: 'Review your previous number requests and their status from your account.' },
+  { title: 'Order History', description: 'View all your orders', icon: Package, detail: 'See your orders, payment status and fulfilment updates in your customer dashboard.' },
+  { title: 'Account History', description: 'Review account activity', icon: Clock3, detail: 'Review account-related activity and important updates after signing in.' },
+  { title: 'Support', description: 'Get help from our team', icon: LifeBuoy, detail: 'Contact LogifyX support and follow up on a question or order.' },
+  { title: 'Telegram Stars', description: 'Manage Telegram star credits', icon: Star, detail: 'Explore Telegram Stars options and availability.' },
+  { title: 'eSIM', description: 'Activate eSIM instantly', icon: Globe, detail: 'Choose a supported destination and explore available eSIM plans.' },
+  { title: 'Temporary SMS', description: 'Receive temporary SMS codes', icon: Radio, detail: 'Choose a supported country and service to request a temporary SMS number.' },
+  { title: 'Rentals', description: 'Rent virtual services on demand', icon: Clock3, detail: 'Explore longer-term virtual number rental options.' },
+  { title: 'Proxies', description: 'Secure proxies for browsing', icon: Shield, detail: 'Explore proxy locations and connection options.' },
+];
+
 function App() {
   const [products, setProducts] = useState<Product[]>(defaultProducts);
   const [category, setCategory] = useState('All products');
@@ -249,6 +272,8 @@ function App() {
   const [recoverySecret, setRecoverySecret] = useState('');
   const [recoveryPassword, setRecoveryPassword] = useState('');
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
+  const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   useEffect(() => {
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
@@ -480,6 +505,16 @@ function App() {
             </div>
           </div>
           <div className="hero-dots"><b/><i/><i/></div>
+          <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
+            <div className="lx-quick-heading"><div><span>EXPLORE LOGIFYX</span><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div></div>
+            <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
+              if (['Number History','Order History','Account History'].includes(item.title)) {
+                if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); }
+                return;
+              }
+              setActiveQuickLink(item);
+            }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
+          </section>
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
             <button onClick={() => {setCategory('Creative tools');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-creative"><Sparkles/></span><b>Creative Tools</b></button>
@@ -523,7 +558,8 @@ function App() {
           </div>
         </section>
 
-        <section className="lx-home-assurance" aria-labelledby="lx-home-assurance-title">
+        {/* Homepage assurance copy removed to keep the approved front-page sequence focused. */}
+        <section className="lx-home-assurance" aria-labelledby="lx-home-assurance-title" style={{display:'none'}}>
           <div className="lx-home-assurance-heading">
             <span className="lx-home-eyebrow">A BETTER WAY TO SHOP DIGITAL</span>
             <h2 id="lx-home-assurance-title">Digital essentials, made easier.</h2>
@@ -704,7 +740,7 @@ function App() {
           </div>
         </section>
 
-        <section className="closing-banner">
+        <section className="closing-banner" style={{display:'none'}}>
           <div className="closing-mark">
             L<span>.</span>
           </div>
@@ -748,6 +784,25 @@ function App() {
         </div>
       </footer>
 
+      {activeQuickLink && (
+        <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setActiveQuickLink(null)}>
+          <section className="lx-service-panel" role="dialog" aria-modal="true" aria-labelledby="lx-service-title" onClick={event => event.stopPropagation()}>
+            <button className="lx-panel-close" type="button" onClick={() => setActiveQuickLink(null)} aria-label="Close panel"><X size={20}/></button>
+            <span className="lx-panel-eyebrow">LOGIFYX SERVICE</span><h2 id="lx-service-title">{activeQuickLink.title}</h2><p>{activeQuickLink.detail}</p>
+            {activeQuickLink.title === 'Support' || activeQuickLink.title === 'Ask Questions' ? <button className="lx-panel-primary" onClick={() => { setActiveQuickLink(null); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>Continue to support <ArrowRight size={16}/></button> : activeQuickLink.title === 'Social Logs' ? <div className="lx-panel-note">For your safety, we do not offer account passwords, cookies, private tokens or unauthorised account access.</div> : <div className="lx-panel-note">This service panel is being prepared. Live ordering will be enabled only after its service provider and fulfilment process are connected and verified.</div>}
+          </section>
+        </div>
+      )}
+      {selectedProduct && (
+        <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
+          <section className="lx-service-panel lx-product-panel" role="dialog" aria-modal="true" aria-labelledby="lx-product-title" onClick={event => event.stopPropagation()}>
+            <button className="lx-panel-close" type="button" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X size={20}/></button>
+            <span className="lx-panel-eyebrow">FEATURED PRODUCT</span><h2 id="lx-product-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p>
+            <div className="lx-product-price">{money(selectedProduct.price)}{selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>
+            {selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">Out of stock</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); setCartOpen(true); }}>Add to cart <ShoppingBag size={16}/></button>}
+          </section>
+        </div>
+      )}
       {authOpen && (
         <div className="drawer-backdrop" role="presentation" onClick={() => setAuthOpen(false)} style={{ zIndex: 1200 }}>
           <section role="dialog" aria-modal="true" aria-labelledby="lx-auth-title" onClick={event => event.stopPropagation()} style={{ width: 'min(440px, calc(100% - 32px))', margin: 'auto', padding: 28, borderRadius: 20, background: '#fff', boxShadow: '0 24px 80px rgba(5,18,38,.28)' }}>
