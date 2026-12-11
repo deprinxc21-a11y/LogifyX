@@ -417,13 +417,13 @@ function App() {
 
   const filtered = useMemo(() => {
     let list = products.filter(
-      p =>
+      p => p.published !== false &&
         (category === 'All products' || p.category === category) &&
         (p.name.toLowerCase().includes(query.toLowerCase()) ||
           p.description.toLowerCase().includes(query.toLowerCase()))
     );
-    if (sort === 'low') list = [...list].sort((a, b) => a.price - b.price);
-    if (sort === 'high') list = [...list].sort((a, b) => b.price - a.price);
+    if (sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    if (sort === 'za') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
     if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
     return list;
   }, [category, query, sort]);
@@ -550,7 +550,7 @@ function App() {
               </p>
             </div>
             <div className="catalog-note">
-              THE CATALOGUE <b>{String(products.length).padStart(2, '0')} LISTINGS</b>
+              THE CATALOGUE <b>08 LISTINGS</b>
             </div>
           </div>
           <div className="shop-layout">
@@ -608,8 +608,8 @@ function App() {
                     onChange={e => setSort(e.target.value)}                    aria-label="Sort products"
                   >
                     <option value="featured">Featured</option>
-                    <option value="low">Price: low to high</option>
-                    <option value="high">Price: high to low</option>
+                    <option value="az">Name: A to Z</option>
+                    <option value="za">Name: Z to A</option>
                     <option value="rating">Top rated</option>
                   </select>
                   <ChevronDown size={14} />
