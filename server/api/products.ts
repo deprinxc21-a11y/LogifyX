@@ -1,4 +1,4 @@
-import { listRecords, TABLES, type StoredRecord } from './_lib/appwrite';
+import { listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
 
 type ProductRecord = StoredRecord & {
   name?: string;
