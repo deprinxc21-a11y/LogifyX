@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp } from './appwrite';
 import AccountDashboard from './AccountDashboard';
+import ServicePanel from './ServicePanel';
 import {
   ArrowRight,
   BadgeCheck,
@@ -706,13 +707,21 @@ function App() {
       </footer>
 
       {activeQuickLink && (
-        <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setActiveQuickLink(null)}>
-          <section className="lx-service-panel" role="dialog" aria-modal="true" aria-labelledby="lx-service-title" onClick={event => event.stopPropagation()}>
-            <button className="lx-panel-close" type="button" onClick={() => setActiveQuickLink(null)} aria-label="Close panel"><X size={20}/></button>
-            <span className="lx-panel-eyebrow">LOGIFYX SERVICE</span><h2 id="lx-service-title">{activeQuickLink.title}</h2><p>{activeQuickLink.detail}</p>
-            {activeQuickLink.title === 'Support' || activeQuickLink.title === 'Ask Questions' ? <button className="lx-panel-primary" onClick={() => { setActiveQuickLink(null); setWalletTab(false); setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>Continue to support <ArrowRight size={16}/></button> : activeQuickLink.title === 'Social Logs' ? <div className="lx-panel-note">For your safety, we do not offer account passwords, cookies, private tokens or unauthorised account access.</div> : <div className="lx-panel-note">This service panel is being prepared. Live ordering will be enabled only after its service provider and fulfilment process are connected and verified.</div>}
-          </section>
-        </div>
+        <ServicePanel
+          title={activeQuickLink.title}
+          detail={activeQuickLink.detail}
+          onClose={() => setActiveQuickLink(null)}
+          onRequireLogin={() => {
+            setActiveQuickLink(null);
+            if (accountUser) { setWalletTab(false); setSupportTab(false); setAccountOpen(true); }
+            else { setAuthMode('signin'); setAuthOpen(true); }
+          }}
+          onSupport={() => {
+            setActiveQuickLink(null); setWalletTab(false); setSupportTab(true);
+            if (accountUser) setAccountOpen(true);
+            else { setAuthMode('signin'); setAuthOpen(true); }
+          }}
+        />
       )}
       {selectedProduct && (
         <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
