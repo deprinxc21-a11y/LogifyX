@@ -875,3 +875,34 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .shop-section .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .shop-section .product-out-of-stock { font-size: 7.5px; }
 }
+
+
+/* LogifyX authentication: accessible password visibility controls */
+.lx-password-field{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;border:1px solid #d8e0e9;border-radius:10px;background:#fff;overflow:hidden}
+.lx-password-field:focus-within{border-color:#b58d47;box-shadow:0 0 0 3px rgba(181,141,71,.13)}
+.lx-password-field input{flex:1;min-width:0;width:100%;height:48px;padding:0 13px;border:0!important;outline:0!important;background:transparent!important;color:#172940;font:inherit;box-shadow:none!important}
+.lx-password-field button{flex:0 0 46px;display:grid;place-items:center;align-self:stretch;min-height:46px;border:0;background:transparent;color:#53657d;cursor:pointer;touch-action:manipulation}
+.lx-password-field button:hover{color:#a77b32;background:#f8f5ef}
+
+/* Homepage explanatory content: structured, readable and responsive */
+.lx-home-assurance{max-width:1240px;margin:34px auto 38px;padding:clamp(22px,4vw,44px);border:1px solid #e5eaf1;border-radius:22px;background:linear-gradient(145deg,#fff 0%,#f6f8fc 100%);box-shadow:0 12px 34px rgba(16,39,70,.055);color:#172940}
+.lx-home-assurance-heading{max-width:790px;margin-bottom:25px}
+.lx-home-eyebrow{color:#a77b32;font-size:10px;font-weight:900;letter-spacing:.18em}
+.lx-home-assurance-heading h2{margin:9px 0 10px;color:#102746;font-size:clamp(26px,3.5vw,38px);line-height:1.15;letter-spacing:-.8px}
+.lx-home-assurance-heading p{margin:0;color:#64738a;font-size:14px;line-height:1.8}
+.lx-home-assurance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.lx-home-assurance-grid article{padding:20px;border:1px solid #e7ebf1;border-radius:15px;background:#fff}
+.lx-home-assurance-grid article>span{display:inline-grid;place-items:center;width:31px;height:31px;border-radius:9px;background:#102746;color:#f0c978;font-size:11px;font-weight:900}
+.lx-home-assurance-grid h3{margin:13px 0 7px;color:#102746;font-size:16px}
+.lx-home-assurance-grid p{margin:0;color:#6b788c;font-size:12px;line-height:1.75}
+.lx-home-assurance-note{display:flex;align-items:flex-start;gap:12px;margin-top:16px;padding:15px 17px;border:1px solid #eadfc9;border-radius:13px;background:#fffcf5;color:#745a2c}
+.lx-home-assurance-note svg{flex:0 0 auto;margin-top:2px}
+.lx-home-assurance-note p{margin:0;font-size:12px;line-height:1.7}
+.lx-home-assurance-note b{color:#102746}
+@media(max-width:760px){
+ .lx-home-assurance{margin:20px 13px 24px;padding:20px 16px;border-radius:16px}
+ .lx-home-assurance-grid{grid-template-columns:1fr;gap:10px}
+ .lx-home-assurance-grid article{padding:16px}
+ .lx-home-assurance-heading p{font-size:13px;line-height:1.7}
+ .lx-home-assurance-note{padding:13px}
+}
