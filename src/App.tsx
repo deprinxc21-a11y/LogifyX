@@ -397,120 +397,52 @@ function App() {
 
   return (
     <div className="site-shell">
-      <div className="announcement">
-        <span>
-          <Sparkles size={13} /> THE LOGIFYX EDIT
-        </span>
-        <i /> Curated digital essentials. Delivered with ease.
-      </div>
+
+      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right"><Headphones size={13}/> 24/7 Support&nbsp; | &nbsp;Hello, {accountUser?.name || 'Guest'} <ChevronDown size={13}/></span></div>
       <header className="header">
-        <a className="brand" href="#home" aria-label="LogifyX home">
-          <span className="brand-mark">
-            L<span>.</span>
-          </span>
-          <span className="brand-word">
-            LOGIFY<span>X</span>
-            <small>DIGITAL MARKETPLACE</small>
-          </span>
-        </a>
+        <a className="brand" href="#home" aria-label="LogifyX home"><span className="brand-mark"><ShoppingBag size={28}/></span><span className="brand-word">Logify<span>X</span><small>SHOP SMART. LIVE BETTER.</small></span></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
-          <a href="#home" onClick={() => setMobileOpen(false)}>
-            Home
-          </a>
-          <a href="#shop" onClick={() => setMobileOpen(false)}>
-            Shop
-          </a>
-          <a href="#categories" onClick={() => setMobileOpen(false)}>
-            Categories
-          </a>
-          <a href="#footer" onClick={() => setMobileOpen(false)}>
-            Support
-          </a>
+          <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
+          <a href="#shop" onClick={() => setMobileOpen(false)}>Shop</a>
+          <a href="#categories" onClick={() => setMobileOpen(false)}>Categories</a>
+          <a href="#about" onClick={() => setMobileOpen(false)}>About</a>
+          <a href="#footer" onClick={() => setMobileOpen(false)}>Support</a>
+          <a href="#footer" onClick={() => setMobileOpen(false)}>Blog</a>
         </nav>
         <div className="header-actions">
-          <button
-            className="icon-button search-toggle"
-            aria-label="Focus search"
-            onClick={() => document.getElementById('product-search')?.focus()}
-          >
-            <Search size={19} />
-          </button>
-          <button className="account-button" onClick={() => { setWalletTab(true); void openAccount(); }}><Wallet size={16} /> Wallet</button>
-          <button className="account-button" onClick={() => { setWalletTab(false); void openAccount(); }}><UserRound size={16} /> {accountUser ? 'My account' : 'Sign in'}</button>
-          <button className="bag-button" onClick={() => setCartOpen(true)}>
-            <ShoppingBag size={17} />
-            <span>Bag</span>
-            <b>{cartCount}</b>
-          </button>
-          <button
-            className="mobile-menu"
-            aria-label="Toggle menu"
-            onClick={() => setMobileOpen(!mobileOpen)}
-          >
-            {mobileOpen ? <X /> : <Menu />}
-          </button>
+          <label className="header-search"><input placeholder="Search products..." aria-label="Search products" onFocus={() => document.getElementById('product-search')?.focus()}/><Search size={18}/></label>
+          <button className="header-account" onClick={() => {setWalletTab(false);void openAccount();}}><UserRound size={17}/><span>{accountUser ? 'Account' : 'Login'}</span></button>
+          <button className="bag-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><span>Cart</span><b>{cartCount}</b></button>
+          <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>
       </header>
-
       <main>
         <section className="storefront-overview" id="home">
-          <div className="storefront-welcome">
-            <div>
-              <div className="storefront-kicker">LOGIFYX MARKETPLACE</div>
-              <h1>Your Trusted Digital<br /><em>Marketplace.</em></h1>
-              <p>Shop premium subscriptions, creative tools and digital essentials with secure checkout, transparent Naira pricing and dependable customer support.</p><a className="welcome-cta" href="#shop">Explore products <ArrowRight size={17} /></a>
+          <div className="approved-hero">
+            <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO LOGIFYX</div>
+              <h1>Your Trusted<br/><em>Digital Marketplace</em></h1>
+              <p>Premium digital products and services,<br/> fast, secure and affordable.</p>
+              <div className="hero-promises"><span><Check/> Instant Delivery</span><span><Check/> Secure Payments</span><span><Check/> 24/7 Support</span></div>
+              <a className="welcome-cta" href="#shop">Shop Now <ArrowRight size={18}/></a>
             </div>
-            <div className="storefront-support-card">
-              <span><Headphones size={17} /> CUSTOMER SUPPORT</span>
-              <strong>Need help choosing?</strong>
-              <small>Our support team can help with product questions and order updates.</small>
-              <button onClick={() => { setWalletTab(false); void openAccount(); }}>Contact support <ArrowRight size={15} /></button>
+            <div className="approved-hero-art" aria-label="Digital shopping illustration">
+              <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div>
+              <div className="hero-cart"><ShoppingBag size={150}/><span className="hero-app app-instagram">◎</span><span className="hero-app app-facebook">f</span><span className="hero-app app-google">G</span><span className="hero-app app-discord">◉</span><span className="hero-app app-mail"><Package size={27}/></span></div>
+              <div className="hero-deal-seal">✦<b>BEST<br/>DEALS</b><small>ALWAYS</small></div>
             </div>
           </div>
-          <div className="storefront-featured">
-            <div>
-              <span className="storefront-label">THE LOGIFYX EXPERIENCE</span>
-              <h2>Everything digital. Made simple.</h2>
-              <p>Explore useful digital subscriptions and services, with transparent Naira pricing and helpful support whenever you need it.</p>
-            </div>
-            <button onClick={() => { setCategory('Telegram Premium'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>Explore the marketplace <ArrowRight size={16} /></button>
+          <div className="hero-dots"><b/><i/><i/></div>
+          <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
+          <div className="approved-category-grid">
+            <button onClick={() => {setCategory('Creative tools');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-creative"><Sparkles/></span><b>Creative Tools</b></button>
+            <button onClick={() => {setCategory('Productivity');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-productivity"><Monitor/></span><b>Productivity</b></button>
+            <button onClick={() => {setCategory('Streaming');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-streaming"><Headphones/></span><b>Streaming</b></button>
+            <button onClick={() => {setCategory('Telegram Premium');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-telegram"><Zap/></span><b>Premium Gifts</b></button>
+            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-learning"><BookOpen/></span><b>Learning</b></button>
+            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-business"><Code2/></span><b>Business Tools</b></button>
+            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-services"><Package/></span><b>Digital Services</b></button>
+            <button onClick={() => {setCategory('All products');document.getElementById('shop')?.scrollIntoView({behavior:'smooth'});}}><span className="category-art art-more"><Plus/></span><b>More Categories</b></button>
           </div>
-          <div className="storefront-quick-heading" id="categories">
-            <h2>Shop by category</h2>
-            <span>DISCOVER MORE</span>
-          </div>
-          <div className="storefront-quick-grid">
-            <button onClick={() => { setCategory('Telegram Premium'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>
-              <span className="quick-icon"><Sparkles size={20} /></span>
-              <b>Telegram Premium</b>
-              <small>Gift plans · 3, 6 and 12 months</small>
-              <em>View plans <ArrowRight size={14} /></em>
-            </button>
-            <button onClick={() => { setCategory('Creative tools'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>
-              <span className="quick-icon"><Monitor size={20} /></span>
-              <b>Creative tools</b>
-              <small>Design and video subscriptions</small>
-              <em>Browse services <ArrowRight size={14} /></em>
-            </button>
-            <button onClick={() => { setCategory('Streaming'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>
-              <span className="quick-icon"><Headphones size={20} /></span>
-              <b>Streaming services</b>
-              <small>Entertainment subscription plans</small>
-              <em>Browse services <ArrowRight size={14} /></em>
-            </button>
-            <button onClick={() => { setCategory('Productivity'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>
-              <span className="quick-icon"><Code2 size={20} /></span>
-              <b>Productivity</b>
-              <small>Tools for work and everyday tasks</small>
-              <em>Browse services <ArrowRight size={14} /></em>
-            </button>
-          </div>
-          <div className="storefront-fast-actions">
-            <span>FAST ACTIONS</span>
-            <button onClick={() => { setCategory('All products'); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }}>Browse all products</button>
-            <button onClick={() => { setWalletTab(true); void openAccount(); }}><Wallet size={15} /> Fund wallet</button>
-          </div>
-          <p className="storefront-sample-note">Sample catalogue and prices — confirm availability and update your rates before accepting customer orders.</p>
         </section>
         <section className="trust-strip" id="benefits">
           <div>
@@ -550,10 +482,10 @@ function App() {
                 <span /> FEATURED PRODUCTS
               </div>
               <h2>
-                Popular digital essentials
+                Featured Products
               </h2>
               <p>
-                Explore our current selection of digital subscriptions and services.
+                Explore our popular digital products and services.
               </p>
             </div>
             <div className="catalog-note">
@@ -735,6 +667,9 @@ function App() {
         </section>
       </main>
 
+
+        <section className="approved-newsletter" id="about"><div className="newsletter-gift"><Package size={58}/><Sparkles size={19}/></div><div><h2>Get Exclusive Deals</h2><p>Subscribe to our newsletter and never miss out on the best offers!</p></div><form onSubmit={event => {event.preventDefault();setNotice('Thank you for subscribing to LogifyX updates.');}}><input type="email" required placeholder="Enter your email address" aria-label="Email address"/><button type="submit">Subscribe</button></form></section>
+        <section className="approved-support-strip"><Headphones size={34}/><div><b>Need Help?</b><small>Our support team is always ready to assist you.</small></div><button onClick={() => {setWalletTab(false);void openAccount();}}>Contact Support <ArrowRight size={16}/></button></section>
       <footer id="footer">
         <a className="brand footer-brand" href="#home">
           <span className="brand-mark">
