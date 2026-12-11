@@ -133,10 +133,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       const items = body.items;
       if (!Array.isArray(items) || items.length < 1 || items.length > 20) { response.status(400).json({ error: 'Your shopping cart is empty or invalid.' }); return; }
       if (!user.email) { response.status(400).json({ error: 'Your account email is unavailable.' }); return; }
-      const [savedProducts, inventory] = await Promise.all([
-        listRecords<Product>(TABLES.catalogue),
-        listRecords<Inventory>(TABLES.inventory),
-      ]);
+      const savedProducts = await listRecords<Product>(TABLES.catalogue);
       const products = new Map(savedProducts.map(p => [Number(p.id), p]));
       const orderItems: Array<{ id: number; name: string; quantity: number; unitPrice: number }> = [];
       let amount = 0;
@@ -155,27 +152,18 @@ export default async function handler(request: Request, response: ApiResponse) {
 
       const reference = 'lx' + ID.unique().replace(/-/g, '');
       const now = new Date().toISOString();
-      const free = inventory.filter(item => item.status === 'available');
-      const claimed: Inventory[] = [];
-      const deliveredAccounts: Array<Record<string, unknown>> = [];
       const deliveredFiles: Array<Record<string, unknown>> = [];
       let canDeliver = true;
       for (const line of orderItems) {
         const product = products.get(line.id);
-        if (product?.digitalFilePath) {
-          deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product.digitalFileName || 'download', storagePath: product.digitalFilePath });
-          continue;
-        }
-        const matches = free.filter(item => item.productId === line.id && !claimed.some(c => c.id === item.id));
-        if (matches.length < line.quantity) { canDeliver = false; break; }
-        claimed.push(...matches.slice(0, line.quantity));
-        for (const stock of matches.slice(0, line.quantity)) deliveredAccounts.push({ productId: line.id, productName: line.name, account: stock.account, password: stock.password, notes: stock.notes });
+        if (!product?.digitalFilePath) { canDeliver = false; break; }
+        deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product.digitalFileName || 'download', storagePath: product.digitalFilePath });
       }
       const fulfillmentStatus = canDeliver ? 'delivered' : 'awaiting_stock';
       const order = {
         id: reference, userId: user.$id, email: user.email, amount, currency: 'NGN', items: orderItems,
         status: 'paid', paymentMethod: 'wallet', paymentStatus: 'paid', fulfillmentStatus,
-        deliveredAccounts: canDeliver ? deliveredAccounts : [], deliveredFiles: canDeliver ? deliveredFiles : [],
+        deliveredAccounts: [], deliveredFiles: canDeliver ? deliveredFiles : [],
         createdAt: now, paidAt: now,
       };
       const tx = await db.createTransaction({ ttl: 60 });
