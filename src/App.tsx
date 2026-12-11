@@ -449,21 +449,20 @@ function App() {
   return (
     <div className="site-shell">
 
-      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right"><Headphones size={13}/> 24/7 Support&nbsp; | &nbsp;Hello, {accountUser?.name || 'Guest'} <ChevronDown size={13}/></span></div>
-      <header className="header">
-        <a className="brand" href="#home" aria-label="LogifyX home"><span className="brand-mark"><ShoppingBag size={28}/></span><span className="brand-word">Logify<span>X</span><small>SHOP SMART. LIVE BETTER.</small></span></a>
+      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right"><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}>Login</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></span></div>
+      <header className="header lx-approved-header">
+        <a className="brand" href="#home" aria-label="LogifyX home"><span className="brand-word">Logify<span>X</span></span></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
           <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
-          <a href="#shop" onClick={() => setMobileOpen(false)}>Shop</a>
-          <a href="#categories" onClick={() => setMobileOpen(false)}>Categories</a>
+          <a href="#categories" onClick={() => setMobileOpen(false)}>Services⌄</a>
+          <a href="#shop" onClick={() => setMobileOpen(false)}>Shop⌄</a>
+          <a href="#customer-care" onClick={() => setMobileOpen(false)}>Support</a>
           <a href="#about" onClick={() => setMobileOpen(false)}>About</a>
-          <a href="#footer" onClick={() => setMobileOpen(false)}>Support</a>
-          <a href="#footer" onClick={() => setMobileOpen(false)}>Blog</a>
+          <a href="#footer" onClick={() => setMobileOpen(false)}>Contact</a>
         </nav>
         <div className="header-actions">
-          <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search products..." aria-label="Search products"/><Search size={18}/></label>
-          <button className="header-account" onClick={() => {setWalletTab(false);void openAccount();}}><UserRound size={17}/><span>{accountUser ? 'Account' : 'Login'}</span></button>
-          <button className="bag-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><span>Cart</span><b>{cartCount}</b></button>
+          <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>
+          <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>
       </header>
@@ -504,7 +503,7 @@ function App() {
             <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-services"><Smartphone/></span><b>SMS</b></button>
             <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-more"><Package/></span><b>Others</b></button>
           </div>       </section>
-        <section className="trust-strip" id="benefits">
+        <section className="trust-strip lx-approved-features" id="benefits">
           <div>
             <ShieldCheck />
             <span>
