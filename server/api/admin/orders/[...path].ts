@@ -6,24 +6,17 @@ type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
 async function buildFulfilment(order:Order) {
-  const [products, inventory] = await Promise.all([listRecords<Product>(TABLES.catalogue),listRecords<Inventory>(TABLES.inventory)]);
-  const productMap=new Map(products.map(p=>[Number(p.id),p]));
-  const available=inventory.filter(i=>i.status==='available');
-  const assigned:Inventory[]=[];
-  const deliveredAccounts:unknown[]=[];
-  const deliveredFiles:unknown[]=[];
-  for(const line of order.items){
-    const product=productMap.get(line.id);
-    if(product?.digitalFilePath){
-      deliveredFiles.push({productId:line.id,productName:line.name,fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath});
-      continue;
+  const products = await listRecords<Product>(TABLES.catalogue);
+  const productMap = new Map(products.map(p => [Number(p.id), p]));
+  const deliveredFiles: unknown[] = [];
+  for (const line of order.items) {
+    const product = productMap.get(line.id);
+    if (!product?.digitalFilePath) {
+      return {status:'awaiting_stock' as const,assigned:[],deliveredAccounts:[],deliveredFiles:[]};
     }
-    const matches=available.filter(i=>i.productId===line.id&&!assigned.some(a=>a.id===i.id));
-    if(matches.length<line.quantity) return {status:'awaiting_stock' as const,assigned:[],deliveredAccounts:[],deliveredFiles:[]};
-    assigned.push(...matches.slice(0,line.quantity));
-    for(const item of matches.slice(0,line.quantity)) deliveredAccounts.push({productId:line.id,productName:line.name,account:item.account,password:item.password,notes:item.notes});
+    deliveredFiles.push({productId:line.id,productName:line.name,fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath});
   }
-  return {status:'delivered' as const,assigned,deliveredAccounts,deliveredFiles};
+  return {status:'delivered' as const,assigned:[],deliveredAccounts:[],deliveredFiles};
 }
 
 export default async function handler(request:Request,response:ApiResponse){
