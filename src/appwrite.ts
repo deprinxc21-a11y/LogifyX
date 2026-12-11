@@ -54,3 +54,13 @@ export async function pingAppwrite(): Promise<void> {
     console.error('[Appwrite] Connection check failed:', error);
   }
 }
+
+export async function requestPasswordRecovery(email: string): Promise<void> {
+  const redirectUrl = new URL('/', window.location.origin);
+  redirectUrl.searchParams.set('recovery', '1');
+  await account.createRecovery(email.trim(), redirectUrl.toString());
+}
+
+export async function completePasswordRecovery(userId: string, secret: string, password: string): Promise<void> {
+  await account.updateRecovery(userId, secret, password, password);
+}
