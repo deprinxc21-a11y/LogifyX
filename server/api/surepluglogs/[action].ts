@@ -4,6 +4,8 @@ type ApiResponse = {
   json: (body: unknown) => void;
 };
 
+import { requireAdmin } from '../_lib/appwrite.js';
+
 const BASE_URL = 'https://surepluglogs.com/api/v1';
 
 function safeProviderError(payload: unknown, status: number) {
@@ -40,6 +42,15 @@ export default async function handler(request: Request, response: ApiResponse) {
   if (!allowedActions.has(action)) {
     response.status(404).json({ error: 'Unknown provider action.' });
     return;
+  }
+
+  if (action === 'balance') {
+    try {
+      await requireAdmin(request);
+    } catch {
+      response.status(403).json({ error: 'Administrator access is required.' });
+      return;
+    }
   }
 
   const upstream = new URL(`${BASE_URL}/${action}`);
