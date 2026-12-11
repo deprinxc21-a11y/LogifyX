@@ -12,6 +12,7 @@ import adminOrderAction from '../server/api/admin/orders/[...path].js';
 import adminProducts from '../server/api/admin/products.js';
 import adminSupport from '../server/api/admin/support/tickets.js';
 import adminSupportReply from '../server/api/admin/support/tickets/[...path].js';
+import adminWalletTopups from '../server/api/admin/wallet-topups/[...path].js';
 import ai from '../server/api/ai/[...path].js';
 import checkout from '../server/api/checkout/[action].js';
 import products from '../server/api/products.js';
@@ -40,6 +41,8 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/admin/inventory', handler: adminInventory },
   { match: (p) => p === '/api/admin/product-image' || p === '/api/admin/digital-file', handler: adminUpload },
   { match: (p) => p === '/api/admin/orders', handler: adminOrders },
+  { match: (p, method) => p === '/api/admin/wallet-topups' && method === 'GET', handler: adminWalletTopups },
+  { match: (p) => p.startsWith('/api/admin/wallet-topups/') && (p.endsWith('/approve') || p.endsWith('/reject')) && p.split('/').length === 6, handler: adminWalletTopups },
   { match: (p) => p.startsWith('/api/admin/orders/') && (p.endsWith('/approve') || p.endsWith('/reject')) && p.split('/').length === 6, handler: adminOrderAction },
   { match: (p) => p === '/api/admin/support/tickets', handler: adminSupport },
   { match: (p) => p.startsWith('/api/admin/support/tickets/') && p.endsWith('/reply') && p.split('/').length === 7, handler: adminSupportReply },
@@ -48,7 +51,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
   { match: (p) => p === '/api/support/tickets', handler: support },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
-  { match: (p) => p === '/api/wallet/purchase', handler: walletAction },
+  { match: (p) => p === '/api/wallet/purchase' || p === '/api/wallet/bank-transfer-submit' || p === '/api/wallet/bank-submit', handler: walletAction },
   { match: (p) => p === '/api/wallet/topup/initialize' || p === '/api/wallet/topup/verify', handler: walletTopup },
 ];
 
