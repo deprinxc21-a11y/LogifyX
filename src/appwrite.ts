@@ -55,12 +55,11 @@ export async function pingAppwrite(): Promise<void> {
   }
 }
 
-export async function requestPasswordRecovery(email: string): Promise<void> {
-  const redirectUrl = new URL('/', window.location.origin);
-  redirectUrl.searchParams.set('recovery', '1');
-  await account.createRecovery(email.trim(), redirectUrl.toString());
+export async function requestPasswordRecovery(email: string): Promise<string> {
+  const token = await account.createRecoveryOTP(email.trim());
+  return token.$id;
 }
 
-export async function completePasswordRecovery(userId: string, secret: string, password: string): Promise<void> {
-  await account.updateRecovery(userId, secret, password, password);
+export async function completePasswordRecovery(tokenId: string, secret: string, password: string): Promise<void> {
+  await account.updateRecoveryOTP(tokenId, secret.trim(), password);
 }
