@@ -410,7 +410,7 @@ function App() {
           <a href="#footer" onClick={() => setMobileOpen(false)}>Blog</a>
         </nav>
         <div className="header-actions">
-          <label className="header-search"><input placeholder="Search products..." aria-label="Search products" onFocus={() => document.getElementById('product-search')?.focus()}/><Search size={18}/></label>
+          <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search products..." aria-label="Search products"/><Search size={18}/></label>
           <button className="header-account" onClick={() => {setWalletTab(false);void openAccount();}}><UserRound size={17}/><span>{accountUser ? 'Account' : 'Login'}</span></button>
           <button className="bag-button" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><span>Cart</span><b>{cartCount}</b></button>
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
@@ -489,7 +489,7 @@ function App() {
               </p>
             </div>
             <div className="catalog-note">
-              THE CATALOGUE <b>08 LISTINGS</b>
+              THE CATALOGUE <b>{String(products.length).padStart(2, '0')} LISTINGS</b>
             </div>
           </div>
           <div className="shop-layout">
