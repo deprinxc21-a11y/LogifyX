@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, TABLES, type StoredRecord } from '../_lib/appwrite';
+import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 import { Query } from 'node-appwrite';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
