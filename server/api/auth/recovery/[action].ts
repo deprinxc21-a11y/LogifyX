@@ -1,4 +1,4 @@
-const endpoint = (process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\\/+$/, '');
+const endpoint = (process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\/+$/, '');
 const projectId = process.env.APPWRITE_PROJECT_ID || '6b18735400303227e97f';
 
 async function callAppwrite(path: string, method: 'POST' | 'PUT', payload: Record<string, unknown>) {
@@ -31,12 +31,12 @@ export default async function handler(request: Request, response: any) {
 
     if (action === 'request') {
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         response.status(400).json({ error: 'Enter a valid email address.' });
         return;
       }
       const token = await callAppwrite('/account/recovery/otp', 'POST', { email });
-      response.status(200).json({ tokenId: token.$id, message: 'If an account exists for this email, a reset code is on its way.' });
+      response.status(200).json({ tokenId: token.$id, message: 'If an account exists for this email, a code is on its way.' });
       return;
     }
 
@@ -44,7 +44,7 @@ export default async function handler(request: Request, response: any) {
       const tokenId = typeof body.tokenId === 'string' ? body.tokenId.trim() : '';
       const secret = typeof body.secret === 'string' ? body.secret.trim() : '';
       const password = typeof body.password === 'string' ? body.password : '';
-      if (!tokenId || !/^\\d{6}$/.test(secret) || password.length < 8) {
+      if (!tokenId || !/^\d{6}$/.test(secret) || password.length < 8) {
         response.status(400).json({ error: 'Enter the 6-digit code and a password of at least 8 characters.' });
         return;
       }
