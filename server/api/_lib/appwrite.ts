@@ -101,8 +101,8 @@ export async function listRecords<T extends StoredRecord = StoredRecord>(tableId
 
   while (true) {
     const url = new URL(`${endpoint!.replace(/\/+$/, '')}/tablesdb/${encodeURIComponent(DATABASE_ID)}/tables/${encodeURIComponent(tableId)}/rows`);
-    url.searchParams.append('queries[]', `limit(${pageSize})`);
-    if (offset > 0) url.searchParams.append('queries[]', `cursorAfter(${encodeURIComponent(String(allRows[allRows.length - 1]?.$id ?? ''))})`);
+    url.searchParams.append('queries[]', JSON.stringify({ method: 'limit', values: [pageSize] }));
+    if (offset > 0) url.searchParams.append('queries[]', JSON.stringify({ method: 'cursorAfter', values: [String(allRows[allRows.length - 1]?.$id ?? '')] }));
     for (const query of queries) url.searchParams.append('queries[]', query);
 
     const result = await fetch(url, {
