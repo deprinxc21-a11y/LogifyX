@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { getCurrentUser, signIn, signUp } from './appwrite';
+import { getCurrentUser, signIn, signUp, requestPasswordRecovery, completePasswordRecovery } from './appwrite';
 import AccountDashboard from './AccountDashboard';
 import {
   ArrowRight,
@@ -238,8 +238,30 @@ function App() {
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState<'request' | 'complete' | null>(null);
+  const [recoveryUserId, setRecoveryUserId] = useState('');
+  const [recoverySecret, setRecoverySecret] = useState('');
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryConfirm, setRecoveryConfirm] = useState('');
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('recovery') === '1') {
+      const userId = params.get('userId') || '';
+      const secret = params.get('secret') || '';
+      if (userId && secret) {
+        setRecoveryMode('complete');
+        setRecoveryUserId(userId);
+        setRecoverySecret(secret);
+        setAuthMode('signin');
+        setAuthOpen(true);
+      } else {
+        setNotice('This password-reset link is incomplete. Request a new one.');
+        setAuthOpen(true);
+        setRecoveryMode('request');
+      }
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+    }
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) setProducts(data.products.map((item: Record<string, unknown>) => {
@@ -293,6 +315,38 @@ function App() {
     } finally {
       setAuthBusy(false);
     }
+  };
+
+  const submitPasswordRecovery = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setAuthBusy(true);
+    try {
+      await requestPasswordRecovery(authEmail);
+      setNotice('If an account exists for that email, Appwrite will send a password-reset link. Check your inbox and spam folder.');
+      setRecoveryMode(null);
+      setAuthOpen(false);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not request a password reset. Please try again.');
+    } finally { setAuthBusy(false); }
+  };
+
+  const finishPasswordRecovery = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (recoveryPassword.length < 8 || recoveryPassword !== recoveryConfirm) {
+      setNotice('Use at least 8 characters and make sure both passwords match.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await completePasswordRecovery(recoveryUserId, recoverySecret, recoveryPassword);
+      setRecoveryMode(null);
+      setRecoveryPassword('');
+      setRecoveryConfirm('');
+      setAuthMode('signin');
+      setNotice('Password updated successfully. Sign in with your new password.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'This reset link may have expired. Request a new one.');
+    } finally { setAuthBusy(false); }
   };
 
   const payWithWallet = async () => {
@@ -690,20 +744,37 @@ function App() {
       {authOpen && (
         <div className="drawer-backdrop" role="presentation" onClick={() => setAuthOpen(false)} style={{ zIndex: 1200 }}>
           <section role="dialog" aria-modal="true" aria-labelledby="lx-auth-title" onClick={event => event.stopPropagation()} style={{ width: 'min(440px, calc(100% - 32px))', margin: 'auto', padding: 28, borderRadius: 20, background: '#fff', boxShadow: '0 24px 80px rgba(5,18,38,.28)' }}>
-            <button type="button" onClick={() => setAuthOpen(false)} aria-label="Close sign in" style={{ float: 'right', border: 0, background: 'transparent', fontSize: 24, cursor: 'pointer' }}>×</button>
+            <button type="button" onClick={() => {setAuthOpen(false);setRecoveryMode(null);}} aria-label="Close account dialog" style={{ float: 'right', border: 0, background: 'transparent', fontSize: 24, cursor: 'pointer' }}>×</button>
             <span style={{ color: '#b58b43', fontSize: 11, letterSpacing: '.16em', fontWeight: 800 }}>LOGIFYX ACCOUNT</span>
-            <h2 id="lx-auth-title" style={{ color: '#102746', margin: '8px 0' }}>{authMode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
-            <p style={{ color: '#68778b', margin: '0 0 22px', fontSize: 14 }}>Sign in to manage orders, wallet and digital purchases.</p>
-            <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
-              {authMode === 'signup' && <input required autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} placeholder="Full name" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />}
-              <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-              <input required type="password" minLength={8} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder="Password (at least 8 characters)" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-              <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
-            </form>
-            <p style={{ textAlign: 'center', color: '#68778b', fontSize: 13, margin: '18px 0 0' }}>
-              {authMode === 'signin' ? 'New to LogifyX?' : 'Already have an account?'}{' '}
-              <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
-            </p>
+            <h2 id="lx-auth-title" style={{ color: '#102746', margin: '8px 0' }}>{recoveryMode === 'request' ? 'Reset your password' : recoveryMode === 'complete' ? 'Choose a new password' : authMode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
+            <p style={{ color: '#68778b', margin: '0 0 22px', fontSize: 14 }}>{recoveryMode === 'request' ? 'Enter your account email and we will send a secure reset link.' : recoveryMode === 'complete' ? 'Choose a new password for your LogifyX account.' : 'Sign in to manage orders, wallet and digital purchases.'}</p>
+            {recoveryMode === 'request' ? (
+              <form onSubmit={submitPasswordRecovery} style={{ display: 'grid', gap: 12 }}>
+                <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Registered email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700 }}>{authBusy ? 'Sending…' : 'Send reset link'}</button>
+                <button type="button" onClick={() => setRecoveryMode(null)} style={{ border: 0, background: 'none', color: '#a77b32' }}>Back to sign in</button>
+              </form>
+            ) : recoveryMode === 'complete' ? (
+              <form onSubmit={finishPasswordRecovery} style={{ display: 'grid', gap: 12 }}>
+                <input required type="password" minLength={8} autoComplete="new-password" value={recoveryPassword} onChange={event => setRecoveryPassword(event.target.value)} placeholder="New password (at least 8 characters)" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                <input required type="password" minLength={8} autoComplete="new-password" value={recoveryConfirm} onChange={event => setRecoveryConfirm(event.target.value)} placeholder="Confirm new password" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700 }}>{authBusy ? 'Updating…' : 'Update password'}</button>
+              </form>
+            ) : (
+              <>
+                <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  {authMode === 'signup' && <input required autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} placeholder="Full name" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />}
+                  <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                  <input required type="password" minLength={8} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder="Password (at least 8 characters)" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                  {authMode === 'signin' && <button type="button" onClick={() => setRecoveryMode('request')} style={{ justifySelf: 'end', border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>Forgot password?</button>}
+                  <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
+                </form>
+                <p style={{ textAlign: 'center', color: '#68778b', fontSize: 13, margin: '18px 0 0' }}>
+                  {authMode === 'signin' ? 'New to LogifyX?' : 'Already have an account?'}{' '}
+                  <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
+                </p>
+              </>
+            )}
           </section>
         </div>
       )}
