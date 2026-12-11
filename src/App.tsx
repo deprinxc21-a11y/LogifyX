@@ -257,6 +257,7 @@ function App() {
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [walletTab, setWalletTab] = useState(false);
+  const [supportTab, setSupportTab] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authName, setAuthName] = useState('');
@@ -734,7 +735,7 @@ function App() {
           <section className="lx-service-panel" role="dialog" aria-modal="true" aria-labelledby="lx-service-title" onClick={event => event.stopPropagation()}>
             <button className="lx-panel-close" type="button" onClick={() => setActiveQuickLink(null)} aria-label="Close panel"><X size={20}/></button>
             <span className="lx-panel-eyebrow">LOGIFYX SERVICE</span><h2 id="lx-service-title">{activeQuickLink.title}</h2><p>{activeQuickLink.detail}</p>
-            {activeQuickLink.title === 'Support' || activeQuickLink.title === 'Ask Questions' ? <button className="lx-panel-primary" onClick={() => { setActiveQuickLink(null); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>Continue to support <ArrowRight size={16}/></button> : activeQuickLink.title === 'Social Logs' ? <div className="lx-panel-note">For your safety, we do not offer account passwords, cookies, private tokens or unauthorised account access.</div> : <div className="lx-panel-note">This service panel is being prepared. Live ordering will be enabled only after its service provider and fulfilment process are connected and verified.</div>}
+            {activeQuickLink.title === 'Support' || activeQuickLink.title === 'Ask Questions' ? <button className="lx-panel-primary" onClick={() => { setActiveQuickLink(null); setWalletTab(false); setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>Continue to support <ArrowRight size={16}/></button> : activeQuickLink.title === 'Social Logs' ? <div className="lx-panel-note">For your safety, we do not offer account passwords, cookies, private tokens or unauthorised account access.</div> : <div className="lx-panel-note">This service panel is being prepared. Live ordering will be enabled only after its service provider and fulfilment process are connected and verified.</div>}
           </section>
         </div>
       )}
@@ -808,7 +809,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={walletTab ? 'wallet' : 'orders'} onClose={() => { setAccountOpen(false); setWalletTab(false); }} />}
+      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : 'orders'} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
