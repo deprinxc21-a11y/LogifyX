@@ -6,7 +6,6 @@ type Wallet = StoredRecord & { userId: string; balanceKobo: number };
 type Topup = StoredRecord & { userId: string; amountKobo: number; currency: 'NGN'; status: string; createdAt: string };
 type Ledger = StoredRecord & { userId: string; status: string; amount: number; createdAt: string };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
-type Inventory = StoredRecord & { productId: number; status: string; account: string; password: string; notes: string };
 
 const BASE: Record<number, { name: string; price: number; published: boolean }> = {
   1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true },
@@ -173,12 +172,6 @@ export default async function handler(request: Request, response: ApiResponse) {
         const ledger = { userId: user.$id, type: 'debit', amountKobo: amount, reference, description: 'Purchase from LogifyX marketplace', status: 'successful', createdAt: now };
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId, data: { userId: user.$id, status: 'successful', amount, createdAt: now, payload: JSON.stringify(ledger) }, transactionId: tx.$id });
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.orders, rowId: reference, data: { userId: user.$id, email: user.email, amount, status: 'paid', createdAt: now, payload: JSON.stringify(order) }, transactionId: tx.$id });
-        if (canDeliver) {
-          for (const stock of claimed) {
-            const updated = { ...stock, status: 'assigned', assignedOrder: reference, assignedTo: user.$id };
-            await db.updateRow({ databaseId: 'logifyx', tableId: TABLES.inventory, rowId: stock.id, data: { userId: user.$id, status: 'assigned', productId: stock.productId, createdAt: stock.createdAt, payload: JSON.stringify(updated) }, transactionId: tx.$id });
-          }
-        }
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
       } catch (error) {
         try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
