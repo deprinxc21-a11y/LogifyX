@@ -39,7 +39,7 @@ export function getStorage(): Storage {
 export async function getAuthenticatedUser(request: Request) {
   requireServerConfig();
   const authorization = request.headers.get('authorization') ?? '';
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\\s+(.+)$/i);
   if (!match) throw new Error('Authentication required.');
 
   const userClient = new Client()
@@ -94,18 +94,39 @@ export async function getRecord<T extends StoredRecord = StoredRecord>(tableId: 
 }
 
 export async function listRecords<T extends StoredRecord = StoredRecord>(tableId: string, queries: string[] = []): Promise<T[]> {
-  const tablesDB = getTablesDB();
+  requireServerConfig();
   const allRows: Record<string, any>[] = [];
   const pageSize = 100;
   let offset = 0;
 
   while (true) {
-    const result = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
-      tableId,
-      queries: [Query.limit(pageSize).toString(), Query.offset(offset).toString(), ...queries],
+    const url = new URL(`${endpoint!.replace(/\\/+$/, '')}/tablesdb/${encodeURIComponent(DATABASE_ID)}/tables/${encodeURIComponent(tableId)}/rows`);
+    url.searchParams.append('queries[]', `limit(${pageSize})`);
+    url.searchParams.append('queries[]', `offset(${offset})`);
+    for (const query of queries) url.searchParams.append('queries[]', query);
+
+    const result = await fetch(url, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+        'X-Appwrite-Project': projectId!,
+        'X-Appwrite-Key': apiKey!,
+      },
+      signal: AbortSignal.timeout(15000),
     });
-    const rows = (result.rows ?? []) as Record<string, any>[];
+
+    const responseText = await result.text();
+    if (!result.ok) {
+      let message = `Appwrite listRows failed with HTTP ${result.status}.`;
+      try {
+        const parsed = JSON.parse(responseText);
+        if (typeof parsed.message === 'string') message = parsed.message;
+      } catch { /* keep safe HTTP message */ }
+      throw new Error(message);
+    }
+
+    const data = JSON.parse(responseText) as { rows?: Record<string, any>[] };
+    const rows = data.rows ?? [];
     allRows.push(...rows);
     if (rows.length < pageSize) break;
     offset += rows.length;
