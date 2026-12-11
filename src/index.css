@@ -906,3 +906,37 @@ button:disabled{opacity:.55;cursor:not-allowed}
  .lx-home-assurance-heading p{font-size:13px;line-height:1.7}
  .lx-home-assurance-note{padding:13px}
 }
+
+
+/* Responsive dashboard controls and admin workspace */
+.lx-dashboard-topbar{flex-wrap:wrap;position:relative;z-index:2}
+.lx-dashboard-topbar>button{min-height:42px}
+.lx-dashboard-topbar>div{min-width:0;max-width:100%;flex-wrap:wrap}
+.lx-dashboard-topbar>div>div{min-width:0;overflow-wrap:anywhere}
+.lx-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start;margin:14px 0}
+.lx-admin-grid>label{display:block;min-width:0;color:#263b56;font-size:13px;font-weight:700}
+.lx-admin-grid input,.lx-admin-grid select,.lx-admin-grid textarea{box-sizing:border-box;max-width:100%}
+.lx-stock-list{display:grid;gap:10px;margin-top:12px}
+.lx-stock-list>div{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px;border:1px solid #e7ebf1;border-radius:12px;background:#fbfcfe}
+.lx-stock-list>div>div,.lx-stock-list>div>span{min-width:0;overflow-wrap:anywhere}
+.lx-stock-list small{display:block;margin-top:5px;color:#78869a;overflow-wrap:anywhere}
+.lx-available,.lx-assigned{display:inline-flex;align-items:center;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800;text-transform:uppercase}
+.lx-available{background:#e8f7ef;color:#187447}
+.lx-assigned{background:#fff2e5;color:#9a5b18}
+.lx-dashboard-main button,.lx-dashboard-main input,.lx-dashboard-main select,.lx-dashboard-main textarea{touch-action:manipulation}
+.lx-dashboard-main button{max-width:100%;overflow-wrap:anywhere}
+.lx-dashboard-main section{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .lx-dashboard-topbar{align-items:flex-start!important;padding:13px!important}
+ .lx-dashboard-topbar>div{justify-content:flex-start!important;text-align:left!important}
+ .lx-dashboard-topbar>div>button{min-height:40px}
+ .lx-admin-grid{grid-template-columns:minmax(0,1fr);gap:11px}
+ .lx-dashboard-main>section{overflow-x:auto}
+ .lx-dash-tabs{scrollbar-width:thin}
+ .lx-dash-tabs button{font-size:11px}
+ .lx-stock-list>div{align-items:flex-start;flex-direction:column}
+}
+@media(min-width:761px) and (max-width:1050px){
+ .lx-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lx-dashboard-layout{padding-left:20px;padding-right:20px}
+}
