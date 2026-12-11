@@ -979,3 +979,15 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .lx-product-panel .product-out-of-stock{width:100%;box-sizing:border-box}
 @media(max-width:850px){.lx-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lx-customer-care{margin:24px 14px;align-items:flex-start;flex-direction:column}.lx-care-actions{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.lx-quick-links{margin:20px auto 26px;padding:0 13px}.lx-quick-grid{gap:8px}.lx-quick-card{min-height:75px;gap:8px;padding:10px;border-radius:12px}.lx-quick-icon{flex-basis:33px;width:33px;height:33px}.lx-quick-copy b{font-size:11px}.lx-quick-copy small{font-size:9px}.lx-quick-arrow{width:14px}.lx-customer-care{padding:20px 16px;border-radius:15px}.lx-care-actions{gap:7px}.lx-care-actions button{font-size:10px;padding:8px}.lx-service-panel{padding:25px 20px}}
+
+
+/* Approved mockup alignment: three-column quick links on desktop */
+.lx-quick-heading{justify-content:center;text-align:center;margin-bottom:18px}
+.lx-quick-heading>div{display:flex;flex-direction:column;align-items:center}
+.lx-quick-heading h2{display:flex;align-items:center;gap:16px;margin:0 0 3px}
+.lx-quick-heading h2:before,.lx-quick-heading h2:after{content:"";display:block;width:clamp(42px,12vw,150px);height:2px;background:#c49a4b}
+.lx-quick-heading span{display:none}
+.lx-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lx-quick-card{min-height:74px;border-radius:13px;box-shadow:0 3px 12px rgba(16,39,70,.055)}
+.lx-quick-icon{background:#f0f4fa;color:#17477f}
+@media(max-width:850px){.lx-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
