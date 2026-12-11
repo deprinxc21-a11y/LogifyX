@@ -3,7 +3,6 @@ import { createRecord, getRecord, listRecords, TABLES, updateRecord, type Stored
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
-type Inventory = StoredRecord & { productId: number; status: string; account: string; password: string; notes: string };
 type Order = StoredRecord & {
   userId?: string; email: string; amount: number; currency: 'NGN'; items: OrderItem[];
   status: string; fulfillmentStatus: string; paymentMethod: string;
