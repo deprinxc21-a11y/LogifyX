@@ -1,0 +1,83 @@
+type ApiResponse = {
+  status: (code: number) => ApiResponse;
+  setHeader?: (name: string, value: string) => void;
+  json: (body: unknown) => void;
+};
+
+const BASE_URL = 'https://surepluglogs.com/api/v1';
+
+function safeProviderError(payload: unknown, status: number) {
+  const code = typeof payload === 'object' && payload !== null && 'error' in payload
+    ? String((payload as { error?: unknown }).error)
+    : typeof payload === 'object' && payload !== null && 'message' in payload
+      ? String((payload as { message?: unknown }).message)
+      : '';
+  const allowed = new Set(['BAD_KEY', 'NO_NUMBERS', 'NO_BALANCE', 'NO_ACTIVATION']);
+  return {
+    error: allowed.has(code) ? code : 'PROVIDER_REQUEST_FAILED',
+    providerHttpStatus: status,
+  };
+}
+
+export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control', 'no-store, max-age=0');
+  response.setHeader?.('Pragma', 'no-cache');
+
+  if (request.method !== 'GET') {
+    response.status(405).json({ error: 'Method not allowed.' });
+    return;
+  }
+
+  const apiKey = process.env.SUREPLUGLOGS_API_KEY?.trim();
+  if (!apiKey) {
+    response.status(503).json({ error: 'Surepluglogs provider is not configured.' });
+    return;
+  }
+
+  const incoming = new URL(request.url);
+  const action = incoming.pathname.split('/').filter(Boolean).pop() ?? '';
+  const allowedActions = new Set(['balance', 'countries', 'services']);
+  if (!allowedActions.has(action)) {
+    response.status(404).json({ error: 'Unknown provider action.' });
+    return;
+  }
+
+  const upstream = new URL(`${BASE_URL}/${action}`);
+  upstream.searchParams.set('api_key', apiKey);
+
+  if (action === 'services') {
+    const country = incoming.searchParams.get('country')?.trim() ?? '';
+    if (!/^[a-zA-Z0-9_-]{1,40}$/.test(country)) {
+      response.status(400).json({ error: 'A valid country ID is required.' });
+      return;
+    }
+    upstream.searchParams.set('country', country);
+  }
+
+  try {
+    const result = await fetch(upstream, {
+      method: 'GET',
+      headers: { accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(12000),
+    });
+    const raw = await result.text();
+    let payload: unknown;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      response.status(502).json({ error: 'Provider returned an invalid response.' });
+      return;
+    }
+
+    if (!result.ok) {
+      response.status(result.status >= 500 ? 502 : 400).json(safeProviderError(payload, result.status));
+      return;
+    }
+
+    response.status(200).json(payload);
+  } catch {
+    // Never log the upstream URL: it contains the provider API key.
+    response.status(502).json({ error: 'Could not reach Surepluglogs. Please try again.' });
+  }
+}
