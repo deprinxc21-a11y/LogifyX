@@ -311,19 +311,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
   };
 
   return <div style={styles.shell}>
-    <div style={styles.top}>
+    <div className="lx-dashboard-topbar" style={styles.top}>
       <button onClick={onClose} style={{ ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 8 }}><ArrowLeft size={17} /> Back to marketplace</button>
       <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 12 }}><div><b style={{ color: '#102746', letterSpacing: '.12em' }}>LOGIFYX</b><div style={{ fontSize: 12, color: '#758398' }}>{user.email ?? user.name ?? 'Customer account'}</div></div><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }}>Log out</button></div>
     </div>
     <div className="lx-dashboard-layout"><main className="lx-dashboard-main">
-      <div className="lx-dashboard-welcome"><div><div className="lx-dashboard-kicker">CUSTOMER ACCOUNT</div><h1>Welcome back.</h1><p>Your personal space to manage your wallet, follow orders and access completed purchases.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Customer'}</b><small>{user.email || 'Your account'}</small></span><ShieldCheck size={19} /></div></div>
+      <div className="lx-dashboard-welcome"><div><div className="lx-dashboard-kicker">{admin ? "ADMINISTRATOR WORKSPACE" : "CUSTOMER ACCOUNT"}</div><h1>{admin ? "Welcome to your workspace." : "Welcome back."}</h1><p>{admin ? "Manage orders, verify payments, maintain product listings and support customers from one organised control centre." : "Your personal space to manage your wallet, follow orders and access completed purchases."}</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Customer'}</b><small>{user.email || 'Your account'}</small></span><ShieldCheck size={19} /></div></div>
       <div className="lx-dash-stats">
         <button onClick={() => setTab('wallet')} style={{ ...styles.card, textAlign: 'left', border: '1px solid #eadfc9', cursor: 'pointer', color: '#172940' }}><Wallet color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>LOGIFYX WALLET</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(walletBalance)}</strong><small style={{ display: 'block', color: '#8b95a4' }}>Tap to fund or view transactions</small></button>
         <div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{orders.length}</strong></div>
         <div style={styles.card}><KeyRound color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>DELIVERED PRODUCTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{delivered.length}</strong></div>
       </div>
       {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
-      <div className="lx-dash-section-label">ACCOUNT OVERVIEW</div><div className="lx-dash-tabs">
+      <div className="lx-dash-section-label">{admin ? "ADMIN CONTROL CENTRE" : "ACCOUNT OVERVIEW"}</div><div className="lx-dash-tabs">
         <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>
         <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>
         <button onClick={() => setTab('products')} className={tab === 'products' ? 'active' : ''}>My products</button>
