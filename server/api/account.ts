@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from './_lib/appwrite';
+import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{productId:number;productName:string;fileName:string;storagePath:string}>};
 export default async function handler(request:Request,response:ApiResponse){
