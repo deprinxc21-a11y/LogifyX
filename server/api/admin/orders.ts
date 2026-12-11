@@ -1,4 +1,4 @@
-import { listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite';
+import { listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 export default async function handler(request:Request,response:ApiResponse){
  try{await requireAdmin(request);if(request.method!=='GET'){response.status(405).json({error:'Method not allowed.'});return;}
