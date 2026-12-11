@@ -25,6 +25,8 @@ import {
   Sparkles,
   Star,
   X,
+  Eye,
+  EyeOff,
   Zap,
   UserRound,
   Wallet,
@@ -237,6 +239,9 @@ function App() {
   const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
+  const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState<'request' | 'complete' | null>(null);
   const [recoveryTokenId, setRecoveryTokenId] = useState('');
@@ -518,6 +523,21 @@ function App() {
           </div>
         </section>
 
+        <section className="lx-home-assurance" aria-labelledby="lx-home-assurance-title">
+          <div className="lx-home-assurance-heading">
+            <span className="lx-home-eyebrow">A BETTER WAY TO SHOP DIGITAL</span>
+            <h2 id="lx-home-assurance-title">Digital essentials, made easier.</h2>
+            <p>Finding the right digital product should feel simple. LogifyX brings useful digital tools, subscriptions and services together in one organised marketplace, with clear Naira pricing and a straightforward way to manage your purchases.</p>
+          </div>
+          <div className="lx-home-assurance-grid">
+            <article><span>01</span><h3>Explore with clarity</h3><p>Browse organised categories, compare product details and check availability before placing an order. Listings show prices in Nigerian Naira so you can understand the cost upfront.</p></article>
+            <article><span>02</span><h3>Checkout with confidence</h3><p>Choose the available payment option at checkout. Bank-transfer orders remain pending until the payment is checked and confirmed by the LogifyX team.</p></article>
+            <article><span>03</span><h3>Keep everything together</h3><p>Create a customer account to review order history, check wallet activity, follow purchase updates and access eligible digital products from your dashboard.</p></article>
+            <article><span>04</span><h3>Get help when you need it</h3><p>Use the customer support area to ask product questions or send a message to the support team. We aim to make every step clear, helpful and straightforward.</p></article>
+          </div>
+          <div className="lx-home-assurance-note"><ShieldCheck size={20}/><p><b>Honest availability. Clear updates.</b> Products are subject to stock and supplier availability. We show unavailable items clearly and do not treat a submitted transfer reference as proof of payment.</p></div>
+        </section>
+
         <section className="shop-section" id="shop">
           <div className="section-heading">
             <div>
@@ -744,8 +764,8 @@ function App() {
             ) : recoveryMode === 'complete' ? (
               <form onSubmit={finishPasswordRecovery} style={{ display: 'grid', gap: 12 }}>
                 <input required type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={recoveryCode} onChange={event => setRecoveryCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code from your email" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-                <input required type="password" minLength={8} autoComplete="new-password" value={recoveryPassword} onChange={event => setRecoveryPassword(event.target.value)} placeholder="New password (at least 8 characters)" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-                <input required type="password" minLength={8} autoComplete="new-password" value={recoveryConfirm} onChange={event => setRecoveryConfirm(event.target.value)} placeholder="Confirm new password" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                <div className="lx-password-field"><input required type={showRecoveryPassword ? 'text' : 'password'} minLength={8} autoComplete="new-password" value={recoveryPassword} onChange={event => setRecoveryPassword(event.target.value)} placeholder="New password (at least 8 characters)" /><button type="button" aria-label={showRecoveryPassword ? 'Hide new password' : 'Show new password'} onClick={() => setShowRecoveryPassword(value => !value)}>{showRecoveryPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
+                <div className="lx-password-field"><input required type={showRecoveryConfirm ? 'text' : 'password'} minLength={8} autoComplete="new-password" value={recoveryConfirm} onChange={event => setRecoveryConfirm(event.target.value)} placeholder="Confirm new password" /><button type="button" aria-label={showRecoveryConfirm ? 'Hide confirmation password' : 'Show confirmation password'} onClick={() => setShowRecoveryConfirm(value => !value)}>{showRecoveryConfirm ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
                 <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700 }}>{authBusy ? 'Updating…' : 'Update password'}</button>
               </form>
             ) : (
@@ -753,7 +773,7 @@ function App() {
                 <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
                   {authMode === 'signup' && <input required autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} placeholder="Full name" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />}
                   <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-                  <input required type="password" minLength={8} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder="Password (at least 8 characters)" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                  <div className="lx-password-field"><input required type={showAuthPassword ? 'text' : 'password'} minLength={8} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder="Password (at least 8 characters)" /><button type="button" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} onClick={() => setShowAuthPassword(value => !value)}>{showAuthPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
                   {authMode === 'signin' && <button type="button" onClick={() => setRecoveryMode('request')} style={{ justifySelf: 'end', border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>Forgot password?</button>}
                   <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
                 </form>
