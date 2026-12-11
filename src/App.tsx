@@ -659,7 +659,7 @@ function App() {
                   PRODUCTS
                 </span>
                 <span>{category.toUpperCase()}</span>
-                <span><b>{filtered.reduce((total, product) => total + (Number(product.availableStock) || 0), 0).toLocaleString('en-NG')}</b> AVAILABLE UNITS</span>
+
               </div>
               {filtered.length ? (
                 <div className="product-grid">
