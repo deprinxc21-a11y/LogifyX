@@ -1,4 +1,4 @@
-import { requireAdmin } from '../../_lib/appwrite';
+import { requireAdmin } from '../../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
