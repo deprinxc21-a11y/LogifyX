@@ -1,4 +1,4 @@
-import { createRecord, getRecord, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite';
+import { createRecord, getRecord, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type Product = StoredRecord & {
   name: string; category: string; price: number; description: string;
