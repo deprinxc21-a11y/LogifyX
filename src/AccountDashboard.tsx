@@ -185,22 +185,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } finally { setBusy(false); }
   };
 
-  const startWalletTopup = async () => {
-    const amount = Number(topupAmount);
-    if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
-      setMessage('Enter an amount between ₦100 and ₦5,000,000.');
-      return;
-    }
-    setWalletBusy(true);
-    try {
-      const result = await api.post('/api/wallet/topup/initialize', { amount });
-      if (!result.data.authorizationUrl) throw new Error('Paystack funding link was not returned.');
-      window.location.assign(result.data.authorizationUrl);
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Wallet funding could not be started.');
-      setWalletBusy(false);
-    }
-  };
   const submitBankTransfer = async () => {
     const amount = Number(topupAmount);
     if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
@@ -575,12 +559,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <small style={{ color: '#d4dce6' }}>Fund now and use your balance for a future purchase.</small>
         </div>
         <label>Amount to fund (₦)<input type="number" min="100" max="5000000" step="1" style={styles.input} value={topupAmount} onChange={e => setTopupAmount(e.target.value)} /></label>
-        <button style={{ ...styles.button, marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8 }} disabled={walletBusy} onClick={() => void startWalletTopup()}>{walletBusy ? 'Preparing secure payment…' : 'Fund wallet with Paystack'} <Plus size={16} /></button>
-        <p style={{ color: '#778397', fontSize: 12 }}>Minimum ₦100. Paystack credits your wallet after successful payment confirmation.</p>
+        <p style={{ color: '#778397', fontSize: 12, marginTop: 12 }}>Wallet funding is available by OPay transfer only. Your balance is updated after the transfer is verified by LogifyX.</p>
         <div style={{ marginTop: 18, padding: 16, border: '1px solid #e7dcc6', borderRadius: 14, background: '#fffdf8' }}>
-          <b style={{ color: '#172940' }}>Prefer bank transfer?</b>
-          <p style={{ color: '#778397', fontSize: 13, margin: '6px 0 12px' }}>Transfer directly to LogifyX through OPay. Your wallet is credited after manual verification.</p>
-          <button type="button" style={{ ...styles.button, background: '#b58d47', color: '#102746' }} disabled={walletBusy} onClick={() => setShowBankTransfer(value => !value)}>{showBankTransfer ? 'Hide bank details' : 'Fund with Bank Transfer'}</button>
+          <b style={{ color: '#172940' }}>Fund your wallet with OPay</b>
+          <p style={{ color: '#778397', fontSize: 13, margin: '6px 0 12px' }}>Transfer directly to the LogifyX OPay account. Your wallet is credited after manual verification.</p>
+          <button type="button" style={{ ...styles.button, background: '#b58d47', color: '#102746' }} disabled={walletBusy} onClick={() => setShowBankTransfer(value => !value)}>{showBankTransfer ? 'Hide OPay details' : 'Show OPay transfer details'}</button>
           {showBankTransfer && <div style={{ marginTop: 16 }}>
             <div style={{ background: '#102746', color: '#fff', borderRadius: 12, padding: 16 }}>
               <small style={{ color: '#d8c49d', letterSpacing: '.12em' }}>TRANSFER TO</small>
