@@ -26,6 +26,7 @@ import walletTopup from '../server/api/wallet/topup/[action].js';
 import surepluglogs from '../server/api/surepluglogs/[action].js';
 import xclusiveplugs from '../server/api/xclusiveplugs/[action].js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
+import xclusiveOrderDetail from '../server/api/xclusiveplugs/order-detail.js';
 
 type Handler = (request: Request, response: any) => unknown;
 type VercelRequest = {
@@ -60,6 +61,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
   { match: (p) => p === '/api/xclusiveplugs-orders', handler: xclusiveOrders },
+  { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
   { match: (p) => p.startsWith('/api/xclusiveplugs/') && p.split('/').length === 4, handler: xclusiveplugs },
   { match: (p) => p === '/api/support/tickets', handler: support },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
