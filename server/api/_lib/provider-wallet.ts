@@ -43,7 +43,6 @@ async function ensureCustomerWallet(userId: string) {
       data: {
         userId,
         balanceKobo: 0,
-        updatedAt: new Date().toISOString(),
         payload: JSON.stringify({ userId, balanceKobo: 0, updatedAt: new Date().toISOString() }),
       },
     });
