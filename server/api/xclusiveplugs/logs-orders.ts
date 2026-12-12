@@ -20,7 +20,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const user = await getAuthenticatedUser(request);
-    const rows = await listRecords<LogsOrder>(TABLES.providerOrders);
+    const rows = await listRecords<LogsOrder>(TABLES.providerOrders, [
+      JSON.stringify({ method: 'equal', attribute: 'userId', values: [user.$id] }),
+      JSON.stringify({ method: 'equal', attribute: 'kind', values: ['logs'] }),
+    ]);
     const orders = rows
       .filter((row) => row.userId === user.$id && row.kind === 'logs')
       .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
