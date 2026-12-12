@@ -55,3 +55,37 @@
 @media(max-width:1050px){.lx-customer-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lx-customer-dashboard-layout{grid-template-columns:220px minmax(0,1fr)}}
 @media(max-width:760px){.lx-customer-dashboard-layout{display:block;min-height:calc(100vh - 62px)}.lx-customer-sidebar{display:none}.lx-customer-topbar{min-height:62px;padding:9px 14px}.lx-customer-email{font-size:11px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lx-customer-top-actions{gap:8px}.lx-customer-top-actions>button{padding:9px 10px;font-size:11px}.lx-dashboard-main{padding:16px 13px 100px}.lx-customer-welcome{grid-template-columns:1fr;padding:21px;gap:17px;border-radius:16px}.lx-customer-welcome h1{font-size:27px}.lx-customer-welcome p{font-size:12px}.lx-welcome-wallet{padding:16px}.lx-customer-stats{gap:8px;margin:13px 0 21px}.lx-customer-stats button{padding:12px 9px;grid-template-columns:1fr;gap:6px;min-height:112px}.lx-customer-stats button>span{grid-row:auto;width:32px;height:32px;font-size:16px}.lx-customer-stats button small{font-size:8px}.lx-customer-stats button b{font-size:17px}.lx-customer-stats button i{right:9px;top:10px}.lx-customer-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.lx-customer-quick-grid>button{padding:11px 9px;gap:8px}.lx-customer-quick-grid>button>span{flex-basis:32px;width:32px;height:32px;font-size:16px}.lx-customer-quick-grid b{font-size:11px}.lx-customer-quick-grid small{font-size:9px}.lx-customer-recent,.lx-customer-care-dashboard{padding:16px;margin-top:16px}.lx-customer-recent-head{align-items:flex-start;flex-direction:column}.lx-customer-recent-row{gap:8px}.lx-customer-recent-row b{font-size:11px}.lx-order-status{font-size:8px;padding:5px 6px}.lx-customer-care-dashboard{align-items:flex-start;flex-direction:column}.lx-customer-care-dashboard h2{font-size:21px}.lx-care-agent{display:flex;align-items:center;flex-wrap:wrap}.lx-care-agent>span{font-size:26px}.lx-mobile-bottom-nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);padding:8px 5px max(8px,env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #e5eaf1;backdrop-filter:blur(12px)}.lx-mobile-bottom-nav button{display:grid;justify-items:center;gap:4px;border:0;background:transparent;color:#8290a4;font-size:10px}.lx-mobile-bottom-nav button svg{width:19px;height:19px}.lx-mobile-bottom-nav button.active{color:#a67b2f;font-weight:800}.lx-dash-message{bottom:75px}}
 @media(max-width:380px){.lx-customer-email{max-width:130px}.lx-customer-quick-grid>button{gap:6px;padding:10px 7px}.lx-customer-quick-grid small{font-size:8px}}
+
+
+/* Dashboard visual alignment to the approved desktop/mobile reference */
+@media (min-width: 1051px) {
+  .lx-customer-dashboard-layout { grid-template-columns: 252px minmax(0,1fr) !important; }
+  .lx-mobile-brand { display: none !important; }
+  .lx-dashboard-main { max-width: 1320px !important; padding-top: 18px !important; }
+  .lx-customer-quick-grid { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 10px !important; }
+  .lx-customer-quick-grid>button { min-height: 74px !important; padding: 12px !important; }
+  .lx-customer-welcome { grid-template-columns: minmax(0,1fr) minmax(290px,340px) !important; padding: 22px 26px !important; min-height: 164px !important; }
+  .lx-customer-stats { margin: 12px 0 18px !important; gap: 12px !important; }
+  .lx-dash-section-label { margin: 14px 0 7px !important; }
+  .lx-dash-tabs { padding-bottom: 10px !important; }
+  .lx-customer-section-title { margin: 16px 0 10px !important; }
+}
+.lx-customer-empty { min-height: 92px !important; display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important; }
+.lx-customer-empty>b { margin-top: 4px !important; }
+.lx-customer-empty p { margin: 4px 0 9px !important; }
+.lx-customer-care-dashboard { min-height: 150px !important; position:relative !important; overflow:hidden !important; background:linear-gradient(112deg,#071943 0%,#0d2b5b 62%,#102f68 100%) !important; }
+.lx-customer-care-dashboard:after { content:"✦  ·  ✦  ·  ✦"; position:absolute; right:18px; top:12px; color:#d9b24f; letter-spacing:9px; opacity:.8; pointer-events:none; }
+.lx-customer-care-dashboard>div:first-child>small { color:#f1d58d; font-weight:800; }
+.lx-customer-care-dashboard h2 { color:#fff !important; }
+.lx-care-agent>b { color:#f7cc62 !important; }
+.lx-care-agent button { background:#ffc857 !important; color:#10234a !important; }
+@media (max-width: 1050px) {
+  .lx-mobile-brand { display:flex !important; }
+  .lx-customer-quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+}
+@media (max-width: 760px) {
+  .lx-customer-welcome { grid-template-columns:1fr !important; }
+  .lx-customer-stats { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+  .lx-customer-quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .lx-customer-care-dashboard { margin-bottom:18px !important; }
+}
