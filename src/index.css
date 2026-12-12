@@ -1261,3 +1261,59 @@ button:disabled{opacity:.55;cursor:not-allowed}
  .lx-mobile-bottom-nav button.active{color:#a77b32}
 }
 @media(max-width:380px){.lx-customer-quick-grid button{gap:7px;padding:9px}.lx-customer-quick-grid button>span{width:30px;height:30px}.lx-customer-email{max-width:125px}}
+
+
+/* Mobile storefront layout aligned to the approved LogifyX reference */
+@media (max-width: 850px) {
+  .lx-quick-links { padding: 18px 12px 20px !important; }
+  .lx-quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .lx-quick-card {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 4px !important;
+    min-height: 112px !important;
+    padding: 10px 6px !important;
+    border: 1px solid #d5b65f !important;
+    border-radius: 13px !important;
+    background: linear-gradient(145deg, #102c59, #071b3d) !important;
+    color: #fff !important;
+    text-align: center !important;
+  }
+  .lx-quick-icon { width: 38px !important; height: 38px !important; color: #f4c34f !important; background: transparent !important; }
+  .lx-quick-icon svg { width: 34px !important; height: 34px !important; }
+  .lx-quick-copy { display: grid !important; justify-items: center !important; gap: 3px !important; }
+  .lx-quick-copy b { font-size: 12px !important; line-height: 1.15 !important; color: #fff !important; }
+  .lx-quick-copy small { font-size: 9px !important; line-height: 1.2 !important; color: #f4dfaa !important; }
+  .lx-quick-arrow { position: absolute !important; top: 7px !important; right: 7px !important; color: #f4c34f !important; width: 14px !important; height: 14px !important; }
+  .approved-category-grid { grid-template-columns: repeat(4, minmax(0,1fr)) !important; gap: 7px !important; padding: 0 12px 14px !important; }
+  .approved-category-grid button { min-height: 92px !important; border-radius: 15px !important; background: #f8f8fa !important; }
+  .category-art { height: 48px !important; }
+  .approved-category-grid button b { font-size: 10px !important; }
+  .lx-approved-features { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 12px 8px !important; margin: 0 10px 14px !important; padding: 15px 10px !important; }
+  .lx-approved-features > div { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 9px !important; text-align: left !important; }
+  .lx-approved-features svg { flex: 0 0 27px !important; width: 27px !important; height: 27px !important; color: #d7ad43 !important; }
+  .lx-approved-features b { font-size: 11px !important; }
+  .lx-approved-features small { font-size: 9px !important; }
+  .shop-section { padding: 12px 12px 18px !important; }
+  .section-heading { display: flex !important; align-items: flex-start !important; justify-content: space-between !important; gap: 10px !important; }
+  .section-heading p { display: block !important; font-size: 10px !important; }
+  .catalog-note { display: block !important; flex: 0 0 auto !important; font-size: 10px !important; white-space: nowrap !important; }
+  .catalog-toolbar { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 7px !important; }
+  .catalog-toolbar .search-box { width: 100% !important; }
+  .catalog-toolbar select { width: 100% !important; }
+  .product-grid { display: none !important; }
+  .lx-customer-care { display: block !important; padding: 20px 16px !important; }
+  .lx-customer-care h2 { font-size: 17px !important; text-align: center !important; }
+  .lx-care-actions { display: grid !important; grid-template-columns: repeat(5,minmax(0,1fr)) !important; gap: 7px !important; }
+  .lx-care-actions button { min-width: 0 !important; padding: 10px 3px !important; border-radius: 10px !important; font-size: 9px !important; white-space: normal !important; }
+}
+@media (max-width: 390px) {
+  .lx-quick-card { min-height: 104px !important; }
+  .lx-quick-copy b { font-size: 10px !important; }
+  .lx-quick-copy small { font-size: 8px !important; }
+  .catalog-note { font-size: 9px !important; }
+  .lx-care-actions button { font-size: 8px !important; }
+}
