@@ -353,7 +353,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
-      {admin && <nav className="lx-admin-mobile-nav">{[['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS'],['smm','📣','SMM'],['logs','📋','Logs']].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}</nav>}
       {admin && tab === 'dashboard' && <section className="lx-admin-home">
         <div className="lx-admin-home-heading"><div><span>OVERVIEW</span><h2>Dashboard</h2><p>Your LogifyX operations at a glance.</p></div><button type="button" onClick={() => void load()}><RefreshCw size={15}/> Refresh data</button></div>
         <div className="lx-admin-metric-grid">
