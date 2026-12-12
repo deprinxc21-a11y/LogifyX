@@ -536,8 +536,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b></div>)}</div>
       </section>}
       {!admin && <section className="lx-customer-care-dashboard">
-        <div><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div><button onClick={() => setTab('support')}>🎧 Get Help</button><button onClick={() => setTab('support')}>📊 Learn About</button><button onClick={() => setTab('support')}>💬 Ask Questions</button></div></div>
-        <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => setTab('support')}>Chat with Us</button></div>
+        <div className="lx-care-copy"><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div className="lx-care-actions">
+          <button onClick={() => setTab('support')}>🎧 Get Help</button>
+          <button onClick={() => setTab('assistant')}>📊 Learn About</button>
+          <button onClick={() => { setSupportQuestion('I have a question about LogifyX services.'); setTab('support'); }}>💬 Ask Questions</button>
+        </div></div>
+        <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => { setSupportDraft('Hello LogifyX team, I would like to chat with customer care.'); setTab('support'); }}>Chat with Us</button></div>
       </section>}
       {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
       <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>
