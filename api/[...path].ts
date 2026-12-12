@@ -22,7 +22,6 @@ import products from '../server/api/products.js';
 import support from '../server/api/support/tickets.js';
 import walletAction from '../server/api/wallet/[action].js';
 import wallet from '../server/api/wallet/index.js';
-import walletTopup from '../server/api/wallet/topup/[action].js';
 import surepluglogs from '../server/api/surepluglogs/[action].js';
 import xclusiveplugs from '../server/api/xclusiveplugs/[action].js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
@@ -66,7 +65,6 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/support/tickets', handler: support },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
   { match: (p) => p === '/api/wallet/purchase' || p === '/api/wallet/bank-transfer-submit' || p === '/api/wallet/bank-submit', handler: walletAction },
-  { match: (p) => p === '/api/wallet/topup/initialize' || p === '/api/wallet/topup/verify', handler: walletTopup },
 ];
 
 export default async function handler(incoming: VercelRequest, response: any) {
