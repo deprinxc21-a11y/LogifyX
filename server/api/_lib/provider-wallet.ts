@@ -110,9 +110,9 @@ export async function captureProviderReservation(idValue: string, providerOrderI
   const tx = await db.createTransaction({ ttl: 60 });
   try {
     await db.createRow({
-      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 's' + id,
+      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'f' + id,
       data: ledgerData({
-        userId: order.userId, type: 'provider_capture', amountKobo: order.amountKobo,
+        userId: order.userId, type: 'provider_finalization_capture', amountKobo: order.amountKobo,
         reference: id, description: 'Provider order reservation captured', status: 'successful', createdAt: now,
       }),
       transactionId: tx.$id,
@@ -150,9 +150,9 @@ export async function releaseProviderReservation(idValue: string, reason: string
     // Unique ledger row and wallet credit share one transaction. A duplicate
     // release therefore rolls back the second credit instead of paying twice.
     await db.createRow({
-      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'r' + id,
+      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'f' + id,
       data: ledgerData({
-        userId: order.userId, type: 'provider_release', amountKobo: order.amountKobo,
+        userId: order.userId, type: 'provider_finalization_release', amountKobo: order.amountKobo,
         reference: id, description: reason.slice(0, 240), status: 'successful', createdAt: now,
       }),
       transactionId: tx.$id,
@@ -174,4 +174,21 @@ export async function releaseProviderReservation(idValue: string, reason: string
     if (latest?.status === 'released') return latest;
     throw error;
   }
+}
+
+
+/** Mark the outbound provider call as started before making the request. */
+export async function markProviderPending(idValue: string) {
+  const id = safeId(idValue);
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order) throw new Error('Provider reservation was not found.');
+  if (order.status === 'provider_pending') return order;
+  if (order.status !== 'reserved') throw new Error('This reservation cannot enter provider processing.');
+  const now = new Date().toISOString();
+  const next = { ...order, status: 'provider_pending', updatedAt: now };
+  await getTablesDB().updateRow({
+    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+    data: rowPayload(next),
+  });
+  return next;
 }
