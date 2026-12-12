@@ -30,6 +30,31 @@ function rowPayload(record: Record<string, unknown>) {
   };
 }
 
+async function ensureCustomerWallet(userId: string) {
+  const wallets = TABLES.wallets;
+  const existing = await getRecord<StoredRecord & { balanceKobo: number }>(wallets, userId);
+  if (existing) return existing;
+  const db = getTablesDB();
+  try {
+    await db.createRow({
+      databaseId: DATABASE_ID,
+      tableId: wallets,
+      rowId: userId,
+      data: {
+        userId,
+        balanceKobo: 0,
+        updatedAt: new Date().toISOString(),
+        payload: JSON.stringify({ userId, balanceKobo: 0, updatedAt: new Date().toISOString() }),
+      },
+    });
+  } catch {
+    // A concurrent request may have created the wallet first.
+  }
+  const wallet = await getRecord<StoredRecord & { balanceKobo: number }>(wallets, userId);
+  if (!wallet) throw new Error('Customer wallet could not be created.');
+  return wallet;
+}
+
 function ledgerData(record: Record<string, unknown>) {
   return {
     userId: String(record.userId),
@@ -54,7 +79,7 @@ export async function reserveProviderOrder(input: {
 }): Promise<ProviderOrder> {
   const id = safeId(input.id);
   if (!Number.isSafeInteger(input.amountKobo) || input.amountKobo <= 0) throw new Error('Invalid reservation amount.');
-  const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  await ensureCustomerWallet(input.userId);\n  const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
   if (existing) {
     if (existing.userId !== input.userId || existing.kind !== input.kind || existing.amountKobo !== input.amountKobo) {
       throw new Error('This idempotency reference is already associated with another request.');
