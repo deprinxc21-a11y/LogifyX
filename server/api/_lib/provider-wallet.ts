@@ -249,7 +249,7 @@ export async function markProviderPending(idValue: string): Promise<boolean> {
 
 
 /** Persist only authenticated-encrypted delivery while a supplier outcome is being finalized. */
-export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCiphertext: string) {
+export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCiphertext: string, providerOrderId?: string) {
   const id = safeId(idValue);
   if (!deliveryCiphertext.startsWith('v1.') || deliveryCiphertext.length > 200000) {
     throw new Error('Invalid encrypted delivery payload.');
@@ -258,7 +258,7 @@ export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCipher
   if (!order || order.kind !== 'logs' || order.status !== 'provider_pending') {
     throw new Error('Social Logs order is not awaiting delivery finalization.');
   }
-  const next = { ...order, deliveryCiphertext, updatedAt: new Date().toISOString() };
+  const next = { ...order, deliveryCiphertext, ...(providerOrderId ? { providerOrderId } : {}), updatedAt: new Date().toISOString() };
   await getTablesDB().updateRow({
     databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
     data: rowPayload(next),
