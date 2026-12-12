@@ -1,0 +1,29 @@
+import { createRecord, getRecord, listRecords, requireAdmin, type StoredRecord, getTablesDB, DATABASE_ID } from '../_lib/appwrite.js';
+type Banner = StoredRecord & { title: string; description: string; imageUrl: string; alt: string; buttonText: string; destinationUrl: string; active: boolean; order: number };
+type Response = { status: (code: number) => Response; json: (body: unknown) => void };
+export default async function handler(request: Request, response: Response) {
+  try {
+    await requireAdmin(request);
+    if (request.method === 'GET') {
+      const banners = await listRecords<Banner>('logifyx_banners');
+      response.status(200).json({ banners: banners.sort((a,b) => Number(a.order ?? 0)-Number(b.order ?? 0)) }); return;
+    }
+    if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
+    const input = await request.json() as Record<string, unknown>, action = String(input.action ?? 'save'), id = String(input.id ?? '');
+    if (action === 'delete') {
+      if (!/^[a-zA-Z0-9._-]{1,36}$/.test(id)) { response.status(400).json({ error: 'Invalid banner ID.' }); return; }
+      await getTablesDB().deleteRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: id });
+      response.status(200).json({ deleted: true }); return;
+    }
+    const title = String(input.title ?? '').trim(), imageUrl = String(input.imageUrl ?? '').trim(), destinationUrl = String(input.destinationUrl ?? '').trim(), description = String(input.description ?? '').trim();
+    if (!title || title.length > 100 || !/^https:\/\//i.test(imageUrl) || imageUrl.length > 2000 || description.length > 240 || (destinationUrl && !/^https:\/\//i.test(destinationUrl))) { response.status(400).json({ error: 'Enter a title and valid HTTPS image and destination links.' }); return; }
+    const banner = { id: id || crypto.randomUUID().replace(/-/g,'').slice(0,24), title, description, imageUrl, alt: String(input.alt ?? title).slice(0,160), buttonText: String(input.buttonText ?? 'Explore now').slice(0,40), destinationUrl, active: input.active === true, order: Math.max(0, Math.min(99, Number(input.order) || 0)), updatedAt: new Date().toISOString() };
+    const existing = await getRecord<Banner>('logifyx_banners', banner.id);
+    if (existing) await getTablesDB().updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: existing.createdAt }), status: banner.active ? 'active' : 'inactive', createdAt: existing.createdAt || new Date().toISOString() } });
+    else await createRecord('logifyx_banners', banner.id, { ...banner, createdAt: new Date().toISOString() });
+    response.status(200).json({ saved: true, banner });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not process banner request.';
+    response.status(message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : 500).json({ error: message });
+  }
+}
