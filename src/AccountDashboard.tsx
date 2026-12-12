@@ -49,6 +49,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [logsOrders, setLogsOrders] = useState<any[]>([]);
   const [logsOrdersBusy, setLogsOrdersBusy] = useState(false);
   const [logsReconciliation, setLogsReconciliation] = useState<any[]>([]);
+  const [logsSupplierHistory, setLogsSupplierHistory] = useState<any[]>([]);
   const [logsReconciliationBusy, setLogsReconciliationBusy] = useState(false);
   const [logsReconciliationError, setLogsReconciliationError] = useState('');
   const [providerOrders, setProviderOrders] = useState<{sms:any[];smm:any[]}>({sms:[],smm:[]});
@@ -155,7 +156,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       }
 
       if (adminAllowed) {
-        try { setLogsReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/logs-reconciliation'); setLogsReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setLogsReconciliationError(''); } catch { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); } finally { setLogsReconciliationBusy(false); }
+        try { setLogsReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/logs-reconciliation'); setLogsReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setLogsSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setLogsReconciliationError(''); } catch { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); } finally { setLogsReconciliationBusy(false); }
         try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
         try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
         try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
@@ -778,8 +779,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h2>Social Logs reconciliation</h2>
         <p>Review customer-funded supplier orders that need a confirmed outcome. This queue does not expose delivery credentials or allow automatic refunds.</p>
         <div className="lx-admin-notice">Do not release a reservation until the supplier confirms that no purchase or charge occurred. Never retry an order with an uncertain supplier outcome.</div>
-        <button type="button" style={styles.button} disabled={logsReconciliationBusy} onClick={() => { setLogsReconciliationBusy(true); void api.get('/api/admin/xclusiveplugs/logs-reconciliation').then(result => { setLogsReconciliation(Array.isArray(result.data?.orders) ? result.data.orders : []); setLogsReconciliationError(''); }).catch(() => setLogsReconciliationError('The reconciliation queue could not be loaded.')).finally(() => setLogsReconciliationBusy(false)); }}><RefreshCw size={15}/> Refresh queue</button>
+        <button type="button" style={styles.button} disabled={logsReconciliationBusy} onClick={() => { setLogsReconciliationBusy(true); void api.get('/api/admin/xclusiveplugs/logs-reconciliation').then(result => { setLogsReconciliation(Array.isArray(result.data?.orders) ? result.data.orders : []); setLogsSupplierHistory(Array.isArray(result.data?.supplierOrders) ? result.data.supplierOrders : []); setLogsReconciliationError(''); }).catch(() => setLogsReconciliationError('The reconciliation queue could not be loaded.')).finally(() => setLogsReconciliationBusy(false)); }}><RefreshCw size={15}/> Refresh queue</button>
         {logsReconciliationError && <p role="alert" style={{ color: '#a33' }}>{logsReconciliationError}</p>}
+        <div className="lx-admin-notice" style={{marginTop:12}}>Supplier history is account-wide and does not identify LogifyX customers or include delivered account details. Compare product, quantity, amount and date manually. No automatic matching, capture, release, refund or retry is performed.</div>
+        <h3 style={{marginTop:20}}>Supplier order history</h3>
+        {logsSupplierHistory.length ? <div style={{display:'grid',gap:10,marginBottom:18}}>{logsSupplierHistory.map((order:any,index:number)=><article key={String(order.orderId??index)} className="lx-credential"><b>{order.productName || ('Supplier product '+(order.productId??''))}</b><small>Supplier order: {order.orderId ?? '—'} · {String(order.status??'unknown').toUpperCase()}</small><small>Product ID {order.productId??'—'} · Qty {order.quantity??'—'}</small><strong>{order.currency??'NGN'} {order.total??'—'}</strong><small>Unit price: {order.unitPrice??'—'} · {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small></article>)}</div> : <div className="lx-admin-empty">No supplier Logs orders were returned.</div>}
+        <h3>Customer reservations needing review</h3>
         {logsReconciliationBusy ? <div className="lx-admin-empty">Loading pending orders…</div> : logsReconciliation.length ? <div style={{ display:'grid',gap:12,marginTop:16 }}>
           {logsReconciliation.map((order:any) => <article key={order.id} className="lx-credential">
             <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
