@@ -245,3 +245,41 @@ export async function markProviderPending(idValue: string): Promise<boolean> {
     throw error;
   }
 }
+
+
+/**
+ * Encrypts supplier-delivered Social Logs account details before persistence.
+ * The key is a server-only Vercel environment variable and must never reach
+ * browser code, logs, or API responses.
+ */
+export function encryptLogsDelivery(value: unknown): string {
+  const secret = process.env.LOGS_DELIVERY_ENCRYPTION_KEY?.trim() ?? '';
+  if (!/^[a-f0-9]{64}$/i.test(secret)) {
+    throw new Error('Secure Social Logs delivery is not configured.');
+  }
+  const { createCipheriv, randomBytes } = require('node:crypto') as typeof import('node:crypto');
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', Buffer.from(secret, 'hex'), iv);
+  const plaintext = Buffer.from(JSON.stringify(value), 'utf8');
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return ['v1', iv.toString('base64url'), tag.toString('base64url'), encrypted.toString('base64url')].join('.');
+}
+
+/** Decrypt only after authenticating the customer and verifying order ownership. */
+export function decryptLogsDelivery(envelope: string): unknown {
+  const secret = process.env.LOGS_DELIVERY_ENCRYPTION_KEY?.trim() ?? '';
+  if (!/^[a-f0-9]{64}$/i.test(secret)) {
+    throw new Error('Secure Social Logs delivery is not configured.');
+  }
+  const parts = envelope.split('.');
+  if (parts.length !== 4 || parts[0] !== 'v1') throw new Error('Invalid encrypted delivery record.');
+  const { createDecipheriv } = require('node:crypto') as typeof import('node:crypto');
+  const decipher = createDecipheriv('aes-256-gcm', Buffer.from(secret, 'hex'), Buffer.from(parts[1], 'base64url'));
+  decipher.setAuthTag(Buffer.from(parts[2], 'base64url'));
+  const plaintext = Buffer.concat([
+    decipher.update(Buffer.from(parts[3], 'base64url')),
+    decipher.final(),
+  ]);
+  return JSON.parse(plaintext.toString('utf8'));
+}
