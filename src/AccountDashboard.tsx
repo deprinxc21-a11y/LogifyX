@@ -333,7 +333,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         {!admin && <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>}
         {!admin && <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>}
         {!admin && <button onClick={() => setTab('products')} className={tab === 'products' ? 'active' : ''}>My products</button>}
-        {!admin && <button onClick={() => setTab('assistant')} className={tab === 'assistant' ? 'active' : ''}><Bot size={15} /> Product assistant</button>
+        {!admin && <button onClick={() => setTab('assistant')} className={tab === 'assistant' ? 'active' : ''}><Bot size={15} /> Product assistant</button>}
         {admin && <button onClick={() => setTab('storefront')} className={tab === 'storefront' ? 'active' : ''}>Storefront management</button>}
         {admin && <button onClick={() => setTab('marketing')} className={tab === 'marketing' ? 'active' : ''}><Bot size={15} /> AI marketing</button>}
         {!admin && <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>}
