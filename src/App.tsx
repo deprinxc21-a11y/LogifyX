@@ -475,6 +475,9 @@ function App() {
         <div className="header-actions">
           <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>
           <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>
+          <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
+            <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
+          </button>
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>
       </header>
