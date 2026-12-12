@@ -1,0 +1,177 @@
+import { getRecord, getTablesDB, TABLES, type StoredRecord } from './appwrite.js';
+
+const DATABASE_ID = 'logifyx';
+const PROVIDER_TABLE = 'logifyx_provider_orders';
+
+type ProviderKind = 'sms' | 'smm';
+type ProviderOrder = StoredRecord & {
+  userId: string;
+  kind: ProviderKind;
+  status: string;
+  amountKobo: number;
+  providerOrderId?: string;
+};
+
+function safeId(value: string) {
+  if (!/^[A-Za-z0-9_-]{12,36}$/.test(value)) throw new Error('Invalid provider order reference.');
+  return value;
+}
+
+function rowPayload(record: Record<string, unknown>) {
+  return {
+    userId: String(record.userId),
+    kind: String(record.kind),
+    status: String(record.status),
+    amountKobo: Number(record.amountKobo),
+    ...(typeof record.providerOrderId === 'string' ? { providerOrderId: record.providerOrderId } : {}),
+    createdAt: String(record.createdAt),
+    updatedAt: String(record.updatedAt),
+    payload: JSON.stringify(record),
+  };
+}
+
+function ledgerData(record: Record<string, unknown>) {
+  return {
+    userId: String(record.userId),
+    status: String(record.status),
+    amount: Number(record.amountKobo),
+    createdAt: String(record.createdAt),
+    payload: JSON.stringify(record),
+  };
+}
+
+/**
+ * Debits the customer's available wallet amount and creates the provider order
+ * record in the same Appwrite transaction. The debit is the reservation:
+ * release credits it back exactly once; capture leaves it debited.
+ */
+export async function reserveProviderOrder(input: {
+  id: string;
+  userId: string;
+  kind: ProviderKind;
+  amountKobo: number;
+  details: Record<string, unknown>;
+}): Promise<ProviderOrder> {
+  const id = safeId(input.id);
+  if (!Number.isSafeInteger(input.amountKobo) || input.amountKobo <= 0) throw new Error('Invalid reservation amount.');
+  const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (existing) {
+    if (existing.userId !== input.userId || existing.kind !== input.kind || existing.amountKobo !== input.amountKobo) {
+      throw new Error('This idempotency reference is already associated with another request.');
+    }
+    return existing;
+  }
+
+  const now = new Date().toISOString();
+  const record = {
+    id, userId: input.userId, kind: input.kind, status: 'reserved',
+    amountKobo: input.amountKobo, details: input.details,
+    createdAt: now, updatedAt: now,
+  };
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.decrementRowColumn({
+      databaseId: DATABASE_ID, tableId: TABLES.wallets, rowId: input.userId,
+      column: 'balanceKobo', value: input.amountKobo, min: 0, transactionId: tx.$id,
+    });
+    await db.createRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(record), transactionId: tx.$id,
+    });
+    await db.createRow({
+      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'p' + id,
+      data: ledgerData({
+        userId: input.userId, type: 'provider_reservation', amountKobo: input.amountKobo,
+        reference: id, description: 'Provider order wallet reservation', status: 'reserved', createdAt: now,
+      }),
+      transactionId: tx.$id,
+    });
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return record as ProviderOrder;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const committed = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (committed && committed.userId === input.userId && committed.amountKobo === input.amountKobo && committed.kind === input.kind) return committed;
+    throw error;
+  }
+}
+
+/** Capture a reservation after provider-confirmed fulfilment. No second debit occurs. */
+export async function captureProviderReservation(idValue: string, providerOrderId?: string) {
+  const id = safeId(idValue);
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order) throw new Error('Provider reservation was not found.');
+  if (order.status === 'captured') return order;
+  if (order.status !== 'reserved' && order.status !== 'provider_pending') throw new Error('This reservation cannot be captured from its current state.');
+
+  const now = new Date().toISOString();
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.createRow({
+      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 's' + id,
+      data: ledgerData({
+        userId: order.userId, type: 'provider_capture', amountKobo: order.amountKobo,
+        reference: id, description: 'Provider order reservation captured', status: 'successful', createdAt: now,
+      }),
+      transactionId: tx.$id,
+    });
+    const next = { ...order, status: 'captured', ...(providerOrderId ? { providerOrderId } : {}), updatedAt: now };
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status === 'captured') return latest;
+    throw error;
+  }
+}
+
+/** Release a reservation only after the provider confirms no charge / cancellation. */
+export async function releaseProviderReservation(idValue: string, reason: string) {
+  const id = safeId(idValue);
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order) throw new Error('Provider reservation was not found.');
+  if (order.status === 'released') return order;
+  if (order.status === 'captured') throw new Error('A captured reservation cannot be released automatically.');
+  if (!['reserved', 'provider_pending', 'provider_failed', 'expired', 'cancelled'].includes(order.status)) {
+    throw new Error('This reservation is not eligible for automatic release.');
+  }
+
+  const now = new Date().toISOString();
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    // Unique ledger row and wallet credit share one transaction. A duplicate
+    // release therefore rolls back the second credit instead of paying twice.
+    await db.createRow({
+      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'r' + id,
+      data: ledgerData({
+        userId: order.userId, type: 'provider_release', amountKobo: order.amountKobo,
+        reference: id, description: reason.slice(0, 240), status: 'successful', createdAt: now,
+      }),
+      transactionId: tx.$id,
+    });
+    await db.incrementRowColumn({
+      databaseId: DATABASE_ID, tableId: TABLES.wallets, rowId: order.userId,
+      column: 'balanceKobo', value: order.amountKobo, transactionId: tx.$id,
+    });
+    const next = { ...order, status: 'released', releaseReason: reason.slice(0, 240), updatedAt: now };
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status === 'released') return latest;
+    throw error;
+  }
+}
