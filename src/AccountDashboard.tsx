@@ -46,6 +46,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [smmBusy, setSmmBusy] = useState(false);
   const [smmError, setSmmError] = useState('');
   const [xclusiveBalance, setXclusiveBalance] = useState<any>(null);
+  const [logsOrders, setLogsOrders] = useState<any[]>([]);
+  const [logsOrdersBusy, setLogsOrdersBusy] = useState(false);
   const [providerOrders, setProviderOrders] = useState<{sms:any[];smm:any[]}>({sms:[],smm:[]});
   const [providerOrdersBusy, setProviderOrdersBusy] = useState(false);
   const [providerOrdersError, setProviderOrdersError] = useState('');
@@ -124,6 +126,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const catalogueResponse = await api.get('/api/products');
         setProductCatalog(catalogueResponse.data.products ?? []);
       } catch { setProductCatalog([]); }
+      try {
+        setLogsOrdersBusy(true);
+        const logsHistory = await api.get('/api/xclusiveplugs/logs-orders');
+        setLogsOrders(Array.isArray(logsHistory.data?.orders) ? logsHistory.data.orders : []);
+      } catch { setLogsOrders([]); }
+      finally { setLogsOrdersBusy(false); }
       try {
         const walletResponse = await api.get('/api/wallet');
         setWalletBalance(Number(walletResponse.data.balanceKobo) || 0);
@@ -598,7 +606,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {walletTransactions.length ? walletTransactions.map(item => <div key={item.id} className="lx-order-row"><div><b>{item.description}</b><small>{new Date(item.createdAt).toLocaleString()}</small></div><div><b style={{ color: item.type === 'credit' ? '#16804a' : '#a33' }}>{item.type === 'credit' ? '+' : '−'}{naira(item.amountKobo)}</b><small>{String(item.status).toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No wallet transactions yet. Fund your wallet when you are ready.</p>}
         <button style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} onClick={() => void load()}><RefreshCw size={15} /> Refresh wallet</button>
       </section>}
-      {!admin && tab === 'orders' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Transaction history</h2>{busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No purchases are linked to this account yet. Sign in before your next checkout so orders appear here.</p>}</section>}
+      {!admin && tab === 'orders' && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>Transaction history</h2>
+        {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
+        <h3 style={{ marginTop: 26, color: '#172940' }}>Social Media Logs orders</h3>
+        {logsOrdersBusy ? <p>Loading Social Logs orders…</p> : logsOrders.length ? logsOrders.map((order:any) => <article key={order.id} style={{ border: '1px solid #e5eaf0', borderRadius: 12, padding: 14, marginTop: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><b>{order.productName || ('Social Logs · Category ' + (order.categoryId ?? ''))}</b><strong>{naira(order.amountKobo)}</strong></div>
+          <small style={{ display: 'block', color: '#778397', marginTop: 5 }}>Order {order.id} · Qty {order.quantity ?? '—'} · {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small>
+          <div style={{ marginTop: 7, fontSize: 12, fontWeight: 800, color: order.status === 'captured' ? '#16804a' : '#9a7428' }}>{String(order.status || 'pending').replaceAll('_', ' ').toUpperCase()}</div>
+          {Array.isArray(order.delivery) && order.delivery.length > 0 && <div style={{ marginTop: 12, padding: 12, background: '#f8fafc', borderRadius: 9 }}><b style={{ fontSize: 13 }}>Your secure delivery</b>{order.delivery.map((item:any,index:number) => <pre key={index} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, margin: '8px 0 0' }}>{JSON.stringify(item,null,2)}</pre>)}</div>}
+          {order.deliveryUnavailable && <small style={{ display: 'block', color: '#9a7428', marginTop: 8 }}>Delivery is temporarily unavailable. Please contact support with this order reference.</small>}
+        </article>) : <p style={{ color: '#778397' }}>No Social Media Logs orders yet. Your purchases will appear here.</p>}
+        <button type="button" style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} disabled={logsOrdersBusy} onClick={() => { setLogsOrdersBusy(true); void api.get('/api/xclusiveplugs/logs-orders').then(result => setLogsOrders(Array.isArray(result.data?.orders) ? result.data.orders : [])).catch(() => setMessage('Social Logs order history could not be refreshed.')).finally(() => setLogsOrdersBusy(false)); }}><RefreshCw size={15}/> Refresh Social Logs</button>
+      </section>}
       {!admin && tab === 'products' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>My purchases</h2>{delivered.length || orders.some(order => (order.deliveredFiles ?? []).length) ? <>{delivered.map((item, index) => <div key={item.orderId + index} className="lx-credential"><b>{item.productName}</b><small>{productDetails(item.productId)?.category || 'Digital product'} · Order {item.orderId}</small><p style={{ color: '#778397', marginBottom: 0 }}>Your purchase has been delivered. For your security, sensitive access details are not displayed in this dashboard. Contact support if you need assistance.</p></div>)}{orders.flatMap(order => (order.deliveredFiles ?? []).map(file => ({ ...file, orderId: order.id }))).map((file, index) => <div key={file.orderId + '-file-' + index} className="lx-credential"><b>{file.productName}</b><small>{productDetails(file.productId)?.category || 'Digital product'} · {file.fileName} · Order {file.orderId}</small>{productDetails(file.productId)?.description && <p className="lx-product-description">{productDetails(file.productId)?.description}</p>}<button style={styles.button} onClick={() => void downloadPurchasedFile(file.orderId, file.productId)}><Package size={14} /> Download purchase</button></div>)}</> : <p style={{ color: '#778397' }}>Your delivered purchases will appear here after successful payment and fulfilment.</p>}</section>}
       {!admin && tab === 'support' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>LogifyX Customer Support</h2><p style={{ color: '#778397' }}>Ask about products, payments, orders or downloads. Answers use the current catalogue and your own signed-in order records.</p>
