@@ -167,3 +167,30 @@
   .lx-customer-dashboard .lx-customer-email { max-width:min(44vw,190px) !important; }
   .lx-customer-dashboard .lx-customer-top-actions>button { flex:0 0 auto !important; }
 }
+
+
+/* Compact customer-care banner and prominent storefront account access */
+.lx-customer-dashboard .lx-customer-care-dashboard {
+ width:min(100%,1040px)!important;max-width:1040px!important;margin:22px auto 18px!important;
+ padding:18px 22px!important;display:grid!important;grid-template-columns:minmax(0,1fr) 210px!important;
+ align-items:center!important;gap:18px!important;min-height:0!important;border-radius:16px!important;box-sizing:border-box!important;
+}
+.lx-customer-dashboard .lx-care-copy{min-width:0!important}
+.lx-customer-dashboard .lx-care-copy h2{margin:3px 0!important;font-size:clamp(19px,2.3vw,27px)!important;line-height:1.15!important}
+.lx-customer-dashboard .lx-care-copy p{margin:4px 0 9px!important;font-size:11px!important}
+.lx-customer-dashboard .lx-care-actions{display:flex!important;flex-wrap:wrap!important;gap:7px!important}
+.lx-customer-dashboard .lx-care-actions button{margin:0!important;padding:8px 11px!important;font-size:10px!important;white-space:nowrap!important}
+.lx-customer-dashboard .lx-care-agent{min-width:0!important;gap:5px!important}
+.lx-customer-dashboard .lx-care-agent>span{font-size:30px!important}
+.lx-customer-dashboard .lx-care-agent>b{font-size:13px!important}
+.lx-customer-dashboard .lx-care-agent button{margin:0!important;padding:9px 12px!important}
+.header-account-main{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:42px!important;padding:0 13px!important;border:1.5px solid #102b54!important;border-radius:11px!important;background:#102b54!important;color:#fff!important;font-weight:850!important;font-size:12px!important;white-space:nowrap!important;box-shadow:0 3px 9px rgba(7,26,53,.15)!important}
+.header-account-main svg{width:20px!important;height:20px!important;stroke-width:2.8!important}
+@media(max-width:760px){
+ .header-account-main{min-height:39px!important;padding:0 9px!important;gap:5px!important;border-radius:10px!important}
+ .header-account-main span{display:inline!important;font-size:10px!important}
+ .lx-customer-dashboard .lx-customer-care-dashboard{width:100%!important;max-width:100%!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;padding:15px!important;margin:16px 0!important}
+ .lx-customer-dashboard .lx-care-agent{display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;text-align:left!important}
+ .lx-customer-dashboard .lx-care-agent>span{font-size:25px!important}
+ .lx-customer-dashboard .lx-care-actions button{flex:1 1 auto!important;min-width:105px!important}
+}
