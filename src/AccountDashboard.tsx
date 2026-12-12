@@ -518,15 +518,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </div>
         </div>) : <p style={{ color: '#778397' }}>No wallet bank-transfer requests are awaiting review.</p>}
       </section>}
-      {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
-        <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
-        <button style={{ ...styles.button, marginTop: 14 }} disabled={busy} onClick={() => void saveManual()}><Plus size={15} /> Add account manually</button>
-        <hr style={{ border: 0, borderTop: '1px solid #e4e9ef', margin: '24px 0' }} />
-        <h3>Bulk CSV upload</h3><p style={{ color: '#778397', fontSize: 13 }}>Format: productId,account,password,notes — one account per row. Use the product ID shown in the Product dropdown above.</p>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={e => void readFile(e.target.files?.[0])} />
-        <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'productId,account,password,notes\n2,user@example.com,Pass123,30-day access'} />
-        <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
-        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b></div>)}</div>
+      {tab === 'admin' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>Digital fulfilment inventory</h2>
+        <div style={{ padding: 18, borderRadius: 14, border: '1px solid #eadfc9', background: '#fffaf0' }}>
+          <ShieldCheck color="#a77b32" size={24}/>
+          <h3 style={{ margin: '9px 0 6px', color: '#14243a' }}>Credential-based stock is disabled</h3>
+          <p style={{ color: '#687387', lineHeight: 1.65, margin: 0 }}>LogifyX does not accept or deliver third-party account logins, passwords, cookies or session tokens. Fulfilment is limited to licensed digital files and authorized redemption codes. Existing legacy inventory is not displayed here.</p>
+        </div>
       </section>}
       {!admin && <section className="lx-customer-care-dashboard">
         <div><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div><button onClick={() => setTab('support')}>🎧 Get Help</button><button onClick={() => setTab('support')}>📊 Learn About</button><button onClick={() => setTab('support')}>💬 Ask Questions</button></div></div>
