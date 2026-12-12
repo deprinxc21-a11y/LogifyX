@@ -232,7 +232,7 @@ const money = (amount: number) => '₦' + amount.toLocaleString('en-NG');
 const quickLinks = [
   { title: 'Buy Numbers', description: 'Get virtual numbers instantly', icon: Smartphone, detail: 'Choose a country and service to request a virtual number for SMS verification.' },
   { title: 'Boost Socials', description: 'Grow followers and engagement', icon: Instagram, detail: 'Explore social media promotion options for Instagram, TikTok, YouTube and more.' },
-  { title: 'Social Logs', description: 'View social media logs', icon: Shield, detail: 'LogifyX does not sell passwords, cookies, private tokens or unauthorised access to social media accounts.' },
+  { title: 'Social Logs', description: 'View social media logs', icon: Shield, detail: 'Browse the Social Media Logs marketplace for supplier-listed profiles with product details, availability and Naira pricing. Only authorised, transferable products will be listed.' },
   { title: 'Support', description: 'Get help from our team', icon: LifeBuoy, detail: 'Contact LogifyX support and follow up on a question or order.' },
   { title: 'Telegram Stars', description: 'Manage Telegram star credits', icon: Star, detail: 'Explore Telegram Stars options and availability.' },
   { title: 'eSIM', description: 'Activate eSIM instantly', icon: Globe, detail: 'Choose a supported destination and explore available eSIM plans.' },
@@ -512,12 +512,21 @@ function App() {
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
             <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
+              if (item.title === 'Social Logs') { document.getElementById('social-logs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
               if (['Number History','Order History','Account History'].includes(item.title)) {
                 if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); }
                 return;
               }
               setActiveQuickLink(item);
             }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
+          </section>
+          <section id="social-logs" aria-labelledby="social-logs-title" style={{ scrollMarginTop: 28, margin: '30px 0 36px', padding: 'clamp(22px,4vw,36px)', borderRadius: 22, background: 'linear-gradient(120deg,#081a3d,#173a70 72%,#8c681e)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 22, flexWrap: 'wrap' }}>
+            <div style={{ maxWidth: 650 }}>
+              <span style={{ color: '#e6bd62', fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>LOGIFYX MARKETPLACE</span>
+              <h2 id="social-logs-title" style={{ margin: '8px 0', fontSize: 'clamp(22px,3vw,30px)' }}>Social Media Logs</h2>
+              <p style={{ margin: 0, color: 'rgba(255,255,255,.82)', lineHeight: 1.65 }}>Explore supplier-listed social media profiles, product specifications, availability and Naira pricing. Listings will be shown after supplier data and authorised transfer eligibility are verified.</p>
+            </div>
+            <button type="button" onClick={() => setActiveQuickLink(quickLinks.find(item => item.title === 'Social Logs') || null)} style={{ border: '1px solid #e6bd62', borderRadius: 999, padding: '13px 20px', background: '#e6bd62', color: '#10264a', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 9 }}>Explore Social Logs <ArrowRight size={16}/></button>
           </section>
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
