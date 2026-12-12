@@ -42,7 +42,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [tab, setTab] = useState<'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews'>(initialTab);
-  const [admin, setAdmin] = useState(false);
+  const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
+  const [admin, setAdmin] = useState(isAdminEmail);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [productId, setProductId] = useState('1');
@@ -96,8 +97,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
       try {
         const adminResponse = await api.get('/api/admin/access');
         const allowed = Boolean(adminResponse.data.allowed);
-        setAdmin(allowed);
-        if (allowed) {
+        setAdmin(isAdminEmail && allowed);
+        if (isAdminEmail && !allowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
+        if (allowed && isAdminEmail) {
           try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
           try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
           const productsResponse = await api.get('/api/admin/products');
@@ -111,7 +113,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
             setMessage('Admin access is active, but inventory could not be loaded. Please check owner permissions and refresh.');
           }
         }
-      } catch { setAdmin(false); }
+      } catch {
+        setAdmin(isAdminEmail);
+        if (isAdminEmail) setMessage('Administrator workspace is shown, but the server permission check failed. Admin actions remain protected until server access is verified.');
+      }
     } catch {
       setMessage('We could not load your account. Please refresh and try again.');
     } finally { setBusy(false); }
