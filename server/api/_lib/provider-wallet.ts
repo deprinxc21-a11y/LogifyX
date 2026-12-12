@@ -1,7 +1,7 @@
 import { getRecord, getTablesDB, TABLES, type StoredRecord } from './appwrite.js';
 
 const DATABASE_ID = 'logifyx';
-const PROVIDER_TABLE = 'logifyx_provider_orders';
+const PROVIDER_TABLE = TABLES.providerOrders;
 
 type ProviderKind = 'sms' | 'smm';
 type ProviderOrder = StoredRecord & {
