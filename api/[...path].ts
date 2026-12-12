@@ -28,6 +28,7 @@ import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
 import xclusiveOrderDetail from '../server/api/xclusiveplugs/order-detail.js';
 import xclusiveLogsOrders from '../server/api/xclusiveplugs/logs-orders.js';
 import xclusiveLogsPurchase from '../server/api/xclusiveplugs/logs-purchase.js';
+import xclusiveLogsReconciliation from '../server/api/xclusiveplugs/logs-reconciliation.js';
 
 type Handler = (request: Request, response: any) => unknown;
 type VercelRequest = {
@@ -62,6 +63,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
   { match: (p) => p === '/api/xclusiveplugs/logs-purchase', handler: xclusiveLogsPurchase },
+  { match: (p) => p === '/api/admin/xclusiveplugs/logs-reconciliation', handler: xclusiveLogsReconciliation },
   { match: (p) => p.startsWith('/api/xclusiveplugs/') && p.split('/').length === 4, handler: xclusivePlugs },
   { match: (p) => p === '/api/xclusiveplugs-orders', handler: xclusiveOrders },
   { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
