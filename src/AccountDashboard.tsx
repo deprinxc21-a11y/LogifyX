@@ -354,6 +354,18 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
       {admin && <nav className="lx-admin-mobile-nav">{[['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS'],['smm','📣','SMM'],['logs','📋','Logs']].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}</nav>}
+      {admin && tab === 'dashboard' && <section className="lx-admin-home">
+        <div className="lx-admin-home-heading"><div><span>OVERVIEW</span><h2>Dashboard</h2><p>Your LogifyX operations at a glance.</p></div><button type="button" onClick={() => void load()}><RefreshCw size={15}/> Refresh data</button></div>
+        <div className="lx-admin-metric-grid">
+          <article><span>🛍️</span><small>Total orders</small><strong>{adminOrders.length}</strong><em>All customer orders</em></article>
+          <article><span>👥</span><small>Customers</small><strong>—</strong><em>Customer directory connection pending</em></article>
+          <article><span>💳</span><small>Wallet transfers</small><strong>{bankTopups.length}</strong><em>Transfer requests</em></article>
+          <article><span>🎧</span><small>Open support</small><strong>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong><em>Awaiting response</em></article>
+        </div>
+        <div className="lx-admin-home-card"><div className="lx-admin-home-card-head"><div><h3>Recent orders</h3><p>Latest marketplace activity</p></div><button onClick={() => setTab('payments')}>View OPay orders →</button></div>
+          {adminOrders.length ? adminOrders.slice(0,6).map(order=><div className="lx-admin-recent-order" key={order.id}><span className="lx-admin-order-icon">📦</span><div><b>{order.items.map(item=>item.name).join(', ')}</b><small>{order.email} · {new Date(order.createdAt).toLocaleDateString('en-NG')}</small></div><strong>{naira(order.amount)}</strong><i>{order.status}</i></div>) : <div className="lx-admin-empty">No customer orders are available yet.</div>}
+        </div>
+      </section>}
       <div className="lx-dash-section-label">{admin ? "ADMIN CONTROL CENTRE" : "ACCOUNT OVERVIEW"}</div><div className="lx-dash-tabs">
         {!admin && <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>}
         {!admin && <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>}
