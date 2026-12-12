@@ -10,7 +10,7 @@ import {
   captureProviderReservation,
 } from '../_lib/provider-wallet.js';
 
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
 
 function unwrap(value: any) {
@@ -166,12 +166,19 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     const result = unwrap(payload);
-    const supplierTotalKobo = ngnKobo(result?.total);
     const providerOrderId = String(result?.order_id ?? '');
+    const items = Array.isArray(result?.items) ? result.items : [];
+    if (items.length) {
+      // Persist encrypted delivery before finalization so a local capture failure
+      // cannot discard the supplier's already-paid delivery.
+      await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items));
+    }
+    const returnedTotal = Number(result?.total);
+    const supplierTotalKobo = Number.isFinite(returnedTotal) && returnedTotal > 0
+      ? Math.round(returnedTotal * 100)
+      : -1;
     if (!providerOrderId || !Number.isSafeInteger(supplierTotalKobo) || supplierTotalKobo !== amountKobo ||
         String(result?.currency ?? 'NGN').toUpperCase() !== 'NGN') {
-      const items = Array.isArray(result?.items) ? result.items : [];
-      if (items.length) await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items));
       response.status(202).json({
         orderId: idempotencyKey,
         status: 'pending_reconciliation',
@@ -180,11 +187,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    const items = Array.isArray(result?.items) ? result.items : [];
-    if (items.length) {
-      // Only ciphertext is persisted. Plaintext delivery is never written to logs or general order fields.
-      await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items));
-    }
     await captureProviderReservation(idempotencyKey, providerOrderId);
 
     response.status(201).json({
