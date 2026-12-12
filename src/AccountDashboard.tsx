@@ -46,6 +46,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
+  const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
   const [admin, setAdmin] = useState(isAdminEmail);
   const [busy, setBusy] = useState(false);
@@ -333,7 +334,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setCsv(await file.text());
   };
 
-  return <div style={styles.shell} className="lx-customer-dashboard">
+  return <div style={styles.shell} className={`lx-customer-dashboard${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}`}>
     <header className="lx-customer-topbar">
       <button className="lx-mobile-brand" onClick={() => setTab('dashboard')}><span>🔒</span> LOGIFYX</button>
       <div className="lx-customer-top-actions"><span className="lx-customer-email"><span className="lx-customer-avatar">👤</span>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
