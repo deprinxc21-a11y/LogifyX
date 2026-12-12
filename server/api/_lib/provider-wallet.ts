@@ -78,7 +78,8 @@ export async function reserveProviderOrder(input: {
 }): Promise<ProviderOrder> {
   const id = safeId(input.id);
   if (!Number.isSafeInteger(input.amountKobo) || input.amountKobo <= 0) throw new Error('Invalid reservation amount.');
-  await ensureCustomerWallet(input.userId);\n  const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  await ensureCustomerWallet(input.userId);
+  const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
   if (existing) {
     if (existing.userId !== input.userId || existing.kind !== input.kind || existing.amountKobo !== input.amountKobo) {
       throw new Error('This idempotency reference is already associated with another request.');
