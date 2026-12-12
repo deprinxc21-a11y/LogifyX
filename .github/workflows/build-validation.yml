@@ -2,7 +2,7 @@ name: LogifyX build validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, vercel-function-consolidation]
   pull_request:
     branches: [main]
   workflow_dispatch:

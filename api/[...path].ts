@@ -1,0 +1,108 @@
+import healthcheck from '../server/api/_healthcheck.js';
+import account from '../server/api/account.js';
+import authRecovery from '../server/api/auth/recovery/[action].js';
+import accountAiSupport from '../server/api/account/ai-support.js';
+import accountDownload from '../server/api/account/download/[...path].js';
+import adminUpload from '../server/api/admin/[upload].js';
+import adminAccess from '../server/api/admin/access.js';
+import adminBanners from '../server/api/admin/banners.js';
+import banners from '../server/api/banners.js';
+import adminAi from '../server/api/admin/ai/[...path].js';
+import adminInventory from '../server/api/admin/inventory.js';
+import adminOrders from '../server/api/admin/orders.js';
+import adminUsers from '../server/api/admin/users.js';
+import adminOrderAction from '../server/api/admin/orders/[...path].js';
+import adminProducts from '../server/api/admin/products.js';
+import adminSupport from '../server/api/admin/support/tickets.js';
+import adminSupportReply from '../server/api/admin/support/tickets/[...path].js';
+import adminWalletTopups from '../server/api/admin/wallet-topups/[...path].js';
+import ai from '../server/api/ai/[...path].js';
+import checkout from '../server/api/checkout/[action].js';
+import products from '../server/api/products.js';
+import support from '../server/api/support/tickets.js';
+import walletAction from '../server/api/wallet/[action].js';
+import wallet from '../server/api/wallet/index.js';
+import surepluglogs from '../server/api/surepluglogs/[action].js';
+import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
+import xclusiveOrderDetail from '../server/api/xclusiveplugs/order-detail.js';
+
+type Handler = (request: Request, response: any) => unknown;
+type VercelRequest = {
+  url?: string;
+  method?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  body?: unknown;
+};
+
+const routes: Array<{ match: (path: string, method: string) => boolean; handler: Handler }> = [
+  { match: (p) => p === '/api/_healthcheck', handler: healthcheck },
+  { match: (p) => p === '/api/products', handler: products },
+  { match: (p) => p === '/api/account', handler: account },
+  { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
+  { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
+  { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 6, handler: accountDownload },
+  { match: (p) => p === '/api/admin/access', handler: adminAccess },
+  { match: (p) => p === '/api/admin/banners', handler: adminBanners },
+  { match: (p) => p === '/api/banners', handler: banners },
+  { match: (p) => p === '/api/admin/products', handler: adminProducts },
+  { match: (p) => p === '/api/admin/inventory', handler: adminInventory },
+  { match: (p) => p === '/api/admin/product-image' || p === '/api/admin/digital-file', handler: adminUpload },
+  { match: (p) => p === '/api/admin/orders', handler: adminOrders },
+  { match: (p) => p === '/api/admin/users', handler: adminUsers },
+  { match: (p, method) => p === '/api/admin/wallet-topups' && method === 'GET', handler: adminWalletTopups },
+  { match: (p) => p.startsWith('/api/admin/wallet-topups/') && (p.endsWith('/approve') || p.endsWith('/reject')) && p.split('/').length === 6, handler: adminWalletTopups },
+  { match: (p) => p.startsWith('/api/admin/orders/') && (p.endsWith('/approve') || p.endsWith('/reject')) && p.split('/').length === 6, handler: adminOrderAction },
+  { match: (p) => p === '/api/admin/support/tickets', handler: adminSupport },
+  { match: (p) => p.startsWith('/api/admin/support/tickets/') && p.endsWith('/reply') && p.split('/').length === 7, handler: adminSupportReply },
+  { match: (p) => p.startsWith('/api/admin/ai/'), handler: adminAi },
+  { match: (p) => p.startsWith('/api/ai/'), handler: ai },
+  { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
+  { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
+  { match: (p) => p === '/api/xclusiveplugs-orders', handler: xclusiveOrders },
+  { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
+  { match: (p) => p === '/api/support/tickets', handler: support },
+  { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
+  { match: (p) => p === '/api/wallet/purchase' || p === '/api/wallet/bank-transfer-submit' || p === '/api/wallet/bank-submit', handler: walletAction },
+];
+
+export default async function handler(incoming: VercelRequest, response: any) {
+  try {
+    const method = (incoming.method || 'GET').toUpperCase();
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(incoming.headers || {})) {
+      if (Array.isArray(value)) headers.set(key, value.join(', '));
+      else if (typeof value === 'string') headers.set(key, value);
+    }
+
+    // Vercel's Node function request exposes a parsed body, while the route
+    // handlers use the standard Fetch Request API (json() and headers.get()).
+    let body: string | undefined;
+    if (method !== 'GET' && method !== 'HEAD' && incoming.body !== undefined) {
+      body = typeof incoming.body === 'string'
+        ? incoming.body
+        : JSON.stringify(incoming.body);
+      if (!headers.has('content-type')) headers.set('content-type', 'application/json');
+    }
+
+    const host = headers.get('host') || 'localhost';
+    const url = new URL(incoming.url || '/api', `https://${host}`);
+    const request = new Request(url, {
+      method,
+      headers,
+      ...(body !== undefined ? { body } : {}),
+    });
+
+    let path = url.pathname || '/';
+    while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+    const route = routes.find((item) => item.match(path, method));
+    if (!route) {
+      response.status(404).json({ error: 'API endpoint not found.' });
+      return;
+    }
+    return await route.handler(request, response);
+  } catch (error) {
+    response.status(500).json({
+      error: error instanceof Error ? error.message : 'Internal API error.',
+    });
+  }
+}

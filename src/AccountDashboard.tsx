@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut } from './appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send } from 'lucide-react';
+import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole } from 'lucide-react';
+import './customer-dashboard-polish.css';
 
+type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
 type DeliveredFile = { productId: number; productName: string; fileName: string };
 type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string; paymentMethod?: string; paymentStatus?: string; transferReference?: string };
 type Inventory = { id: string; productId: number; account: string; notes: string; status: string; createdAt: string };
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
+type WalletTopupRequest = { id: string; userId: string; email?: string; amountKobo: number; transferReference?: string; status: string; createdAt: string; paymentMethod?: string };
 type SupportTicket = { id: string; customerEmail: string; status: string; messages: Array<{ sender: string; body: string; createdAt: string }>; createdAt: string; updatedAt: string };
 const catalog = [
   { id: 1, name: 'Telegram Premium Gift — 3 Months' },
@@ -28,17 +31,48 @@ const styles = {
   button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
-export default function AccountDashboard({ user, onClose, initialTab = 'orders' }: { user: AccountUser; onClose: () => void; initialTab?: 'orders' | 'wallet' }) {
+export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [smsCountries, setSmsCountries] = useState<any[]>([]);
+  const [smsServices, setSmsServices] = useState<any>(null);
+  const [smsBalance, setSmsBalance] = useState<any>(null);
+  const [smsCountry, setSmsCountry] = useState('');
+  const [smsBusy, setSmsBusy] = useState(false);
+  const [smsError, setSmsError] = useState('');
+  const [smmCategories, setSmmCategories] = useState<any[]>([]);
+  const [smmServices, setSmmServices] = useState<any[]>([]);
+  const [smmCategory, setSmmCategory] = useState('');
+  const [smmBusy, setSmmBusy] = useState(false);
+  const [smmError, setSmmError] = useState('');
+  const [xclusiveBalance, setXclusiveBalance] = useState<any>(null);
+  const [providerOrders, setProviderOrders] = useState<{sms:any[];smm:any[]}>({sms:[],smm:[]});
+  const [providerOrdersBusy, setProviderOrdersBusy] = useState(false);
+  const [providerOrdersError, setProviderOrdersError] = useState('');
+  const [providerOrderDetail, setProviderOrderDetail] = useState<any>(null);
+  const [providerOrderDetailBusy, setProviderOrderDetailBusy] = useState(false);
+  const [providerOrderDetailError, setProviderOrderDetailError] = useState('');
+
+  const [appwriteUsers, setAppwriteUsers] = useState<Array<{ id:string; email:string; name:string; status:boolean; registration:string|null; lastSignIn:string|null; walletBalanceKobo:number }>>([]);
+  const [selectedAdminUser, setSelectedAdminUser] = useState('');
+  const [userSearch, setUserSearch] = useState('');
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletTransactions, setWalletTransactions] = useState<Array<{ id: string; type: string; amountKobo: number; description: string; status: string; createdAt: string }>>([]);
   const [topupAmount, setTopupAmount] = useState('1000');
   const [walletBusy, setWalletBusy] = useState(false);
+  const [showBankTransfer, setShowBankTransfer] = useState(false);
+  const [transferReference, setTransferReference] = useState('');
+  const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
-  const [tab, setTab] = useState<'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments'>(initialTab);
-  const [admin, setAdmin] = useState(false);
+  const [banners, setBanners] = useState<HomepageBanner[]>([]);
+  const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Explore now', destinationUrl:'', active:true, order:0 });
+  const [bannerImageBusy, setBannerImageBusy] = useState(false);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'banners'>(initialTab);
+  const [showBalance, setShowBalance] = useState(true);
+  const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
+  const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
+  const [admin, setAdmin] = useState(isAdminEmail);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [productId, setProductId] = useState('1');
@@ -76,9 +110,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
 
   const load = async () => {
     setBusy(true);
+    let accountLoaded = false;
     try {
-      const [accountResponse] = await Promise.all([api.get('/api/account')]);
-      setOrders(accountResponse.data.orders ?? []);
+      try {
+        const accountResponse = await api.get('/api/account');
+        setOrders(accountResponse.data.orders ?? []);
+        accountLoaded = true;
+      } catch {
+        setOrders([]);
+      }
       try { const support = await api.get('/api/support/tickets'); setSupportTickets(support.data.tickets ?? []); } catch { setSupportTickets([]); }
       try {
         const catalogueResponse = await api.get('/api/products');
@@ -88,27 +128,40 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         const walletResponse = await api.get('/api/wallet');
         setWalletBalance(Number(walletResponse.data.balanceKobo) || 0);
         setWalletTransactions(walletResponse.data.transactions ?? []);
-      } catch { setMessage('Wallet details could not be loaded. Please refresh.'); }
+      } catch {
+        if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
+      }
+
+      let adminAllowed = false;
       try {
         const adminResponse = await api.get('/api/admin/access');
-        const allowed = Boolean(adminResponse.data.allowed);
-        setAdmin(allowed);
-        if (allowed) {
-          try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
+        adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
+        setAdmin(adminAllowed);
+        if (isAdminEmail && !adminAllowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
+      } catch {
+        setAdmin(isAdminEmail);
+        if (isAdminEmail) setMessage('Administrator workspace is shown, but the server permission check failed. Admin actions remain protected until server access is verified.');
+      }
+
+      if (adminAllowed) {
+        try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
+        try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
+        try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
+        try {
           const productsResponse = await api.get('/api/admin/products');
           setManagedProducts(productsResponse.data.products ?? []);
-          try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
-          try {
-            const stock = await api.get('/api/admin/inventory');
-            setInventory(stock.data.items ?? []);
-          } catch {
-            setInventory([]);
-            setMessage('Admin access is active, but inventory could not be loaded. Please check owner permissions and refresh.');
-          }
+        } catch { setManagedProducts([]); }
+        try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
+        try {
+          const stock = await api.get('/api/admin/inventory');
+          setInventory(stock.data.items ?? []);
+        } catch {
+          setInventory([]);
+          setMessage('Admin access is active, but inventory could not be loaded. Please check owner permissions and refresh.');
         }
-      } catch { setAdmin(false); }
-    } catch {
-      setMessage('We could not load your account. Please refresh and try again.');
+      } else if (!accountLoaded && !isAdminEmail) {
+        setMessage('We could not load your account. Please refresh and try again.');
+      }
     } finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
@@ -132,22 +185,142 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
     } finally { setBusy(false); }
   };
 
-  const startWalletTopup = async () => {
+  const submitBankTransfer = async () => {
     const amount = Number(topupAmount);
     if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
       setMessage('Enter an amount between ₦100 and ₦5,000,000.');
       return;
     }
+    if (transferReference.trim().length < 5) {
+      setMessage('Enter the transfer reference from your bank receipt.');
+      return;
+    }
     setWalletBusy(true);
     try {
-      const result = await api.post('/api/wallet/topup/initialize', { amount });
-      if (!result.data.authorizationUrl) throw new Error('Paystack funding link was not returned.');
-      window.location.assign(result.data.authorizationUrl);
+      await api.post('/api/wallet/bank-transfer-submit', { amount, transferReference: transferReference.trim() });
+      setTransferReference('');
+      setShowBankTransfer(false);
+      setMessage('Your bank-transfer request has been submitted. Your wallet will be credited after the owner verifies the payment.');
+      await load();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Wallet funding could not be started.');
-      setWalletBusy(false);
-    }
+      setMessage(e instanceof Error ? e.message : 'Your bank-transfer request could not be submitted.');
+    } finally { setWalletBusy(false); }
   };
+  const reviewWalletTopup = async (reference: string, action: 'approve' | 'reject') => {
+    const confirmation = action === 'approve'
+      ? 'Have you personally confirmed the exact amount has arrived in the OPay account? Approving will credit the customer wallet.'
+      : 'Reject this wallet funding request?';
+    if (!window.confirm(confirmation)) return;
+    setBusy(true);
+    try {
+      await api.post('/api/admin/wallet-topups/' + encodeURIComponent(reference) + '/' + action, {});
+      setMessage(action === 'approve' ? 'Wallet funding approved and credited.' : 'Wallet funding request rejected.');
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
+    } finally { setBusy(false); }
+  };
+  const loadSmsPanel = async (country = smsCountry) => {
+    setSmsBusy(true); setSmsError('');
+    try {
+      const [countriesResult, balanceResult] = await Promise.all([
+        api.get('/api/xclusiveplugs/sms-countries'),
+        api.get('/api/xclusiveplugs/wallet'),
+      ]);
+      const payload = countriesResult.data;
+      const list = Array.isArray(payload?.data) ? payload.data : [];
+      setSmsCountries(list);
+      setXclusiveBalance(balanceResult.data?.data ?? balanceResult.data);
+      setSmsBalance(balanceResult.data);
+      if (country) {
+        const serviceResult = await api.get('/api/xclusiveplugs/sms-services?country_id=' + encodeURIComponent(country));
+        setSmsServices(serviceResult.data?.data ?? serviceResult.data);
+      } else {
+        setSmsServices(null);
+      }
+    } catch (e) {
+      setSmsError(e instanceof Error ? e.message : 'XclusivePlugs SMS catalogue could not be loaded.');
+    } finally { setSmsBusy(false); }
+  };
+  const loadSmmPanel = async (category = smmCategory) => {
+    setSmmBusy(true); setSmmError('');
+    try {
+      const [categoriesResult, balanceResult] = await Promise.all([
+        api.get('/api/xclusiveplugs/smm-categories'),
+        api.get('/api/xclusiveplugs/wallet'),
+      ]);
+      const categories = Array.isArray(categoriesResult.data?.data) ? categoriesResult.data.data : [];
+      setSmmCategories(categories);
+      setXclusiveBalance(balanceResult.data?.data ?? balanceResult.data);
+      const query = category ? '?category=' + encodeURIComponent(category) : '';
+      const servicesResult = await api.get('/api/xclusiveplugs/smm-services' + query);
+      setSmmServices(Array.isArray(servicesResult.data?.data) ? servicesResult.data.data : []);
+    } catch (e) {
+      setSmmError(e instanceof Error ? e.message : 'XclusivePlugs SMM catalogue could not be loaded.');
+    } finally { setSmmBusy(false); }
+  };
+  const loadProviderOrders = async () => {
+    setProviderOrdersBusy(true); setProviderOrdersError('');
+    try {
+      const result = await api.get('/api/xclusiveplugs-orders');
+      setProviderOrders({
+        sms: Array.isArray(result.data?.sms) ? result.data.sms : [],
+        smm: Array.isArray(result.data?.smm) ? result.data.smm : [],
+      });
+    } catch (e) {
+      setProviderOrdersError(e instanceof Error ? e.message : 'Provider order history could not be loaded.');
+    } finally { setProviderOrdersBusy(false); }
+  };
+  const loadProviderOrderDetail = async (kind: 'sms' | 'smm', orderId: string) => {
+    setProviderOrderDetailBusy(true); setProviderOrderDetailError(''); setProviderOrderDetail(null);
+    try {
+      const result = await api.get('/api/xclusiveplugs-order-detail?kind=' + kind + '&id=' + encodeURIComponent(orderId));
+      setProviderOrderDetail({ kind, ...result.data?.order });
+      if (!result.data?.order) throw new Error('Provider returned no order details.');
+    } catch (e) {
+      setProviderOrderDetailError(e instanceof Error ? e.message : 'Order details could not be loaded.');
+    } finally { setProviderOrderDetailBusy(false); }
+  };
+  useEffect(() => {
+    if (admin && tab === 'sms') void loadSmsPanel('');
+    if (admin && tab === 'smm') void loadSmmPanel('');
+    if (admin && (tab === 'sms' || tab === 'smm')) void loadProviderOrders();
+  }, [admin, tab]);
+  const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
+    let payload: Record<string, unknown> = { userId, action };
+    if (action === 'wallet-adjust') {
+      const amountText = window.prompt('Enter wallet adjustment in Naira. Use a positive amount to credit or a negative amount to debit.');
+      if (amountText === null) return;
+      const amountNaira = Number(amountText.trim());
+      const reason = window.prompt('Enter the reason for this wallet adjustment:');
+      if (reason === null || !reason.trim()) return;
+      payload = { ...payload, amountNaira, reason: reason.trim() };
+    } else {
+      if (!window.confirm(action === 'ban' ? 'Ban this customer account? They will no longer be able to sign in.' : 'Unban this customer account?')) return;
+    }
+    setBusy(true);
+    try {
+      await api.post('/api/admin/users', payload);
+      const refreshed = await api.get('/api/admin/users');
+      setAppwriteUsers(refreshed.data.users ?? []);
+      setMessage(action === 'ban' ? 'Customer account banned.' : action === 'unban' ? 'Customer account unbanned.' : 'Wallet adjustment recorded in the customer ledger.');
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'The user-management action failed.'); }
+    finally { setBusy(false); }
+  };
+  const adminCustomers = useMemo(() => {
+    const grouped = new Map<string, { email: string; orders: Order[]; joined: string; spend: number }>();
+    adminOrders.forEach(order => {
+      const email = (order.email || '').trim().toLowerCase();
+      if (!email) return;
+      const current = grouped.get(email) ?? { email, orders: [], joined: order.createdAt, spend: 0 };
+      current.orders.push(order);
+      current.spend += Number(order.amount) || 0;
+      if (order.createdAt && (!current.joined || order.createdAt < current.joined)) current.joined = order.createdAt;
+      grouped.set(email, current);
+    });
+    return [...grouped.values()].sort((a, b) => b.orders.length - a.orders.length);
+  }, [adminOrders]);
+  const visibleAdminCustomers = adminCustomers.filter(customer => customer.email.includes(userSearch.trim().toLowerCase()));
   const delivered = useMemo(() => orders.flatMap(order => order.deliveredAccounts.map(item => ({ ...item, orderId: order.id }))), [orders]);
   const productDetails = (id: number) => productCatalog.find(product => product.id === id);
   const copy = async (value: string) => {
@@ -221,6 +394,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
     } catch (e) { setGeneratedCopy(e instanceof Error ? e.message : 'The AI copywriter is temporarily unavailable.'); }
     finally { setAiBusy(false); }
   };
+  useEffect(() => { if (admin && tab === 'banners') api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
+  const uploadBannerImage = async (file?: File) => {
+    if (!file) return;
+    if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type) || file.size > 5*1024*1024) { setMessage('Choose a JPG, PNG, WEBP or GIF image under 5 MB.'); return; }
+    setBannerImageBusy(true);
+    try { const base64 = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]??'');reader.onerror=()=>reject(new Error('Could not read image.'));reader.readAsDataURL(file);}); const result=await api.post('/api/admin/product-image',{fileName:file.name,contentType:file.type,base64}); setBannerDraft(p=>({...p,imageUrl:result.data.imageUrl})); setMessage('Banner artwork uploaded. Save the banner to publish it.'); }
+    catch(e){setMessage(e instanceof Error?e.message:'Banner upload failed.');} finally{setBannerImageBusy(false);}
+  };
+  const saveBanner = async () => {
+    if (!bannerDraft.title.trim()) { setMessage('Add a banner title.'); return; }
+    setBusy(true); try { await api.post('/api/admin/banners',bannerDraft); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Explore now',destinationUrl:'',active:true,order:banners.length}); setMessage('Banner saved. The homepage now uses the saved banner settings.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBusy(false);}
+  };
+  const deleteBanner = async (id:string) => { if(!window.confirm('Delete this advertisement banner?')) return; setBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBusy(false);} };
   const loadSalesInsights = async () => {
     setAiBusy(true); setSalesInsights('');
     try { const result = await api.post('/api/admin/ai/sales-insights', {}); setSalesInsights(result.data.insights ?? 'No insights were returned.'); }
@@ -270,33 +456,102 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
     setCsv(await file.text());
   };
 
-  return <div style={styles.shell}>
-    <div style={styles.top}>
-      <button onClick={onClose} style={{ ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 8 }}><ArrowLeft size={17} /> Back to marketplace</button>
-      <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 12 }}><div><b style={{ color: '#102746', letterSpacing: '.12em' }}>LOGIFYX</b><div style={{ fontSize: 12, color: '#758398' }}>{user.email ?? user.name ?? 'Customer account'}</div></div><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }}>Log out</button></div>
-    </div>
-    <div className="lx-dashboard-layout"><main className="lx-dashboard-main">
-      <div className="lx-dashboard-welcome"><div><div className="lx-dashboard-kicker">CUSTOMER ACCOUNT</div><h1>Welcome back.</h1><p>Manage your wallet, track orders and access your purchased products.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Customer'}</b><small>{user.email || 'Your account'}</small></span><ShieldCheck size={19} /></div></div>
-      <div className="lx-dash-stats">
-        <button onClick={() => setTab('wallet')} style={{ ...styles.card, textAlign: 'left', border: '1px solid #eadfc9', cursor: 'pointer', color: '#172940' }}><Wallet color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>LOGIFYX WALLET</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(walletBalance)}</strong><small style={{ display: 'block', color: '#8b95a4' }}>Tap to fund or view transactions</small></button>
-        <div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{orders.length}</strong></div>
-        <div style={styles.card}><KeyRound color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>DELIVERED ACCOUNTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{delivered.length}</strong></div>
-      </div>
+  return <div style={styles.shell} className={`lx-customer-dashboard${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}`}>
+    <header className="lx-customer-topbar">
+      <button className="lx-mobile-brand" onClick={() => setTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
+      <div className="lx-customer-top-actions"><span className="lx-customer-email"><span className="lx-customer-avatar">👤</span>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
+    </header>
+    <div className="lx-customer-dashboard-layout">
+      {!admin && <aside className="lx-customer-sidebar">
+        <div className="lx-sidebar-brand"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 190, maxWidth: "100%", height: 62, objectFit: "contain", display: "block" }} /></div>
+        <button className="lx-back-market" onClick={onClose}><ArrowLeft size={15}/> Back to marketplace</button>
+        <nav>
+          <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/> Dashboard</button>
+          <button className={tab === 'wallet' ? 'active' : ''} onClick={() => setTab('wallet')}><Wallet/> Wallet</button>
+          <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/> Order History</button>
+          <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/> My Products</button>
+          <button className={tab === 'assistant' ? 'active' : ''} onClick={() => setTab('assistant')}><Bot/> Product Assistant</button>
+          <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/> Customer Support</button>
+        </nav>
+        <div className="lx-shop-safe"><div>🛡️</div><b>Shop Safe.<br/>Shop Smart.</b><p>Your security is<br/>our priority.</p></div>
+      </aside>}
+      <main className="lx-dashboard-main">
+      {admin ? <div className="lx-dashboard-welcome"><button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Star size={17} fill="currentColor" />{adminSidebarOpen ? "Hide menu" : "Show menu"}</button><div><div className="lx-dashboard-kicker">ADMINISTRATOR WORKSPACE</div><h1>Welcome to your workspace.</h1><p>Manage orders, verify payments, maintain product listings and support customers from one organised control centre.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Admin'}</b><small>{user.email || 'Administrator'}</small></span><ShieldCheck size={19} /></div></div> : <section className="lx-customer-welcome"><div><div className="lx-dashboard-kicker">CUSTOMER DASHBOARD</div><h1>Welcome back, <span>{(user.name || user.email?.split('@')[0] || 'Customer').split(' ')[0]}.</span></h1><p>Your LogifyX account at a glance. Manage your funds, follow orders and access your purchases securely.</p></div><div className="lx-welcome-wallet"><div className="lx-wallet-head"><small>🔒 LOGIFYX WALLET</small><button onClick={() => setShowBalance(v => !v)} aria-label="Show or hide wallet balance">{showBalance ? <Eye/> : <EyeOff/>}</button></div><strong>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><small>Wallet Balance</small><div><button onClick={() => setTab('wallet')}>+ Fund Wallet</button><button onClick={() => setTab('wallet')}>◉ History</button></div></div></section>}
+      {!admin && <div className="lx-customer-stats">
+        <button onClick={() => setTab('orders')}><span>🛒</span><small>TOTAL ORDERS</small><b>{orders.length}</b><i>›</i></button>
+        <button onClick={() => setTab('products')}><span>✅</span><small>DELIVERED PRODUCTS</small><b>{delivered.length + orders.reduce((n,o) => n + (o.deliveredFiles ?? []).length,0)}</b><i>›</i></button>
+      </div>}
+      {admin && <div className="lx-dash-stats"><div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>ALL CUSTOMER ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminOrders.length}</strong></div><div style={styles.card}><Send color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>OPEN SUPPORT TICKETS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong></div><div style={styles.card}><Boxes color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>MANAGED PRODUCTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{managedProducts.length}</strong></div></div>}
       {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
-      <div className="lx-dash-section-label">ACCOUNT OVERVIEW</div><div className="lx-dash-tabs">
-        <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>
-        <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>
-        <button onClick={() => setTab('products')} className={tab === 'products' ? 'active' : ''}>My products</button>
-        <button onClick={() => setTab('assistant')} className={tab === 'assistant' ? 'active' : ''}><Bot size={15} /> Product assistant</button>
+      {admin && <aside className="lx-admin-shell">
+        <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
+        {[
+          ['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS Panel Control'],['smm','📣','SMM Panel Control'],['logs','📋','Logs Control'],
+          ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['banners','🖼️','Advertisement Banners'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support']
+        ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
+        <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
+      </aside>}
+      <div className={admin ? "lx-admin-content" : ""}>
+      {admin && tab === 'dashboard' && <section className="lx-admin-home">
+        <div className="lx-admin-home-heading"><div><span>OVERVIEW</span><h2>Dashboard</h2><p>Your LogifyX operations at a glance.</p></div><button type="button" onClick={() => void load()}><RefreshCw size={15}/> Refresh data</button></div>
+        <div className="lx-admin-metric-grid">
+          <article><span>🛍️</span><small>Total orders</small><strong>{adminOrders.length}</strong><em>All customer orders</em></article>
+          <article><span>👥</span><small>Customers</small><strong>—</strong><em>Customer directory connection pending</em></article>
+          <article><span>💳</span><small>Wallet transfers</small><strong>{bankTopups.length}</strong><em>Transfer requests</em></article>
+          <article><span>🎧</span><small>Open support</small><strong>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong><em>Awaiting response</em></article>
+        </div>
+        <div className="lx-admin-home-card"><div className="lx-admin-home-card-head"><div><h3>Recent orders</h3><p>Latest marketplace activity</p></div><button onClick={() => setTab('payments')}>View OPay orders →</button></div>
+          {adminOrders.length ? adminOrders.slice(0,6).map(order=><div className="lx-admin-recent-order" key={order.id}><span className="lx-admin-order-icon">📦</span><div><b>{order.items.map(item=>item.name).join(', ')}</b><small>{order.email} · {new Date(order.createdAt).toLocaleDateString('en-NG')}</small></div><strong>{naira(order.amount)}</strong><i>{order.status}</i></div>) : <div className="lx-admin-empty">No customer orders are available yet.</div>}
+        </div>
+      </section>}
+      <div className="lx-dash-section-label">{admin ? "ADMIN CONTROL CENTRE" : "ACCOUNT OVERVIEW"}</div><div className="lx-dash-tabs">
+        {!admin && <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>}
+        {!admin && <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>}
+        {!admin && <button onClick={() => setTab('products')} className={tab === 'products' ? 'active' : ''}>My products</button>}
+        {!admin && <button onClick={() => setTab('assistant')} className={tab === 'assistant' ? 'active' : ''}><Bot size={15} /> Product assistant</button>}
         {admin && <button onClick={() => setTab('storefront')} className={tab === 'storefront' ? 'active' : ''}>Storefront management</button>}
         {admin && <button onClick={() => setTab('marketing')} className={tab === 'marketing' ? 'active' : ''}><Bot size={15} /> AI marketing</button>}
-        <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>
+        {!admin && <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>}
         {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
         {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
+        {admin && <button onClick={() => setTab('walletReviews')} className={tab === 'walletReviews' ? 'active' : ''}>Wallet transfers ({bankTopups.length})</button>}
         {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
         {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
       </div>
-      {tab === 'wallet' && <section style={styles.card}>
+      {!admin && tab === 'dashboard' && <>
+        <h2 className="lx-customer-section-title">Quick Links</h2>
+        <div className="lx-customer-quick-grid">
+          {[
+            ['📞','Buy Numbers','Get virtual numbers','buy-numbers'],
+            ['📸','Boost Socials','Followers, likes & more','boost-socials'],
+            ['🛍️','Social Logs','View social media logs','social-logs'],
+            ['💳','Fund Wallet','Add funds instantly','wallet'],
+            ['📊','Number History','View your codes','number-history'],
+            ['📋','Order History','View SMM orders','orders'],
+            ['🔑','Account History','View account activity','account-history'],
+            ['🎧','Support','24/7 assistance','support'],
+            ['⭐','Telegram Stars','Stars and Telegram services','telegram-stars'],
+            ['🌐','eSIM','Find travel data plans','esim'],
+            ['💬','Temporary SMS','Receive verification messages','temporary-sms'],
+            ['🛡️','Rentals','Rent a number for longer','rentals'],
+            ['🔒','Proxies','Secure proxies for browsing','proxies'],
+            ['📦','My Products','View your completed purchases','products']
+          ].map(([icon,title,desc,dest]) => <button key={title} onClick={() => {
+            if (dest === 'wallet') setTab('wallet');
+            else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') setTab('orders');
+            else if (dest === 'support') setTab('support');
+            else if (dest === 'products') setTab('products');
+            else if (dest === 'number-history') setMessage('Your number activity will appear here once number-service orders are available.');
+            else if (dest === 'account-history') setTab('wallet');
+            else if (onOpenService) onOpenService(title);
+          }}><span>{icon}</span><div><b>{title}</b><small>{desc}</small></div><i>›</i></button>)}
+        </div>
+        <section className="lx-customer-recent">
+          <div className="lx-customer-recent-head"><div><span className="lx-dashboard-kicker">YOUR ACCOUNT</span><h2>Recent orders</h2><p>A quick look at your latest marketplace activity.</p></div><button type="button" onClick={() => setTab('orders')}>View all orders <ArrowLeft size={15}/></button></div>
+          {orders.length ? orders.slice(0,3).map(order => <div className="lx-customer-recent-row" key={order.id}><span className="lx-recent-order-icon"><Package size={18}/></span><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'})} · {order.items.reduce((n,item)=>n+item.quantity,0)} item(s)</small></div><span className={'lx-order-status lx-status-'+String(order.status).toLowerCase().replace(/[^a-z]+/g,'-')}>{String(order.status).replaceAll('_',' ')}</span></div>) : <div className="lx-customer-empty"><span>▣</span><b>No purchases yet</b><p>No purchases yet. Your completed purchases will appear here.</p><button type="button" onClick={onClose}>Explore marketplace</button></div>}
+        </section>
+      </>}
+      {!admin && tab === 'wallet' && <section style={styles.card}>
         <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Wallet color="#b58d47" /> My LogifyX Wallet</h2>
         <div style={{ background: '#102746', color: '#fff', borderRadius: 16, padding: 22, marginBottom: 20 }}>
           <small style={{ letterSpacing: '.14em', color: '#d8c49d' }}>AVAILABLE BALANCE</small>
@@ -304,15 +559,28 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
           <small style={{ color: '#d4dce6' }}>Fund now and use your balance for a future purchase.</small>
         </div>
         <label>Amount to fund (₦)<input type="number" min="100" max="5000000" step="1" style={styles.input} value={topupAmount} onChange={e => setTopupAmount(e.target.value)} /></label>
-        <button style={{ ...styles.button, marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8 }} disabled={walletBusy} onClick={() => void startWalletTopup()}>{walletBusy ? 'Preparing secure payment…' : 'Fund wallet with Paystack'} <Plus size={16} /></button>
-        <p style={{ color: '#778397', fontSize: 12 }}>Minimum ₦100. Your wallet is credited only after Paystack confirms a successful payment.</p>
+        <p style={{ color: '#778397', fontSize: 12, marginTop: 12 }}>Wallet funding is available by OPay transfer only. Your balance is updated after the transfer is verified by LogifyX.</p>
+        <div style={{ marginTop: 18, padding: 16, border: '1px solid #e7dcc6', borderRadius: 14, background: '#fffdf8' }}>
+          <b style={{ color: '#172940' }}>Fund your wallet with OPay</b>
+          <p style={{ color: '#778397', fontSize: 13, margin: '6px 0 12px' }}>Transfer directly to the LogifyX OPay account. Your wallet is credited after manual verification.</p>
+          <button type="button" style={{ ...styles.button, background: '#b58d47', color: '#102746' }} disabled={walletBusy} onClick={() => setShowBankTransfer(value => !value)}>{showBankTransfer ? 'Hide OPay details' : 'Show OPay transfer details'}</button>
+          {showBankTransfer && <div style={{ marginTop: 16 }}>
+            <div style={{ background: '#102746', color: '#fff', borderRadius: 12, padding: 16 }}>
+              <small style={{ color: '#d8c49d', letterSpacing: '.12em' }}>TRANSFER TO</small>
+              <div style={{ marginTop: 10, lineHeight: 1.9 }}><div>Bank: <b>OPay</b></div><div>Account name: <b>TIMOTHY CHISOM OGUGBUAJA</b></div><div>Account number: <b style={{ fontSize: 19, letterSpacing: '.04em' }}>6111768308</b></div><div>Amount: <b style={{ fontSize: 20, color: '#f0cf88' }}>₦{Number(topupAmount || 0).toLocaleString('en-NG')}</b></div></div>
+            </div>
+            <p style={{ color: '#778397', fontSize: 12, lineHeight: 1.6 }}>Transfer the exact amount above, then enter the transaction reference from your receipt. Do not submit until your transfer is complete. Your balance remains unchanged until the owner confirms receipt in OPay.</p>
+            <label>Transfer reference<input style={styles.input} value={transferReference} maxLength={100} onChange={e => setTransferReference(e.target.value)} placeholder="Enter bank transfer reference" /></label>
+            <button type="button" style={{ ...styles.button, marginTop: 12 }} disabled={walletBusy} onClick={() => void submitBankTransfer()}>{walletBusy ? 'Submitting request…' : 'I have transferred — submit for verification'}</button>
+          </div>}
+        </div>
         <h3 style={{ marginTop: 28 }}>Wallet transactions</h3>
         {walletTransactions.length ? walletTransactions.map(item => <div key={item.id} className="lx-order-row"><div><b>{item.description}</b><small>{new Date(item.createdAt).toLocaleString()}</small></div><div><b style={{ color: item.type === 'credit' ? '#16804a' : '#a33' }}>{item.type === 'credit' ? '+' : '−'}{naira(item.amountKobo)}</b><small>{String(item.status).toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No wallet transactions yet. Fund your wallet when you are ready.</p>}
         <button style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} onClick={() => void load()}><RefreshCw size={15} /> Refresh wallet</button>
       </section>}
-      {tab === 'orders' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Transaction history</h2>{busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No purchases are linked to this account yet. Sign in before your next checkout so orders appear here.</p>}</section>}
-      {tab === 'products' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Purchased account details</h2>{delivered.length || orders.some(order => (order.deliveredFiles ?? []).length) ? <>{delivered.map((item, index) => <div key={item.orderId + index} className="lx-credential"><div><span>{item.productName}</span><small>{productDetails(item.productId)?.category || 'Purchased product'} · Order {item.orderId}</small>{productDetails(item.productId)?.description && <p className="lx-product-description">{productDetails(item.productId)?.description}</p>}</div><div className="lx-secret-row"><b>Account</b><code>{item.account}</code><button onClick={() => void copy(item.account)}><Copy size={14} /> Copy</button></div><div className="lx-secret-row"><b>Password</b><code>{item.password}</code><button onClick={() => void copy(item.password)}><Copy size={14} /> Copy</button></div>{item.notes && <p>{item.notes}</p>}</div>)}{orders.flatMap(order => (order.deliveredFiles ?? []).map(file => ({ ...file, orderId: order.id }))).map((file, index) => <div key={file.orderId + '-file-' + index} className="lx-credential"><b>{file.productName}</b><small>{productDetails(file.productId)?.category || 'Digital product'} · {file.fileName} · Order {file.orderId}</small>{productDetails(file.productId)?.description && <p className="lx-product-description">{productDetails(file.productId)?.description}</p>}<button style={styles.button} onClick={() => void downloadPurchasedFile(file.orderId, file.productId)}><Package size={14} /> Download purchase</button></div>)}</> : <p style={{ color: '#778397' }}>Your delivered purchases will appear here after successful payment and fulfilment.</p>}</section>}
-      {tab === 'support' && <section style={styles.card}>
+      {!admin && tab === 'orders' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Transaction history</h2>{busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No purchases are linked to this account yet. Sign in before your next checkout so orders appear here.</p>}</section>}
+      {!admin && tab === 'products' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>My purchases</h2>{delivered.length || orders.some(order => (order.deliveredFiles ?? []).length) ? <>{delivered.map((item, index) => <div key={item.orderId + index} className="lx-credential"><b>{item.productName}</b><small>{productDetails(item.productId)?.category || 'Digital product'} · Order {item.orderId}</small><p style={{ color: '#778397', marginBottom: 0 }}>Your purchase has been delivered. For your security, sensitive access details are not displayed in this dashboard. Contact support if you need assistance.</p></div>)}{orders.flatMap(order => (order.deliveredFiles ?? []).map(file => ({ ...file, orderId: order.id }))).map((file, index) => <div key={file.orderId + '-file-' + index} className="lx-credential"><b>{file.productName}</b><small>{productDetails(file.productId)?.category || 'Digital product'} · {file.fileName} · Order {file.orderId}</small>{productDetails(file.productId)?.description && <p className="lx-product-description">{productDetails(file.productId)?.description}</p>}<button style={styles.button} onClick={() => void downloadPurchasedFile(file.orderId, file.productId)}><Package size={14} /> Download purchase</button></div>)}</> : <p style={{ color: '#778397' }}>Your delivered purchases will appear here after successful payment and fulfilment.</p>}</section>}
+      {!admin && tab === 'support' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>LogifyX Customer Support</h2><p style={{ color: '#778397' }}>Ask about products, payments, orders or downloads. Answers use the current catalogue and your own signed-in order records.</p>
         <label>How can we help?<textarea style={{ ...styles.input, minHeight: 92 }} value={supportQuestion} maxLength={700} onChange={e => setSupportQuestion(e.target.value)} placeholder="I paid but cannot see my download." /></label>
         <button style={{ ...styles.button, marginTop: 12 }} disabled={aiBusy} onClick={() => void askCustomerSupport()}><Send size={15} /> {aiBusy ? 'Checking…' : 'Ask customer support'}</button>
@@ -339,7 +607,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         <button style={{ ...styles.button, marginTop: 12 }} disabled={aiBusy || !managedProducts.some(p => p.id === Number(marketingProductId) && p.published)} onClick={() => void generateMarketingCopy()}>{aiBusy ? 'Writing…' : 'Generate marketing copy'}</button>
         {marketingCopy && <div className="lx-ai-answer"><b>Draft — review before publishing</b><p style={{ whiteSpace: 'pre-wrap' }}>{marketingCopy}</p><button style={styles.button} onClick={() => void copy(marketingCopy)}>Copy caption</button></div>}
       </section>}
-      {tab === 'assistant' && <section style={styles.card}>
+      {!admin && tab === 'assistant' && <section style={styles.card}>
         <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Bot color="#b58d47" /> LogifyX Product Assistant</h2>
         <p style={{ color: '#778397' }}>Ask about products, pricing or how to place an order. Answers use the current catalogue; the assistant will say when a detail needs staff confirmation.</p>
         <label style={{ display: 'block', fontWeight: 700, fontSize: 13 }}>Your question<textarea style={{ ...styles.input, minHeight: 92 }} value={aiQuestion} maxLength={700} onChange={e => setAiQuestion(e.target.value)} placeholder="Which product would help me launch a business website?" /></label>
@@ -351,6 +619,22 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         <p style={{ color: '#778397' }}>Owner-only stock planning based on paid orders and available inventory. It highlights restock priorities; it will not invent time-based demand forecasts when historical dated sales data is unavailable. Customer credentials are never sent to the AI analysis.</p>
         <button style={{ ...styles.button, display: 'inline-flex', gap: 8, alignItems: 'center' }} disabled={aiBusy} onClick={() => void loadSalesInsights()}><Bot size={15} /> {aiBusy ? 'Analysing…' : 'Forecast stock and restock priorities'}</button>
         {salesInsights && <div className="lx-ai-answer"><b>Owner insights</b><p style={{ whiteSpace: 'pre-wrap' }}>{salesInsights}</p></div>}
+      </section>}
+      {tab === 'banners' && admin && <section className="lx-admin-panel">
+        <h2>Advertisement Banners</h2><p>Manage four starter promotions or upload your own artwork. Changes are saved and appear on the homepage automatically.</p>
+        <div className="lx-admin-grid">
+          <label>Banner title<input style={styles.input} maxLength={100} value={bannerDraft.title} onChange={e=>setBannerDraft(p=>({...p,title:e.target.value}))}/></label>
+          <label>Button text<input style={styles.input} maxLength={40} value={bannerDraft.buttonText} onChange={e=>setBannerDraft(p=>({...p,buttonText:e.target.value}))}/></label>
+          <label>Destination URL<input style={styles.input} value={bannerDraft.destinationUrl} onChange={e=>setBannerDraft(p=>({...p,destinationUrl:e.target.value}))} placeholder="https://..."/></label>
+          <label>Display order<input type="number" min="0" max="99" style={styles.input} value={bannerDraft.order} onChange={e=>setBannerDraft(p=>({...p,order:Number(e.target.value)}))}/></label>
+        </div>
+        <label>Short description<textarea style={{...styles.input,minHeight:72}} maxLength={240} value={bannerDraft.description} onChange={e=>setBannerDraft(p=>({...p,description:e.target.value}))}/></label>
+        <label>Banner design<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{...styles.input,padding:9}} disabled={bannerImageBusy} onChange={e=>void uploadBannerImage(e.target.files?.[0])}/><small>JPG, PNG, WEBP or GIF · maximum 5 MB</small></label>
+        <label style={{display:'inline-flex',gap:8,margin:'12px 0'}}><input type="checkbox" checked={bannerDraft.active} onChange={e=>setBannerDraft(p=>({...p,active:e.target.checked}))}/> Show on homepage</label>
+        {bannerDraft.imageUrl && <img src={bannerDraft.imageUrl} alt="Banner preview" style={{display:'block',width:'100%',maxWidth:520,maxHeight:180,objectFit:'cover',borderRadius:12,margin:'10px 0'}}/>}
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button style={styles.button} disabled={busy||bannerImageBusy} onClick={()=>void saveBanner()}>{busy?'Saving…':bannerDraft.id?'Update banner':'Save banner'}</button><button style={{...styles.button,background:'#eef1f6',color:'#0A1B4D'}} onClick={()=>setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Explore now',destinationUrl:'',active:true,order:banners.length})}>Clear form</button></div>
+        <h3>Saved banners ({banners.length})</h3>
+        {banners.length ? banners.map(item=><article key={item.id} style={{display:'grid',gridTemplateColumns:'110px minmax(0,1fr) auto',gap:12,alignItems:'center',padding:'12px 0',borderTop:'1px solid #e8edf4'}}><img src={item.imageUrl} alt={item.alt||item.title} style={{width:110,height:70,objectFit:'cover',borderRadius:9}}/><div><b>{item.title}</b><small style={{display:'block',color:'#667085'}}>{item.active?'Active':'Hidden'} · Order {item.order}</small><small style={{display:'block',color:'#667085'}}>{item.destinationUrl||'No destination link'}</small></div><div style={{display:'grid',gap:6}}><button style={{...styles.button,padding:'8px 10px'}} onClick={()=>setBannerDraft(item)}>Edit</button><button style={{...styles.button,padding:'8px 10px',background:'#fff0f0',color:'#b42318'}} disabled={busy} onClick={()=>void deleteBanner(item.id)}>Delete</button></div></article>) : <div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
@@ -383,6 +667,70 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         <h3>Existing products</h3>
         {managedProducts.map(product => <div key={product.id} className="lx-stock-list"><div><b>{product.name}</b><small>{product.category} · {Number(product.price) > 0 ? '₦' + Number(product.price).toLocaleString('en-NG') : 'Price not set'} · {product.published ? 'Published' : 'Draft / hidden'}</small><button style={{ ...styles.button, marginTop: 8 }} onClick={() => { setEditProduct({ id: String(product.id), name: product.name, category: product.category, price: String(product.price), description: product.description, imageUrl: product.imageUrl, oldPrice: String(product.oldPrice ?? ''), badge: product.badge ?? '', tag: product.tag ?? '', published: product.published, featured: product.featured }); setDigitalFilePath(''); setDigitalFileName(''); }}>Edit this product</button></div></div>)}
       </section>}
+      {admin && tab === 'users' && <section className="lx-admin-panel">
+        <h2>Users Management</h2><p>Complete customer directory from Appwrite, including account status and wallet balances.</p>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'center',margin:'16px 0'}}>
+          <input style={{...styles.input,maxWidth:360,marginTop:0}} value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Search name, email or user ID"/>
+          <button style={styles.button} disabled={busy} onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button>
+          <span style={{color:'#64748b',fontSize:13}}>{appwriteUsers.filter(item=>(item.email+' '+item.name+' '+item.id).toLowerCase().includes(userSearch.trim().toLowerCase())).length} Appwrite users</span>
+        </div>
+        {appwriteUsers.filter(item=>(item.email+' '+item.name+' '+item.id).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? <div style={{display:'grid',gap:12}}>
+          {appwriteUsers.filter(item=>(item.email+' '+item.name+' '+item.id).toLowerCase().includes(userSearch.trim().toLowerCase())).map(customer=><article key={customer.id} style={{background:'#fff',border:'1px solid #e5eaf0',borderRadius:12,padding:15}}>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'flex-start'}}>
+              <div><b>{customer.name || 'Unnamed customer'}</b><div style={{color:'#64748b',fontSize:13,marginTop:4}}>{customer.email || 'No email'}</div><small style={{color:'#64748b'}}>ID: {customer.id}</small></div>
+              <span style={{fontSize:12,fontWeight:700,color:customer.status?'#16804a':'#b42318'}}>{customer.status?'ACTIVE':'BANNED'}</span>
+            </div>
+            <div style={{display:'flex',gap:18,flexWrap:'wrap',margin:'12px 0',fontSize:13}}>
+              <span>Wallet: <b>{naira(customer.walletBalanceKobo)}</b></span><span>Joined: {customer.registration?new Date(customer.registration).toLocaleDateString():'—'}</span><span>Last sign-in: {customer.lastSignIn?new Date(customer.lastSignIn).toLocaleDateString():'—'}</span>
+            </div>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+              <button disabled={busy} style={{...styles.button,padding:'9px 12px',background:customer.status?'#a33':'#16804a'}} onClick={()=>void manageAppwriteUser(customer.id,customer.status?'ban':'unban')}>{customer.status?'Ban account':'Unban account'}</button>
+              <button disabled={busy} style={{...styles.button,padding:'9px 12px',background:'#b58d47',color:'#102746'}} onClick={()=>void manageAppwriteUser(customer.id,'wallet-adjust')}>Adjust wallet</button>
+            </div>
+          </article>)}
+        </div> : <div className="lx-admin-empty">No Appwrite users match this search.</div>}
+        <div className="lx-admin-notice" style={{marginTop:16}}>Wallet adjustments are recorded as ledger transactions. Use a positive Naira amount to credit and a negative amount to debit; every adjustment requires a reason.</div>
+      </section>}
+      {admin && tab === 'sms' && <section className="lx-admin-panel">
+        <h2>SMS Panel Control</h2><p>XclusivePlugs live SMS catalogue and provider balance. Requests are read-only.</p>
+        <div className="lx-admin-notice">Connected provider: XclusivePlugs. Number purchases, OTP polling and cancellations remain disabled until customer payment handling, order persistence, expiry and refund reconciliation are implemented and tested. Catalogue checks do not spend provider funds.</div>
+        <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
+          <button style={styles.button} disabled={smsBusy} onClick={()=>void loadSmsPanel(smsCountry)}><RefreshCw size={15}/>{smsBusy?' Loading…':' Refresh SMS data'}</button>
+          <span style={{fontSize:13,color:'#64748b'}}>Provider: XclusivePlugs · NGN</span>
+        </div>
+        {smsError && <div className="lx-admin-notice" role="alert">{smsError}</div>}
+        <h3>Provider wallet balance</h3>
+        <div className="lx-admin-empty">{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG')+' '+(xclusiveBalance.currency || 'NGN') : 'Balance not loaded.'}</div>
+        <h3>Available countries</h3>
+        <label style={{display:'block',maxWidth:420}}>Choose a country to inspect services
+          <select style={styles.input} value={smsCountry} onChange={e=>{setSmsCountry(e.target.value); if(e.target.value) void loadSmsPanel(e.target.value); else setSmsServices(null);}}>
+            <option value="">Select country</option>
+            {smsCountries.map((item,index)=>{ const id=String(item.id ?? ''); const label=String(item.name ?? id); return id ? <option key={id} value={id}>{label} (+{item.calling_code ?? ''})</option> : null; })}
+          </select>
+        </label>
+        <div style={{fontSize:13,color:'#64748b',margin:'8px 0'}}>Countries returned: {smsCountries.length}</div>
+        <h3>Services {smsCountry ? 'for selected country' : ''}</h3>
+        {Array.isArray(smsServices) && smsServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Price</th><th align="left">Available</th><th align="left">Success</th></tr></thead><tbody>{smsServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}</td><td>₦{Number(item.price).toLocaleString('en-NG')}</td><td>{item.available_quantity ?? '—'}</td><td>{item.success_rate ?? '—'}{item.success_rate != null ? '%' : ''}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">{smsCountry ? 'No services returned for this country.' : 'Select a country to load services.'}</div>}
+        <h3>Provider SMS order history</h3>{providerOrderDetailBusy && <div className="lx-admin-notice" role="status">Loading order details…</div>}{providerOrderDetailError && <div className="lx-admin-notice" role="alert">{providerOrderDetailError}</div>}{providerOrderDetail && <article className="lx-admin-notice" style={{margin:'12px 0'}}><b>{providerOrderDetail.kind?.toUpperCase()} order details · {providerOrderDetail.order_id}</b><div style={{marginTop:6,fontSize:13}}>Status: {String(providerOrderDetail.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</div>{providerOrderDetail.time_left != null && <div style={{fontSize:13}}>Time left: {providerOrderDetail.time_left}</div>}{providerOrderDetail.start_count != null && <div style={{fontSize:13}}>Start count: {providerOrderDetail.start_count}</div>}{providerOrderDetail.remains != null && <div style={{fontSize:13}}>Remaining: {providerOrderDetail.remains}</div>}<div style={{fontSize:13}}>Refunded: {providerOrderDetail.refunded ? 'Yes' : 'No'}</div><button type="button" style={{...styles.button,marginTop:8}} onClick={()=>setProviderOrderDetail(null)}>Close details</button></article>}<button style={{...styles.button,marginBottom:10}} disabled={providerOrdersBusy} onClick={()=>void loadProviderOrders()}><RefreshCw size={15}/>{providerOrdersBusy?' Loading orders…':' Refresh order history'}</button>{providerOrdersError && <div className="lx-admin-notice" role="alert">{providerOrdersError}</div>}{providerOrders.sms.length ? <div style={{display:'grid',gap:10}}>{providerOrders.sms.map((order:any)=><article key={String(order.order_id)} style={{border:'1px solid #e5eaf0',borderRadius:10,padding:12}}><b>Order {order.order_id ?? '—'}</b> <button type="button" style={{...styles.button,padding:'5px 9px',fontSize:12,marginLeft:8}} onClick={()=>void loadProviderOrderDetail('sms',String(order.order_id))}>View details</button><div style={{fontSize:13,color:'#64748b',marginTop:5}}>{order.service_name ?? 'SMS service'} · {order.country_name ?? 'Country unavailable'}</div><div style={{fontSize:13,marginTop:5}}>Status: <b>{String(order.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</b> · {order.currency === 'NGN' ? '₦' : ''}{Number(order.price ?? 0).toLocaleString('en-NG')}</div><small style={{color:'#64748b'}}>{order.created_at ? new Date(order.created_at).toLocaleString() : ''} {order.refunded ? '· Refunded' : ''}</small></article>)}</div> : <div className="lx-admin-empty">{providerOrdersBusy?'Loading provider orders…':providerOrdersError?'Order history unavailable.': 'No SMS provider orders returned.'}</div>}<div className="lx-admin-notice" style={{marginTop:12}}>Phone numbers and OTP codes are intentionally excluded. Customer number purchases and OTP retrieval remain disabled.</div>
+      </section>}
+      {admin && tab === 'smm' && <section className="lx-admin-panel">
+        <h2>SMM Panel Control</h2><p>XclusivePlugs live social boosting catalogue with supplier prices in Naira.</p>
+        <div className="lx-admin-notice">Catalogue and rates are read-only. Customer order placement remains disabled until LogifyX implements wallet reservation, idempotent checkout, order status reconciliation, cancellation and one-time refunds. No provider funds are spent by this catalogue view.</div>
+        <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
+          <button style={styles.button} disabled={smmBusy} onClick={()=>void loadSmmPanel(smmCategory)}><RefreshCw size={15}/>{smmBusy?' Loading…':' Refresh SMM catalogue'}</button>
+          <span style={{fontSize:13,color:'#64748b'}}>Provider wallet: {xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG') : 'not loaded'}</span>
+        </div>
+        {smmError && <div className="lx-admin-notice" role="alert">{smmError}</div>}
+        <label style={{display:'block',maxWidth:420}}>Filter by category
+          <select style={styles.input} value={smmCategory} onChange={e=>{setSmmCategory(e.target.value);void loadSmmPanel(e.target.value);}}>
+            <option value="">All categories</option>{smmCategories.map((item,index)=>{const name=String(item.name ?? '');return name?<option key={name+index} value={name}>{name}</option>:null;})}
+          </select>
+        </label>
+        <div style={{fontSize:13,color:'#64748b',margin:'10px 0'}}>Categories: {smmCategories.length} · Services: {smmServices.length}</div>
+        {smmServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Type</th><th align="left">Rate / 1,000</th><th align="left">Min–max</th><th align="left">Refill</th></tr></thead><tbody>{smmServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}<small style={{display:'block',color:'#64748b'}}>ID: {item.service_id}</small></td><td>{item.type}</td><td>₦{Number(item.rate_per_1000).toLocaleString('en-NG')}</td><td>{item.min}–{item.max}</td><td>{item.refill ? 'Yes' : 'No'}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">No services returned yet. Refresh to load the catalogue.</div>}
+        <h3>Provider SMM order history</h3>{providerOrderDetailBusy && <div className="lx-admin-notice" role="status">Loading order details…</div>}{providerOrderDetailError && <div className="lx-admin-notice" role="alert">{providerOrderDetailError}</div>}{providerOrderDetail && <article className="lx-admin-notice" style={{margin:'12px 0'}}><b>{providerOrderDetail.kind?.toUpperCase()} order details · {providerOrderDetail.order_id}</b><div style={{marginTop:6,fontSize:13}}>Status: {String(providerOrderDetail.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</div>{providerOrderDetail.time_left != null && <div style={{fontSize:13}}>Time left: {providerOrderDetail.time_left}</div>}{providerOrderDetail.start_count != null && <div style={{fontSize:13}}>Start count: {providerOrderDetail.start_count}</div>}{providerOrderDetail.remains != null && <div style={{fontSize:13}}>Remaining: {providerOrderDetail.remains}</div>}<div style={{fontSize:13}}>Refunded: {providerOrderDetail.refunded ? 'Yes' : 'No'}</div><button type="button" style={{...styles.button,marginTop:8}} onClick={()=>setProviderOrderDetail(null)}>Close details</button></article>}<button style={{...styles.button,marginBottom:10}} disabled={providerOrdersBusy} onClick={()=>void loadProviderOrders()}><RefreshCw size={15}/>{providerOrdersBusy?' Loading orders…':' Refresh order history'}</button>{providerOrdersError && <div className="lx-admin-notice" role="alert">{providerOrdersError}</div>}{providerOrders.smm.length ? <div style={{display:'grid',gap:10}}>{providerOrders.smm.map((order:any)=><article key={String(order.order_id)} style={{border:'1px solid #e5eaf0',borderRadius:10,padding:12}}><b>Order {order.order_id ?? '—'}</b> <button type="button" style={{...styles.button,padding:'5px 9px',fontSize:12,marginLeft:8}} onClick={()=>void loadProviderOrderDetail('smm',String(order.order_id))}>View details</button><div style={{fontSize:13,color:'#64748b',marginTop:5}}>{order.service_name ?? 'SMM service'} · {order.category ?? 'Category unavailable'}</div><div style={{fontSize:13,marginTop:5}}>Status: <b>{String(order.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</b> · Quantity: {order.quantity ?? '—'} · ₦{Number(order.price ?? 0).toLocaleString('en-NG')}</div><small style={{color:'#64748b'}}>{order.created_at ? new Date(order.created_at).toLocaleString() : ''} {order.refunded ? '· Refunded' : ''}</small></article>)}</div> : <div className="lx-admin-empty">{providerOrdersBusy?'Loading provider orders…':providerOrdersError?'Order history unavailable.':'No SMM provider orders returned.'}</div>}<div className="lx-admin-notice" style={{marginTop:12}}>This is supplier order history only. LogifyX customer checkout and retail pricing remain disabled pending payment and refund safeguards.</div>
+      </section>}
+      {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
       {tab === 'payments' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>OPay transfer verification</h2>
         <p style={{ color: '#778397' }}>Check your OPay account transaction history first. A customer's transfer reference alone is not proof of payment. Approve only when the exact amount has arrived.</p>
@@ -401,6 +749,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
           {order.status === 'paid' && <small style={{ color: '#16804a', fontWeight: 700 }}>APPROVED · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>}
         </div>) : <p style={{ color: '#778397' }}>No OPay orders have been created yet.</p>}
       </section>}
+      {tab === 'walletReviews' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>Wallet bank-transfer requests</h2>
+        <p style={{ color: '#778397' }}>Check the incoming transaction in OPay yourself. A submitted reference is not proof of payment. Only approve after confirming the exact amount has arrived.</p>
+        <button style={{ ...styles.button, marginBottom: 16 }} onClick={() => void load()}><RefreshCw size={15} /> Refresh requests</button>
+        {bankTopups.length ? bankTopups.map(item => <div key={item.id} className="lx-credential" style={{ marginBottom: 14 }}>
+          <b>Customer wallet funding</b><small>Request: {item.id}</small><small>Customer: {item.email || item.userId}</small>
+          <strong style={{ color: '#a77b32', fontSize: 20 }}>{naira(item.amountKobo)}</strong>
+          <small>Submitted: {new Date(item.createdAt).toLocaleString()}</small><small>Transfer reference: {item.transferReference || 'Not supplied'}</small>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button disabled={busy} style={styles.button} onClick={() => void reviewWalletTopup(item.id, 'approve')}>Confirm funds & credit wallet</button>
+            <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewWalletTopup(item.id, 'reject')}>Reject</button>
+          </div>
+        </div>) : <p style={{ color: '#778397' }}>No wallet bank-transfer requests are awaiting review.</p>}
+      </section>}
       {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
         <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
         <button style={{ ...styles.button, marginTop: 14 }} disabled={busy} onClick={() => void saveManual()}><Plus size={15} /> Add account manually</button>
@@ -411,8 +773,24 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
         <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b></div>)}</div>
       </section>}
+      {!admin && <section className="lx-customer-care-dashboard">
+        <div className="lx-care-copy"><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div className="lx-care-actions">
+          <button onClick={() => setTab('support')}>🎧 Get Help</button>
+          <button onClick={() => setTab('assistant')}>📊 Learn About</button>
+          <button onClick={() => { setSupportQuestion('I have a question about LogifyX services.'); setTab('support'); }}>💬 Ask Questions</button>
+        </div></div>
+        <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => { setSupportDraft('Hello LogifyX team, I would like to chat with customer care.'); setTab('support'); }}>Chat with Us</button></div>
+      </section>}
       {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
       <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>
-    </main></div>
+      </div></main>
+    </div>
+    {!admin && <nav className="lx-mobile-bottom-nav">
+      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/><small>Home</small></button>
+      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => setTab('wallet')}><Wallet/><small>Wallet</small></button>
+      <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/><small>Orders</small></button>
+      <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/><small>Products</small></button>
+      <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/><small>Support</small></button>
+    </nav>}
   </div>;
 }
