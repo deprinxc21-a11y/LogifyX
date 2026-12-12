@@ -23,7 +23,6 @@ import support from '../server/api/support/tickets.js';
 import walletAction from '../server/api/wallet/[action].js';
 import wallet from '../server/api/wallet/index.js';
 import surepluglogs from '../server/api/surepluglogs/[action].js';
-import xclusiveplugs from '../server/api/xclusiveplugs/[action].js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
 import xclusiveOrderDetail from '../server/api/xclusiveplugs/order-detail.js';
 
@@ -61,7 +60,6 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
   { match: (p) => p === '/api/xclusiveplugs-orders', handler: xclusiveOrders },
   { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
-  { match: (p) => p.startsWith('/api/xclusiveplugs/') && p.split('/').length === 4, handler: xclusiveplugs },
   { match: (p) => p === '/api/support/tickets', handler: support },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
   { match: (p) => p === '/api/wallet/purchase' || p === '/api/wallet/bank-transfer-submit' || p === '/api/wallet/bank-submit', handler: walletAction },
