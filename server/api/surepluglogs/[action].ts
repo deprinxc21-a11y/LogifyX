@@ -43,7 +43,13 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
 
-  const incoming = new URL(request.url);
+  let incoming: URL;
+  try {
+    incoming = new URL(request.url, 'https://logifyx.vercel.app');
+  } catch {
+    response.status(400).json({ error: 'Invalid provider request URL.' });
+    return;
+  }
   const action = incoming.pathname.split('/').filter(Boolean).pop() ?? '';
   const allowedActions = new Set(['balance', 'countries', 'services']);
   if (!allowedActions.has(action)) {
