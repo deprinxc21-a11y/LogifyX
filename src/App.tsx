@@ -41,6 +41,8 @@ import {
   Clock3,
 } from 'lucide-react';
 
+type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
+
 type Product = {
   id: number;
   name: string;
@@ -273,8 +275,11 @@ function App() {
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
+  const [activeBanner, setActiveBanner] = useState(0);
 
   useEffect(() => {
+    api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) setProducts(data.products.map((item: Record<string, unknown>) => {
@@ -283,6 +288,12 @@ function App() {
       }));
     }).catch(() => setProducts(defaultProducts));
   }, []);
+
+  useEffect(() => {
+    if (homepageBanners.length < 2) return;
+    const timer = window.setInterval(() => setActiveBanner(current => (current + 1) % homepageBanners.length), 5000);
+    return () => window.clearInterval(timer);
+  }, [homepageBanners.length]);
 
   const openAccount = async () => {
     if (accountUser) { setAccountOpen(true); return; }
@@ -497,6 +508,15 @@ function App() {
             </div>
           </div>
           <div className="hero-dots"><b/><i/><i/></div>
+          {homepageBanners.length > 0 && <section className="lx-ad-slider" aria-label="LogifyX promotions">
+            <div className="lx-ad-track" style={{ transform: `translateX(-${activeBanner * 100}%)` }}>
+              {homepageBanners.map((banner) => <a className="lx-ad-slide" key={banner.id} href={banner.destinationUrl || '#shop'} aria-label={banner.title}>
+                <img src={banner.imageUrl} alt={banner.alt || banner.title} />
+                <div className="lx-ad-copy"><span>LOGIFYX FEATURED OFFER</span><h2>{banner.title}</h2>{banner.description && <p>{banner.description}</p>}<b>{banner.buttonText || 'Explore now'} <ArrowRight size={16}/></b></div>
+              </a>)}
+            </div>
+            {homepageBanners.length > 1 && <><button className="lx-ad-arrow prev" onClick={() => setActiveBanner(i => (i - 1 + homepageBanners.length) % homepageBanners.length)} aria-label="Previous banner">‹</button><button className="lx-ad-arrow next" onClick={() => setActiveBanner(i => (i + 1) % homepageBanners.length)} aria-label="Next banner">›</button><div className="lx-ad-dots">{homepageBanners.map((banner,i)=><button key={banner.id} className={i===activeBanner?'active':''} onClick={()=>setActiveBanner(i)} aria-label={`Show banner ${i+1}`}/>)}</div></>}
+          </section>}
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
             <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
