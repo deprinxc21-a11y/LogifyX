@@ -1,10 +1,8 @@
 import { ID } from 'node-appwrite';
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
-type Topup = StoredRecord & { userId: string; amountKobo: number; currency: 'NGN'; status: string; createdAt: string };
-type Ledger = StoredRecord & { userId: string; status: string; amount: number; createdAt: string };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
 
 const BASE: Record<number, { name: string; price: number; published: boolean }> = {
@@ -27,18 +25,6 @@ async function ensureWallet(userId: string): Promise<Wallet> {
   return wallet;
 }
 
-async function paystack(path: string, method: 'GET' | 'POST', payload?: Record<string, unknown>) {
-  const key = process.env.PAYSTACK_SECRET_KEY;
-  if (!key) throw new Error('PAYSTACK_SECRET_KEY is not configured in Vercel yet.');
-  const result = await fetch('https://api.paystack.co' + path, {
-    method,
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    ...(payload ? { body: JSON.stringify(payload) } : {}),
-  });
-  const json = await result.json() as { status?: boolean; message?: string; data?: Record<string, any> };
-  if (!result.ok || !json.status || !json.data) throw new Error(json.message || 'Paystack could not process this request.');
-  return json.data;
-}
 
 export default async function handler(request: Request, response: ApiResponse) {
   try {
@@ -66,65 +52,6 @@ export default async function handler(request: Request, response: ApiResponse) {
         createdAt: now,
       });
       response.status(201).json({ submitted: true, reference, status: 'awaiting_verification', amountKobo: amount * 100 });
-      return;
-    }
-
-    if (action === 'initialize' || action === 'topup' || action === 'topup-initialize') {
-      const amount = Number(body.amount);
-      if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
-        response.status(400).json({ error: 'Enter an amount between ₦100 and ₦5,000,000.' }); return;
-      }
-      if (!user.email) { response.status(400).json({ error: 'Your account email is unavailable. Please sign in again.' }); return; }
-      const reference = 'lxw' + ID.unique().replace(/-/g, '');
-      const amountKobo = amount * 100;
-      await ensureWallet(user.$id);
-      await createRecord(TABLES.topups, reference, { userId: user.$id, amountKobo, currency: 'NGN', status: 'pending', createdAt: new Date().toISOString() });
-      try {
-        const transaction = await paystack('/transaction/initialize', 'POST', {
-          email: user.email, amount: amountKobo, currency: 'NGN', reference,
-          callback_url: new URL(request.url).origin + '/?wallet_reference=' + encodeURIComponent(reference),
-          metadata: { type: 'wallet_topup', user_id: user.$id },
-        });
-        response.status(200).json({ authorizationUrl: transaction.authorization_url, reference });
-      } catch (error) {
-        await updateRecord(TABLES.topups, reference, { status: 'initialization_failed' });
-        throw error;
-      }
-      return;
-    }
-
-    if (action === 'verify' || action === 'topup-verify') {
-      const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
-      if (!/^lxw[a-zA-Z0-9]{20,40}$/.test(reference)) { response.status(400).json({ error: 'Invalid wallet funding reference.' }); return; }
-      const topup = await getRecord<Topup>(TABLES.topups, reference);
-      if (!topup || topup.userId !== user.$id) { response.status(404).json({ error: 'This funding reference does not belong to your account.' }); return; }
-      const ledgerId = 'c' + reference;
-      const existing = await getRecord<Ledger>(TABLES.ledger, ledgerId);
-      if (existing) { response.status(200).json({ verified: true, alreadyCredited: true }); return; }
-      if (topup.status !== 'pending') { response.status(409).json({ error: 'This wallet funding request is no longer pending.' }); return; }
-      const transaction = await paystack('/transaction/verify/' + encodeURIComponent(reference), 'GET');
-      const metadata = transaction.metadata ?? {};
-      const paid = transaction.status === 'success' && transaction.reference === reference &&
-        Number(transaction.amount) === topup.amountKobo && transaction.currency === 'NGN' &&
-        metadata.type === 'wallet_topup' && metadata.user_id === user.$id;
-      if (!paid) { response.status(200).json({ verified: false, message: 'Paystack has not confirmed this wallet payment.' }); return; }
-      const now = typeof transaction.paid_at === 'string' ? transaction.paid_at : new Date().toISOString();
-      const tx = await db.createTransaction({ ttl: 60 });
-      try {
-        await db.createRow({
-          databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId,
-          data: { userId: user.$id, status: 'successful', amount: topup.amountKobo, createdAt: now, payload: JSON.stringify({ userId: user.$id, type: 'credit', amountKobo: topup.amountKobo, reference, description: 'Paystack wallet funding', status: 'successful', createdAt: now }) },
-          transactionId: tx.$id,
-        });
-        await db.incrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: user.$id, column: 'balanceKobo', value: topup.amountKobo, transactionId: tx.$id });
-        await db.updateRow({ databaseId: 'logifyx', tableId: TABLES.topups, rowId: reference, data: { userId: topup.userId, status: 'credited', amount: topup.amountKobo, createdAt: topup.createdAt, payload: JSON.stringify({ ...topup, status: 'credited', creditedAt: now, transactionId: String(transaction.id ?? '') }) }, transactionId: tx.$id });
-        await db.updateTransaction({ transactionId: tx.$id, commit: true });
-      } catch (error) {
-        try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
-        const credit = await getRecord<Ledger>(TABLES.ledger, ledgerId);
-        if (!credit) throw error;
-      }
-      response.status(200).json({ verified: true, reference, amountKobo: topup.amountKobo });
       return;
     }
 
@@ -185,7 +112,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(404).json({ error: 'Wallet endpoint not found.' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Wallet request could not be completed.';
-    const status = message.includes('Authentication') ? 401 : message.includes('Insufficient') ? 400 : message.includes('PAYSTACK_SECRET_KEY') ? 503 : 500;
+    const status = message.includes('Authentication') ? 401 : message.includes('Insufficient') ? 400 : 500;
     response.status(status).json({ error: message });
   }
 }
