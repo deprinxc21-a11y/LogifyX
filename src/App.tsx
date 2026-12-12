@@ -316,15 +316,7 @@ function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const walletReference = params.get('wallet_reference');
     const reference = params.get('reference');
-    if (walletReference) {
-      api.post('/api/wallet/topup/verify', { reference: walletReference })
-        .then(({ data }) => setNotice(data.verified ? 'Wallet funded successfully. Your balance has been updated.' : 'Wallet funding is not confirmed yet.'))
-        .catch(() => setNotice('Wallet funding verification is pending. Please refresh your wallet shortly.'))
-        .finally(() => window.history.replaceState({}, '', window.location.pathname + window.location.hash));
-      return;
-    }
     if (!reference) return;
     api.post('/api/checkout/verify', { reference })
       .then(({ data }) => {
