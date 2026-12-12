@@ -13,7 +13,7 @@ type ProviderOrder = StoredRecord & {
 };
 
 function safeId(value: string) {
-  if (!/^[A-Za-z0-9_-]{12,36}$/.test(value)) throw new Error('Invalid provider order reference.');
+  if (!/^[A-Za-z0-9_-]{12,35}$/.test(value)) throw new Error('Invalid provider order reference.');
   return value;
 }
 
@@ -58,6 +58,9 @@ export async function reserveProviderOrder(input: {
   if (existing) {
     if (existing.userId !== input.userId || existing.kind !== input.kind || existing.amountKobo !== input.amountKobo) {
       throw new Error('This idempotency reference is already associated with another request.');
+    }
+    if (!['reserved', 'provider_pending'].includes(existing.status)) {
+      throw new Error('This provider order reference has already been finalized.');
     }
     return existing;
   }
