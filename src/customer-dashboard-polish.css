@@ -194,3 +194,40 @@
  .lx-customer-dashboard .lx-care-agent>span{font-size:25px!important}
  .lx-customer-dashboard .lx-care-actions button{flex:1 1 auto!important;min-width:105px!important}
 }
+
+
+/* Remove duplicate wallet tile and give the main wallet frame a more compact footprint */
+.lx-customer-dashboard .lx-customer-welcome {
+  grid-template-columns:minmax(0,1fr) minmax(245px,285px) !important;
+  gap:18px !important;
+}
+.lx-customer-dashboard .lx-welcome-wallet {
+  max-width:285px !important;
+  padding:14px 16px !important;
+  border-radius:14px !important;
+}
+.lx-customer-dashboard .lx-welcome-wallet>strong {
+  font-size:25px !important;
+  margin:6px 0 1px !important;
+}
+.lx-customer-dashboard .lx-welcome-wallet>div:last-child { gap:7px !important; }
+.lx-customer-dashboard .lx-welcome-wallet>div:last-child button {
+  padding:7px 10px !important; font-size:11px !important;
+}
+.lx-customer-dashboard .lx-customer-stats {
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+}
+@media(max-width:760px) {
+  .lx-customer-dashboard .lx-customer-welcome {
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:12px !important;
+  }
+  .lx-customer-dashboard .lx-welcome-wallet {
+    width:100% !important; max-width:none !important;
+    padding:12px 14px !important;
+  }
+  .lx-customer-dashboard .lx-welcome-wallet>strong { font-size:22px !important; }
+  .lx-customer-dashboard .lx-customer-stats {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
