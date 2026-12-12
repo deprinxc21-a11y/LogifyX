@@ -42,7 +42,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [transferReference, setTransferReference] = useState('');
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
   const [admin, setAdmin] = useState(isAdminEmail);
@@ -344,6 +344,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </div>}
       {admin && <div className="lx-dash-stats"><div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>ALL CUSTOMER ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminOrders.length}</strong></div><div style={styles.card}><Send color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>OPEN SUPPORT TICKETS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong></div><div style={styles.card}><Boxes color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>MANAGED PRODUCTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{managedProducts.length}</strong></div></div>}
       {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
+      {admin && <aside className="lx-admin-shell">
+        <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
+        {[
+          ['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS Panel Control'],['smm','📣','SMM Panel Control'],['logs','📋','Logs Control'],
+          ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support']
+        ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
+        <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
+      </aside>}
+      <div className={admin ? "lx-admin-content" : ""}>
+      {admin && <nav className="lx-admin-mobile-nav">{[['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS'],['smm','📣','SMM'],['logs','📋','Logs']].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}</nav>}
       <div className="lx-dash-section-label">{admin ? "ADMIN CONTROL CENTRE" : "ACCOUNT OVERVIEW"}</div><div className="lx-dash-tabs">
         {!admin && <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>}
         {!admin && <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>}
@@ -492,6 +502,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h3>Existing products</h3>
         {managedProducts.map(product => <div key={product.id} className="lx-stock-list"><div><b>{product.name}</b><small>{product.category} · {Number(product.price) > 0 ? '₦' + Number(product.price).toLocaleString('en-NG') : 'Price not set'} · {product.published ? 'Published' : 'Draft / hidden'}</small><button style={{ ...styles.button, marginTop: 8 }} onClick={() => { setEditProduct({ id: String(product.id), name: product.name, category: product.category, price: String(product.price), description: product.description, imageUrl: product.imageUrl, oldPrice: String(product.oldPrice ?? ''), badge: product.badge ?? '', tag: product.tag ?? '', published: product.published, featured: product.featured }); setDigitalFilePath(''); setDigitalFileName(''); }}>Edit this product</button></div></div>)}
       </section>}
+      {admin && tab === 'users' && <section className="lx-admin-panel"><h2>Users Management</h2><p>Customer directory, wallet balance and order history.</p><div className="lx-admin-notice">Live user listing, Add Balance and Ban User are not active yet. Appwrite Users API permissions and audited server endpoints must be configured first. No sample customers or balances are displayed as real data.</div></section>}
+      {admin && tab === 'sms' && <section className="lx-admin-panel"><h2>SMS Panel Control</h2><p>Provider configuration, service pricing and live number orders.</p><div className="lx-admin-notice">Surepluglogs country and service catalogue is connected, but number purchasing remains paused until its successful purchase response and SMS retrieval format are verified. Provider API credentials remain server-only.</div><h3>Price Settings</h3><div className="lx-admin-empty">No verified SMS price records configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMS orders available.</div></section>}
+      {admin && tab === 'smm' && <section className="lx-admin-panel"><h2>SMM Panel Control</h2><p>Provider connection, service mapping and order tracking.</p><div className="lx-admin-notice">No SMM provider is connected. This panel will not show fabricated provider IDs, prices or orders. API keys must be stored server-side.</div><h3>Price Settings · per 1,000</h3><div className="lx-admin-empty">No verified SMM service catalogue configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMM orders available.</div></section>}
+      {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
       {tab === 'payments' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>OPay transfer verification</h2>
         <p style={{ color: '#778397' }}>Check your OPay account transaction history first. A customer's transfer reference alone is not proof of payment. Approve only when the exact amount has arrived.</p>
@@ -544,7 +558,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
       <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>
-      </main>
+      </div></main>
     </div>
     {!admin && <nav className="lx-mobile-bottom-nav">
       <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/><small>Home</small></button>
