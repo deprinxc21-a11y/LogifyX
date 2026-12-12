@@ -34,6 +34,13 @@ const styles = {
 export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [smsCountries, setSmsCountries] = useState<any[]>([]);
+  const [smsServices, setSmsServices] = useState<any>(null);
+  const [smsBalance, setSmsBalance] = useState<any>(null);
+  const [smsCountry, setSmsCountry] = useState('');
+  const [smsBusy, setSmsBusy] = useState(false);
+  const [smsError, setSmsError] = useState('');
+
   const [appwriteUsers, setAppwriteUsers] = useState<Array<{ id:string; email:string; name:string; status:boolean; registration:string|null; lastSignIn:string|null; walletBalanceKobo:number }>>([]);
   const [selectedAdminUser, setSelectedAdminUser] = useState('');
   const [userSearch, setUserSearch] = useState('');
@@ -217,7 +224,31 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
     } finally { setBusy(false); }
   };
-  const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
+  const loadSmsPanel = async (country = smsCountry) => {
+    setSmsBusy(true); setSmsError('');
+    try {
+      const [countriesResult, balanceResult] = await Promise.all([
+        api.get('/api/surepluglogs/countries'),
+        api.get('/api/surepluglogs/balance'),
+      ]);
+      const countryPayload = countriesResult.data;
+      const list = Array.isArray(countryPayload) ? countryPayload : countryPayload.countries ?? countryPayload.data?.countries ?? countryPayload.data ?? [];
+      setSmsCountries(Array.isArray(list) ? list : []);
+      setSmsBalance(balanceResult.data);
+      if (country) {
+        const serviceResult = await api.get('/api/surepluglogs/services?country=' + encodeURIComponent(country));
+        setSmsServices(serviceResult.data);
+      } else {
+        setSmsServices(null);
+      }
+    } catch (e) {
+      setSmsError(e instanceof Error ? e.message : 'Surepluglogs catalogue could not be loaded.');
+    } finally { setSmsBusy(false); }
+  };
+  useEffect(() => {
+    if (admin && tab === 'sms') void loadSmsPanel('');
+  }, [admin, tab]);
+    const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
     let payload: Record<string, unknown> = { userId, action };
     if (action === 'wallet-adjust') {
       const amountText = window.prompt('Enter wallet adjustment in Naira. Use a positive amount to credit or a negative amount to debit.');
@@ -623,7 +654,34 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div> : <div className="lx-admin-empty">No Appwrite users match this search.</div>}
         <div className="lx-admin-notice" style={{marginTop:16}}>Wallet adjustments are recorded as ledger transactions. Use a positive Naira amount to credit and a negative amount to debit; every adjustment requires a reason.</div>
       </section>}
-      {admin && tab === 'sms' && <section className="lx-admin-panel"><h2>SMS Panel Control</h2><p>Provider configuration, service pricing and live number orders.</p><div className="lx-admin-notice">Surepluglogs country and service catalogue is connected, but number purchasing remains paused until its successful purchase response and SMS retrieval format are verified. Provider API credentials remain server-only.</div><h3>Price Settings</h3><div className="lx-admin-empty">No verified SMS price records configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMS orders available.</div></section>}
+      {admin && tab === 'sms' && <section className="lx-admin-panel">
+        <h2>SMS Panel Control</h2><p>Live provider catalogue and balance status. All provider requests run server-side.</p>
+        <div className="lx-admin-notice">Number purchases and OTP retrieval remain disabled until the provider's purchase, status and cancellation response formats are verified. No provider balance will be spent during these checks.</div>
+        <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
+          <button style={styles.button} disabled={smsBusy} onClick={()=>void loadSmsPanel(smsCountry)}><RefreshCw size={15}/>{smsBusy?' Loading…':' Refresh provider data'}</button>
+          <span style={{fontSize:13,color:'#64748b'}}>Provider: Surepluglogs</span>
+        </div>
+        {smsError && <div className="lx-admin-notice" role="alert">{smsError}</div>}
+        <h3>Provider balance</h3>
+        <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#f8fafc',padding:12,borderRadius:10,fontSize:12}}>{smsBalance ? JSON.stringify(smsBalance,null,2) : 'Balance not loaded.'}</pre>
+        <h3>Available countries</h3>
+        <label style={{display:'block',maxWidth:420}}>Choose a country to inspect services
+          <select style={styles.input} value={smsCountry} onChange={e=>{setSmsCountry(e.target.value); if(e.target.value) void loadSmsPanel(e.target.value); else setSmsServices(null);}}>
+            <option value="">Select country</option>
+            {smsCountries.map((item,index)=>{
+              const id=String(item.id ?? item.country_id ?? item.code ?? item.iso ?? item.value ?? '');
+              const label=String(item.name ?? item.country ?? item.title ?? item.label ?? id ?? ('Country '+(index+1)));
+              return id ? <option key={id} value={id}>{label} ({id})</option> : null;
+            })}
+          </select>
+        </label>
+        <div style={{fontSize:13,color:'#64748b',margin:'8px 0'}}>Countries returned: {smsCountries.length}</div>
+        <details><summary>Raw country catalogue</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#f8fafc',padding:12,borderRadius:10,fontSize:12}}>{JSON.stringify(smsCountries,null,2)}</pre></details>
+        <h3>Services {smsCountry ? 'for selected country' : ''}</h3>
+        <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#f8fafc',padding:12,borderRadius:10,fontSize:12}}>{smsServices ? JSON.stringify(smsServices,null,2) : 'Select a country to load its services.'}</pre>
+        <h3>Price settings & live orders</h3>
+        <div className="lx-admin-empty">Retail prices and customer orders are not enabled yet. They will only be activated after provider purchase, OTP retrieval, cancellation and refund handling are verified end-to-end.</div>
+      </section>}
       {admin && tab === 'smm' && <section className="lx-admin-panel"><h2>SMM Panel Control</h2><p>Provider connection, service mapping and order tracking.</p><div className="lx-admin-notice">No SMM provider is connected. This panel will not show fabricated provider IDs, prices or orders. API keys must be stored server-side.</div><h3>Price Settings · per 1,000</h3><div className="lx-admin-empty">No verified SMM service catalogue configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMM orders available.</div></section>}
       {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
       {tab === 'payments' && admin && <section style={styles.card}>
