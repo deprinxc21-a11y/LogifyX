@@ -82,6 +82,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const field = (label: string, child: React.ReactNode) => <label className="lx-service-field"><span>{label}</span>{child}</label>;
   const select = (value: string, setter: (v: string) => void, options: string[]) => <select value={value} onChange={e => setter(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select>;
   const unavailable = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>Provider connection required</b><small>This panel is being prepared. Live availability, Naira pricing and order submission will appear after a verified provider is connected.</small></span></div>;
+  const numberProviderStatus = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>Live catalogue connected · purchases paused</b><small>Country and service options are loading from Surepluglogs. Number purchases will be enabled after the provider confirms its successful purchase response and SMS retrieval format.</small></span></div>;
   const submit = (event: React.FormEvent) => event.preventDefault();
 
   let form: React.ReactNode = null;
@@ -100,7 +101,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {title === 'Buy Numbers' && field('Number type', select('Standard', () => {}, ['Standard']))}
       {catalogueLoading && <small className="lx-catalogue-loading">Checking provider catalogue…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      {unavailable}
+      {numberProviderStatus}
       <button className="lx-panel-primary" type="button" disabled>Check availability <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Boost Socials') {
