@@ -7,7 +7,7 @@ type ApiResponse = {
 };
 
 const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
-const ALLOWED_ACTIONS = new Set(['wallet', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services']);
+const ALLOWED_ACTIONS = new Set(['wallet', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services', 'logs-parent-categories', 'logs-categories', 'logs-category']);
 
 export default async function handler(request: Request, response: ApiResponse) {
   response.setHeader?.('Cache-Control', 'no-store, max-age=0');
@@ -16,14 +16,16 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(405).json({ error: 'Method not allowed.' });
     return;
   }
-  try {
-    await requireAdmin(request);
-  } catch {
-    response.status(403).json({ error: 'Administrator access is required.' });
-    return;
-  }
-
   const url = new URL(request.url);
+  const publicLogsCatalogue = ['logs-parent-categories', 'logs-categories', 'logs-category'].includes(url.pathname.split('/').filter(Boolean).at(-1) || '');
+  if (!publicLogsCatalogue) {
+    try {
+      await requireAdmin(request);
+    } catch {
+      response.status(403).json({ error: 'Administrator access is required.' });
+      return;
+    }
+  }
   const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
   if (!ALLOWED_ACTIONS.has(action)) {
     response.status(404).json({ error: 'XclusivePlugs action not found.' });
@@ -31,6 +33,10 @@ export default async function handler(request: Request, response: ApiResponse) {
   }
   if (action === 'sms-services' && !url.searchParams.get('country_id')) {
     response.status(400).json({ error: 'A country_id is required.' });
+    return;
+  }
+  if (action === 'logs-category' && !/^\\d+$/.test(url.searchParams.get('id') || '')) {
+    response.status(400).json({ error: 'A valid category id is required.' });
     return;
   }
 
@@ -46,9 +52,16 @@ export default async function handler(request: Request, response: ApiResponse) {
     'sms-services': '/numbers/services',
     'smm-categories': '/boost/categories',
     'smm-services': '/boost/services',
+    'logs-parent-categories': '/logs/parent-categories',
+    'logs-categories': '/logs/categories',
+    'logs-category': '/logs/categories/' + (url.searchParams.get('id') || ''),
   };
   const upstreamUrl = new URL(BASE_URL + paths[action]);
   if (action === 'sms-services') upstreamUrl.searchParams.set('country_id', url.searchParams.get('country_id')!);
+  if (action === 'logs-categories') {
+    upstreamUrl.searchParams.set('per_page', '100');
+    if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
+  }
   if (action === 'smm-services' && url.searchParams.has('category')) {
     upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
   }
