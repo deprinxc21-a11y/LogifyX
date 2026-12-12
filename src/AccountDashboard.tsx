@@ -682,7 +682,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h3>Price settings & live orders</h3>
         <div className="lx-admin-empty">Retail prices and customer orders are not enabled yet. They will only be activated after provider purchase, OTP retrieval, cancellation and refund handling are verified end-to-end.</div>
       </section>}
-      {admin && tab === 'smm' && <section className="lx-admin-panel"><h2>SMM Panel Control</h2><p>Provider connection, service mapping and order tracking.</p><div className="lx-admin-notice">No SMM provider is connected. This panel will not show fabricated provider IDs, prices or orders. API keys must be stored server-side.</div><h3>Price Settings · per 1,000</h3><div className="lx-admin-empty">No verified SMM service catalogue configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMM orders available.</div></section>}
+      {admin && tab === 'smm' && <section className="lx-admin-panel">
+        <h2>SMM Panel Control</h2><p>Social service catalogue, Naira retail pricing and order tracking.</p>
+        <div className="lx-admin-notice">Surepluglogs is currently connected to LogifyX for the read-only SMS catalogue and balance check. Although the provider advertises Boost Socials, its SMM API endpoints, service IDs, pricing format and order-status responses have not yet been verified in this integration. No SMM orders can be placed from LogifyX at this stage.</div>
+        <h3>Provider readiness</h3><div className="lx-admin-empty">SMM API contract: awaiting verified documentation · Service catalogue: not loaded · Retail pricing: not configured · Order tracking: not connected.</div>
+        <h3>Price Settings · per 1,000</h3><div className="lx-admin-empty">No verified SMM service rates are available to price or publish. No estimated prices are shown.</div>
+        <h3>Live Orders</h3><div className="lx-admin-empty">No LogifyX SMM orders are available. Order creation remains disabled until the provider workflow can be verified without risking customer or provider funds.</div>
+      </section>}
       {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
       {tab === 'payments' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>OPay transfer verification</h2>
