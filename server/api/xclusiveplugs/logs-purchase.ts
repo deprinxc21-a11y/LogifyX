@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { getAuthenticatedUser } from '../_lib/appwrite.js';
 import {
   reserveProviderOrder,
@@ -149,11 +148,16 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    // A 4xx rejection is a definitive no-purchase response. 5xx is ambiguous.
-    if (upstream.status >= 400 && upstream.status < 500 || payload?.success === false && upstream.status < 500) {
-      await markProviderFailed(idempotencyKey, 'Supplier rejected the order.');
-      await releaseProviderReservation(idempotencyKey, 'Supplier confirmed the order was rejected before purchase.');
-      response.status(409).json({ error: 'The supplier rejected this order. The reserved wallet amount has been returned.' });
+    // Only release for explicit supplier error codes that guarantee the
+    // purchase was rejected before wallet deduction. Unknown 4xx/409 responses
+    // (including idempotency conflicts) remain held for reconciliation.
+    const supplierErrorCode = String(payload?.code ?? payload?.error?.code ?? '').toUpperCase();
+    const definitiveNoPurchase = upstream.status >= 400 && upstream.status < 500 &&
+      ['INSUFFICIENT_BALANCE', 'VALIDATION_FAILED', 'CATEGORY_NOT_FOUND', 'CATEGORY_UNAVAILABLE', 'INSUFFICIENT_STOCK'].includes(supplierErrorCode);
+    if (definitiveNoPurchase) {
+      await markProviderFailed(idempotencyKey, 'Supplier explicitly rejected the order before purchase.');
+      await releaseProviderReservation(idempotencyKey, 'Supplier returned a documented pre-purchase rejection.');
+      response.status(409).json({ error: 'The supplier rejected this order before purchase. The reserved wallet amount has been returned.' });
       return;
     }
     if (!upstream.ok || payload?.success === false) {
@@ -178,7 +182,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       ? Math.round(returnedTotal * 100)
       : -1;
     if (!providerOrderId || !Number.isSafeInteger(supplierTotalKobo) || supplierTotalKobo !== amountKobo ||
-        String(result?.currency ?? 'NGN').toUpperCase() !== 'NGN') {
+        String(result?.currency ?? 'NGN').toUpperCase() !== 'NGN' || items.length !== quantity) {
       response.status(202).json({
         orderId: idempotencyKey,
         status: 'pending_reconciliation',
