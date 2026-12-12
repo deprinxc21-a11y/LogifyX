@@ -510,8 +510,8 @@ function App() {
           <div className="hero-dots"><b/><i/><i/></div>
           {homepageBanners.length > 0 && <section className="lx-ad-slider" aria-label="LogifyX promotions">
             <div className="lx-ad-track" style={{ transform: `translateX(-${activeBanner * 100}%)` }}>
-              {homepageBanners.map((banner) => <a className="lx-ad-slide" key={banner.id} href={banner.destinationUrl || '#shop'} aria-label={banner.title}>
-                <img src={banner.imageUrl} alt={banner.alt || banner.title} />
+              {homepageBanners.map((banner, index) => <a className="lx-ad-slide" key={banner.id} href={banner.destinationUrl || '#categories'} aria-label={banner.title} style={{ background: ['linear-gradient(115deg,#08183f,#1a3c82 65%,#c18b20)','linear-gradient(115deg,#13204a,#5a337d 65%,#b68a2b)','linear-gradient(115deg,#071c39,#14606b 65%,#c18b20)','linear-gradient(115deg,#101b45,#7a3b4e 65%,#d49a25)'][index % 4] }}>
+                {banner.imageUrl && <img src={banner.imageUrl} alt={banner.alt || banner.title} />}
                 <div className="lx-ad-copy"><span>LOGIFYX FEATURED OFFER</span><h2>{banner.title}</h2>{banner.description && <p>{banner.description}</p>}<b>{banner.buttonText || 'Explore now'} <ArrowRight size={16}/></b></div>
               </a>)}
             </div>

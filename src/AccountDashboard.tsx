@@ -311,7 +311,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     catch(e){setMessage(e instanceof Error?e.message:'Banner upload failed.');} finally{setBannerImageBusy(false);}
   };
   const saveBanner = async () => {
-    if (!bannerDraft.title.trim() || !bannerDraft.imageUrl.trim()) { setMessage('Add a banner title and upload its design.'); return; }
+    if (!bannerDraft.title.trim()) { setMessage('Add a banner title.'); return; }
     setBusy(true); try { await api.post('/api/admin/banners',bannerDraft); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Explore now',destinationUrl:'',active:true,order:banners.length}); setMessage('Banner saved. The homepage now uses the saved banner settings.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBusy(false);}
   };
   const deleteBanner = async (id:string) => { if(!window.confirm('Delete this advertisement banner?')) return; setBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBusy(false);} };
@@ -530,7 +530,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {salesInsights && <div className="lx-ai-answer"><b>Owner insights</b><p style={{ whiteSpace: 'pre-wrap' }}>{salesInsights}</p></div>}
       </section>}
       {tab === 'banners' && admin && <section className="lx-admin-panel">
-        <h2>Advertisement Banners</h2><p>Upload promotional artwork, manage the message and destination, and control which banners appear in the homepage slider. Changes are saved to LogifyX storage.</p>
+        <h2>Advertisement Banners</h2><p>Manage four starter promotions or upload your own artwork. Changes are saved and appear on the homepage automatically.</p>
         <div className="lx-admin-grid">
           <label>Banner title<input style={styles.input} maxLength={100} value={bannerDraft.title} onChange={e=>setBannerDraft(p=>({...p,title:e.target.value}))}/></label>
           <label>Button text<input style={styles.input} maxLength={40} value={bannerDraft.buttonText} onChange={e=>setBannerDraft(p=>({...p,buttonText:e.target.value}))}/></label>
