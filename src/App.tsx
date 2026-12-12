@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
@@ -267,11 +267,54 @@ function App() {
     }).catch(() => {
       if (active) setLogsError('Social Logs catalogue is temporarily unavailable. Please try again shortly.');
     }).finally(() => { if (active) setLogsLoading(false); });
-    return () => { active = false; };
+    const purchaseSocialLog = async (item: LogsCategory) => {
+    if (!accountUser) {
+      setNotice('Please sign in or create an account before purchasing Social Logs.');
+      setAccountOpen(true);
+      return;
+    }
+    if (logsPurchaseBusy || item.available_quantity < 1) return;
+    const quantity = Math.max(1, Math.min(100, Math.floor(logsQuantity)));
+    const requestScope = item.id + ':' + quantity;
+    let idempotencyKey = logsRequestKeys.current[requestScope];
+    if (!idempotencyKey) {
+      const bytes = new Uint8Array(12);
+      window.crypto.getRandomValues(bytes);
+      idempotencyKey = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+      logsRequestKeys.current[requestScope] = idempotencyKey;
+    }
+    setLogsPurchaseBusy(true);
+    setLogsPurchaseNotice('');
+    setLogsDelivery(null);
+    try {
+      const result = await api.post('/api/xclusiveplugs/logs-purchase', {
+        category_id: item.id,
+        quantity,
+        idempotency_key: idempotencyKey,
+      });
+      if (result.data?.status === 'pending_reconciliation') {
+        setLogsPurchaseNotice(result.data.message || 'Your order is being reconciled. Do not submit it again.');
+      } else {
+        setLogsPurchaseNotice('Purchase completed. Your delivery is shown securely below.');
+        setLogsDelivery(Array.isArray(result.data?.delivery) ? result.data.delivery : []);
+        delete logsRequestKeys.current[requestScope];
+      }
+    } catch (error) {
+      setLogsPurchaseNotice(error instanceof Error ? error.message : 'The purchase could not be confirmed. Check order history before trying again.');
+    } finally {
+      setLogsPurchaseBusy(false);
+    }
+  };
+
+  return () => { active = false; };
   }, []);
   const visibleLogs = logsSelectedParent === null ? logsCategories : logsCategories.filter(item => item.parent_category?.id === logsSelectedParent);
   const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
   const [logsQuantity, setLogsQuantity] = useState(1);
+  const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
+  const [logsPurchaseNotice, setLogsPurchaseNotice] = useState('');
+  const [logsDelivery, setLogsDelivery] = useState<unknown[] | null>(null);
+  const logsRequestKeys = useRef<Record<string, string>>({});
 
   const [cart, setCart] = useState<Record<number, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
@@ -585,7 +628,15 @@ function App() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, color: '#10264a', fontWeight: 800 }}>
                       <span>Estimated supplier total</span><span>{money((Number(item.price) || 0) * logsQuantity)}</span>
                     </div>
-                    <p style={{ margin: '10px 0 0', color: '#8a641f', fontSize: 12, lineHeight: 1.6 }}>Checkout is being secured. No wallet debit or supplier purchase can be made from this preview yet.</p>
+                    <button type="button" disabled={logsPurchaseBusy || item.available_quantity < 1} onClick={() => void purchaseSocialLog(item)} style={{ marginTop: 14, width: '100%', border: 0, borderRadius: 10, padding: '12px 14px', background: logsPurchaseBusy ? '#8793a5' : '#10264a', color: '#fff', fontWeight: 800, cursor: logsPurchaseBusy ? 'wait' : 'pointer' }}>
+                      {logsPurchaseBusy ? 'Processing securely…' : 'Purchase with wallet'}
+                    </button>
+                    {logsPurchaseNotice && <div role="status" style={{ marginTop: 10, padding: 12, borderRadius: 9, background: '#fffaf0', color: '#76551b', fontSize: 12, lineHeight: 1.6 }}>{logsPurchaseNotice}</div>}
+                    {logsDelivery && logsDelivery.length > 0 && <div style={{ marginTop: 12, padding: 12, border: '1px solid #d9c18a', borderRadius: 9, background: '#fff' }}>
+                      <strong style={{ color: '#10264a', fontSize: 13 }}>Your purchased delivery</strong>
+                      {logsDelivery.map((entry, index) => <pre key={index} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, color: '#26344a', margin: '10px 0 0' }}>{JSON.stringify(entry, null, 2)}</pre>)}
+                    </div>}
+                    <p style={{ margin: '10px 0 0', color: '#8a641f', fontSize: 12, lineHeight: 1.6 }}>Live supplier pricing and stock are rechecked at checkout. Your wallet is reserved before the supplier is contacted.</p>
                   </div>}
                 </article>)}
               </div>}
