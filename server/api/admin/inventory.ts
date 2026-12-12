@@ -1,4 +1,4 @@
-import { createRecord, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, listRecords, requireAdmin, TABLES, updateRecord, getTablesDB, DATABASE_ID, type StoredRecord } from '../_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 type Inventory=StoredRecord & {productId:number;account:string;password:string;notes:string;status:string;createdAt:string};
 export default async function handler(request:Request,response:ApiResponse){
@@ -9,7 +9,28 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(200).json({items:items.map(item=>({id:item.id,productId:item.productId,account:item.account,notes:item.notes,status:item.status,createdAt:item.createdAt}))});return;
   }
   if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
-  const body=await request.json() as {items?:Array<Record<string,unknown>>};
+  const body=await request.json() as {action?:string;id?:string;status?:string;items?:Array<Record<string,unknown>>};
+  if(body.action==='status'){
+   const id=typeof body.id==='string'?body.id.trim():'';
+   if(!id||!['available','unavailable'].includes(String(body.status))){response.status(400).json({error:'A valid item ID and status are required.'});return;}
+   const items=await listRecords<Inventory>(TABLES.inventory);
+   const current=items.find(item=>item.id===id);
+   if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
+   if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be changed here.'});return;}
+   await updateRecord(TABLES.inventory,id,{status:body.status},undefined,{status:current.status});
+   response.status(200).json({updated:true,status:body.status});return;
+  }
+  if(body.action==='delete'){
+   const id=typeof body.id==='string'?body.id.trim():'';
+   if(!id){response.status(400).json({error:'A valid inventory item ID is required.'});return;}
+   const items=await listRecords<Inventory>(TABLES.inventory);
+   const current=items.find(item=>item.id===id);
+   if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
+   if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be deleted.'});return;}
+   await getTablesDB().deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id});
+   response.status(200).json({deleted:true});return;
+  }
+  if(body.action){response.status(400).json({error:'Unsupported inventory action.'});return;}
   if(!Array.isArray(body.items)||body.items.length<1||body.items.length>100){response.status(400).json({error:'Add between 1 and 100 inventory accounts at a time.'});return;}
   const catalogue=await listRecords<StoredRecord>(TABLES.catalogue);
   const validIds=new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,...catalogue.map(p=>Number(p.id))]);
