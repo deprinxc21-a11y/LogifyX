@@ -366,12 +366,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
   return <div style={styles.shell} className={`lx-customer-dashboard${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}`}>
     <header className="lx-customer-topbar">
-      <button className="lx-mobile-brand" onClick={() => setTab('dashboard')}><span>🔒</span> LOGIFYX</button>
+      <button className="lx-mobile-brand" onClick={() => setTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
       <div className="lx-customer-top-actions"><span className="lx-customer-email"><span className="lx-customer-avatar">👤</span>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
     </header>
     <div className="lx-customer-dashboard-layout">
       {!admin && <aside className="lx-customer-sidebar">
-        <div className="lx-sidebar-brand"><span>🔒</span><b>LOGIFYX</b></div>
+        <div className="lx-sidebar-brand"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 190, maxWidth: "100%", height: 62, objectFit: "contain", display: "block" }} /></div>
         <button className="lx-back-market" onClick={onClose}><ArrowLeft size={15}/> Back to marketplace</button>
         <nav>
           <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/> Dashboard</button>
