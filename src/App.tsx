@@ -43,6 +43,8 @@ import {
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 
+type LogsCategory = { id:number; name:string; description?:string; image?:string|null; price:string; currency?:string; available_quantity:number; parent_category?:{id:number;name:string} };
+type LogsParentCategory = { id:number; name:string; description?:string; image?:string|null; available_categories_count?:number };
 type Product = {
   id: number;
   name: string;
@@ -243,9 +245,32 @@ const quickLinks = [
 
 function App() {
   const [products, setProducts] = useState<Product[]>(defaultProducts);
+  const [logsParents, setLogsParents] = useState<LogsParentCategory[]>([]);
+  const [logsCategories, setLogsCategories] = useState<LogsCategory[]>([]);
+  const [logsSelectedParent, setLogsSelectedParent] = useState<number | null>(null);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState('');
   const [category, setCategory] = useState('All products');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('featured');
+  useEffect(() => {
+    let active = true;
+    setLogsLoading(true);
+    Promise.all([
+      api.get<{success:boolean;data:LogsParentCategory[]}>('/api/xclusiveplugs/logs-parent-categories'),
+      api.get<{success:boolean;data:LogsCategory[]}>('/api/xclusiveplugs/logs-categories'),
+    ]).then(([parents,categories]) => {
+      if (!active) return;
+      setLogsParents(Array.isArray(parents.data?.data) ? parents.data.data : []);
+      setLogsCategories(Array.isArray(categories.data?.data) ? categories.data.data : []);
+      setLogsError('');
+    }).catch(() => {
+      if (active) setLogsError('Social Logs catalogue is temporarily unavailable. Please try again shortly.');
+    }).finally(() => { if (active) setLogsLoading(false); });
+    return () => { active = false; };
+  }, []);
+  const visibleLogs = logsSelectedParent === null ? logsCategories : logsCategories.filter(item => item.parent_category?.id === logsSelectedParent);
+
   const [cart, setCart] = useState<Record<number, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -524,9 +549,30 @@ function App() {
             <div style={{ maxWidth: 650 }}>
               <span style={{ color: '#e6bd62', fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>LOGIFYX MARKETPLACE</span>
               <h2 id="social-logs-title" style={{ margin: '8px 0', fontSize: 'clamp(22px,3vw,30px)' }}>Social Media Logs</h2>
-              <p style={{ margin: 0, color: 'rgba(255,255,255,.82)', lineHeight: 1.65 }}>Explore supplier-listed social media profiles, product specifications, availability and Naira pricing. Listings will be shown after supplier data and authorised transfer eligibility are verified.</p>
+              <p style={{ margin: 0, color: 'rgba(255,255,255,.82)', lineHeight: 1.65 }}>Browse supplier categories, current availability and live Naira prices. Orders will be fulfilled by the supplier after checkout is connected and tested.</p>
             </div>
-            <button type="button" onClick={() => setActiveQuickLink(quickLinks.find(item => item.title === 'Social Logs') || null)} style={{ border: '1px solid #e6bd62', borderRadius: 999, padding: '13px 20px', background: '#e6bd62', color: '#10264a', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 9 }}>Explore Social Logs <ArrowRight size={16}/></button>
+            <span style={{ border: '1px solid rgba(230,189,98,.7)', borderRadius: 999, padding: '10px 15px', color: '#f4d58f', fontSize: 12, fontWeight: 800 }}>XclusivePlugs catalogue</span>
+          </section>
+          <section aria-label="Social Logs catalogue" style={{ margin: '0 0 38px' }}>
+            <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginBottom: 18 }}>
+              <button type="button" onClick={() => setLogsSelectedParent(null)} style={{ border: '1px solid #d9deea', borderRadius: 999, padding: '9px 15px', background: logsSelectedParent === null ? '#10264a' : '#fff', color: logsSelectedParent === null ? '#fff' : '#26344d', fontWeight: 700 }}>All categories</button>
+              {logsParents.map(parent => <button key={parent.id} type="button" onClick={() => setLogsSelectedParent(parent.id)} style={{ border: '1px solid #d9deea', borderRadius: 999, padding: '9px 15px', background: logsSelectedParent === parent.id ? '#10264a' : '#fff', color: logsSelectedParent === parent.id ? '#fff' : '#26344d', fontWeight: 700 }}>{parent.name}</button>)}
+            </div>
+            {logsLoading ? <p style={{ color: '#64748b' }}>Loading live Social Logs catalogue…</p> : logsError ? <p role="status" style={{ color: '#a33' }}>{logsError}</p> : visibleLogs.length === 0 ? <p style={{ color: '#64748b' }}>No Social Logs categories are currently available.</p> :
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))', gap: 15 }}>
+                {visibleLogs.map(item => <article key={item.id} style={{ border: '1px solid #e6eaf1', borderRadius: 17, padding: 18, background: '#fff', boxShadow: '0 8px 24px rgba(16,38,74,.05)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <span style={{ fontSize: 10, fontWeight: 800, color: '#9a7428', letterSpacing: 1 }}>SOCIAL LOGS</span>
+                    <span style={{ fontSize: 11, color: item.available_quantity > 0 ? '#16834a' : '#a33', fontWeight: 700 }}>{item.available_quantity > 0 ? 'In stock' : 'Out of stock'}</span>
+                  </div>
+                  <h3 style={{ margin: '12px 0 6px', color: '#10264a', fontSize: 17 }}>{item.name}</h3>
+                  <p style={{ margin: '0 0 12px', color: '#667085', fontSize: 13, lineHeight: 1.5 }}>{item.description || item.parent_category?.name || 'Supplier-listed digital product'}</p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 8 }}>
+                    <div><small style={{ color: '#667085' }}>Supplier price</small><div style={{ fontSize: 19, fontWeight: 800, color: '#10264a' }}>{money(Number(item.price) || 0)}</div></div>
+                    <small style={{ color: '#667085' }}>{item.available_quantity.toLocaleString('en-NG')} available</small>
+                  </div>
+                </article>)}
+              </div>}
           </section>
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
