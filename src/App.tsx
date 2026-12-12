@@ -270,6 +270,8 @@ function App() {
     return () => { active = false; };
   }, []);
   const visibleLogs = logsSelectedParent === null ? logsCategories : logsCategories.filter(item => item.parent_category?.id === logsSelectedParent);
+  const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
+  const [logsQuantity, setLogsQuantity] = useState(1);
 
   const [cart, setCart] = useState<Record<number, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
@@ -571,6 +573,20 @@ function App() {
                     <div><small style={{ color: '#667085' }}>Supplier price</small><div style={{ fontSize: 19, fontWeight: 800, color: '#10264a' }}>{money(Number(item.price) || 0)}</div></div>
                     <small style={{ color: '#667085' }}>{item.available_quantity.toLocaleString('en-NG')} available</small>
                   </div>
+                  <button type="button" onClick={() => { setSelectedLogId(selectedLogId === item.id ? null : item.id); setLogsQuantity(1); }} style={{ marginTop: 14, width: '100%', border: '1px solid #d9c18a', borderRadius: 10, padding: '10px 12px', background: '#fffaf0', color: '#10264a', fontWeight: 800, cursor: 'pointer' }}>
+                    {selectedLogId === item.id ? 'Hide details' : 'View product details'}
+                  </button>
+                  {selectedLogId === item.id && <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #edf0f5' }}>
+                    <div style={{ color: '#667085', fontSize: 12, lineHeight: 1.6 }}>Supplier category ID: {item.id} · Currency: {item.currency || 'NGN'}</div>
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, color: '#10264a', fontSize: 13, fontWeight: 700 }}>
+                      Quantity
+                      <input aria-label={'Quantity for ' + item.name} type="number" min="1" max={Math.min(100, Math.max(1, item.available_quantity))} step="1" disabled={item.available_quantity < 1} value={logsQuantity} onChange={event => setLogsQuantity(Math.max(1, Math.min(Math.min(100, Math.max(1, item.available_quantity)), Math.floor(Number(event.target.value) || 1))))} style={{ width: 84, border: '1px solid #d9deea', borderRadius: 8, padding: '8px 10px', color: '#10264a' }} />
+                    </label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, color: '#10264a', fontWeight: 800 }}>
+                      <span>Estimated supplier total</span><span>{money((Number(item.price) || 0) * logsQuantity)}</span>
+                    </div>
+                    <p style={{ margin: '10px 0 0', color: '#8a641f', fontSize: 12, lineHeight: 1.6 }}>Checkout is being secured. No wallet debit or supplier purchase can be made from this preview yet.</p>
+                  </div>}
                 </article>)}
               </div>}
           </section>
