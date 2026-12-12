@@ -1317,3 +1317,32 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .catalog-note { font-size: 9px !important; }
   .lx-care-actions button { font-size: 8px !important; }
 }
+
+
+/* LogifyX hero: faded transparent brand watermark behind the welcome copy */
+.approved-hero{
+  grid-template-columns:minmax(0,1fr)!important;
+  min-height:355px!important;
+  background:
+    radial-gradient(ellipse at 88% 18%,rgba(28,76,164,.75) 0%,transparent 43%),
+    linear-gradient(125deg,#061337 0%,#08245a 56%,#06163c 100%)!important;
+}
+.approved-hero:before{
+  width:760px!important;height:760px!important;right:-240px!important;top:-520px!important;
+  border:2px solid rgba(255,193,7,.2)!important;
+  box-shadow:0 0 0 24px rgba(255,193,7,.035),0 0 0 48px rgba(255,193,7,.025)!important;
+  pointer-events:none!important;
+}
+.approved-hero:after{
+  content:""!important;position:absolute!important;inset:0!important;right:0!important;top:0!important;
+  width:auto!important;height:auto!important;border:0!important;border-radius:0!important;
+  background:url('/logifyx-watermark.svg') center 54%/min(82%,780px) auto no-repeat!important;
+  opacity:.18!important;pointer-events:none!important;
+}
+.approved-hero-copy{z-index:2!important;max-width:720px!important}
+.approved-hero-art{display:none!important}
+@media(max-width:760px){
+  .approved-hero{min-height:285px!important;grid-template-columns:minmax(0,1fr)!important;padding:28px 21px!important}
+  .approved-hero:after{background-position:center 52%!important;background-size:94% auto!important;opacity:.13!important}
+  .approved-hero-copy{max-width:100%!important}
+}
