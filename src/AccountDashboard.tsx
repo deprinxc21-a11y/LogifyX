@@ -40,6 +40,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [smsCountry, setSmsCountry] = useState('');
   const [smsBusy, setSmsBusy] = useState(false);
   const [smsError, setSmsError] = useState('');
+  const [smmCategories, setSmmCategories] = useState<any[]>([]);
+  const [smmServices, setSmmServices] = useState<any[]>([]);
+  const [smmCategory, setSmmCategory] = useState('');
+  const [smmBusy, setSmmBusy] = useState(false);
+  const [smmError, setSmmError] = useState('');
+  const [xclusiveBalance, setXclusiveBalance] = useState<any>(null);
 
   const [appwriteUsers, setAppwriteUsers] = useState<Array<{ id:string; email:string; name:string; status:boolean; registration:string|null; lastSignIn:string|null; walletBalanceKobo:number }>>([]);
   const [selectedAdminUser, setSelectedAdminUser] = useState('');
@@ -228,27 +234,46 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setSmsBusy(true); setSmsError('');
     try {
       const [countriesResult, balanceResult] = await Promise.all([
-        api.get('/api/surepluglogs/countries'),
-        api.get('/api/surepluglogs/balance'),
+        api.get('/api/xclusiveplugs/sms-countries'),
+        api.get('/api/xclusiveplugs/wallet'),
       ]);
-      const countryPayload = countriesResult.data;
-      const list = Array.isArray(countryPayload) ? countryPayload : countryPayload.countries ?? countryPayload.data?.countries ?? countryPayload.data ?? [];
-      setSmsCountries(Array.isArray(list) ? list : []);
+      const payload = countriesResult.data;
+      const list = Array.isArray(payload?.data) ? payload.data : [];
+      setSmsCountries(list);
+      setXclusiveBalance(balanceResult.data?.data ?? balanceResult.data);
       setSmsBalance(balanceResult.data);
       if (country) {
-        const serviceResult = await api.get('/api/surepluglogs/services?country=' + encodeURIComponent(country));
-        setSmsServices(serviceResult.data);
+        const serviceResult = await api.get('/api/xclusiveplugs/sms-services?country_id=' + encodeURIComponent(country));
+        setSmsServices(serviceResult.data?.data ?? serviceResult.data);
       } else {
         setSmsServices(null);
       }
     } catch (e) {
-      setSmsError(e instanceof Error ? e.message : 'Surepluglogs catalogue could not be loaded.');
+      setSmsError(e instanceof Error ? e.message : 'XclusivePlugs SMS catalogue could not be loaded.');
     } finally { setSmsBusy(false); }
+  };
+  const loadSmmPanel = async (category = smmCategory) => {
+    setSmmBusy(true); setSmmError('');
+    try {
+      const [categoriesResult, balanceResult] = await Promise.all([
+        api.get('/api/xclusiveplugs/smm-categories'),
+        api.get('/api/xclusiveplugs/wallet'),
+      ]);
+      const categories = Array.isArray(categoriesResult.data?.data) ? categoriesResult.data.data : [];
+      setSmmCategories(categories);
+      setXclusiveBalance(balanceResult.data?.data ?? balanceResult.data);
+      const query = category ? '?category=' + encodeURIComponent(category) : '';
+      const servicesResult = await api.get('/api/xclusiveplugs/smm-services' + query);
+      setSmmServices(Array.isArray(servicesResult.data?.data) ? servicesResult.data.data : []);
+    } catch (e) {
+      setSmmError(e instanceof Error ? e.message : 'XclusivePlugs SMM catalogue could not be loaded.');
+    } finally { setSmmBusy(false); }
   };
   useEffect(() => {
     if (admin && tab === 'sms') void loadSmsPanel('');
+    if (admin && tab === 'smm') void loadSmmPanel('');
   }, [admin, tab]);
-    const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
+  const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
     let payload: Record<string, unknown> = { userId, action };
     if (action === 'wallet-adjust') {
       const amountText = window.prompt('Enter wallet adjustment in Naira. Use a positive amount to credit or a negative amount to debit.');
@@ -655,39 +680,43 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-notice" style={{marginTop:16}}>Wallet adjustments are recorded as ledger transactions. Use a positive Naira amount to credit and a negative amount to debit; every adjustment requires a reason.</div>
       </section>}
       {admin && tab === 'sms' && <section className="lx-admin-panel">
-        <h2>SMS Panel Control</h2><p>Live provider catalogue and balance status. All provider requests run server-side.</p>
-        <div className="lx-admin-notice">Number purchases and OTP retrieval remain disabled until the provider's purchase, status and cancellation response formats are verified. No provider balance will be spent during these checks.</div>
+        <h2>SMS Panel Control</h2><p>XclusivePlugs live SMS catalogue and provider balance. Requests are read-only.</p>
+        <div className="lx-admin-notice">Connected provider: XclusivePlugs. Number purchases, OTP polling and cancellations remain disabled until customer payment handling, order persistence, expiry and refund reconciliation are implemented and tested. Catalogue checks do not spend provider funds.</div>
         <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
-          <button style={styles.button} disabled={smsBusy} onClick={()=>void loadSmsPanel(smsCountry)}><RefreshCw size={15}/>{smsBusy?' Loading…':' Refresh provider data'}</button>
-          <span style={{fontSize:13,color:'#64748b'}}>Provider: Surepluglogs</span>
+          <button style={styles.button} disabled={smsBusy} onClick={()=>void loadSmsPanel(smsCountry)}><RefreshCw size={15}/>{smsBusy?' Loading…':' Refresh SMS data'}</button>
+          <span style={{fontSize:13,color:'#64748b'}}>Provider: XclusivePlugs · NGN</span>
         </div>
         {smsError && <div className="lx-admin-notice" role="alert">{smsError}</div>}
-        <h3>Provider balance</h3>
-        <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#f8fafc',padding:12,borderRadius:10,fontSize:12}}>{smsBalance ? JSON.stringify(smsBalance,null,2) : 'Balance not loaded.'}</pre>
+        <h3>Provider wallet balance</h3>
+        <div className="lx-admin-empty">{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG')+' '+(xclusiveBalance.currency || 'NGN') : 'Balance not loaded.'}</div>
         <h3>Available countries</h3>
         <label style={{display:'block',maxWidth:420}}>Choose a country to inspect services
           <select style={styles.input} value={smsCountry} onChange={e=>{setSmsCountry(e.target.value); if(e.target.value) void loadSmsPanel(e.target.value); else setSmsServices(null);}}>
             <option value="">Select country</option>
-            {smsCountries.map((item,index)=>{
-              const id=String(item.id ?? item.country_id ?? item.code ?? item.iso ?? item.value ?? '');
-              const label=String(item.name ?? item.country ?? item.title ?? item.label ?? id ?? ('Country '+(index+1)));
-              return id ? <option key={id} value={id}>{label} ({id})</option> : null;
-            })}
+            {smsCountries.map((item,index)=>{ const id=String(item.id ?? ''); const label=String(item.name ?? id); return id ? <option key={id} value={id}>{label} (+{item.calling_code ?? ''})</option> : null; })}
           </select>
         </label>
         <div style={{fontSize:13,color:'#64748b',margin:'8px 0'}}>Countries returned: {smsCountries.length}</div>
-        <details><summary>Raw country catalogue</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#f8fafc',padding:12,borderRadius:10,fontSize:12}}>{JSON.stringify(smsCountries,null,2)}</pre></details>
         <h3>Services {smsCountry ? 'for selected country' : ''}</h3>
-        <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',background:'#f8fafc',padding:12,borderRadius:10,fontSize:12}}>{smsServices ? JSON.stringify(smsServices,null,2) : 'Select a country to load its services.'}</pre>
-        <h3>Price settings & live orders</h3>
-        <div className="lx-admin-empty">Retail prices and customer orders are not enabled yet. They will only be activated after provider purchase, OTP retrieval, cancellation and refund handling are verified end-to-end.</div>
+        {Array.isArray(smsServices) && smsServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Price</th><th align="left">Available</th><th align="left">Success</th></tr></thead><tbody>{smsServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}</td><td>₦{Number(item.price).toLocaleString('en-NG')}</td><td>{item.available_quantity ?? '—'}</td><td>{item.success_rate ?? '—'}{item.success_rate != null ? '%' : ''}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">{smsCountry ? 'No services returned for this country.' : 'Select a country to load services.'}</div>}
+        <h3>Customer orders</h3><div className="lx-admin-empty">Purchasing and OTP retrieval are not enabled yet. No customer or provider funds are being used.</div>
       </section>}
       {admin && tab === 'smm' && <section className="lx-admin-panel">
-        <h2>SMM Panel Control</h2><p>Social service catalogue, Naira retail pricing and order tracking.</p>
-        <div className="lx-admin-notice">Surepluglogs is currently connected to LogifyX for the read-only SMS catalogue and balance check. Although the provider advertises Boost Socials, its SMM API endpoints, service IDs, pricing format and order-status responses have not yet been verified in this integration. No SMM orders can be placed from LogifyX at this stage.</div>
-        <h3>Provider readiness</h3><div className="lx-admin-empty">SMM API contract: awaiting verified documentation · Service catalogue: not loaded · Retail pricing: not configured · Order tracking: not connected.</div>
-        <h3>Price Settings · per 1,000</h3><div className="lx-admin-empty">No verified SMM service rates are available to price or publish. No estimated prices are shown.</div>
-        <h3>Live Orders</h3><div className="lx-admin-empty">No LogifyX SMM orders are available. Order creation remains disabled until the provider workflow can be verified without risking customer or provider funds.</div>
+        <h2>SMM Panel Control</h2><p>XclusivePlugs live social boosting catalogue with supplier prices in Naira.</p>
+        <div className="lx-admin-notice">Catalogue and rates are read-only. Customer order placement remains disabled until LogifyX implements wallet reservation, idempotent checkout, order status reconciliation, cancellation and one-time refunds. No provider funds are spent by this catalogue view.</div>
+        <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
+          <button style={styles.button} disabled={smmBusy} onClick={()=>void loadSmmPanel(smmCategory)}><RefreshCw size={15}/>{smmBusy?' Loading…':' Refresh SMM catalogue'}</button>
+          <span style={{fontSize:13,color:'#64748b'}}>Provider wallet: {xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG') : 'not loaded'}</span>
+        </div>
+        {smmError && <div className="lx-admin-notice" role="alert">{smmError}</div>}
+        <label style={{display:'block',maxWidth:420}}>Filter by category
+          <select style={styles.input} value={smmCategory} onChange={e=>{setSmmCategory(e.target.value);void loadSmmPanel(e.target.value);}}>
+            <option value="">All categories</option>{smmCategories.map((item,index)=>{const name=String(item.name ?? '');return name?<option key={name+index} value={name}>{name}</option>:null;})}
+          </select>
+        </label>
+        <div style={{fontSize:13,color:'#64748b',margin:'10px 0'}}>Categories: {smmCategories.length} · Services: {smmServices.length}</div>
+        {smmServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Type</th><th align="left">Rate / 1,000</th><th align="left">Min–max</th><th align="left">Refill</th></tr></thead><tbody>{smmServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}<small style={{display:'block',color:'#64748b'}}>ID: {item.service_id}</small></td><td>{item.type}</td><td>₦{Number(item.rate_per_1000).toLocaleString('en-NG')}</td><td>{item.min}–{item.max}</td><td>{item.refill ? 'Yes' : 'No'}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">No services returned yet. Refresh to load the catalogue.</div>}
+        <h3>Retail pricing and orders</h3><div className="lx-admin-empty">Supplier prices are visible for review. LogifyX retail margins and customer checkout will be configured only after order and refund safeguards are complete.</div>
       </section>}
       {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
       {tab === 'payments' && admin && <section style={styles.card}>
