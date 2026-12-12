@@ -131,7 +131,9 @@ export async function captureProviderReservation(idValue: string, providerOrderI
   const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
   if (!order) throw new Error('Provider reservation was not found.');
   if (order.status === 'captured') return order;
-  if (order.status !== 'reserved' && order.status !== 'provider_pending') throw new Error('This reservation cannot be captured from its current state.');
+  // A reservation must have crossed the one-time dispatch claim before it can be captured.
+  // Capturing directly from `reserved` could debit a customer without a provider attempt.
+  if (order.status !== 'provider_pending') throw new Error('Only a dispatched provider order can be captured.');
 
   const now = new Date().toISOString();
   const db = getTablesDB();
@@ -167,7 +169,9 @@ export async function releaseProviderReservation(idValue: string, reason: string
   if (!order) throw new Error('Provider reservation was not found.');
   if (order.status === 'released') return order;
   if (order.status === 'captured') throw new Error('A captured reservation cannot be released automatically.');
-  if (!['reserved', 'provider_pending', 'provider_failed', 'expired', 'cancelled'].includes(order.status)) {
+  // Never release a merely reserved order: a concurrent dispatch could otherwise
+  // reach the provider while this transaction refunds the customer's wallet.
+  if (!['provider_pending', 'provider_failed', 'expired', 'cancelled'].includes(order.status)) {
     throw new Error('This reservation is not eligible for automatic release.');
   }
 
