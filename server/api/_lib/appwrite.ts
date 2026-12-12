@@ -13,6 +13,7 @@ export const TABLES = {
   topups: 'logifyx_wallet_topups',
   ledger: 'logifyx_wallet_ledger',
   tickets: 'logifyx_support_tickets',
+  providerOrders: 'logifyx_provider_orders',
 } as const;
 export const STORAGE_BUCKET_ID = 'logifyx_product_images';
 
