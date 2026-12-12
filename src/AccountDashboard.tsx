@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut } from './appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send } from 'lucide-react';
+import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole } from 'lucide-react';
 
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
@@ -29,7 +29,7 @@ const styles = {
   button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
-export default function AccountDashboard({ user, onClose, initialTab = 'orders' }: { user: AccountUser; onClose: () => void; initialTab?: 'orders' | 'wallet' | 'support' }) {
+export default function AccountDashboard({ user, onClose, initialTab = 'dashboard' }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support' }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
@@ -41,7 +41,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
   const [transferReference, setTransferReference] = useState('');
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
-  const [tab, setTab] = useState<'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews'>(initialTab);
+  const [showBalance, setShowBalance] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
   const [admin, setAdmin] = useState(isAdminEmail);
   const [busy, setBusy] = useState(false);
@@ -315,15 +316,29 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
     setCsv(await file.text());
   };
 
-  return <div style={styles.shell}>
-    <div className="lx-dashboard-topbar" style={styles.top}>
-      <button onClick={onClose} style={{ ...styles.button, display: 'inline-flex', alignItems: 'center', gap: 8 }}><ArrowLeft size={17} /> Back to marketplace</button>
-      <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 12 }}><div><b style={{ color: '#102746', letterSpacing: '.12em' }}>LOGIFYX</b><div style={{ fontSize: 12, color: '#758398' }}>{user.email ?? user.name ?? 'Customer account'}</div></div><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }}>Log out</button></div>
-    </div>
-    <div className="lx-dashboard-layout"><main className="lx-dashboard-main">
+  return <div style={styles.shell} className="lx-customer-dashboard">
+    <header className="lx-customer-topbar">
+      <button className="lx-mobile-brand" onClick={() => setTab('dashboard')}><span>🔒</span> LOGIFYX</button>
+      <div className="lx-customer-top-actions"><span className="lx-customer-email"><span className="lx-customer-avatar">👤</span>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
+    </header>
+    <div className="lx-customer-dashboard-layout">
+      {!admin && <aside className="lx-customer-sidebar">
+        <div className="lx-sidebar-brand"><span>🔒</span><b>LOGIFYX</b></div>
+        <button className="lx-back-market" onClick={onClose}><ArrowLeft size={15}/> Back to marketplace</button>
+        <nav>
+          <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/> Dashboard</button>
+          <button className={tab === 'wallet' ? 'active' : ''} onClick={() => setTab('wallet')}><Wallet/> Wallet</button>
+          <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/> Order History</button>
+          <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/> My Products</button>
+          <button className={tab === 'assistant' ? 'active' : ''} onClick={() => setTab('assistant')}><Bot/> Product Assistant</button>
+          <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/> Customer Support</button>
+        </nav>
+        <div className="lx-shop-safe"><div>🛡️</div><b>Shop Safe.<br/>Shop Smart.</b><p>Your security is<br/>our priority.</p></div>
+      </aside>}
+      <main className="lx-dashboard-main">
       <div className="lx-dashboard-welcome"><div><div className="lx-dashboard-kicker">{admin ? "ADMINISTRATOR WORKSPACE" : "CUSTOMER ACCOUNT"}</div><h1>{admin ? "Welcome to your workspace." : "Welcome back."}</h1><p>{admin ? "Manage orders, verify payments, maintain product listings and support customers from one organised control centre." : "Your personal space to manage your wallet, follow orders and access completed purchases."}</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Customer'}</b><small>{user.email || 'Your account'}</small></span><ShieldCheck size={19} /></div></div>
       {!admin && <div className="lx-dash-stats">
-        <button onClick={() => setTab('wallet')} style={{ ...styles.card, textAlign: 'left', border: '1px solid #eadfc9', cursor: 'pointer', color: '#172940' }}><Wallet color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>LOGIFYX WALLET</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(walletBalance)}</strong><small style={{ display: 'block', color: '#8b95a4' }}>Tap to fund or view transactions</small></button>
+        <button onClick={() => setTab('wallet')} style={{ ...styles.card, textAlign: 'left', border: '1px solid #eadfc9', cursor: 'pointer', color: '#172940' }}><Wallet color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>LOGIFYX WALLET</div><strong style={{ fontSize: 25, color: '#172940' }}>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><small style={{ display: 'block', color: '#8b95a4' }}>Tap to fund or view transactions</small><span className="lx-stat-eye" onClick={e => { e.stopPropagation(); setShowBalance(v => !v); }}>{showBalance ? <Eye size={16}/> : <EyeOff size={16}/>}</span></button>
         <div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{orders.length}</strong></div>
         <div style={styles.card}><KeyRound color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>DELIVERED PRODUCTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{delivered.length}</strong></div>
       </div>}
@@ -343,6 +358,42 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
         {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
       </div>
+      {!admin && tab === 'dashboard' && <>
+        <section className="lx-customer-welcome">
+          <div><div className="lx-dashboard-kicker">CUSTOMER DASHBOARD</div><h1>Welcome <span>back.</span></h1><p>Manage your wallet, track orders and access your purchased products.</p></div>
+          <div className="lx-welcome-wallet"><div className="lx-wallet-head"><small>🔒 LOGIFYX WALLET</small><button onClick={() => setShowBalance(v => !v)} aria-label="Show or hide wallet balance">{showBalance ? <Eye/> : <EyeOff/>}</button></div><strong>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><small>Wallet Balance</small><div><button onClick={() => setTab('wallet')}>+ Fund Wallet</button><button onClick={() => setTab('wallet')}>◉ History</button></div></div>
+        </section>
+        <section className="lx-customer-stats">
+          <button onClick={() => setTab('wallet')}><span>💳</span><small>LOGIFYX WALLET</small><b>{showBalance ? naira(walletBalance) : '₦ ••••••'}</b><i>›</i></button>
+          <button onClick={() => setTab('orders')}><span>🛒</span><small>TOTAL ORDERS</small><b>{orders.length}</b><i>›</i></button>
+          <button onClick={() => setTab('products')}><span>✅</span><small>DELIVERED PRODUCTS</small><b>{delivered.length + orders.reduce((n,o) => n + (o.deliveredFiles ?? []).length,0)}</b><i>›</i></button>
+        </section>
+        <h2 className="lx-customer-section-title">Quick Links</h2>
+        <div className="lx-customer-quick-grid">
+          {[
+            ['📞','Buy Numbers','Get virtual numbers','buy-numbers'],
+            ['📸','Boost Socials','Followers, likes & more','boost-socials'],
+            ['🛍️','Social Logs','View social media logs','social-logs'],
+            ['💳','Fund Wallet','Add funds instantly','wallet'],
+            ['📊','Number History','View your codes','number-history'],
+            ['📋','Order History','View SMM orders','orders'],
+            ['🔑','Account History','View account activity','account-history'],
+            ['🎧','Support','24/7 assistance','support'],
+            ['⭐','Telegram Stars','Stars and Telegram services','telegram-stars'],
+            ['🌐','eSIM','Find travel data plans','esim'],
+            ['💬','Temporary SMS','Receive verification messages','temporary-sms'],
+            ['🛡️','Rentals','Rent a number for longer','rentals'],
+            ['🔒','Proxies','Secure proxies for browsing','proxies'],
+            ['📦','My Products','View your completed purchases','products']
+          ].map(([icon,title,desc,dest]) => <button key={title} onClick={() => {
+            if (dest === 'wallet') setTab('wallet');
+            else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') setTab('orders');
+            else if (dest === 'support') setTab('support');
+            else if (dest === 'products') setTab('products');
+            else setMessage('Open this service from the marketplace Quick Links to continue.');
+          }}><span>{icon}</span><div><b>{title}</b><small>{desc}</small></div><i>›</i></button>)}
+        </div>
+      </>}
       {!admin && tab === 'wallet' && <section style={styles.card}>
         <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Wallet color="#b58d47" /> My LogifyX Wallet</h2>
         <div style={{ background: '#102746', color: '#fff', borderRadius: 16, padding: 22, marginBottom: 20 }}>
@@ -486,8 +537,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'orders' 
         <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
         <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b></div>)}</div>
       </section>}
+      {!admin && <section className="lx-customer-care-dashboard">
+        <div><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div><button onClick={() => setTab('support')}>🎧 Get Help</button><button onClick={() => setTab('support')}>📊 Learn About</button><button onClick={() => setTab('support')}>💬 Ask Questions</button></div></div>
+        <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => setTab('support')}>Chat with Us</button></div>
+      </section>}
       {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
       <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>
-    </main></div>
+      </main>
+    </div>
+    {!admin && <nav className="lx-mobile-bottom-nav">
+      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/><small>Home</small></button>
+      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => setTab('wallet')}><Wallet/><small>Wallet</small></button>
+      <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/><small>Orders</small></button>
+      <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/><small>Products</small></button>
+      <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/><small>Support</small></button>
+    </nav>}
   </div>;
-}
