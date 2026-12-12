@@ -59,6 +59,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
 
+  let supplierAttemptStarted = false;
   try {
     // Always re-read live supplier price and stock; never trust browser prices.
     const categoryResponse = await fetch(`${BASE_URL}/logs/categories/${categoryId}`, {
@@ -112,6 +113,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     // Provider charges its own wallet here. Never blindly retry after this point.
+    supplierAttemptStarted = true;
     let upstream: Response;
     try {
       upstream = await fetch(`${BASE_URL}/logs/orders`, {
@@ -175,7 +177,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     if (items.length) {
       // Persist encrypted delivery before finalization so a local capture failure
       // cannot discard the supplier's already-paid delivery.
-      await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items));
+      await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items), providerOrderId || undefined);
     }
     const returnedTotal = Number(result?.total);
     const supplierTotalKobo = Number.isFinite(returnedTotal) && returnedTotal > 0
@@ -208,6 +210,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       delivery: items,
     });
   } catch (error) {
+    if (supplierAttemptStarted) {
+      response.status(202).json({
+        orderId: idempotencyKey,
+        status: 'pending_reconciliation',
+        message: 'The supplier request was already sent, but finalizing the order could not be confirmed. Your wallet reservation remains held. Do not retry this purchase; contact support if it remains pending.',
+      });
+      return;
+    }
     const message = error instanceof Error ? error.message : '';
     const status = message.toLowerCase().includes('insufficient') ? 402 :
       message.toLowerCase().includes('already associated') || message.toLowerCase().includes('finalized') ? 409 : 500;
