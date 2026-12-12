@@ -180,18 +180,39 @@ export async function releaseProviderReservation(idValue: string, reason: string
 }
 
 
-/** Mark the outbound provider call as started before making the request. */
-export async function markProviderPending(idValue: string) {
+/** Atomically claim the single outbound provider attempt for this reservation.
+ * A false result means another attempt was already claimed; reconcile provider
+ * status instead of issuing another purchase request.
+ */
+export async function markProviderPending(idValue: string): Promise<boolean> {
   const id = safeId(idValue);
   const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
   if (!order) throw new Error('Provider reservation was not found.');
-  if (order.status === 'provider_pending') return order;
-  if (order.status !== 'reserved') throw new Error('This reservation cannot enter provider processing.');
+  if (order.status !== 'reserved') return false;
+
   const now = new Date().toISOString();
-  const next = { ...order, status: 'provider_pending', updatedAt: now };
-  await getTablesDB().updateRow({
-    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
-    data: rowPayload(next),
-  });
-  return next;
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.createRow({
+      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'q' + id,
+      data: ledgerData({
+        userId: order.userId, type: 'provider_dispatch_claim', amountKobo: 0,
+        reference: id, description: 'Single provider purchase attempt claimed', status: 'processing', createdAt: now,
+      }),
+      transactionId: tx.$id,
+    });
+    const next = { ...order, status: 'provider_pending', updatedAt: now };
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return true;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status === 'provider_pending' || latest?.status === 'captured' || latest?.status === 'released') return false;
+    throw error;
+  }
 }
