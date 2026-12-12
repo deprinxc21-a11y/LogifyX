@@ -22,7 +22,19 @@ export default async function handler(request:Request,response:ApiResponse) {
         hasEncryptedDelivery:typeof (row as any).deliveryCiphertext==='string',
         failureReason:typeof (row as any).failureReason==='string'?(row as any).failureReason:null,
       }));
-    response.status(200).json({orders:pending,counts:{
+    const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();
+    if(!apiKey){response.status(503).json({error:'XclusivePlugs provider is not configured.'});return;}
+    const upstream=await fetch('https://www.xclusiveplugs.com/api/v1/logs/orders',{method:'GET',headers:{Accept:'application/json',Authorization:'Bearer '+apiKey},cache:'no-store',signal:AbortSignal.timeout(15000)});
+    let supplierPayload:any;
+    try { supplierPayload=await upstream.json(); } catch { response.status(502).json({error:'Supplier order history returned an invalid response.'});return; }
+    if(!upstream.ok || supplierPayload?.success===false){response.status(502).json({error:'Supplier order history could not be loaded. Local pending orders are not changed.'});return;}
+    const rawSupplierOrders=Array.isArray(supplierPayload?.data)?supplierPayload.data:[];
+    const supplierOrders=rawSupplierOrders.slice(0,100).map((order:any)=>({
+      orderId:order?.order_id??null,status:order?.status??null,productId:order?.product_id??null,
+      productName:order?.product_name??null,quantity:order?.quantity??null,
+      unitPrice:order?.unit_price??null,total:order?.total??null,currency:order?.currency??'NGN',createdAt:order?.created_at??null,
+    }));
+    response.status(200).json({orders:pending,supplierOrders,matchingPolicy:'Supplier history does not include LogifyX customer references or delivered items. Compare candidates manually; no automatic capture, release, refund, or retry is performed.',counts:{
       reserved:pending.filter(x=>x.status==='reserved').length,
       provider_pending:pending.filter(x=>x.status==='provider_pending').length,
       provider_failed:pending.filter(x=>x.status==='provider_failed').length,
