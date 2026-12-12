@@ -35,7 +35,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(400).json({ error: 'A country_id is required.' });
     return;
   }
-  if (action === 'logs-category' && !/^\\d+$/.test(url.searchParams.get('id') || '')) {
+  if (action === 'logs-category' && !/^\d+$/.test(url.searchParams.get('id') || '')) {
     response.status(400).json({ error: 'A valid category id is required.' });
     return;
   }
