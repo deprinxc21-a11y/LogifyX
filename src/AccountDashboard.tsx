@@ -539,13 +539,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div>
         {visibleAdminCustomers.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:560}}>
           <thead><tr>{['Customer email','First order','Total orders','Total spend','Details'].map(x=><th key={x} style={{textAlign:'left',padding:12,borderBottom:'1px solid #e2e8f0',fontSize:12}}>{x}</th>)}</tr></thead>
-          <tbody>{visibleAdminCustomers.map(customer=><tr key={customer.email}>
+          <tbody>{visibleAdminCustomers.map(customer=><><tr key={customer.email}>
             <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.email}</td>
             <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.joined?new Date(customer.joined).toLocaleDateString():'—'}</td>
             <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.orders.length}</td>
             <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{naira(customer.spend)}</td>
             <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}><button style={styles.button} onClick={()=>setSelectedAdminUser(selectedAdminUser===customer.email?'':customer.email)}>{selectedAdminUser===customer.email?'Hide':'View orders'}</button></td>
-          </tr>{selectedAdminUser===customer.email&&<tr><td colSpan={5} style={{padding:14,background:'#f8fafc'}}><b>Order history</b>{customer.orders.map(order=><div key={order.id} style={{padding:'10px 0',borderBottom:'1px solid #e2e8f0'}}><div>{order.items?.map(item=>item.name+' × '+item.quantity).join(', ')||'Order'}</div><small>{order.id} · {new Date(order.createdAt).toLocaleString()} · {order.status}</small><strong style={{display:'block'}}>{naira(order.amount)}</strong></div>)}</td></tr>}</React.Fragment>)}</tbody>
+          </tr>{selectedAdminUser===customer.email&&<tr><td colSpan={5} style={{padding:14,background:'#f8fafc'}}><b>Order history</b>{customer.orders.map(order=><div key={order.id} style={{padding:'10px 0',borderBottom:'1px solid #e2e8f0'}}><div>{order.items?.map(item=>item.name+' × '+item.quantity).join(', ')||'Order'}</div><small>{order.id} · {new Date(order.createdAt).toLocaleString()} · {order.status}</small><strong style={{display:'block'}}>{naira(order.amount)}</strong></div>)}</td></tr>}</>)}</tbody>
         </table></div> : <div className="lx-admin-empty">No matching customer orders were found.</div>}
       </section>}
       {admin && tab === 'sms' && <section className="lx-admin-panel"><h2>SMS Panel Control</h2><p>Provider configuration, service pricing and live number orders.</p><div className="lx-admin-notice">Surepluglogs country and service catalogue is connected, but number purchasing remains paused until its successful purchase response and SMS retrieval format are verified. Provider API credentials remain server-only.</div><h3>Price Settings</h3><div className="lx-admin-empty">No verified SMS price records configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMS orders available.</div></section>}
