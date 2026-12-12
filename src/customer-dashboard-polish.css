@@ -373,3 +373,20 @@
  .lx-admin-sidebar-toggle svg{width:19px;height:19px}
  .lx-customer-dashboard.lx-admin-sidebar-collapsed .lx-dashboard-main{padding:14px 12px 30px!important}
 }
+
+/* Homepage advertisement carousel */
+.lx-ad-slider{position:relative;overflow:hidden;margin:24px 0 30px;border-radius:18px;background:#0A1B4D;box-shadow:0 12px 30px #0a1b4d18}
+.lx-ad-track{display:flex;transition:transform .7s cubic-bezier(.22,.7,.2,1);will-change:transform}
+.lx-ad-slide{position:relative;flex:0 0 100%;height:clamp(190px,27vw,330px);display:flex;align-items:center;overflow:hidden;color:#fff;text-decoration:none;background:linear-gradient(110deg,#0A1B4D,#1A2F7A)}
+.lx-ad-slide:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,15,48,.9),rgba(4,15,48,.55) 48%,rgba(4,15,48,.05));pointer-events:none}
+.lx-ad-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lx-ad-copy{position:relative;z-index:1;width:min(55%,600px);padding:clamp(22px,5vw,58px)}
+.lx-ad-copy>span{font-size:10px;letter-spacing:.18em;font-weight:900;color:#FFC107}
+.lx-ad-copy h2{font-size:clamp(22px,3.4vw,42px);line-height:1.1;margin:12px 0;color:#fff}
+.lx-ad-copy p{font-size:clamp(12px,1.2vw,15px);line-height:1.5;color:#e6ebf7;margin:0 0 18px}
+.lx-ad-copy>b{display:inline-flex;align-items:center;gap:8px;background:#FFC107;color:#0A1B4D;border-radius:9px;padding:11px 16px;font-size:12px}
+.lx-ad-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);width:38px;height:38px;border:1px solid #ffffff70;border-radius:50%;background:#07163b99;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+.lx-ad-arrow.prev{left:12px}.lx-ad-arrow.next{right:12px}
+.lx-ad-dots{position:absolute;z-index:2;bottom:13px;left:50%;transform:translateX(-50%);display:flex;gap:7px}
+.lx-ad-dots button{width:8px;height:8px;padding:0;border:0;border-radius:20px;background:#ffffff88;cursor:pointer}.lx-ad-dots button.active{width:23px;background:#FFC107}
+@media(max-width:650px){.lx-ad-slider{margin:18px 0 24px;border-radius:13px}.lx-ad-slide{height:205px}.lx-ad-copy{width:78%;padding:22px 20px}.lx-ad-copy h2{font-size:23px}.lx-ad-copy p{font-size:11px;margin-bottom:12px}.lx-ad-copy>b{padding:9px 12px}.lx-ad-arrow{width:30px;height:30px;font-size:22px}.lx-ad-arrow.prev{left:7px}.lx-ad-arrow.next{right:7px}}
