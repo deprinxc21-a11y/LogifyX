@@ -29,7 +29,7 @@ const styles = {
   button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
-export default function AccountDashboard({ user, onClose, initialTab = 'dashboard' }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support' }) {
+export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
@@ -381,7 +381,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') setTab('orders');
             else if (dest === 'support') setTab('support');
             else if (dest === 'products') setTab('products');
-            else setMessage('Open this service from the marketplace Quick Links to continue.');
+            else if (dest === 'number-history') setMessage('Your number activity will appear here once number-service orders are available.');
+            else if (dest === 'account-history') setTab('wallet');
+            else if (onOpenService) onOpenService(title);
           }}><span>{icon}</span><div><b>{title}</b><small>{desc}</small></div><i>›</i></button>)}
         </div>
         <section className="lx-customer-recent">
