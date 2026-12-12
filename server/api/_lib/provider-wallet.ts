@@ -248,6 +248,39 @@ export async function markProviderPending(idValue: string): Promise<boolean> {
 }
 
 
+/** Persist only authenticated-encrypted delivery while a supplier outcome is being finalized. */
+export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCiphertext: string) {
+  const id = safeId(idValue);
+  if (!deliveryCiphertext.startsWith('v1.') || deliveryCiphertext.length > 200000) {
+    throw new Error('Invalid encrypted delivery payload.');
+  }
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order || order.kind !== 'logs' || order.status !== 'provider_pending') {
+    throw new Error('Social Logs order is not awaiting delivery finalization.');
+  }
+  const next = { ...order, deliveryCiphertext, updatedAt: new Date().toISOString() };
+  await getTablesDB().updateRow({
+    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+    data: rowPayload(next),
+  });
+  return next;
+}
+
+/** Mark a provider attempt definitively rejected before releasing the reservation. */
+export async function markProviderFailed(idValue: string, reason: string) {
+  const id = safeId(idValue);
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order) throw new Error('Provider reservation was not found.');
+  if (order.status === 'provider_failed') return order;
+  if (order.status !== 'provider_pending') throw new Error('Only a pending provider attempt can be marked failed.');
+  const next = { ...order, status: 'provider_failed', failureReason: reason.slice(0, 240), updatedAt: new Date().toISOString() };
+  await getTablesDB().updateRow({
+    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+    data: rowPayload(next),
+  });
+  return next;
+}
+
 /**
  * Encrypts supplier-delivered Social Logs account details before persistence.
  * The key is a server-only Vercel environment variable and must never reach
