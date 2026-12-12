@@ -33,6 +33,8 @@ const styles = {
 export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [selectedAdminUser, setSelectedAdminUser] = useState('');
+  const [userSearch, setUserSearch] = useState('');
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletTransactions, setWalletTransactions] = useState<Array<{ id: string; type: string; amountKobo: number; description: string; status: string; createdAt: string }>>([]);
@@ -195,6 +197,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
     } finally { setBusy(false); }
   };
+  const adminCustomers = useMemo(() => {
+    const grouped = new Map<string, { email: string; orders: Order[]; joined: string; spend: number }>();
+    adminOrders.forEach(order => {
+      const email = (order.email || '').trim().toLowerCase();
+      if (!email) return;
+      const current = grouped.get(email) ?? { email, orders: [], joined: order.createdAt, spend: 0 };
+      current.orders.push(order);
+      current.spend += Number(order.amount) || 0;
+      if (order.createdAt && (!current.joined || order.createdAt < current.joined)) current.joined = order.createdAt;
+      grouped.set(email, current);
+    });
+    return [...grouped.values()].sort((a, b) => b.orders.length - a.orders.length);
+  }, [adminOrders]);
+  const visibleAdminCustomers = adminCustomers.filter(customer => customer.email.includes(userSearch.trim().toLowerCase()));
   const delivered = useMemo(() => orders.flatMap(order => order.deliveredAccounts.map(item => ({ ...item, orderId: order.id }))), [orders]);
   const productDetails = (id: number) => productCatalog.find(product => product.id === id);
   const copy = async (value: string) => {
@@ -513,7 +529,25 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h3>Existing products</h3>
         {managedProducts.map(product => <div key={product.id} className="lx-stock-list"><div><b>{product.name}</b><small>{product.category} · {Number(product.price) > 0 ? '₦' + Number(product.price).toLocaleString('en-NG') : 'Price not set'} · {product.published ? 'Published' : 'Draft / hidden'}</small><button style={{ ...styles.button, marginTop: 8 }} onClick={() => { setEditProduct({ id: String(product.id), name: product.name, category: product.category, price: String(product.price), description: product.description, imageUrl: product.imageUrl, oldPrice: String(product.oldPrice ?? ''), badge: product.badge ?? '', tag: product.tag ?? '', published: product.published, featured: product.featured }); setDigitalFilePath(''); setDigitalFileName(''); }}>Edit this product</button></div></div>)}
       </section>}
-      {admin && tab === 'users' && <section className="lx-admin-panel"><h2>Users Management</h2><p>Customer directory, wallet balance and order history.</p><div className="lx-admin-notice">Live user listing, Add Balance and Ban User are not active yet. Appwrite Users API permissions and audited server endpoints must be configured first. No sample customers or balances are displayed as real data.</div></section>}
+      {admin && tab === 'users' && <section className="lx-admin-panel">
+        <h2>Users Management</h2><p>Customer activity recorded against LogifyX orders.</p>
+        <div className="lx-admin-notice">This list includes customers with recorded orders only. It is not the complete Appwrite user directory; wallet balances, account bans and direct balance adjustments are not enabled yet.</div>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'center',margin:'16px 0'}}>
+          <input style={{...styles.input,maxWidth:360,marginTop:0}} value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Search customer email"/>
+          <button style={styles.button} onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button>
+          <span style={{color:'#64748b',fontSize:13}}>{visibleAdminCustomers.length} customers with orders</span>
+        </div>
+        {visibleAdminCustomers.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:560}}>
+          <thead><tr>{['Customer email','First order','Total orders','Total spend','Details'].map(x=><th key={x} style={{textAlign:'left',padding:12,borderBottom:'1px solid #e2e8f0',fontSize:12}}>{x}</th>)}</tr></thead>
+          <tbody>{visibleAdminCustomers.map(customer=><tr key={customer.email}>
+            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.email}</td>
+            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.joined?new Date(customer.joined).toLocaleDateString():'—'}</td>
+            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.orders.length}</td>
+            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{naira(customer.spend)}</td>
+            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}><button style={styles.button} onClick={()=>setSelectedAdminUser(selectedAdminUser===customer.email?'':customer.email)}>{selectedAdminUser===customer.email?'Hide':'View orders'}</button></td>
+          </tr>{selectedAdminUser===customer.email&&<tr><td colSpan={5} style={{padding:14,background:'#f8fafc'}}><b>Order history</b>{customer.orders.map(order=><div key={order.id} style={{padding:'10px 0',borderBottom:'1px solid #e2e8f0'}}><div>{order.items?.map(item=>item.name+' × '+item.quantity).join(', ')||'Order'}</div><small>{order.id} · {new Date(order.createdAt).toLocaleString()} · {order.status}</small><strong style={{display:'block'}}>{naira(order.amount)}</strong></div>)}</td></tr>}</React.Fragment>)}</tbody>
+        </table></div> : <div className="lx-admin-empty">No matching customer orders were found.</div>}
+      </section>}
       {admin && tab === 'sms' && <section className="lx-admin-panel"><h2>SMS Panel Control</h2><p>Provider configuration, service pricing and live number orders.</p><div className="lx-admin-notice">Surepluglogs country and service catalogue is connected, but number purchasing remains paused until its successful purchase response and SMS retrieval format are verified. Provider API credentials remain server-only.</div><h3>Price Settings</h3><div className="lx-admin-empty">No verified SMS price records configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMS orders available.</div></section>}
       {admin && tab === 'smm' && <section className="lx-admin-panel"><h2>SMM Panel Control</h2><p>Provider connection, service mapping and order tracking.</p><div className="lx-admin-notice">No SMM provider is connected. This panel will not show fabricated provider IDs, prices or orders. API keys must be stored server-side.</div><h3>Price Settings · per 1,000</h3><div className="lx-admin-empty">No verified SMM service catalogue configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMM orders available.</div></section>}
       {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
