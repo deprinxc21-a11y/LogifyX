@@ -1,0 +1,214 @@
+import { randomBytes } from 'node:crypto';
+import { getAuthenticatedUser } from '../_lib/appwrite.js';
+import {
+  reserveProviderOrder,
+  markProviderPending,
+  markProviderFailed,
+  releaseProviderReservation,
+  saveLogsDeliveryCiphertext,
+  encryptLogsDelivery,
+  captureProviderReservation,
+} from '../_lib/provider-wallet.js';
+
+type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+
+function unwrap(value: any) {
+  return value?.data && typeof value.data === 'object' ? value.data : value;
+}
+function ngnKobo(value: unknown) {
+  const amount = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('This product has an invalid price.');
+  const kobo = Math.round(amount * 100);
+  if (!Number.isSafeInteger(kobo) || kobo <= 0) throw new Error('This product price is outside the supported range.');
+  return kobo;
+}
+
+export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control', 'no-store, max-age=0');
+  if (request.method !== 'POST') {
+    response.status(405).json({ error: 'Method not allowed.' });
+    return;
+  }
+
+  let user: { $id: string };
+  try {
+    user = await getAuthenticatedUser(request);
+  } catch {
+    response.status(401).json({ error: 'Please sign in to purchase Social Logs.' });
+    return;
+  }
+
+  let body: any;
+  try { body = await request.json(); } catch {
+    response.status(400).json({ error: 'A valid JSON request is required.' });
+    return;
+  }
+  const categoryId = Number(body?.category_id);
+  const quantity = Number(body?.quantity);
+  const idempotencyKey = String(body?.idempotency_key ?? '');
+  if (!Number.isSafeInteger(categoryId) || categoryId <= 0 ||
+      !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100 ||
+      !/^[A-Za-z0-9_-]{16,32}$/.test(idempotencyKey)) {
+    response.status(400).json({ error: 'Choose a valid product and quantity, then try again.' });
+    return;
+  }
+
+  const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
+  if (!apiKey) {
+    response.status(503).json({ error: 'Social Logs purchasing is not configured yet.' });
+    return;
+  }
+
+  try {
+    // Always re-read live supplier price and stock; never trust browser prices.
+    const categoryResponse = await fetch(`${BASE_URL}/logs/categories/${categoryId}`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!categoryResponse.ok) {
+      response.status(categoryResponse.status === 404 ? 404 : 502).json({ error: 'This Social Logs product is currently unavailable.' });
+      return;
+    }
+    const categoryPayload = await categoryResponse.json();
+    if (categoryPayload?.success === false) {
+      response.status(404).json({ error: 'This Social Logs product is currently unavailable.' });
+      return;
+    }
+    const category = unwrap(categoryPayload);
+    const price = ngnKobo(category?.price);
+    const stock = Number(category?.available_quantity);
+    if (String(category?.currency ?? 'NGN').toUpperCase() !== 'NGN' ||
+        !Number.isSafeInteger(stock) || stock < quantity ||
+        category?.is_active === false || category?.active === false) {
+      response.status(409).json({ error: 'This product does not have enough available stock.' });
+      return;
+    }
+    const amountKobo = price * quantity;
+    if (!Number.isSafeInteger(amountKobo)) throw new Error('The requested total is outside the supported range.');
+
+    const reservation = await reserveProviderOrder({
+      id: idempotencyKey,
+      userId: user.$id,
+      kind: 'logs',
+      amountKobo,
+      details: {
+        categoryId,
+        productName: String(category?.name ?? 'Social Media Logs').slice(0, 180),
+        quantity,
+        unitPriceNaira: price / 100,
+        currency: 'NGN',
+      },
+    });
+
+    const claimed = await markProviderPending(reservation.id);
+    if (!claimed) {
+      response.status(202).json({
+        orderId: reservation.id,
+        status: 'pending_reconciliation',
+        message: 'This order is already being processed. Do not submit it again; check your order history shortly.',
+      });
+      return;
+    }
+
+    // Provider charges its own wallet here. Never blindly retry after this point.
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${BASE_URL}/logs/orders`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          category_id: categoryId,
+          quantity,
+          idempotency_key: idempotencyKey,
+        }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch {
+      response.status(202).json({
+        orderId: idempotencyKey,
+        status: 'pending_reconciliation',
+        message: 'The supplier response could not be confirmed. Your wallet reservation is held safely while the order is reconciled. Do not retry this purchase.',
+      });
+      return;
+    }
+
+    let payload: any;
+    try { payload = await upstream.json(); } catch {
+      response.status(202).json({
+        orderId: idempotencyKey,
+        status: 'pending_reconciliation',
+        message: 'The supplier response could not be verified. Your wallet reservation is held while the order is reconciled.',
+      });
+      return;
+    }
+
+    // A 4xx rejection is a definitive no-purchase response. 5xx is ambiguous.
+    if (upstream.status >= 400 && upstream.status < 500 || payload?.success === false && upstream.status < 500) {
+      await markProviderFailed(idempotencyKey, 'Supplier rejected the order.');
+      await releaseProviderReservation(idempotencyKey, 'Supplier confirmed the order was rejected before purchase.');
+      response.status(409).json({ error: 'The supplier rejected this order. The reserved wallet amount has been returned.' });
+      return;
+    }
+    if (!upstream.ok || payload?.success === false) {
+      response.status(202).json({
+        orderId: idempotencyKey,
+        status: 'pending_reconciliation',
+        message: 'The supplier outcome is uncertain. Your wallet reservation is held safely; do not retry this purchase.',
+      });
+      return;
+    }
+
+    const result = unwrap(payload);
+    const supplierTotalKobo = ngnKobo(result?.total);
+    const providerOrderId = String(result?.order_id ?? '');
+    if (!providerOrderId || !Number.isSafeInteger(supplierTotalKobo) || supplierTotalKobo !== amountKobo ||
+        String(result?.currency ?? 'NGN').toUpperCase() !== 'NGN') {
+      const items = Array.isArray(result?.items) ? result.items : [];
+      if (items.length) await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items));
+      response.status(202).json({
+        orderId: idempotencyKey,
+        status: 'pending_reconciliation',
+        message: 'The supplier accepted the request, but its receipt needs verification before the order can be finalized. Your reserved balance remains held.',
+      });
+      return;
+    }
+
+    const items = Array.isArray(result?.items) ? result.items : [];
+    if (items.length) {
+      // Only ciphertext is persisted. Plaintext delivery is never written to logs or general order fields.
+      await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items));
+    }
+    await captureProviderReservation(idempotencyKey, providerOrderId);
+
+    response.status(201).json({
+      order: {
+        id: idempotencyKey,
+        providerOrderId,
+        status: 'completed',
+        productName: String(result?.product_name ?? category?.name ?? 'Social Media Logs'),
+        quantity,
+        amountKobo,
+        currency: 'NGN',
+        createdAt: new Date().toISOString(),
+      },
+      // Returned only to the authenticated purchaser after confirmed provider success.
+      delivery: items,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    const status = message.toLowerCase().includes('insufficient') ? 402 :
+      message.toLowerCase().includes('already associated') || message.toLowerCase().includes('finalized') ? 409 : 500;
+    response.status(status).json({
+      error: status === 402 ? 'Your wallet balance is insufficient.' :
+        status === 409 ? 'This purchase reference has already been used. Check your order history.' :
+        'Social Logs purchase could not be completed.',
+    });
+  }
+}
