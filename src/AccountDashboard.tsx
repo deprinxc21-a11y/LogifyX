@@ -544,3 +544,4 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/><small>Support</small></button>
     </nav>}
   </div>;
+}
