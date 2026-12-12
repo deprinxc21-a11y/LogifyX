@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { getRecord, getTablesDB, TABLES, type StoredRecord } from './appwrite.js';
 
 const DATABASE_ID = 'logifyx';
@@ -257,7 +258,6 @@ export function encryptLogsDelivery(value: unknown): string {
   if (!/^[a-f0-9]{64}$/i.test(secret)) {
     throw new Error('Secure Social Logs delivery is not configured.');
   }
-  const { createCipheriv, randomBytes } = require('node:crypto') as typeof import('node:crypto');
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', Buffer.from(secret, 'hex'), iv);
   const plaintext = Buffer.from(JSON.stringify(value), 'utf8');
@@ -274,7 +274,6 @@ export function decryptLogsDelivery(envelope: string): unknown {
   }
   const parts = envelope.split('.');
   if (parts.length !== 4 || parts[0] !== 'v1') throw new Error('Invalid encrypted delivery record.');
-  const { createDecipheriv } = require('node:crypto') as typeof import('node:crypto');
   const decipher = createDecipheriv('aes-256-gcm', Buffer.from(secret, 'hex'), Buffer.from(parts[1], 'base64url'));
   decipher.setAuthTag(Buffer.from(parts[2], 'base64url'));
   const plaintext = Buffer.concat([
