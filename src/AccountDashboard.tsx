@@ -4,6 +4,7 @@ import { signOut } from './appwrite';
 import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole } from 'lucide-react';
 import './customer-dashboard-polish.css';
 
+type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
 type DeliveredFile = { productId: number; productName: string; fileName: string };
@@ -44,7 +45,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [transferReference, setTransferReference] = useState('');
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs'>(initialTab);
+  const [banners, setBanners] = useState<HomepageBanner[]>([]);
+  const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Explore now', destinationUrl:'', active:true, order:0 });
+  const [bannerImageBusy, setBannerImageBusy] = useState(false);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'banners'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
@@ -298,6 +302,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) { setGeneratedCopy(e instanceof Error ? e.message : 'The AI copywriter is temporarily unavailable.'); }
     finally { setAiBusy(false); }
   };
+  useEffect(() => { if (admin && tab === 'banners') api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
+  const uploadBannerImage = async (file?: File) => {
+    if (!file) return;
+    if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type) || file.size > 5*1024*1024) { setMessage('Choose a JPG, PNG, WEBP or GIF image under 5 MB.'); return; }
+    setBannerImageBusy(true);
+    try { const base64 = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]??'');reader.onerror=()=>reject(new Error('Could not read image.'));reader.readAsDataURL(file);}); const result=await api.post('/api/admin/product-image',{fileName:file.name,contentType:file.type,base64}); setBannerDraft(p=>({...p,imageUrl:result.data.imageUrl})); setMessage('Banner artwork uploaded. Save the banner to publish it.'); }
+    catch(e){setMessage(e instanceof Error?e.message:'Banner upload failed.');} finally{setBannerImageBusy(false);}
+  };
+  const saveBanner = async () => {
+    if (!bannerDraft.title.trim() || !bannerDraft.imageUrl.trim()) { setMessage('Add a banner title and upload its design.'); return; }
+    setBusy(true); try { await api.post('/api/admin/banners',bannerDraft); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Explore now',destinationUrl:'',active:true,order:banners.length}); setMessage('Banner saved. The homepage now uses the saved banner settings.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBusy(false);}
+  };
+  const deleteBanner = async (id:string) => { if(!window.confirm('Delete this advertisement banner?')) return; setBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBusy(false);} };
   const loadSalesInsights = async () => {
     setAiBusy(true); setSalesInsights('');
     try { const result = await api.post('/api/admin/ai/sales-insights', {}); setSalesInsights(result.data.insights ?? 'No insights were returned.'); }
@@ -378,7 +395,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
           ['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS Panel Control'],['smm','📣','SMM Panel Control'],['logs','📋','Logs Control'],
-          ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support']
+          ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['banners','🖼️','Advertisement Banners'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support']
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
         <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
       </aside>}
@@ -511,6 +528,22 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <p style={{ color: '#778397' }}>Owner-only stock planning based on paid orders and available inventory. It highlights restock priorities; it will not invent time-based demand forecasts when historical dated sales data is unavailable. Customer credentials are never sent to the AI analysis.</p>
         <button style={{ ...styles.button, display: 'inline-flex', gap: 8, alignItems: 'center' }} disabled={aiBusy} onClick={() => void loadSalesInsights()}><Bot size={15} /> {aiBusy ? 'Analysing…' : 'Forecast stock and restock priorities'}</button>
         {salesInsights && <div className="lx-ai-answer"><b>Owner insights</b><p style={{ whiteSpace: 'pre-wrap' }}>{salesInsights}</p></div>}
+      </section>}
+      {tab === 'banners' && admin && <section className="lx-admin-panel">
+        <h2>Advertisement Banners</h2><p>Upload promotional artwork, manage the message and destination, and control which banners appear in the homepage slider. Changes are saved to LogifyX storage.</p>
+        <div className="lx-admin-grid">
+          <label>Banner title<input style={styles.input} maxLength={100} value={bannerDraft.title} onChange={e=>setBannerDraft(p=>({...p,title:e.target.value}))}/></label>
+          <label>Button text<input style={styles.input} maxLength={40} value={bannerDraft.buttonText} onChange={e=>setBannerDraft(p=>({...p,buttonText:e.target.value}))}/></label>
+          <label>Destination URL<input style={styles.input} value={bannerDraft.destinationUrl} onChange={e=>setBannerDraft(p=>({...p,destinationUrl:e.target.value}))} placeholder="https://..."/></label>
+          <label>Display order<input type="number" min="0" max="99" style={styles.input} value={bannerDraft.order} onChange={e=>setBannerDraft(p=>({...p,order:Number(e.target.value)}))}/></label>
+        </div>
+        <label>Short description<textarea style={{...styles.input,minHeight:72}} maxLength={240} value={bannerDraft.description} onChange={e=>setBannerDraft(p=>({...p,description:e.target.value}))}/></label>
+        <label>Banner design<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{...styles.input,padding:9}} disabled={bannerImageBusy} onChange={e=>void uploadBannerImage(e.target.files?.[0])}/><small>JPG, PNG, WEBP or GIF · maximum 5 MB</small></label>
+        <label style={{display:'inline-flex',gap:8,margin:'12px 0'}}><input type="checkbox" checked={bannerDraft.active} onChange={e=>setBannerDraft(p=>({...p,active:e.target.checked}))}/> Show on homepage</label>
+        {bannerDraft.imageUrl && <img src={bannerDraft.imageUrl} alt="Banner preview" style={{display:'block',width:'100%',maxWidth:520,maxHeight:180,objectFit:'cover',borderRadius:12,margin:'10px 0'}}/>}
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button style={styles.button} disabled={busy||bannerImageBusy} onClick={()=>void saveBanner()}>{busy?'Saving…':bannerDraft.id?'Update banner':'Save banner'}</button><button style={{...styles.button,background:'#eef1f6',color:'#0A1B4D'}} onClick={()=>setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Explore now',destinationUrl:'',active:true,order:banners.length})}>Clear form</button></div>
+        <h3>Saved banners ({banners.length})</h3>
+        {banners.length ? banners.map(item=><article key={item.id} style={{display:'grid',gridTemplateColumns:'110px minmax(0,1fr) auto',gap:12,alignItems:'center',padding:'12px 0',borderTop:'1px solid #e8edf4'}}><img src={item.imageUrl} alt={item.alt||item.title} style={{width:110,height:70,objectFit:'cover',borderRadius:9}}/><div><b>{item.title}</b><small style={{display:'block',color:'#667085'}}>{item.active?'Active':'Hidden'} · Order {item.order}</small><small style={{display:'block',color:'#667085'}}>{item.destinationUrl||'No destination link'}</small></div><div style={{display:'grid',gap:6}}><button style={{...styles.button,padding:'8px 10px'}} onClick={()=>setBannerDraft(item)}>Edit</button><button style={{...styles.button,padding:'8px 10px',background:'#fff0f0',color:'#b42318'}} disabled={busy} onClick={()=>void deleteBanner(item.id)}>Delete</button></div></article>) : <div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
