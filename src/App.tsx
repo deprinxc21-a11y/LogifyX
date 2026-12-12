@@ -276,13 +276,18 @@ function App() {
     if (logsPurchaseBusy || item.available_quantity < 1) return;
     const quantity = Math.max(1, Math.min(100, Math.floor(logsQuantity)));
     const requestScope = item.id + ':' + quantity;
+    const storageKey = 'logifyx:logs-request:' + accountUser.userId + ':' + requestScope;
     let idempotencyKey = logsRequestKeys.current[requestScope];
+    if (!idempotencyKey) {
+      try { idempotencyKey = window.sessionStorage.getItem(storageKey) || ''; } catch { /* session storage may be unavailable */ }
+    }
     if (!idempotencyKey) {
       const bytes = new Uint8Array(12);
       window.crypto.getRandomValues(bytes);
       idempotencyKey = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
-      logsRequestKeys.current[requestScope] = idempotencyKey;
+      try { window.sessionStorage.setItem(storageKey, idempotencyKey); } catch { /* keep in-memory idempotency protection */ }
     }
+    logsRequestKeys.current[requestScope] = idempotencyKey;
     setLogsPurchaseBusy(true);
     setLogsPurchaseNotice('');
     setLogsDelivery(null);
@@ -298,6 +303,7 @@ function App() {
         setLogsPurchaseNotice('Purchase completed. Your delivery is shown securely below.');
         setLogsDelivery(Array.isArray(result.data?.delivery) ? result.data.delivery : []);
         delete logsRequestKeys.current[requestScope];
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* ignore unavailable storage */ }
       }
     } catch (error) {
       setLogsPurchaseNotice(error instanceof Error ? error.message : 'The purchase could not be confirmed. Check order history before trying again.');
