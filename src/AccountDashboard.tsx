@@ -86,9 +86,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
   const load = async () => {
     setBusy(true);
+    let accountLoaded = false;
     try {
-      const [accountResponse] = await Promise.all([api.get('/api/account')]);
-      setOrders(accountResponse.data.orders ?? []);
+      try {
+        const accountResponse = await api.get('/api/account');
+        setOrders(accountResponse.data.orders ?? []);
+        accountLoaded = true;
+      } catch {
+        setOrders([]);
+      }
       try { const support = await api.get('/api/support/tickets'); setSupportTickets(support.data.tickets ?? []); } catch { setSupportTickets([]); }
       try {
         const catalogueResponse = await api.get('/api/products');
@@ -98,32 +104,39 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const walletResponse = await api.get('/api/wallet');
         setWalletBalance(Number(walletResponse.data.balanceKobo) || 0);
         setWalletTransactions(walletResponse.data.transactions ?? []);
-      } catch { setMessage('Wallet details could not be loaded. Please refresh.'); }
+      } catch {
+        if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
+      }
+
+      let adminAllowed = false;
       try {
         const adminResponse = await api.get('/api/admin/access');
-        const allowed = Boolean(adminResponse.data.allowed);
-        setAdmin(isAdminEmail && allowed);
-        if (isAdminEmail && !allowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
-        if (allowed && isAdminEmail) {
-          try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
-          try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
-          const productsResponse = await api.get('/api/admin/products');
-          setManagedProducts(productsResponse.data.products ?? []);
-          try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
-          try {
-            const stock = await api.get('/api/admin/inventory');
-            setInventory(stock.data.items ?? []);
-          } catch {
-            setInventory([]);
-            setMessage('Admin access is active, but inventory could not be loaded. Please check owner permissions and refresh.');
-          }
-        }
+        adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
+        setAdmin(adminAllowed);
+        if (isAdminEmail && !adminAllowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
       } catch {
         setAdmin(isAdminEmail);
         if (isAdminEmail) setMessage('Administrator workspace is shown, but the server permission check failed. Admin actions remain protected until server access is verified.');
       }
-    } catch {
-      setMessage('We could not load your account. Please refresh and try again.');
+
+      if (adminAllowed) {
+        try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
+        try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
+        try {
+          const productsResponse = await api.get('/api/admin/products');
+          setManagedProducts(productsResponse.data.products ?? []);
+        } catch { setManagedProducts([]); }
+        try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
+        try {
+          const stock = await api.get('/api/admin/inventory');
+          setInventory(stock.data.items ?? []);
+        } catch {
+          setInventory([]);
+          setMessage('Admin access is active, but inventory could not be loaded. Please check owner permissions and refresh.');
+        }
+      } else if (!accountLoaded && !isAdminEmail) {
+        setMessage('We could not load your account. Please refresh and try again.');
+      }
     } finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
