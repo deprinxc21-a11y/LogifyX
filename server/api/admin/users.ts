@@ -86,7 +86,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         if (amountNaira > 0) {
           await db.incrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, transactionId: transaction.$id });
         } else {
-          await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, transactionId: transaction.$id });
+          await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, min: 0, transactionId: transaction.$id });
         }
         await db.updateTransaction({ transactionId: transaction.$id, commit: true });
       } catch (error) {
