@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { getCurrentUser, signIn, signUp } from './appwrite';
+import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
 import ServicePanel from './ServicePanel';
 import {
@@ -30,6 +30,7 @@ import {
   EyeOff,
   Zap,
   UserRound,
+  LogOut,
   Smartphone,
   Instagram,
   History,
@@ -292,6 +293,19 @@ function App() {
     setAuthOpen(true);
   };
 
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      setAccountUser(null);
+      setAccountOpen(false);
+      setWalletTab(false);
+      setSupportTab(false);
+      setNotice('You are signed out.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not sign out. Please try again.');
+    }
+  };
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const walletReference = params.get('wallet_reference');
@@ -450,7 +464,7 @@ function App() {
   return (
     <div className="site-shell">
 
-      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right"><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}>Login</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></span></div>
+      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>
       <header className="header lx-approved-header">
         <a className="brand" href="#home" aria-label="LogifyX home"><span className="brand-word">Logify<span>X</span></span></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
