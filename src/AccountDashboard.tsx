@@ -34,6 +34,7 @@ const styles = {
 export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [appwriteUsers, setAppwriteUsers] = useState<Array<{ id:string; email:string; name:string; status:boolean; registration:string|null; lastSignIn:string|null; walletBalanceKobo:number }>>([]);
   const [selectedAdminUser, setSelectedAdminUser] = useState('');
   const [userSearch, setUserSearch] = useState('');
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
@@ -125,6 +126,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
       if (adminAllowed) {
         try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
+        try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
         try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
         try {
           const productsResponse = await api.get('/api/admin/products');
@@ -214,6 +216,27 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
     } finally { setBusy(false); }
+  };
+  const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
+    let payload: Record<string, unknown> = { userId, action };
+    if (action === 'wallet-adjust') {
+      const amountText = window.prompt('Enter wallet adjustment in Naira. Use a positive amount to credit or a negative amount to debit.');
+      if (amountText === null) return;
+      const amountNaira = Number(amountText.trim());
+      const reason = window.prompt('Enter the reason for this wallet adjustment:');
+      if (reason === null || !reason.trim()) return;
+      payload = { ...payload, amountNaira, reason: reason.trim() };
+    } else {
+      if (!window.confirm(action === 'ban' ? 'Ban this customer account? They will no longer be able to sign in.' : 'Unban this customer account?')) return;
+    }
+    setBusy(true);
+    try {
+      await api.post('/api/admin/users', payload);
+      const refreshed = await api.get('/api/admin/users');
+      setAppwriteUsers(refreshed.data.users ?? []);
+      setMessage(action === 'ban' ? 'Customer account banned.' : action === 'unban' ? 'Customer account unbanned.' : 'Wallet adjustment recorded in the customer ledger.');
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'The user-management action failed.'); }
+    finally { setBusy(false); }
   };
   const adminCustomers = useMemo(() => {
     const grouped = new Map<string, { email: string; orders: Order[]; joined: string; spend: number }>();
@@ -577,23 +600,28 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {managedProducts.map(product => <div key={product.id} className="lx-stock-list"><div><b>{product.name}</b><small>{product.category} · {Number(product.price) > 0 ? '₦' + Number(product.price).toLocaleString('en-NG') : 'Price not set'} · {product.published ? 'Published' : 'Draft / hidden'}</small><button style={{ ...styles.button, marginTop: 8 }} onClick={() => { setEditProduct({ id: String(product.id), name: product.name, category: product.category, price: String(product.price), description: product.description, imageUrl: product.imageUrl, oldPrice: String(product.oldPrice ?? ''), badge: product.badge ?? '', tag: product.tag ?? '', published: product.published, featured: product.featured }); setDigitalFilePath(''); setDigitalFileName(''); }}>Edit this product</button></div></div>)}
       </section>}
       {admin && tab === 'users' && <section className="lx-admin-panel">
-        <h2>Users Management</h2><p>Customer activity recorded against LogifyX orders.</p>
-        <div className="lx-admin-notice">This list includes customers with recorded orders only. It is not the complete Appwrite user directory; wallet balances, account bans and direct balance adjustments are not enabled yet.</div>
+        <h2>Users Management</h2><p>Complete customer directory from Appwrite, including account status and wallet balances.</p>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'center',margin:'16px 0'}}>
-          <input style={{...styles.input,maxWidth:360,marginTop:0}} value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Search customer email"/>
-          <button style={styles.button} onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button>
-          <span style={{color:'#64748b',fontSize:13}}>{visibleAdminCustomers.length} customers with orders</span>
+          <input style={{...styles.input,maxWidth:360,marginTop:0}} value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Search name, email or user ID"/>
+          <button style={styles.button} disabled={busy} onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button>
+          <span style={{color:'#64748b',fontSize:13}}>{appwriteUsers.filter(item=>(item.email+' '+item.name+' '+item.id).toLowerCase().includes(userSearch.trim().toLowerCase())).length} Appwrite users</span>
         </div>
-        {visibleAdminCustomers.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:560}}>
-          <thead><tr>{['Customer email','First order','Total orders','Total spend','Details'].map(x=><th key={x} style={{textAlign:'left',padding:12,borderBottom:'1px solid #e2e8f0',fontSize:12}}>{x}</th>)}</tr></thead>
-          <tbody>{visibleAdminCustomers.map(customer=><><tr key={customer.email}>
-            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.email}</td>
-            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.joined?new Date(customer.joined).toLocaleDateString():'—'}</td>
-            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{customer.orders.length}</td>
-            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}>{naira(customer.spend)}</td>
-            <td style={{padding:12,borderBottom:'1px solid #edf0f4'}}><button style={styles.button} onClick={()=>setSelectedAdminUser(selectedAdminUser===customer.email?'':customer.email)}>{selectedAdminUser===customer.email?'Hide':'View orders'}</button></td>
-          </tr>{selectedAdminUser===customer.email&&<tr><td colSpan={5} style={{padding:14,background:'#f8fafc'}}><b>Order history</b>{customer.orders.map(order=><div key={order.id} style={{padding:'10px 0',borderBottom:'1px solid #e2e8f0'}}><div>{order.items?.map(item=>item.name+' × '+item.quantity).join(', ')||'Order'}</div><small>{order.id} · {new Date(order.createdAt).toLocaleString()} · {order.status}</small><strong style={{display:'block'}}>{naira(order.amount)}</strong></div>)}</td></tr>}</>)}</tbody>
-        </table></div> : <div className="lx-admin-empty">No matching customer orders were found.</div>}
+        {appwriteUsers.filter(item=>(item.email+' '+item.name+' '+item.id).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? <div style={{display:'grid',gap:12}}>
+          {appwriteUsers.filter(item=>(item.email+' '+item.name+' '+item.id).toLowerCase().includes(userSearch.trim().toLowerCase())).map(customer=><article key={customer.id} style={{background:'#fff',border:'1px solid #e5eaf0',borderRadius:12,padding:15}}>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'flex-start'}}>
+              <div><b>{customer.name || 'Unnamed customer'}</b><div style={{color:'#64748b',fontSize:13,marginTop:4}}>{customer.email || 'No email'}</div><small style={{color:'#64748b'}}>ID: {customer.id}</small></div>
+              <span style={{fontSize:12,fontWeight:700,color:customer.status?'#16804a':'#b42318'}}>{customer.status?'ACTIVE':'BANNED'}</span>
+            </div>
+            <div style={{display:'flex',gap:18,flexWrap:'wrap',margin:'12px 0',fontSize:13}}>
+              <span>Wallet: <b>{naira(customer.walletBalanceKobo)}</b></span><span>Joined: {customer.registration?new Date(customer.registration).toLocaleDateString():'—'}</span><span>Last sign-in: {customer.lastSignIn?new Date(customer.lastSignIn).toLocaleDateString():'—'}</span>
+            </div>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+              <button disabled={busy} style={{...styles.button,padding:'9px 12px',background:customer.status?'#a33':'#16804a'}} onClick={()=>void manageAppwriteUser(customer.id,customer.status?'ban':'unban')}>{customer.status?'Ban account':'Unban account'}</button>
+              <button disabled={busy} style={{...styles.button,padding:'9px 12px',background:'#b58d47',color:'#102746'}} onClick={()=>void manageAppwriteUser(customer.id,'wallet-adjust')}>Adjust wallet</button>
+            </div>
+          </article>)}
+        </div> : <div className="lx-admin-empty">No Appwrite users match this search.</div>}
+        <div className="lx-admin-notice" style={{marginTop:16}}>Wallet adjustments are recorded as ledger transactions. Use a positive Naira amount to credit and a negative amount to debit; every adjustment requires a reason.</div>
       </section>}
       {admin && tab === 'sms' && <section className="lx-admin-panel"><h2>SMS Panel Control</h2><p>Provider configuration, service pricing and live number orders.</p><div className="lx-admin-notice">Surepluglogs country and service catalogue is connected, but number purchasing remains paused until its successful purchase response and SMS retrieval format are verified. Provider API credentials remain server-only.</div><h3>Price Settings</h3><div className="lx-admin-empty">No verified SMS price records configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMS orders available.</div></section>}
       {admin && tab === 'smm' && <section className="lx-admin-panel"><h2>SMM Panel Control</h2><p>Provider connection, service mapping and order tracking.</p><div className="lx-admin-notice">No SMM provider is connected. This panel will not show fabricated provider IDs, prices or orders. API keys must be stored server-side.</div><h3>Price Settings · per 1,000</h3><div className="lx-admin-empty">No verified SMM service catalogue configured.</div><h3>Live Orders</h3><div className="lx-admin-empty">No SMM orders available.</div></section>}
