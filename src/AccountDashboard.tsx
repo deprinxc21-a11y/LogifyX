@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut } from './appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, History } from 'lucide-react';
 
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
