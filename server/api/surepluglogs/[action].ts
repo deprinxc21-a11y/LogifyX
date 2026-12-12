@@ -30,6 +30,13 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
 
+  try {
+    await requireAdmin(request);
+  } catch {
+    response.status(403).json({ error: 'Administrator access is required.' });
+    return;
+  }
+
   const apiKey = process.env.SUREPLUGLOGS_API_KEY?.trim();
   if (!apiKey) {
     response.status(503).json({ error: 'Surepluglogs provider is not configured.' });
@@ -42,15 +49,6 @@ export default async function handler(request: Request, response: ApiResponse) {
   if (!allowedActions.has(action)) {
     response.status(404).json({ error: 'Unknown provider action.' });
     return;
-  }
-
-  if (action === 'balance') {
-    try {
-      await requireAdmin(request);
-    } catch {
-      response.status(403).json({ error: 'Administrator access is required.' });
-      return;
-    }
   }
 
   const upstream = new URL(`${BASE_URL}/${action}`);
