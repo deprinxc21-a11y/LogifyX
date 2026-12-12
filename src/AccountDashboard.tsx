@@ -48,6 +48,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [xclusiveBalance, setXclusiveBalance] = useState<any>(null);
   const [logsOrders, setLogsOrders] = useState<any[]>([]);
   const [logsOrdersBusy, setLogsOrdersBusy] = useState(false);
+  const [logsReconciliation, setLogsReconciliation] = useState<any[]>([]);
+  const [logsReconciliationBusy, setLogsReconciliationBusy] = useState(false);
+  const [logsReconciliationError, setLogsReconciliationError] = useState('');
   const [providerOrders, setProviderOrders] = useState<{sms:any[];smm:any[]}>({sms:[],smm:[]});
   const [providerOrdersBusy, setProviderOrdersBusy] = useState(false);
   const [providerOrdersError, setProviderOrdersError] = useState('');
@@ -152,6 +155,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       }
 
       if (adminAllowed) {
+        try { setLogsReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/logs-reconciliation'); setLogsReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setLogsReconciliationError(''); } catch { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); } finally { setLogsReconciliationBusy(false); }
         try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
         try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
         try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
@@ -770,7 +774,25 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {smmServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Type</th><th align="left">Rate / 1,000</th><th align="left">Min–max</th><th align="left">Refill</th></tr></thead><tbody>{smmServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}<small style={{display:'block',color:'#64748b'}}>ID: {item.service_id}</small></td><td>{item.type}</td><td>₦{Number(item.rate_per_1000).toLocaleString('en-NG')}</td><td>{item.min}–{item.max}</td><td>{item.refill ? 'Yes' : 'No'}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">No services returned yet. Refresh to load the catalogue.</div>}
         <h3>Provider SMM order history</h3>{providerOrderDetailBusy && <div className="lx-admin-notice" role="status">Loading order details…</div>}{providerOrderDetailError && <div className="lx-admin-notice" role="alert">{providerOrderDetailError}</div>}{providerOrderDetail && <article className="lx-admin-notice" style={{margin:'12px 0'}}><b>{providerOrderDetail.kind?.toUpperCase()} order details · {providerOrderDetail.order_id}</b><div style={{marginTop:6,fontSize:13}}>Status: {String(providerOrderDetail.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</div>{providerOrderDetail.time_left != null && <div style={{fontSize:13}}>Time left: {providerOrderDetail.time_left}</div>}{providerOrderDetail.start_count != null && <div style={{fontSize:13}}>Start count: {providerOrderDetail.start_count}</div>}{providerOrderDetail.remains != null && <div style={{fontSize:13}}>Remaining: {providerOrderDetail.remains}</div>}<div style={{fontSize:13}}>Refunded: {providerOrderDetail.refunded ? 'Yes' : 'No'}</div><button type="button" style={{...styles.button,marginTop:8}} onClick={()=>setProviderOrderDetail(null)}>Close details</button></article>}<button style={{...styles.button,marginBottom:10}} disabled={providerOrdersBusy} onClick={()=>void loadProviderOrders()}><RefreshCw size={15}/>{providerOrdersBusy?' Loading orders…':' Refresh order history'}</button>{providerOrdersError && <div className="lx-admin-notice" role="alert">{providerOrdersError}</div>}{providerOrders.smm.length ? <div style={{display:'grid',gap:10}}>{providerOrders.smm.map((order:any)=><article key={String(order.order_id)} style={{border:'1px solid #e5eaf0',borderRadius:10,padding:12}}><b>Order {order.order_id ?? '—'}</b> <button type="button" style={{...styles.button,padding:'5px 9px',fontSize:12,marginLeft:8}} onClick={()=>void loadProviderOrderDetail('smm',String(order.order_id))}>View details</button><div style={{fontSize:13,color:'#64748b',marginTop:5}}>{order.service_name ?? 'SMM service'} · {order.category ?? 'Category unavailable'}</div><div style={{fontSize:13,marginTop:5}}>Status: <b>{String(order.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</b> · Quantity: {order.quantity ?? '—'} · ₦{Number(order.price ?? 0).toLocaleString('en-NG')}</div><small style={{color:'#64748b'}}>{order.created_at ? new Date(order.created_at).toLocaleString() : ''} {order.refunded ? '· Refunded' : ''}</small></article>)}</div> : <div className="lx-admin-empty">{providerOrdersBusy?'Loading provider orders…':providerOrdersError?'Order history unavailable.':'No SMM provider orders returned.'}</div>}<div className="lx-admin-notice" style={{marginTop:12}}>This is supplier order history only. LogifyX customer checkout and retail pricing remain disabled pending payment and refund safeguards.</div>
       </section>}
-      {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
+      {admin && tab === 'logs' && <section className="lx-admin-panel">
+        <h2>Social Logs reconciliation</h2>
+        <p>Review customer-funded supplier orders that need a confirmed outcome. This queue does not expose delivery credentials or allow automatic refunds.</p>
+        <div className="lx-admin-notice">Do not release a reservation until the supplier confirms that no purchase or charge occurred. Never retry an order with an uncertain supplier outcome.</div>
+        <button type="button" style={styles.button} disabled={logsReconciliationBusy} onClick={() => { setLogsReconciliationBusy(true); void api.get('/api/admin/xclusiveplugs/logs-reconciliation').then(result => { setLogsReconciliation(Array.isArray(result.data?.orders) ? result.data.orders : []); setLogsReconciliationError(''); }).catch(() => setLogsReconciliationError('The reconciliation queue could not be loaded.')).finally(() => setLogsReconciliationBusy(false)); }}><RefreshCw size={15}/> Refresh queue</button>
+        {logsReconciliationError && <p role="alert" style={{ color: '#a33' }}>{logsReconciliationError}</p>}
+        {logsReconciliationBusy ? <div className="lx-admin-empty">Loading pending orders…</div> : logsReconciliation.length ? <div style={{ display:'grid',gap:12,marginTop:16 }}>
+          {logsReconciliation.map((order:any) => <article key={order.id} className="lx-credential">
+            <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
+            <small>Customer reference: {order.id}</small><small>Customer ID: {order.userId}</small>
+            <small>Category {order.categoryId ?? '—'} · Quantity {order.quantity}</small>
+            <small>Status: {String(order.status).replaceAll('_',' ').toUpperCase()}</small>
+            <small>Supplier order: {order.providerOrderId || 'Not confirmed'}</small>
+            <small>Encrypted delivery saved: {order.hasEncryptedDelivery ? 'Yes' : 'No'}</small>
+            {order.failureReason && <small>Supplier response: {order.failureReason}</small>}
+            <small>Last update: {order.updatedAt ? new Date(order.updatedAt).toLocaleString() : '—'}</small>
+          </article>)}
+        </div> : <div className="lx-admin-empty">No Social Logs orders currently require reconciliation.</div>}
+      </section>}
       {tab === 'payments' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>OPay transfer verification</h2>
         <p style={{ color: '#778397' }}>Check your OPay account transaction history first. A customer's transfer reference alone is not proof of payment. Approve only when the exact amount has arrived.</p>
