@@ -5,6 +5,8 @@ import accountAiSupport from '../server/api/account/ai-support.js';
 import accountDownload from '../server/api/account/download/[...path].js';
 import adminUpload from '../server/api/admin/[upload].js';
 import adminAccess from '../server/api/admin/access.js';
+import adminBanners from '../server/api/admin/banners.js';
+import banners from '../server/api/banners.js';
 import adminAi from '../server/api/admin/ai/[...path].js';
 import adminInventory from '../server/api/admin/inventory.js';
 import adminOrders from '../server/api/admin/orders.js';
@@ -38,6 +40,8 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
   { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 6, handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
+  { match: (p) => p === '/api/admin/banners', handler: adminBanners },
+  { match: (p) => p === '/api/banners', handler: banners },
   { match: (p) => p === '/api/admin/products', handler: adminProducts },
   { match: (p) => p === '/api/admin/inventory', handler: adminInventory },
   { match: (p) => p === '/api/admin/product-image' || p === '/api/admin/digital-file', handler: adminUpload },
