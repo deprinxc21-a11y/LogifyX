@@ -124,7 +124,7 @@ export async function reserveProviderOrder(input: {
   } catch (error) {
     try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
     const committed = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
-    if (committed && committed.userId === input.userId && committed.amountKobo === input.amountKobo && committed.kind === input.kind) return committed;
+    if (committed && committed.userId === input.userId && committed.amountKobo === input.amountKobo && committed.kind === input.kind && JSON.stringify(committed.details ?? {}) === JSON.stringify(input.details ?? {})) return committed;
     throw error;
   }
 }
