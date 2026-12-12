@@ -46,6 +46,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [smmBusy, setSmmBusy] = useState(false);
   const [smmError, setSmmError] = useState('');
   const [xclusiveBalance, setXclusiveBalance] = useState<any>(null);
+  const [providerOrders, setProviderOrders] = useState<{sms:any[];smm:any[]}>({sms:[],smm:[]});
+  const [providerOrdersBusy, setProviderOrdersBusy] = useState(false);
+  const [providerOrdersError, setProviderOrdersError] = useState('');
 
   const [appwriteUsers, setAppwriteUsers] = useState<Array<{ id:string; email:string; name:string; status:boolean; registration:string|null; lastSignIn:string|null; walletBalanceKobo:number }>>([]);
   const [selectedAdminUser, setSelectedAdminUser] = useState('');
@@ -269,9 +272,22 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setSmmError(e instanceof Error ? e.message : 'XclusivePlugs SMM catalogue could not be loaded.');
     } finally { setSmmBusy(false); }
   };
+  const loadProviderOrders = async () => {
+    setProviderOrdersBusy(true); setProviderOrdersError('');
+    try {
+      const result = await api.get('/api/xclusiveplugs-orders');
+      setProviderOrders({
+        sms: Array.isArray(result.data?.sms) ? result.data.sms : [],
+        smm: Array.isArray(result.data?.smm) ? result.data.smm : [],
+      });
+    } catch (e) {
+      setProviderOrdersError(e instanceof Error ? e.message : 'Provider order history could not be loaded.');
+    } finally { setProviderOrdersBusy(false); }
+  };
   useEffect(() => {
     if (admin && tab === 'sms') void loadSmsPanel('');
     if (admin && tab === 'smm') void loadSmmPanel('');
+    if (admin && (tab === 'sms' || tab === 'smm')) void loadProviderOrders();
   }, [admin, tab]);
   const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
     let payload: Record<string, unknown> = { userId, action };
@@ -699,7 +715,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{fontSize:13,color:'#64748b',margin:'8px 0'}}>Countries returned: {smsCountries.length}</div>
         <h3>Services {smsCountry ? 'for selected country' : ''}</h3>
         {Array.isArray(smsServices) && smsServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Price</th><th align="left">Available</th><th align="left">Success</th></tr></thead><tbody>{smsServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}</td><td>₦{Number(item.price).toLocaleString('en-NG')}</td><td>{item.available_quantity ?? '—'}</td><td>{item.success_rate ?? '—'}{item.success_rate != null ? '%' : ''}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">{smsCountry ? 'No services returned for this country.' : 'Select a country to load services.'}</div>}
-        <h3>Customer orders</h3><div className="lx-admin-empty">Purchasing and OTP retrieval are not enabled yet. No customer or provider funds are being used.</div>
+        <h3>Provider SMS order history</h3><button style={{...styles.button,marginBottom:10}} disabled={providerOrdersBusy} onClick={()=>void loadProviderOrders()}><RefreshCw size={15}/>{providerOrdersBusy?' Loading orders…':' Refresh order history'}</button>{providerOrdersError && <div className="lx-admin-notice" role="alert">{providerOrdersError}</div>}{providerOrders.sms.length ? <div style={{display:'grid',gap:10}}>{providerOrders.sms.map((order:any)=><article key={String(order.order_id)} style={{border:'1px solid #e5eaf0',borderRadius:10,padding:12}}><b>Order {order.order_id ?? '—'}</b><div style={{fontSize:13,color:'#64748b',marginTop:5}}>{order.service_name ?? 'SMS service'} · {order.country_name ?? 'Country unavailable'}</div><div style={{fontSize:13,marginTop:5}}>Status: <b>{String(order.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</b> · {order.currency === 'NGN' ? '₦' : ''}{Number(order.price ?? 0).toLocaleString('en-NG')}</div><small style={{color:'#64748b'}}>{order.created_at ? new Date(order.created_at).toLocaleString() : ''} {order.refunded ? '· Refunded' : ''}</small></article>)}</div> : <div className="lx-admin-empty">{providerOrdersBusy?'Loading provider orders…':providerOrdersError?'Order history unavailable.': 'No SMS provider orders returned.'}</div>}<div className="lx-admin-notice" style={{marginTop:12}}>Phone numbers and OTP codes are intentionally excluded. Customer number purchases and OTP retrieval remain disabled.</div>
       </section>}
       {admin && tab === 'smm' && <section className="lx-admin-panel">
         <h2>SMM Panel Control</h2><p>XclusivePlugs live social boosting catalogue with supplier prices in Naira.</p>
@@ -716,7 +732,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </label>
         <div style={{fontSize:13,color:'#64748b',margin:'10px 0'}}>Categories: {smmCategories.length} · Services: {smmServices.length}</div>
         {smmServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Type</th><th align="left">Rate / 1,000</th><th align="left">Min–max</th><th align="left">Refill</th></tr></thead><tbody>{smmServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}<small style={{display:'block',color:'#64748b'}}>ID: {item.service_id}</small></td><td>{item.type}</td><td>₦{Number(item.rate_per_1000).toLocaleString('en-NG')}</td><td>{item.min}–{item.max}</td><td>{item.refill ? 'Yes' : 'No'}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">No services returned yet. Refresh to load the catalogue.</div>}
-        <h3>Retail pricing and orders</h3><div className="lx-admin-empty">Supplier prices are visible for review. LogifyX retail margins and customer checkout will be configured only after order and refund safeguards are complete.</div>
+        <h3>Provider SMM order history</h3><button style={{...styles.button,marginBottom:10}} disabled={providerOrdersBusy} onClick={()=>void loadProviderOrders()}><RefreshCw size={15}/>{providerOrdersBusy?' Loading orders…':' Refresh order history'}</button>{providerOrdersError && <div className="lx-admin-notice" role="alert">{providerOrdersError}</div>}{providerOrders.smm.length ? <div style={{display:'grid',gap:10}}>{providerOrders.smm.map((order:any)=><article key={String(order.order_id)} style={{border:'1px solid #e5eaf0',borderRadius:10,padding:12}}><b>Order {order.order_id ?? '—'}</b><div style={{fontSize:13,color:'#64748b',marginTop:5}}>{order.service_name ?? 'SMM service'} · {order.category ?? 'Category unavailable'}</div><div style={{fontSize:13,marginTop:5}}>Status: <b>{String(order.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</b> · Quantity: {order.quantity ?? '—'} · ₦{Number(order.price ?? 0).toLocaleString('en-NG')}</div><small style={{color:'#64748b'}}>{order.created_at ? new Date(order.created_at).toLocaleString() : ''} {order.refunded ? '· Refunded' : ''}</small></article>)}</div> : <div className="lx-admin-empty">{providerOrdersBusy?'Loading provider orders…':providerOrdersError?'Order history unavailable.':'No SMM provider orders returned.'}</div>}<div className="lx-admin-notice" style={{marginTop:12}}>This is supplier order history only. LogifyX customer checkout and retail pricing remain disabled pending payment and refund safeguards.</div>
       </section>}
       {admin && tab === 'logs' && <section className="lx-admin-panel"><h2>Logs Control</h2><p>Manage authorised digital inventory and availability.</p><div className="lx-admin-notice">Credential-based listings containing third-party passwords, cookies or session tokens are not supported. Use the existing Inventory panel for authorised digital stock.</div><div className="lx-admin-empty">Sold inventory should be marked unavailable in the server catalogue before it is hidden from the storefront. No separate Logs stock source is configured.</div></section>}
       {tab === 'payments' && admin && <section style={styles.card}>
