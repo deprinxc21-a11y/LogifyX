@@ -82,7 +82,10 @@ export async function reserveProviderOrder(input: {
   await ensureCustomerWallet(input.userId);
   const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
   if (existing) {
-    if (existing.userId !== input.userId || existing.kind !== input.kind || existing.amountKobo !== input.amountKobo) {
+    const existingDetails = JSON.stringify(existing.details ?? {});
+    const requestedDetails = JSON.stringify(input.details ?? {});
+    if (existing.userId !== input.userId || existing.kind !== input.kind ||
+        existing.amountKobo !== input.amountKobo || existingDetails !== requestedDetails) {
       throw new Error('This idempotency reference is already associated with another request.');
     }
     if (!['reserved', 'provider_pending'].includes(existing.status)) {
