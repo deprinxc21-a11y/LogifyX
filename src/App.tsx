@@ -509,14 +509,14 @@ function App() {
           </section>
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Numbers</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Instagram/></span><b>Social Media</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Smartphone/></span><b>eSIM</b></button>
-            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Telegram</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-learning"><Shield/></span><b>Proxies</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-business"><Clock3/></span><b>Rentals</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-services"><Smartphone/></span><b>SMS</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-more"><Package/></span><b>Others</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Creative Tools</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Instagram/></span><b>Productivity</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Smartphone/></span><b>Streaming</b></button>
+            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Premium Gifts</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-learning"><Shield/></span><b>Learning</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-business"><Clock3/></span><b>Business Tools</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-services"><Smartphone/></span><b>Digital Services</b></button>
+            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-more"><Package/></span><b>More Categories</b></button>
           </div>       </section>
         <section className="trust-strip lx-approved-features" id="benefits">
           <div>
