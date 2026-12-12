@@ -807,7 +807,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : 'orders'} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : 'dashboard'} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
