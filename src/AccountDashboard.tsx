@@ -788,8 +788,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {logsReconciliationBusy ? <div className="lx-admin-empty">Loading pending orders…</div> : logsReconciliation.length ? <div style={{ display:'grid',gap:12,marginTop:16 }}>
           {logsReconciliation.map((order:any) => {
             const supplierMatch = order.providerOrderId ? logsSupplierHistory.find((item:any) => String(item.orderId) === String(order.providerOrderId)) : null;
-            const supplierTotalKobo = supplierMatch ? Math.round(Number(supplierMatch.total) * 100) : null;
-            const amountMatches = supplierMatch && Number.isSafeInteger(supplierTotalKobo) && supplierTotalKobo === Number(order.amountKobo);
+            const supplierCurrencyMatches = supplierMatch && String(supplierMatch.currency ?? '').toUpperCase() === 'NGN';
+            const supplierTotalValue = supplierMatch ? Number(supplierMatch.total) : NaN;
+            const supplierTotalKobo = Number.isFinite(supplierTotalValue) ? Math.round(supplierTotalValue * 100) : null;
+            const amountMatches = supplierCurrencyMatches && Number.isSafeInteger(supplierTotalKobo) && supplierTotalKobo === Number(order.amountKobo);
             const quantityMatches = supplierMatch && Number(supplierMatch.quantity) === Number(order.quantity);
             return <article key={order.id} className="lx-credential">
               <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
@@ -800,7 +802,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
               {supplierMatch ? <div className="lx-admin-notice" style={{marginTop:8}}>
                 <b>Exact supplier reference match found</b>
                 <small style={{display:'block'}}>Supplier status: {String(supplierMatch.status ?? 'unknown').toUpperCase()}</small>
-                <small style={{display:'block'}}>Quantity: {quantityMatches ? 'MATCH' : 'MISMATCH'} · Amount: {amountMatches ? 'MATCH' : 'MISMATCH'}</small>
+                <small style={{display:'block'}}>Quantity: {quantityMatches ? 'MATCH' : 'MISMATCH'} · Currency: {supplierCurrencyMatches ? 'NGN' : 'NOT NGN / UNKNOWN'} · Amount: {amountMatches ? 'MATCH' : 'MISMATCH'}</small>
                 <small style={{display:'block'}}>Supplier total: {supplierMatch.currency ?? 'NGN'} {supplierMatch.total ?? '—'} · Supplier quantity: {supplierMatch.quantity ?? '—'}</small>
               </div> : <small>No exact supplier order reference match is currently available.</small>}
               <small>Encrypted delivery saved: {order.hasEncryptedDelivery ? 'Yes' : 'No'}</small>
