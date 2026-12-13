@@ -104,15 +104,15 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     ]).then(([parentsPayload, productsPayload]) => {
       if (!active) return;
       const parents = Array.isArray(parentsPayload?.data) ? parentsPayload.data : [];
-      // Keep the supplier's complete category navigation; screen individual credential-transfer listings.
+      // Preserve the supplier's complete category navigation and all priced NGN listings.
       const visibleParents = parents.filter((p: any) => Number(p.id) > 0 && String(p.name || '').trim());
       const visibleParentIds = new Set(visibleParents.map((p: any) => Number(p.id)));
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
       const rows = Array.isArray(productsPayload?.data) ? productsPayload.data : [];
-      const credentialTransfer = /\b(?:account(?:s)?|login(?:s)?|passwords?|credentials?|cookies?|session(?:s)?|tokens?|inbox(?:es)?|email access|2fa|otp code(?:s)?)\b/i;
-      setLogsProducts(rows.filter((p: any) => visibleParentIds.has(Number(p.parent_category?.id)) && String(p.currency || 'NGN').toUpperCase() === 'NGN')
+      setLogsProducts(rows
+        .filter((p: any) => visibleParentIds.has(Number(p.parent_category?.id)) && String(p.currency || 'NGN').toUpperCase() === 'NGN')
         .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'Supplier service'), price: Number(p.price) || 0, category: String(p.parent_category?.name || 'Services'), stock: Number(p.available_quantity) || 0, image: typeof p.image === 'string' ? p.image : undefined }))
-        .filter((p: any) => p.id > 0 && p.price > 0 && !credentialTransfer.test(p.name + ' ' + String(p.parent_category?.name || ''))));
+        .filter((p: any) => p.id > 0 && p.price > 0));
     }).catch(error => {
       if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load the supplier catalogue.');
     }).finally(() => { if (active) setCatalogueLoading(false); });
@@ -244,7 +244,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <small style={{color:'#68778b'}}>Availability: {product.stock}</small>
         </article>)}
       </div>
-      <div className="lx-safe-notice"><ShieldCheck size={20}/><div><b>Verified service listings</b><p>Browse the supplier's available digital services for creators. Listings that transfer third-party account logins, passwords, cookies, session tokens or inbox access are not offered.</p></div></div>
+      <div className="lx-safe-notice"><ShieldCheck size={20}/><div><b>Supplier catalogue</b><p>Supplier categories, product details, stock and Naira prices are loaded from XclusivePlugs.</p></div></div>
     </div>;  } else if (title === 'Number History' || title === 'Order History' || title === 'Account History') {
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
   } else if (title === 'Support' || title === 'Ask Questions') {
