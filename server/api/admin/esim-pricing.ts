@@ -1,4 +1,4 @@
-import { createRecord, getRecord, updateRecord, requireAdmin, TABLES, type StoredRecord } from '../../_lib/appwrite.js';
+import { createRecord, getRecord, updateRecord, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type Res = { status:(code:number)=>Res; json:(body:unknown)=>void };
 type Settings = StoredRecord & {
