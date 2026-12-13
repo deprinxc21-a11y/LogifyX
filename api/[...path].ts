@@ -33,6 +33,7 @@ import xclusiveLogsOrders from '../server/api/xclusiveplugs/logs-orders.js';
 import xclusiveLogsPurchase from '../server/api/xclusiveplugs/logs-purchase.js';
 import xclusiveLogsReconciliation from '../server/api/xclusiveplugs/logs-reconciliation.js';
 import esimtradePlans from '../server/api/esimtrade/plans.js';
+import esimtradeBalance from '../server/api/esimtrade/balance.js';
 
 type Handler = (request: Request, response: any) => unknown;
 type VercelRequest = {
@@ -46,6 +47,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/_healthcheck', handler: healthcheck },
   { match: (p) => p === '/api/products', handler: products },
   { match: (p) => p === '/api/esimtrade/plans', handler: esimtradePlans },
+  { match: (p) => p === '/api/esimtrade/balance', handler: esimtradeBalance },
   { match: (p) => p === '/api/account', handler: account },
   { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
