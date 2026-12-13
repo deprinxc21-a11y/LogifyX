@@ -1,7 +1,7 @@
 import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 import { decryptLogsDelivery } from '../_lib/provider-wallet.js';
 
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 type LogsOrder = StoredRecord & {
   userId: string;
   kind: string;
@@ -14,6 +14,10 @@ type LogsOrder = StoredRecord & {
 
 /** Customer-scoped history; never use provider-wide history as an authorization source. */
 export default async function handler(request: Request, response: ApiResponse) {
+  // Order history may contain decrypted account credentials; never allow shared or browser caching.
+  response.setHeader?.('Cache-Control', 'private, no-store, max-age=0');
+  response.setHeader?.('Pragma', 'no-cache');
+  response.setHeader?.('Vary', 'Authorization');
   try {
     if (request.method !== 'GET') {
       response.status(405).json({ error: 'Method not allowed.' });
