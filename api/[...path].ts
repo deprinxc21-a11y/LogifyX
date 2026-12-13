@@ -14,6 +14,7 @@ import adminUsers from '../server/api/admin/users.js';
 import adminOrderAction from '../server/api/admin/orders/[...path].js';
 import adminProducts from '../server/api/admin/products.js';
 import adminPriceControls from '../server/api/admin/price-controls.js';
+import adminEsimPricing from '../server/api/admin/esim-pricing.js';
 import adminRevenue from '../server/api/admin/revenue.js';
 import adminSupport from '../server/api/admin/support/tickets.js';
 import adminSupportReply from '../server/api/admin/support/tickets/[...path].js';
@@ -54,6 +55,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/banners', handler: banners },
   { match: (p) => p === '/api/admin/products', handler: adminProducts },
   { match: (p) => p === '/api/admin/price-controls', handler: adminPriceControls },
+  { match: (p) => p === '/api/admin/esim-pricing', handler: adminEsimPricing },
   { match: (p) => p === '/api/admin/revenue', handler: adminRevenue },
   { match: (p) => p === '/api/admin/inventory', handler: adminInventory },
   { match: (p) => p === '/api/admin/product-image' || p === '/api/admin/digital-file', handler: adminUpload },
