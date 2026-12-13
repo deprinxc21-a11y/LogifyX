@@ -204,6 +204,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     catch(e){setMessage(e instanceof Error?e.message:'Revenue data could not be loaded.');}
     finally{setPriceBusy(false);}
   };
+  useEffect(() => { if(admin && tab==='logsPrice') void loadPriceControls(); if(admin && tab==='revenue') void loadRevenue(); }, [tab, admin]);
+
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
     const order = adminOrders.find(item => item.id === reference);
     if (!order) return;
