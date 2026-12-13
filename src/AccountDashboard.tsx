@@ -13,6 +13,7 @@ type Inventory = { id: string; productId: number; account: string; notes: string
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
 type WalletTopupRequest = { id: string; userId: string; email?: string; amountKobo: number; transferReference?: string; status: string; createdAt: string; paymentMethod?: string };
 type SupportTicket = { id: string; customerEmail: string; status: string; messages: Array<{ sender: string; body: string; createdAt: string }>; createdAt: string; updatedAt: string };
+type CustomerEsimOrder = { id:string; status:string; amountKobo:number; currency:'NGN'; createdAt:string|null; updatedAt:string|null; planName?:string; destination?:string; data?:string; validity?:string; delivery?:Record<string,unknown>; deliveryUnavailable?:boolean };
 const catalog = [
   { id: 1, name: 'Telegram Premium Gift — 3 Months' },
   { id: 2, name: 'Telegram Premium Gift — 6 Months' },
@@ -33,6 +34,8 @@ const styles = {
 };
 export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [esimOrders, setEsimOrders] = useState<CustomerEsimOrder[]>([]);
+  const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [smsCountries, setSmsCountries] = useState<any[]>([]);
   const [smsServices, setSmsServices] = useState<any>(null);
@@ -136,6 +139,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       } catch {
         setOrders([]);
       }
+      try {
+        setEsimOrdersBusy(true);
+        const esimHistory = await api.get('/api/esimtrade/orders');
+        setEsimOrders(Array.isArray(esimHistory.data?.orders) ? esimHistory.data.orders : []);
+      } catch { setEsimOrders([]); }
+      finally { setEsimOrdersBusy(false); }
       try { const support = await api.get('/api/support/tickets'); setSupportTickets(support.data.tickets ?? []); } catch { setSupportTickets([]); }
       try {
         const catalogueResponse = await api.get('/api/products');
@@ -672,6 +681,27 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {!admin && tab === 'orders' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Transaction history</h2>
         {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
+        <h3 style={{ marginTop: 26, color: '#172940' }}>eSIM orders</h3>
+        {esimOrdersBusy ? <p>Loading eSIM orders…</p> : esimOrders.length ? esimOrders.map(order => {
+          const delivery = order.delivery ?? {};
+          const deliveryText = (key:string) => typeof delivery[key] === 'string' ? String(delivery[key]) : '';
+          return <article key={order.id} style={{ border:'1px solid #e5eaf0', borderRadius:12, padding:14, marginTop:10 }}>
+            <div style={{ display:'flex', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}><b>{order.planName || 'eSIM package'}{order.destination ? ' · '+order.destination : ''}</b><strong>{naira(order.amountKobo)}</strong></div>
+            <small style={{ display:'block', color:'#778397', marginTop:5 }}>Order {order.id} · {order.data || 'Data package'} · {order.validity || 'Validity not listed'} · {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small>
+            <div style={{ marginTop:7, fontSize:12, fontWeight:800, color:order.status==='captured'?'#16804a':'#9a7428' }}>{String(order.status).replaceAll('_',' ').toUpperCase()}</div>
+            {order.delivery && <div style={{ marginTop:12, padding:12, background:'#f8fafc', borderRadius:9 }}>
+              <b style={{ fontSize:13 }}>Your eSIM activation details</b>
+              {deliveryText('qrCodeUrl') && <p><a href={deliveryText('qrCodeUrl')} target="_blank" rel="noreferrer">Open eSIM QR code</a></p>}
+              {deliveryText('shortUrl') && <p><a href={deliveryText('shortUrl')} target="_blank" rel="noreferrer">Open activation link</a></p>}
+              {deliveryText('iccid') && <p><small>ICCID: {deliveryText('iccid')}</small></p>}
+              {deliveryText('activationCode') && <p><small>Activation code: {deliveryText('activationCode')}</small></p>}
+              {deliveryText('smdpAddress') && <p><small>SM-DP+ address: {deliveryText('smdpAddress')}</small></p>}
+              {deliveryText('matchingId') && <p><small>Matching ID: {deliveryText('matchingId')}</small></p>}
+            </div>}
+            {order.deliveryUnavailable && <small style={{ display:'block', color:'#9a7428', marginTop:8 }}>Activation details are temporarily unavailable. Contact support with this order reference.</small>}
+          </article>;
+        }) : <p style={{ color:'#778397' }}>No eSIM orders yet. Your confirmed eSIM purchases will appear here.</p>}
+        <button type="button" style={{ ...styles.button, marginTop:14, background:'#fff', color:'#14243a', border:'1px solid #d8e0e9' }} disabled={esimOrdersBusy} onClick={() => { setEsimOrdersBusy(true); void api.get('/api/esimtrade/orders').then(result => setEsimOrders(Array.isArray(result.data?.orders) ? result.data.orders : [])).catch(() => setMessage('eSIM order history could not be refreshed.')).finally(() => setEsimOrdersBusy(false)); }}><RefreshCw size={15}/> Refresh eSIM orders</button>
         <h3 style={{ marginTop: 26, color: '#172940' }}>Social Media Logs orders</h3>
         {logsOrdersBusy ? <p>Loading Social Logs orders…</p> : logsOrders.length ? logsOrders.map((order:any) => <article key={order.id} style={{ border: '1px solid #e5eaf0', borderRadius: 12, padding: 14, marginTop: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><b>{order.productName || ('Social Logs · Category ' + (order.categoryId ?? ''))}</b><strong>{naira(order.amountKobo)}</strong></div>
