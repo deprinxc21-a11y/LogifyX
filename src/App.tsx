@@ -313,6 +313,28 @@ function App() {
     setAuthOpen(true);
   };
 
+  const purchaseSocialLog = async (product: { id:number; name:string; price:number; category:string }) => {
+    if (!accountUser) {
+      setAuthMode('signin');
+      setAuthOpen(true);
+      throw new Error('Please sign in to purchase this supplier service.');
+    }
+    const idempotencyKey = 'lx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    const { data } = await api.post('/api/xclusiveplugs/logs-purchase', {
+      category_id: product.id,
+      quantity: 1,
+      idempotency_key: idempotencyKey,
+    });
+    if (data?.status === 'pending_reconciliation' || data?.order?.status === 'pending_reconciliation') {
+      return data.message || 'Your order is being reconciled safely. Do not submit it again; check your order history shortly.';
+    }
+    if (data?.order?.status === 'completed') {
+      setNotice('Social Logs purchase successful. Your wallet has been charged.');
+      return 'Purchase successful. Your wallet payment is confirmed. Check your Social Logs order history for delivery status.';
+    }
+    throw new Error(data?.error || 'The purchase could not be confirmed. Please check your order history before trying again.');
+  };
+
   const handleSignOut = async () => {
     try {
       await signOut();
@@ -759,6 +781,8 @@ function App() {
       {activeQuickLink && (
         <ServicePanel
           isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
+          isLoggedIn={Boolean(accountUser)}
+          onPurchaseLogs={purchaseSocialLog}
           title={activeQuickLink.title}
           detail={activeQuickLink.detail}
           onClose={() => { setActiveQuickLink(null); if (socialLogsPage) { window.history.pushState({}, '', '/'); setSocialLogsPage(false); } }}
