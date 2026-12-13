@@ -16,12 +16,12 @@ async function resolveUsdNgn(settings: PricingSettings | null) {
   const override = settings?.exchangeRateOverrideNgnPerUsd;
   if (typeof override === 'number' && Number.isFinite(override) && override > 0) return override;
   const response = await fetch('https://open.er-api.com/v6/latest/USD', {
-    headers: { accept:'application/json' },
+    headers: { accept: 'application/json' },
     signal: AbortSignal.timeout(8000),
-    cache:'no-store',
+    cache: 'no-store',
   });
   if (!response.ok) throw new Error('Live USD/NGN reference rate unavailable.');
-  const data = await response.json() as { result?:string; rates?:Record<string,number> };
+  const data = await response.json() as { result?: string; rates?: Record<string, number> };
   const rate = Number(data.rates?.NGN);
   if (data.result !== 'success' || !Number.isFinite(rate) || rate <= 0) throw new Error('Live USD/NGN reference rate unavailable.');
   return rate;
@@ -36,7 +36,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
 
   const accessCode = process.env.ESIMTRADE_ACCESS_CODE;
   const secretKey = process.env.ESIMTRADE_SECRET_KEY;
-  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\\/+$/, '');
+  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\/+$/, '');
 
   if (!accessCode || !secretKey) {
     response.status(503).json({ error: 'eSIM catalogue is not configured yet.' });
@@ -77,7 +77,9 @@ export default async function esimtradePlans(request: Request, response: VercelR
 
     const plans = sourcePlans.map((plan: any) => {
       const currency = String(plan.currencyCode ?? plan.currency ?? '').toUpperCase();
-      // eSIMTrade documents `price` as the reseller-account price charged on purchase.\n      // `retailPrice` is a suggested retail reference, not LogifyX's acquisition cost.\n      const supplierPrice = Number(plan.price);
+      // eSIMTrade documents price as the reseller-account price charged on purchase.
+      // retailPrice is a suggested retail reference, not LogifyX's acquisition cost.
+      const supplierPrice = Number(plan.price);
       const priceNgn = currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate
         ? Math.ceil((supplierPrice * rate) / (1 - marginPercent / 100))
         : null;
@@ -87,7 +89,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
     response.setHeader('Cache-Control', 'private, no-store');
     response.status(200).json({
       plans,
-      pricing: { currency:'NGN', marginPercent, exchangeRateNgnPerUsd:rate, available:rate !== null, error:pricingError },
+      pricing: { currency: 'NGN', marginPercent, exchangeRateNgnPerUsd: rate, available: rate !== null, error: pricingError },
     });
   } catch {
     response.status(502).json({ error: 'Unable to reach the eSIM provider. Please try again.' });
