@@ -265,7 +265,7 @@ function App() {
       setLogsCategories(Array.isArray(categories.data?.data) ? categories.data.data : []);
       setLogsError('');
     }).catch(() => {
-      if (active) setLogsError('Social Logs catalogue is temporarily unavailable. Please try again shortly.');
+      if (active) setLogsError('LogifyX catalogue is temporarily unavailable. Please try again shortly.');
     }).finally(() => { if (active) setLogsLoading(false); });
     const purchaseSocialLog = async (item: LogsCategory) => {
     if (!accountUser) {
@@ -545,7 +545,7 @@ function App() {
 
       <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>
       <header className="header lx-approved-header">
-        <a className="brand" href="#home" aria-label="LogifyX home"><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
+        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
           <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
           <a href="#categories" onClick={() => setMobileOpen(false)}>Services⌄</a>
@@ -847,7 +847,7 @@ function App() {
       <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
-            <a className="brand footer-brand" href="#home" aria-label="LogifyX home">
+            <a className="brand footer-brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
               <span className="brand-mark">L<span>.</span></span>
               <span className="brand-word">LOGIFY<span>X</span><small>DIGITAL MARKETPLACE</small></span>
             </a>
