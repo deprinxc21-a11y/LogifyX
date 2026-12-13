@@ -9,7 +9,7 @@ type Props = {
   onSupport: () => void;
 };
 
-type ProviderOption = { id: string; name: string };
+type ProviderOption = { id: string; name: string; price?: number; available?: number; ratePerThousand?: number; min?: number; max?: number };
 const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
 const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
@@ -27,17 +27,21 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [recipient, setRecipient] = useState('');
   const [providerCountries, setProviderCountries] = useState<ProviderOption[]>([]);
   const [providerServices, setProviderServices] = useState<ProviderOption[]>([]);
+  const [boostCategories, setBoostCategories] = useState<string[]>([]);
+  const [boostServices, setBoostServices] = useState<ProviderOption[]>([]);
+  const [boostCategory, setBoostCategory] = useState('');
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
 
   const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
+  const usesBoostProvider = title === 'Boost Socials';
 
   useEffect(() => {
     if (!usesNumberProvider) return;
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetch('/api/surepluglogs/countries', { cache: 'no-store' })
+    fetch('/api/xclusiveplugs/sms-countries', { cache: 'no-store' })
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Could not load supported countries.');
@@ -45,7 +49,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       })
       .then(data => {
         if (!active) return;
-        const options = Object.entries(data).map(([id, name]) => ({ id, name }));
+        const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+        const options = rows.map((row: any) => ({ id: String(row.country_id ?? row.id), name: String(row.country_name ?? row.name ?? row.country ?? '') })).filter((row: ProviderOption) => row.id && row.name);
         setProviderCountries(options);
         if (options.length) setCountry(current => options.some(item => item.id === current) ? current : options[0].id);
         if (!options.length) setCatalogueError('The provider returned no supported countries.');
@@ -61,7 +66,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     setCatalogueLoading(true);
     setCatalogueError('');
     setProviderServices([]);
-    fetch('/api/surepluglogs/services?country=' + encodeURIComponent(country), { cache: 'no-store' })
+    fetch('/api/xclusiveplugs/sms-services?country_id=' + encodeURIComponent(country), { cache: 'no-store' })
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Could not load services for this country.');
@@ -69,7 +74,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       })
       .then(data => {
         if (!active) return;
-        const options = Object.entries(data).map(([id, name]) => ({ id, name }));
+        const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+        const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id), name: String(row.service_name ?? row.name ?? ''), price: Number(row.price), available: Number(row.available_quantity) })).filter((row: ProviderOption) => row.id && row.name);
         setProviderServices(options);
         if (options.length) setService(options[0].id);
         if (!options.length) setCatalogueError('No services are currently listed for this country.');
@@ -79,10 +85,48 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     return () => { active = false; };
   }, [country, providerCountries, usesNumberProvider]);
 
+
+
+  useEffect(() => {
+    if (!usesBoostProvider) return;
+    let active = true;
+    setCatalogueLoading(true);
+    setCatalogueError('');
+    fetch('/api/xclusiveplugs/smm-categories', { cache: 'no-store' })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boost categories.'); return payload; })
+      .then(payload => {
+        if (!active) return;
+        const rows = Array.isArray(payload?.data) ? payload.data : [];
+        const categories = rows.map((row: any) => String(row.name ?? row.category ?? '')).filter(Boolean);
+        setBoostCategories(categories);
+        setBoostCategory(current => categories.includes(current) ? current : categories[0] || '');
+        if (!categories.length) setCatalogueError('No boosting categories are currently available.');
+      })
+      .catch(error => { if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load boosting categories.'); })
+      .finally(() => { if (active) setCatalogueLoading(false); });
+    return () => { active = false; };
+  }, [usesBoostProvider]);
+
+  useEffect(() => {
+    if (!usesBoostProvider || !boostCategory) return;
+    let active = true;
+    setCatalogueLoading(true);
+    fetch('/api/xclusiveplugs/smm-services?category=' + encodeURIComponent(boostCategory), { cache: 'no-store' })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boosting services.'); return payload; })
+      .then(payload => {
+        if (!active) return;
+        const rows = Array.isArray(payload?.data) ? payload.data : [];
+        setBoostServices(rows.map((row: any) => ({ id: String(row.service_id), name: String(row.service_name ?? row.name ?? ''), ratePerThousand: Number(row.rate_per_1000), min: Number(row.min), max: Number(row.max) })).filter((row: ProviderOption) => row.id && row.name));
+      })
+      .catch(error => { if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load boosting services.'); })
+      .finally(() => { if (active) setCatalogueLoading(false); });
+    return () => { active = false; };
+  }, [boostCategory, usesBoostProvider]);
+
   const field = (label: string, child: React.ReactNode) => <label className="lx-service-field"><span>{label}</span>{child}</label>;
   const select = (value: string, setter: (v: string) => void, options: string[]) => <select value={value} onChange={e => setter(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select>;
   const unavailable = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>Provider connection required</b><small>This panel is being prepared. Live availability, Naira pricing and order submission will appear after a verified provider is connected.</small></span></div>;
-  const numberProviderStatus = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>Live catalogue connected · purchases paused</b><small>Country and service options are loading from Surepluglogs. Number purchases will be enabled after the provider confirms its successful purchase response and SMS retrieval format.</small></span></div>;
+  const numberProviderStatus = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>XclusivePlugs live SMS catalogue</b><small>Live country availability and service prices are shown in NGN. Checkout will be enabled after customer-wallet settlement safeguards are completed.</small></span></div>;
   const submit = (event: React.FormEvent) => event.preventDefault();
 
   let form: React.ReactNode = null;
@@ -91,7 +135,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const serviceOptions = providerServices.length ? providerServices : [];
     form = <form className="lx-service-form" onSubmit={submit}>
       {field('Country', <select value={country} onChange={e => setCountry(e.target.value)} disabled={catalogueLoading && !countryOptions.length}>
-        {countryOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+        {countryOptions.map(option => <option key={option.id} value={option.id}>{option.name}{Number.isFinite(option.price) ? ` · ₦${option.price!.toLocaleString('en-NG')}` : ''}{Number.isFinite(option.available) ? ` · ${option.available} available` : ''}</option>)}
         {!countryOptions.length && <option value="">{catalogueLoading ? 'Loading countries…' : 'Provider countries unavailable'}</option>}
       </select>)}
       {field('Service', <select value={service} onChange={e => setService(e.target.value)} disabled={!serviceOptions.length}>
@@ -110,7 +154,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Promotion type', select(action, setAction, ['Followers', 'Likes', 'Views', 'Comments', 'Shares', 'Subscribers']))}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
       {field('Quantity', <input type="number" min="1" value={quantity} onChange={e => setQuantity(e.target.value)} />)}
-      {unavailable}<button className="lx-panel-primary" type="button" disabled>Continue <ArrowRight size={16}/></button>
+      {field('Boost category', <select value={boostCategory} onChange={e => setBoostCategory(e.target.value)}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
+      {field('Available service', <select value={service} onChange={e => setService(e.target.value)}>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · ₦{(item.ratePerThousand || 0).toLocaleString('en-NG')} / 1,000 · min {item.min} · max {item.max}</option>)}</select>)}
+      {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
+      {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
+      <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>XclusivePlugs live boosting catalogue</b><small>Live service rates are displayed in Naira. Checkout remains unavailable until the customer-wallet order flow is verified.</small></span></div>
+      <button className="lx-panel-primary" type="button" disabled>Continue <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Telegram Stars') {
     form = <form className="lx-service-form" onSubmit={submit}>
