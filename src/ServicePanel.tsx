@@ -7,6 +7,7 @@ type Props = {
   onClose: () => void;
   onRequireLogin: () => void;
   onSupport: () => void;
+  isPage?: boolean;
 };
 
 type ProviderOption = { id: string; name: string; price?: number; available?: number; ratePerThousand?: number; min?: number; max?: number };
@@ -14,7 +15,7 @@ const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
 const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
 
-export default function ServicePanel({ title, detail, onClose, onRequireLogin, onSupport }: Props) {
+export default function ServicePanel({ title, detail, onClose, onRequireLogin, onSupport, isPage = false }: Props) {
   const [country, setCountry] = useState('United States');
   const [service, setService] = useState('WhatsApp');
   const [platform, setPlatform] = useState('Instagram');
@@ -240,8 +241,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     form = <div className="lx-history-gate"><p>{detail}</p></div>;
   }
 
-  return <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={onClose}>
-    <section className="lx-service-panel lx-service-panel-expanded" role="dialog" aria-modal="true" aria-labelledby="lx-service-title" onClick={event => event.stopPropagation()}>
+  return <div className={isPage ? 'lx-social-logs-page' : 'drawer-backdrop lx-panel-backdrop'} role="presentation" onClick={isPage ? undefined : onClose} style={isPage ? { position: 'fixed', inset: 0, zIndex: 1100, overflowY: 'auto', background: '#f5f7fb', padding: '24px clamp(14px, 4vw, 48px)' } : undefined}>
+    <section className="lx-service-panel lx-service-panel-expanded" role="dialog" aria-modal={!isPage} aria-labelledby="lx-service-title" onClick={event => event.stopPropagation()} style={isPage ? { width: 'min(1120px, 100%)', maxWidth: '1120px', minHeight: 'calc(100vh - 48px)', margin: '0 auto', borderRadius: 20, boxShadow: '0 12px 40px rgba(15,35,60,.10)' } : undefined}>
       <button className="lx-panel-close" type="button" onClick={onClose} aria-label="Close panel"><X size={20}/></button>
       <span className="lx-panel-eyebrow">LOGIFYX SERVICE</span><h2 id="lx-service-title">{title}</h2><p>{detail}</p>
       {form}
