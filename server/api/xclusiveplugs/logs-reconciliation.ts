@@ -4,7 +4,9 @@ type ApiResponse = { status: (code:number)=>ApiResponse; setHeader?: (name:strin
 type ProviderLog = StoredRecord & { userId:string; kind:string; status:string; amountKobo:number; details?:Record<string,unknown>; providerOrderId?:string; createdAt?:string; updatedAt?:string };
 
 export default async function handler(request:Request,response:ApiResponse) {
-  response.setHeader?.('Cache-Control','no-store, max-age=0');
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   if(request.method!=='GET'){response.status(405).json({error:'Method not allowed.'});return;}
   try { await requireAdmin(request); } catch { response.status(403).json({error:'Administrator access is required.'});return; }
   try {
