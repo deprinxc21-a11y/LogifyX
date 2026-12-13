@@ -1,4 +1,4 @@
-import { createRecord, getRecord, listRecords, requireAdmin, updateRecord, TABLES, type StoredRecord } from '../../_lib/appwrite.js';
+import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../../_lib/appwrite.js';
 
 type PriceRecord = StoredRecord & { kind:string; productName:string; supplierName:string; supplierCost:number; sellingPrice:number; status:string; availability:string; hidden?:boolean; createdAt:string; updatedAt:string };
 type Res = { status:(code:number)=>Res; json:(body:unknown)=>void };
@@ -19,7 +19,7 @@ export default async function handler(request:Request,response:Res){
    const id='pc_'+crypto.randomUUID().replaceAll('-','');
    const now=new Date().toISOString();
    const record={id,userId:'admin',kind:'price_control',status:'pending',amountKobo:0,productName,supplierName,supplierCost,sellingPrice,profit:Math.max(0,sellingPrice-supplierCost),availability:body.availability==='out_of_stock'?'out_of_stock':'in_stock',hidden:false,createdAt:now,updatedAt:now};
-   await createRecord(TABLES.providerOrders,id,record);
+   await getTablesDB().createRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:'admin',kind:'price_control',status:'pending',amountKobo:0,createdAt:now,updatedAt:now,payload:JSON.stringify(record)}});
    response.status(201).json({product:record}); return;
   }
   if(request.method==='PATCH'){
@@ -32,7 +32,7 @@ export default async function handler(request:Request,response:Res){
    if(body.status!==undefined){if(!['pending','approved','rejected'].includes(String(body.status))){response.status(400).json({error:'Invalid approval status.'});return;} if(body.status==='approved'&&Number(body.sellingPrice??current.sellingPrice)<Number(current.supplierCost)){response.status(400).json({error:'Selling price cannot be less than supplier cost'});return;} if(body.status==='approved'&&Number(body.sellingPrice??current.sellingPrice)<=0){response.status(400).json({error:'Set a selling price before approval.'});return;} patch.status=body.status;}
    if(body.availability!==undefined){if(!['in_stock','out_of_stock'].includes(String(body.availability))){response.status(400).json({error:'Invalid availability.'});return;}patch.availability=body.availability;}
    if(body.hidden!==undefined)patch.hidden=Boolean(body.hidden);
-   const updated=await updateRecord(TABLES.providerOrders,id,patch);
+   const updated={...current,...patch,id}; await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:'admin',kind:'price_control',status:String(updated.status),amountKobo:0,createdAt:String(updated.createdAt),updatedAt:String(updated.updatedAt),payload:JSON.stringify(updated)}});
    response.status(200).json({product:{...updated,profit:Math.max(0,Number(updated.sellingPrice)-Number(updated.supplierCost))}}); return;
   }
   response.status(405).json({error:'Method not allowed.'});
