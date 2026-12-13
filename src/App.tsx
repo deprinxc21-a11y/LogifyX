@@ -278,6 +278,14 @@ function App() {
   const [recoveryPassword, setRecoveryPassword] = useState('');
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
+  const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
+
+  useEffect(() => {
+    const syncRoute = () => setSocialLogsPage(window.location.pathname === '/social-logs');
+    window.addEventListener('popstate', syncRoute);
+    if (window.location.pathname === '/social-logs') setActiveQuickLink(quickLinks.find(item => item.title === 'Social Logs') ?? null);
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
   const [activeBanner, setActiveBanner] = useState(0);
@@ -519,7 +527,7 @@ function App() {
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
             <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
-              if (item.title === 'Social Logs') { setActiveQuickLink(item); return; }
+              if (item.title === 'Social Logs') { window.history.pushState({}, '', '/social-logs'); setSocialLogsPage(true); setActiveQuickLink(item); window.scrollTo({ top: 0, behavior: 'instant' }); return; }
               if (['Number History','Order History','Account History'].includes(item.title)) {
                 if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); }
                 return;
@@ -750,9 +758,10 @@ function App() {
 
       {activeQuickLink && (
         <ServicePanel
+          isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
           title={activeQuickLink.title}
           detail={activeQuickLink.detail}
-          onClose={() => setActiveQuickLink(null)}
+          onClose={() => { setActiveQuickLink(null); if (socialLogsPage) { window.history.pushState({}, '', '/'); setSocialLogsPage(false); } }}
           onRequireLogin={() => {
             setActiveQuickLink(null);
             if (accountUser) { setWalletTab(false); setSupportTab(false); setAccountOpen(true); }
