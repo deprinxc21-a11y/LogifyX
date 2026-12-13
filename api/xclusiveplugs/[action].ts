@@ -37,7 +37,7 @@ export default async function route(incoming: VercelRequest, response: VercelRes
       ...(body !== undefined ? { body } : {}),
     });
 
-    if (url.pathname.replace(/\\/+$/, '').endsWith('/logs-purchase')) {
+    if (url.pathname.replace(/\/+$/, '').endsWith('/logs-purchase')) {
       await logsPurchase(request, response);
       return;
     }
