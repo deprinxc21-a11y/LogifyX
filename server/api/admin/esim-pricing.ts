@@ -40,8 +40,8 @@ export default async function handler(request:Request, response:Res) {
       const margin = Number(body.marginPercent);
       const override = body.exchangeRateOverrideNgnPerUsd == null || body.exchangeRateOverrideNgnPerUsd === ''
         ? null : Number(body.exchangeRateOverrideNgnPerUsd);
-      if (!Number.isFinite(margin) || margin < 0 || margin > 100) {
-        response.status(400).json({ error:'Profit margin must be between 0% and 100%.' }); return;
+      if (!Number.isFinite(margin) || margin < 0 || margin >= 100) {
+        response.status(400).json({ error:'Profit margin must be at least 0% and below 100%.' }); return;
       }
       if (override !== null && (!Number.isFinite(override) || override <= 0 || override > 10000000)) {
         response.status(400).json({ error:'Enter a valid positive USD/NGN exchange-rate override.' }); return;
