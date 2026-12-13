@@ -13,6 +13,7 @@ type Props = {
 };
 
 type ProviderOption = { id: string; name: string; price?: number; available?: number; ratePerThousand?: number; min?: number; max?: number };
+type EsimPlan = { id:string; name:string; destination:string; locationCode:string; data:string; validity:string; price:number; currency:string; slug:string; packageCode:string };
 const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
 const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
@@ -27,6 +28,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [duration, setDuration] = useState('7 days');
   const [proxyType, setProxyType] = useState('Residential');
   const [plan, setPlan] = useState('1 GB');
+  const [esimPlans, setEsimPlans] = useState<EsimPlan[]>([]);
+  const [esimDestination, setEsimDestination] = useState('All destinations');
+  const [esimLoading, setEsimLoading] = useState(false);
+  const [esimError, setEsimError] = useState('');
   const [recipient, setRecipient] = useState('');
   const [providerCountries, setProviderCountries] = useState<ProviderOption[]>([]);
   const [providerServices, setProviderServices] = useState<ProviderOption[]>([]);
@@ -134,6 +139,29 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   }, [title]);
 
   useEffect(() => {
+    if (title !== 'eSIM') return;
+    let active = true;
+    setEsimLoading(true); setEsimError('');
+    fetch('/api/esimtrade/plans', { cache: 'no-store' })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load eSIM plans.'); return payload; })
+      .then(payload => {
+        if (!active) return;
+        const rows = Array.isArray(payload?.plans) ? payload.plans : [];
+        const normalized = rows.map((row: any, index: number) => {
+          const location = String(row.locationName ?? row.countryName ?? row.destination ?? row.location ?? row.regionName ?? row.locationCode ?? 'Other destinations');
+          const volume = row.volume ?? row.data ?? row.dataAllowance ?? row.dataVolume ?? '';
+          const durationValue = row.duration ?? row.validity ?? '';
+          const durationUnit = row.durationUnit ?? row.duration_unit ?? 'days';
+          const currency = String(row.currencyCode ?? row.currency ?? '').toUpperCase();
+          return { id:String(row.packageCode ?? row.slug ?? row.id ?? index), name:String(row.name ?? row.packageName ?? 'eSIM data plan'), destination:location, locationCode:String(row.locationCode ?? ''), data:String(volume).trim() ? (/^[0-9.]+$/.test(String(volume)) ? String(volume) + ' GB' : String(volume)) : 'Data allowance not specified', validity:String(durationValue).trim() ? String(durationValue) + ' ' + String(durationUnit) : 'Validity not specified', price:Number(row.retailPrice ?? row.price), currency, slug:String(row.slug ?? ''), packageCode:String(row.packageCode ?? '') } as EsimPlan;
+        }).filter((item: EsimPlan) => item.id && item.name && item.destination && Number.isFinite(item.price));
+        setEsimPlans(normalized); if (!normalized.length) setEsimError('The provider returned no usable eSIM plans.');
+      })
+      .catch(error => { if (active) setEsimError(error instanceof Error ? error.message : 'Could not load eSIM plans.'); })
+      .finally(() => { if (active) setEsimLoading(false); });
+    return () => { active = false; };
+  }, [title]);
+  useEffect(() => {
     if (!usesBoostProvider) return;
     let active = true;
     setCatalogueLoading(true);
@@ -214,12 +242,25 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {unavailable}<button className="lx-panel-primary" type="button" disabled>Continue <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'eSIM') {
-    form = <form className="lx-service-form" onSubmit={submit}>
-      {field('Destination', select(country, setCountry, fallbackCountries))}
-      {field('Data package', select(plan, setPlan, ['1 GB', '3 GB', '5 GB', '10 GB', '20 GB', 'Unlimited (where available)']))}
-      {field('Validity', select(duration, setDuration, ['7 days', '15 days', '30 days']))}
-      {unavailable}<button className="lx-panel-primary" type="button" disabled>Find eSIM plans <ArrowRight size={16}/></button>
-    </form>;
+    const destinations = ['All destinations', ...Array.from(new Set(esimPlans.map(item => item.destination))).sort()];
+    const visibleEsimPlans = esimPlans.filter(item => esimDestination === 'All destinations' || item.destination === esimDestination);
+    form = <div className="lx-service-form">
+      {field('Destination / country', <select value={esimDestination} onChange={e => setEsimDestination(e.target.value)}><option value="All destinations">All destinations</option>{destinations.slice(1).map(item => <option key={item} value={item}>{item}</option>)}</select>)}
+      {esimLoading && <small className="lx-catalogue-loading">Loading live eSIM destinations and packages…</small>}
+      {esimError && <p className="lx-catalogue-error" role="status">{esimError}</p>}
+      {!esimLoading && !esimError && !esimPlans.length && <div className="lx-provider-status"><ShieldCheck size={18}/><span><b>eSIM catalogue is not available yet</b><small>The secure supplier connection is in place. The live plan list will appear once the production deployment has the provider credentials.</small></span></div>}
+      {!!visibleEsimPlans.length && <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:12}}>
+        {visibleEsimPlans.map(item => <article key={item.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:16,background:'#fff',display:'flex',flexDirection:'column',gap:8}}>
+          <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{item.destination}</small>
+          <h3 style={{margin:0,color:'#102746',fontSize:17}}>{item.name}</h3>
+          <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Data</span><b>{item.data}</b></div>
+          <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Validity</span><b>{item.validity}</b></div>
+          <div style={{marginTop:4,padding:10,borderRadius:9,background:'#fff7e8',color:'#75551e',fontSize:12,lineHeight:1.5}}><b>NGN price pending</b><br/>Naira retail pricing will be shown after the exchange-rate and LogifyX margin rules are configured.</div>
+          <button type="button" disabled style={{minHeight:42,border:0,borderRadius:9,background:'#e7eaf0',color:'#667085',fontWeight:800,cursor:'not-allowed'}}>Purchases not yet enabled</button>
+        </article>)}
+      </div>}
+      {!!esimPlans.length && <div className="lx-safe-notice"><ShieldCheck size={18}/><div><b>Live supplier catalogue</b><p>Plans are read from eSIMTrade. Checkout remains disabled until verified NGN pricing, payment confirmation and supplier fulfilment are implemented.</p></div></div>}
+    </div>;
   } else if (title === 'Rentals') {
     form = <form className="lx-service-form" onSubmit={submit}>
       {field('Country', select(country, setCountry, fallbackCountries))}
