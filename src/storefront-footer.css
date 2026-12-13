@@ -1,0 +1,98 @@
+
+/* LogifyX storefront footer — tidy, aligned and responsive */
+.lx-site-footer {
+  margin-top: 0;
+  padding: 0 clamp(16px, 4vw, 56px);
+  background: #071a35;
+  color: #fff;
+}
+.lx-footer-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(150px, .7fr));
+  gap: clamp(28px, 5vw, 76px);
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 42px 0 34px;
+  align-items: start;
+}
+.lx-footer-brand { max-width: 430px; min-width: 0; }
+.lx-footer-brand .footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+}
+.lx-footer-brand .brand-mark {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(230,184,79,.55);
+  border-radius: 12px;
+  background: rgba(255,255,255,.06);
+  color: #e6b84f;
+}
+.lx-footer-brand .brand-word { color: #fff; font-size: 25px; }
+.lx-footer-brand .brand-word > span { color: #e6b84f; }
+.lx-footer-brand .brand-word small { color: #b8c4d5; }
+.lx-footer-brand > p {
+  max-width: 390px;
+  margin: 17px 0 13px;
+  color: #c4cfde;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.lx-footer-location {
+  display: inline-block;
+  color: #e6c77f;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.lx-footer-location b { padding: 0 5px; color: #fff; }
+.lx-footer-links {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.lx-footer-links h3 {
+  margin: 3px 0 5px;
+  color: #f0c96f;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.lx-footer-links a {
+  color: #d6deea !important;
+  font-size: 12px;
+  line-height: 1.5;
+  transition: color .15s ease;
+}
+.lx-footer-links a:hover { color: #f0c96f !important; }
+.lx-footer-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 17px 0 calc(17px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255,255,255,.15);
+  color: #aebbd0;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.lx-footer-bottom b { padding: 0 5px; color: #e6b84f; }
+@media (max-width: 680px) {
+  .lx-site-footer { padding: 0 18px; }
+  .lx-footer-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 18px;
+    padding: 30px 0 25px;
+  }
+  .lx-footer-brand { grid-column: 1 / -1; max-width: 100%; }
+  .lx-footer-brand > p { max-width: 100%; margin-top: 13px; }
+  .lx-footer-links { gap: 10px; }
+  .lx-footer-links h3 { font-size: 10px; }
+  .lx-footer-links a { font-size: 11px; }
+  .lx-footer-bottom { flex-direction: column; gap: 5px; padding-top: 14px; }
+}
