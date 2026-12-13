@@ -605,7 +605,7 @@ function App() {
               <h2 id="social-logs-title" style={{ margin: '8px 0', fontSize: 'clamp(22px,3vw,30px)' }}>Social Media Logs</h2>
               <p style={{ margin: 0, color: 'rgba(255,255,255,.82)', lineHeight: 1.65 }}>Browse supplier categories, current availability and live Naira prices. Orders will be fulfilled by the supplier after checkout is connected and tested.</p>
             </div>
-            <span style={{ border: '1px solid rgba(230,189,98,.7)', borderRadius: 999, padding: '10px 15px', color: '#f4d58f', fontSize: 12, fontWeight: 800 }}>XclusivePlugs catalogue</span>
+            <span style={{ border: '1px solid rgba(230,189,98,.7)', borderRadius: 999, padding: '10px 15px', color: '#f4d58f', fontSize: 12, fontWeight: 800 }}>LogifyX catalogue</span>
           </section>
           <section aria-label="Social Logs catalogue" style={{ margin: '0 0 38px' }}>
             <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginBottom: 18 }}>
@@ -844,22 +844,33 @@ function App() {
 
 
         <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Learn more about LogifyX',detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'Ask our team a question',detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
-      <footer id="footer">
-        <a className="brand footer-brand" href="#home">
-          <span className="brand-mark">
-            L<span>.</span>
-          </span>
-          <span className="brand-word">
-            LOGIFY<span>X</span>
-            <small>DIGITAL MARKETPLACE</small>
-          </span>
-        </a>
-        <p>Subscriptions, services and digital essentials in one marketplace.</p>
-        <div className="footer-bottom">
-          <span>© 2026 LOGIFYX. ALL RIGHTS RESERVED.</span>
-          <span>
-            MADE FOR WHAT'S NEXT <b>✳</b>
-          </span>
+      <footer id="footer" className="lx-site-footer">
+        <div className="lx-footer-main">
+          <div className="lx-footer-brand">
+            <a className="brand footer-brand" href="#home" aria-label="LogifyX home">
+              <span className="brand-mark">L<span>.</span></span>
+              <span className="brand-word">LOGIFY<span>X</span><small>DIGITAL MARKETPLACE</small></span>
+            </a>
+            <p>Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.</p>
+            <span className="lx-footer-location">Built for customers in Nigeria <b>·</b> Prices in ₦ Naira</span>
+          </div>
+          <nav className="lx-footer-links" aria-label="Shop links">
+            <h3>Explore</h3>
+            <a href="#home">Home</a>
+            <a href="#categories">Services</a>
+            <a href="#shop">Marketplace</a>
+            <a href="#social-logs">LogifyX Catalogue</a>
+          </nav>
+          <nav className="lx-footer-links" aria-label="Customer support links">
+            <h3>Customer care</h3>
+            <a href="#customer-care">Get support</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Contact our team</a>
+            <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
+          </nav>
+        </div>
+        <div className="lx-footer-bottom">
+          <span>© 2026 LogifyX. All rights reserved.</span>
+          <span>Secure shopping <b>·</b> Made for what’s next ✳</span>
         </div>
       </footer>
 
