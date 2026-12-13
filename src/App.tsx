@@ -530,14 +530,10 @@ function App() {
           
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Creative Tools</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Instagram/></span><b>Productivity</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Smartphone/></span><b>Streaming</b></button>
-            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Premium Gifts</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-learning"><Shield/></span><b>Learning</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-business"><Clock3/></span><b>Business Tools</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-services"><Smartphone/></span><b>Digital Services</b></button>
-            <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-more"><Package/></span><b>More Categories</b></button>
+            <button onClick={() => {setCategory("Creative tools");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Creative Tools</b><small>Canva Pro · CapCut Pro</small></button>
+            <button onClick={() => {setCategory("Productivity");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Code2/></span><b>Productivity</b><small>Microsoft 365</small></button>
+            <button onClick={() => {setCategory("Streaming");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Headphones/></span><b>Streaming</b><small>Spotify · YouTube</small></button>
+            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Premium Gifts</b><small>Telegram Premium</small></button>
           </div>       </section>
         <section className="trust-strip lx-approved-features" id="benefits">
           <div>
@@ -574,13 +570,13 @@ function App() {
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
-                <span /> FEATURED PRODUCTS
+                <span /> ONE ORGANISED CATALOGUE
               </div>
               <h2>
-                Featured Products
+                Browse the Catalogue
               </h2>
               <p>
-                Explore our popular digital products and services.
+                Choose a category, then explore its available products in one place.
               </p>
             </div>
             <div className="catalog-note">
@@ -773,7 +769,7 @@ function App() {
         <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
           <section className="lx-service-panel lx-product-panel" role="dialog" aria-modal="true" aria-labelledby="lx-product-title" onClick={event => event.stopPropagation()}>
             <button className="lx-panel-close" type="button" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X size={20}/></button>
-            <span className="lx-panel-eyebrow">FEATURED PRODUCT</span><h2 id="lx-product-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p>
+            <span className="lx-panel-eyebrow">PRODUCT DETAILS</span><h2 id="lx-product-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p>
             <div className="lx-product-price">{money(selectedProduct.price)}{selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>
             {selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">Out of stock</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); setCartOpen(true); }}>Add to cart <ShoppingBag size={16}/></button>}
           </section>
