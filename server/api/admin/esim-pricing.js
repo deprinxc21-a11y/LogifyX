@@ -35,7 +35,7 @@ export default async function handler(request: Request, response: any) {
           exchangeRateOverrideNgnPerUsd: hasOverride ? override : null,
           exchangeRateNgnPerUsd: hasOverride ? override : live?.rate ?? null,
           exchangeRateMode: hasOverride ? 'manual_override' : 'live_reference',
-          exchangeRateSource: hasOverride ? 'Admin manual override' : 'Open Exchange Rates API · USD/NGN reference rate',
+          exchangeRateSource: hasOverride ? 'Admin manual override' : 'ExchangeRate-API open endpoint · USD/NGN reference rate',
           exchangeRateUpdatedAt: hasOverride ? saved?.updatedAt ?? null : live?.updatedAt ?? null,
           liveRateNgnPerUsd: live?.rate ?? null,
           liveRateError: liveError,
