@@ -381,6 +381,9 @@ function App() {
     try {
       await signOut();
       setAccountUser(null);
+      // Clear any in-memory Social Logs credentials before another account can use this browser session.
+      setLogsDelivery(null);
+      setLogsPurchaseNotice('');
       setAccountOpen(false);
       setWalletTab(false);
       setSupportTab(false);
