@@ -33,7 +33,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [boostCategory, setBoostCategory] = useState('');
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
-  const [logsProducts, setLogsProducts] = useState<Array<{name:string;price:number;category:string}>>([]);
+  const [logsProducts, setLogsProducts] = useState<Array<{id:number;name:string;price:number;category:string;stock:number;image?:string}>>([]);
+  const [logsCategories, setLogsCategories] = useState<Array<{id:number;name:string;count:number}>>([]);
   const [logsCategory, setLogsCategory] = useState('All services');
   const [selectedLogsProduct, setSelectedLogsProduct] = useState<{name:string;price:number;category:string}|null>(null);
 
@@ -94,15 +95,27 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
 
   useEffect(() => {
     if (title !== 'Social Logs') return;
-    let active=true;
-    setCatalogueLoading(true); setCatalogueError('');
-    fetch('/api/price-controls',{cache:'no-store'})
-      .then(async response=>{const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Could not load approved services.');return payload;})
-      .then(payload=>{if(active)setLogsProducts(Array.isArray(payload?.products)?payload.products:[]);})
-      .catch(error=>{if(active)setCatalogueError(error instanceof Error?error.message:'Could not load approved services.');})
-      .finally(()=>{if(active)setCatalogueLoading(false);});
-    return ()=>{active=false;};
-  },[title]);
+    let active = true;
+    setCatalogueLoading(true);
+    setCatalogueError('');
+    Promise.all([
+      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.'); return p; }),
+      fetch('/api/xclusiveplugs/logs-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier products.'); return p; })
+    ]).then(([parentsPayload, productsPayload]) => {
+      if (!active) return;
+      const parents = Array.isArray(parentsPayload?.data) ? parentsPayload.data : [];
+      const allowed = parents.filter((p: any) => /vpn|proxy/i.test(String(p.name || '')));
+      const allowedIds = new Set(allowed.map((p: any) => Number(p.id)));
+      setLogsCategories(allowed.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
+      const rows = Array.isArray(productsPayload?.data) ? productsPayload.data : [];
+      setLogsProducts(rows.filter((p: any) => allowedIds.has(Number(p.parent_category?.id)) && String(p.currency || 'NGN').toUpperCase() === 'NGN')
+        .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'Supplier service'), price: Number(p.price) || 0, category: String(p.parent_category?.name || 'Services'), stock: Number(p.available_quantity) || 0, image: typeof p.image === 'string' ? p.image : undefined }))
+        .filter((p: any) => p.id > 0 && p.price > 0));
+    }).catch(error => {
+      if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load the supplier catalogue.');
+    }).finally(() => { if (active) setCatalogueLoading(false); });
+    return () => { active = false; };
+  }, [title]);
 
   useEffect(() => {
     if (!usesBoostProvider) return;
@@ -206,34 +219,31 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {unavailable}<button className="lx-panel-primary" type="button" disabled>Browse proxy plans <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Social Logs') {
+    const categories = ['All services', ...logsCategories.map(item => item.name)];
+    const visibleProducts = logsProducts.filter(product => logsCategory === 'All services' || product.category === logsCategory);
     form = <div style={{display:'grid',gap:16}}>
       <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
-        {['All services','VPN & Privacy','Proxy Services','Digital Subscriptions'].map(category=><button key={category} type="button" onClick={()=>{setLogsCategory(category);setSelectedLogsProduct(null);}} style={{border:'1px solid '+(logsCategory===category?'#b58d47':'#e1e7ef'),background:logsCategory===category?'#102746':'#fff',color:logsCategory===category?'#fff':'#26344a',borderRadius:999,padding:'9px 14px',fontWeight:700,fontSize:12,cursor:'pointer'}}>{category}</button>)}
+        {categories.map(category=><button key={category} type="button" onClick={()=>setLogsCategory(category)} style={{border:'1px solid '+(logsCategory===category?'#b58d47':'#e1e7ef'),background:logsCategory===category?'#102746':'#fff',color:logsCategory===category?'#fff':'#26344a',borderRadius:999,padding:'9px 14px',fontWeight:700,fontSize:12,cursor:'pointer'}}>{category}</button>)}
       </div>
       <div style={{borderRadius:16,padding:16,background:'linear-gradient(120deg,#0b2042,#183b70)',color:'#fff'}}>
-        <span style={{fontSize:10,fontWeight:800,letterSpacing:'.15em',color:'#e7c878'}}>LOGIFYX DIGITAL SERVICES</span>
-        <h3 style={{margin:'7px 0',fontSize:20}}>Choose a service</h3>
-        <p style={{margin:0,fontSize:13,lineHeight:1.6,color:'#d8e2f0'}}>Browse approved subscriptions, VPN and privacy products, and proxy services. Prices are shown in Naira.</p>
+        <span style={{fontSize:10,fontWeight:800,letterSpacing:'.15em',color:'#e7c878'}}>LOGIFYX SUPPLIER CATALOGUE</span>
+        <h3 style={{margin:'7px 0',fontSize:20}}>Browse supplier services</h3>
+        <p style={{margin:0,fontSize:13,lineHeight:1.6,color:'#d8e2f0'}}>Live supplier categories and availability, with prices displayed in Naira.</p>
       </div>
-      {catalogueLoading&&<div className="lx-catalogue-loading">Loading approved services…</div>}
+      {catalogueLoading&&<div className="lx-catalogue-loading">Loading supplier categories and listings…</div>}
       {catalogueError&&<p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>Catalogue is being prepared</b><small>Approved products and their LogifyX prices will appear here once an administrator publishes them.</small></span></div>}
+      {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>
-        {logsProducts.filter(product=>logsCategory==='All services'||product.category===logsCategory).map(product=><article key={product.name} style={{border:'1px solid '+(selectedLogsProduct?.name===product.name?'#b58d47':'#e4e9f0'),borderRadius:14,padding:15,background:selectedLogsProduct?.name===product.name?'#fffaf0':'#fff',boxShadow:'0 6px 18px rgba(15,35,60,.05)'}}>
+        {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',boxShadow:'0 6px 18px rgba(15,35,60,.05)'}}>
+          {product.image&&<img src={product.image} alt="" loading="lazy" style={{width:'100%',height:110,objectFit:'cover',borderRadius:9,marginBottom:10}}/>}
           <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
           <h4 style={{margin:'8px 0',color:'#102746',fontSize:15}}>{product.name}</h4>
-          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:12}}>₦{product.price.toLocaleString('en-NG')}</strong>
-          <button type="button" onClick={()=>setSelectedLogsProduct(product)} style={{width:'100%',border:0,borderRadius:9,padding:11,background:selectedLogsProduct?.name===product.name?'#b58d47':'#102746',color:'#fff',fontWeight:800,cursor:'pointer'}}>{selectedLogsProduct?.name===product.name?'Selected ✓':'Select service'}</button>
+          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>₦{product.price.toLocaleString('en-NG')}</strong>
+          <small style={{color:'#68778b'}}>Availability: {product.stock}</small>
         </article>)}
       </div>
-      {selectedLogsProduct&&<div style={{border:'1px solid #eadfc9',background:'#fffdf7',borderRadius:14,padding:15}}>
-        <b style={{color:'#102746'}}>Your selection</b><div style={{display:'flex',justifyContent:'space-between',gap:12,marginTop:8,alignItems:'center'}}><span>{selectedLogsProduct.name}</span><strong style={{whiteSpace:'nowrap'}}>₦{selectedLogsProduct.price.toLocaleString('en-NG')}</strong></div>
-        <small style={{display:'block',color:'#68778b',marginTop:9}}>Checkout for this catalogue is being connected to the verified OPay order flow. Selecting a service does not place an order or charge your wallet.</small>
-        <button type="button" className="lx-panel-primary" disabled style={{marginTop:12,opacity:.6}}>Purchase — coming soon</button>
-      </div>}
-      <div className="lx-safe-notice"><ShieldCheck size={20}/><div><b>Safe, verified listings only</b><p>We do not sell Facebook, Instagram or other social-media account logins, passwords, cookies, session tokens, or access to third-party accounts. For Facebook page promotion and engagement, use the separate Boost Socials panel.</p></div></div>
-    </div>;
-  } else if (title === 'Number History' || title === 'Order History' || title === 'Account History') {
+      <div className="lx-safe-notice"><ShieldCheck size={20}/><div><b>Verified service listings</b><p>Only VPN and proxy service categories are shown in this catalogue view. Third-party account credentials and account-access products are not displayed.</p></div></div>
+    </div>;  } else if (title === 'Number History' || title === 'Order History' || title === 'Account History') {
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
   } else if (title === 'Support' || title === 'Ask Questions') {
     form = <div className="lx-history-gate"><p>Our support team can help with services, payments and orders.</p><button className="lx-panel-primary" onClick={onSupport}>Continue to support <ArrowRight size={16}/></button></div>;
