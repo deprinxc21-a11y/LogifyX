@@ -104,15 +104,16 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     ]).then(([parentsPayload, productsPayload]) => {
       if (!active) return;
       const parents = Array.isArray(parentsPayload?.data) ? parentsPayload.data : [];
-      // Preserve the supplier's complete category navigation and all priced NGN listings.
+      // Preserve supplier category navigation while excluding direct third-party account-access listings.
       const visibleParents = parents.filter((p: any) => Number(p.id) > 0 && String(p.name || '').trim());
       const visibleParentIds = new Set(visibleParents.map((p: any) => Number(p.id)));
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
       const rows = Array.isArray(productsPayload?.data) ? productsPayload.data : [];
+      const accountAccessListing = /\\b(?:accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|inboxes?|mail access|email access|mail password|2fa|otp code|full access|uid\\s*\\|\\s*pass)\\b/i;
       setLogsProducts(rows
         .filter((p: any) => visibleParentIds.has(Number(p.parent_category?.id)) && String(p.currency || 'NGN').toUpperCase() === 'NGN')
-        .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'Supplier service'), price: Number(p.price) || 0, category: String(p.parent_category?.name || 'Services'), stock: Number(p.available_quantity) || 0, image: typeof p.image === 'string' ? p.image : undefined }))
-        .filter((p: any) => p.id > 0 && p.price > 0));
+        .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'Supplier service'), price: Number(p.price) || 0, category: String(p.parent_category?.name || 'Services'), stock: Number(p.available_quantity) || 0, image: typeof p.image === 'string' ? p.image : undefined, description: String(p.description || '') }))
+        .filter((p: any) => p.id > 0 && p.price > 0 && !accountAccessListing.test(p.name + ' ' + p.category + ' ' + p.description)));
     }).catch(error => {
       if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load the supplier catalogue.');
     }).finally(() => { if (active) setCatalogueLoading(false); });
