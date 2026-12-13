@@ -17,8 +17,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
   const url = new URL(request.url);
-  const publicLogsCatalogue = ['logs-parent-categories', 'logs-categories', 'logs-category'].includes(url.pathname.split('/').filter(Boolean).at(-1) || '');
-  if (!publicLogsCatalogue) {
+  const publicCatalogue = ['logs-parent-categories', 'logs-categories', 'logs-category', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services'].includes(url.pathname.split('/').filter(Boolean).at(-1) || '');
+  if (!publicCatalogue) {
     try {
       await requireAdmin(request);
     } catch {
