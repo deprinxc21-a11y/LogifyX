@@ -519,7 +519,7 @@ function App() {
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
             <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
-              if (item.title === 'Social Logs') { document.getElementById('social-logs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+              if (item.title === 'Social Logs') { setActiveQuickLink(item); return; }
               if (['Number History','Order History','Account History'].includes(item.title)) {
                 if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); }
                 return;
@@ -527,15 +527,7 @@ function App() {
               setActiveQuickLink(item);
             }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
           </section>
-          <section id="social-logs" aria-labelledby="social-logs-title" style={{ scrollMarginTop: 28, margin: '30px 0 38px', padding: 'clamp(22px,4vw,36px)', borderRadius: 22, background: 'linear-gradient(120deg,#081a3d,#173a70 72%,#8c681e)', color: '#fff' }}>
-            <span style={{ color: '#e6bd62', fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>LOGIFYX MARKETPLACE</span>
-            <h2 id="social-logs-title" style={{ margin: '8px 0', fontSize: 'clamp(22px,3vw,30px)' }}>Social Logs & Digital Services</h2>
-            <p style={{ maxWidth: 720, margin: 0, color: 'rgba(255,255,255,.84)', lineHeight: 1.65 }}>This catalogue is being reviewed before products are listed. Only authorised digital services that do not provide access to another person's social-media account will appear here. Approved listings will show LogifyX retail prices in Naira.</p>
-            <div role="status" style={{ marginTop: 18, padding: 16, borderRadius: 12, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(230,189,98,.45)', color: '#fff' }}>
-              <b style={{ color: '#f4d58f' }}>No approved Social Logs listings yet</b>
-              <div style={{ marginTop: 5, fontSize: 13, lineHeight: 1.6 }}>Supplier catalogue prices and stock are not shown as customer selling prices. Listings will appear after LogifyX approves the product and sets its own retail price.</div>
-            </div>
-          </section>
+          
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
             <button onClick={() => {setCategory("All products");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Creative Tools</b></button>
