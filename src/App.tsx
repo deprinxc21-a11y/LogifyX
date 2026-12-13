@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import './storefront-footer.css';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
