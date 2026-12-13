@@ -109,10 +109,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       const visibleParentIds = new Set(visibleParents.map((p: any) => Number(p.id)));
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
       const rows = Array.isArray(productsPayload?.data) ? productsPayload.data : [];
-      const credentialTransfer = /\\b(?:account(?:s)?|login(?:s)?|passwords?|credentials?|cookies?|session(?:s)?|tokens?|inbox(?:es)?|email access|2fa|otp code(?:s)?)\\b/i;
+      const credentialTransfer = /\b(?:account(?:s)?|login(?:s)?|passwords?|credentials?|cookies?|session(?:s)?|tokens?|inbox(?:es)?|email access|2fa|otp code(?:s)?)\b/i;
       setLogsProducts(rows.filter((p: any) => visibleParentIds.has(Number(p.parent_category?.id)) && String(p.currency || 'NGN').toUpperCase() === 'NGN')
         .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'Supplier service'), price: Number(p.price) || 0, category: String(p.parent_category?.name || 'Services'), stock: Number(p.available_quantity) || 0, image: typeof p.image === 'string' ? p.image : undefined }))
-        .filter((p: any) => p.id > 0 && p.price > 0 && !credentialTransfer.test(p.name)));
+        .filter((p: any) => p.id > 0 && p.price > 0 && !credentialTransfer.test(p.name + ' ' + String(p.parent_category?.name || ''))));
     }).catch(error => {
       if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load the supplier catalogue.');
     }).finally(() => { if (active) setCatalogueLoading(false); });
