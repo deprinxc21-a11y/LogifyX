@@ -1346,3 +1346,44 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .approved-hero:after{background-position:center 52%!important;background-size:94% auto!important;opacity:.13!important}
   .approved-hero-copy{max-width:100%!important}
 }
+
+
+/* LogifyX homepage footer — aligned columns and clean responsive stacking */
+.lx-site-footer{
+  box-sizing:border-box!important;
+  width:100%!important;
+  margin:0!important;
+  padding:clamp(30px,5vw,58px) clamp(18px,6vw,76px) 18px!important;
+  background:#071a35!important;
+  color:#fff!important;
+}
+.lx-footer-main{
+  display:grid!important;
+  grid-template-columns:minmax(260px,1.6fr) repeat(2,minmax(145px,.7fr))!important;
+  gap:clamp(28px,5vw,72px)!important;
+  max-width:1240px!important;
+  margin:0 auto!important;
+  padding:0 0 34px!important;
+  align-items:start!important;
+}
+.lx-footer-brand{max-width:390px!important;min-width:0!important}
+.lx-footer-brand .footer-brand{display:inline-flex!important;margin:0 0 14px!important;text-decoration:none!important}
+.lx-footer-brand>p{max-width:340px!important;margin:0 0 16px!important;color:#c5d0df!important;font-size:13px!important;line-height:1.75!important}
+.lx-footer-location{color:#e7c878!important;font-size:11px!important;font-weight:700!important;letter-spacing:.02em!important}
+.lx-footer-location b{padding:0 5px!important;color:#8292a9!important}
+.lx-footer-links{display:grid!important;justify-items:start!important;align-content:start!important;gap:12px!important;min-width:0!important}
+.lx-footer-links h3{margin:5px 0 7px!important;color:#f0cb78!important;font-size:12px!important;font-weight:850!important;letter-spacing:.12em!important;text-transform:uppercase!important}
+.lx-footer-links a{color:#d2dbea!important;font-size:13px!important;line-height:1.4!important;text-decoration:none!important;transition:color .18s ease!important}
+.lx-footer-links a:hover{color:#f0cb78!important}
+.lx-footer-bottom{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:14px!important;max-width:1240px!important;margin:0 auto!important;padding:17px 0 0!important;border-top:1px solid rgba(255,255,255,.14)!important;color:#9eacc0!important;font-size:10px!important;letter-spacing:.06em!important;text-transform:uppercase!important}
+.lx-footer-bottom b{padding:0 4px!important;color:#e7c878!important}
+@media(max-width:700px){
+ .lx-site-footer{padding:30px 20px calc(24px + env(safe-area-inset-bottom))!important}
+ .lx-footer-main{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:27px 20px!important;padding-bottom:25px!important}
+ .lx-footer-brand{grid-column:1/-1!important;max-width:100%!important}
+ .lx-footer-brand>p{max-width:360px!important;font-size:12px!important}
+ .lx-footer-links{gap:10px!important}
+ .lx-footer-links h3{font-size:10px!important}
+ .lx-footer-links a{font-size:12px!important}
+ .lx-footer-bottom{align-items:flex-start!important;flex-direction:column!important;gap:8px!important;font-size:9px!important;line-height:1.5!important}
+}
