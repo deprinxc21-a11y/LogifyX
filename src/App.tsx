@@ -234,7 +234,7 @@ const money = (amount: number) => '₦' + amount.toLocaleString('en-NG');
 const quickLinks = [
   { title: 'Buy Numbers', description: 'Get virtual numbers instantly', icon: Smartphone, detail: 'Choose a country and service to request a virtual number for SMS verification.' },
   { title: 'Boost Socials', description: 'Grow followers and engagement', icon: Instagram, detail: 'Explore social media promotion options for Instagram, TikTok, YouTube and more.' },
-  { title: 'Social Logs', description: 'View social media logs', icon: Shield, detail: 'Browse the Social Media Logs marketplace for supplier-listed profiles with product details, availability and Naira pricing. Only authorised, transferable products will be listed.' },
+  { title: 'Social Logs', description: 'Explore approved digital services', icon: Shield, detail: 'Browse LogifyX-reviewed digital services and subscriptions.' },
   { title: 'Support', description: 'Get help from our team', icon: LifeBuoy, detail: 'Contact LogifyX support and follow up on a question or order.' },
   { title: 'Telegram Stars', description: 'Manage Telegram star credits', icon: Star, detail: 'Explore Telegram Stars options and availability.' },
   { title: 'eSIM', description: 'Activate eSIM instantly', icon: Globe, detail: 'Choose a supported destination and explore available eSIM plans.' },
@@ -245,83 +245,11 @@ const quickLinks = [
 
 function App() {
   const [products, setProducts] = useState<Product[]>(defaultProducts);
-  const [logsParents, setLogsParents] = useState<LogsParentCategory[]>([]);
-  const [logsCategories, setLogsCategories] = useState<LogsCategory[]>([]);
-  const [logsSelectedParent, setLogsSelectedParent] = useState<number | null>(null);
-  const [logsLoading, setLogsLoading] = useState(false);
-  const [logsError, setLogsError] = useState('');
+  const [logsLoading] = useState(false);
+  const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('featured');
-  useEffect(() => {
-    let active = true;
-    setLogsLoading(true);
-    Promise.all([
-      api.get<{success:boolean;data:LogsParentCategory[]}>('/api/xclusiveplugs/logs-parent-categories'),
-      api.get<{success:boolean;data:LogsCategory[]}>('/api/xclusiveplugs/logs-categories'),
-    ]).then(([parents,categories]) => {
-      if (!active) return;
-      setLogsParents(Array.isArray(parents.data?.data) ? parents.data.data : []);
-      setLogsCategories(Array.isArray(categories.data?.data) ? categories.data.data : []);
-      setLogsError('');
-    }).catch(() => {
-      if (active) setLogsError('LogifyX catalogue is temporarily unavailable. Please try again shortly.');
-    }).finally(() => { if (active) setLogsLoading(false); });
-    const purchaseSocialLog = async (item: LogsCategory) => {
-    if (!accountUser) {
-      setNotice('Please sign in or create an account before purchasing Social Logs.');
-      setAccountOpen(true);
-      return;
-    }
-    if (logsPurchaseBusy || item.available_quantity < 1) return;
-    const quantity = Math.max(1, Math.min(100, Math.floor(logsQuantity)));
-    const requestScope = item.id + ':' + quantity;
-    const storageKey = 'logifyx:logs-request:' + accountUser.userId + ':' + requestScope;
-    let idempotencyKey = logsRequestKeys.current[requestScope];
-    if (!idempotencyKey) {
-      try { idempotencyKey = window.sessionStorage.getItem(storageKey) || ''; } catch { /* session storage may be unavailable */ }
-    }
-    if (!idempotencyKey) {
-      const bytes = new Uint8Array(12);
-      window.crypto.getRandomValues(bytes);
-      idempotencyKey = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
-      try { window.sessionStorage.setItem(storageKey, idempotencyKey); } catch { /* keep in-memory idempotency protection */ }
-    }
-    logsRequestKeys.current[requestScope] = idempotencyKey;
-    setLogsPurchaseBusy(true);
-    setLogsPurchaseNotice('');
-    setLogsDelivery(null);
-    try {
-      const result = await api.post('/api/xclusiveplugs/logs-purchase', {
-        category_id: item.id,
-        quantity,
-        idempotency_key: idempotencyKey,
-      });
-      if (result.data?.status === 'pending_reconciliation') {
-        setLogsPurchaseNotice(result.data.message || 'Your order is being reconciled. Do not submit it again.');
-      } else {
-        setLogsPurchaseNotice('Purchase completed. Your delivery is shown securely below.');
-        setLogsDelivery(Array.isArray(result.data?.delivery) ? result.data.delivery : []);
-        delete logsRequestKeys.current[requestScope];
-        try { window.sessionStorage.removeItem(storageKey); } catch { /* ignore unavailable storage */ }
-      }
-    } catch (error) {
-      setLogsPurchaseNotice(error instanceof Error ? error.message : 'The purchase could not be confirmed. Check order history before trying again.');
-    } finally {
-      setLogsPurchaseBusy(false);
-    }
-  };
-
-  return () => { active = false; };
-  }, []);
-  const visibleLogs = logsSelectedParent === null ? logsCategories : logsCategories.filter(item => item.parent_category?.id === logsSelectedParent);
-  const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
-  const [logsQuantity, setLogsQuantity] = useState(1);
-  const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
-  const [logsPurchaseNotice, setLogsPurchaseNotice] = useState('');
-  const [logsDelivery, setLogsDelivery] = useState<unknown[] | null>(null);
-  const logsRequestKeys = useRef<Record<string, string>>({});
-
   const [cart, setCart] = useState<Record<number, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -599,56 +527,14 @@ function App() {
               setActiveQuickLink(item);
             }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
           </section>
-          <section id="social-logs" aria-labelledby="social-logs-title" style={{ scrollMarginTop: 28, margin: '30px 0 36px', padding: 'clamp(22px,4vw,36px)', borderRadius: 22, background: 'linear-gradient(120deg,#081a3d,#173a70 72%,#8c681e)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 22, flexWrap: 'wrap' }}>
-            <div style={{ maxWidth: 650 }}>
-              <span style={{ color: '#e6bd62', fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>LOGIFYX MARKETPLACE</span>
-              <h2 id="social-logs-title" style={{ margin: '8px 0', fontSize: 'clamp(22px,3vw,30px)' }}>Social Media Logs</h2>
-              <p style={{ margin: 0, color: 'rgba(255,255,255,.82)', lineHeight: 1.65 }}>Browse supplier categories, current availability and live Naira prices. Orders will be fulfilled by the supplier after checkout is connected and tested.</p>
+          <section id="social-logs" aria-labelledby="social-logs-title" style={{ scrollMarginTop: 28, margin: '30px 0 38px', padding: 'clamp(22px,4vw,36px)', borderRadius: 22, background: 'linear-gradient(120deg,#081a3d,#173a70 72%,#8c681e)', color: '#fff' }}>
+            <span style={{ color: '#e6bd62', fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>LOGIFYX MARKETPLACE</span>
+            <h2 id="social-logs-title" style={{ margin: '8px 0', fontSize: 'clamp(22px,3vw,30px)' }}>Social Logs & Digital Services</h2>
+            <p style={{ maxWidth: 720, margin: 0, color: 'rgba(255,255,255,.84)', lineHeight: 1.65 }}>This catalogue is being reviewed before products are listed. Only authorised digital services that do not provide access to another person's social-media account will appear here. Approved listings will show LogifyX retail prices in Naira.</p>
+            <div role="status" style={{ marginTop: 18, padding: 16, borderRadius: 12, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(230,189,98,.45)', color: '#fff' }}>
+              <b style={{ color: '#f4d58f' }}>No approved Social Logs listings yet</b>
+              <div style={{ marginTop: 5, fontSize: 13, lineHeight: 1.6 }}>Supplier catalogue prices and stock are not shown as customer selling prices. Listings will appear after LogifyX approves the product and sets its own retail price.</div>
             </div>
-            <span style={{ border: '1px solid rgba(230,189,98,.7)', borderRadius: 999, padding: '10px 15px', color: '#f4d58f', fontSize: 12, fontWeight: 800 }}>LogifyX catalogue</span>
-          </section>
-          <section aria-label="Social Logs catalogue" style={{ margin: '0 0 38px' }}>
-            <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginBottom: 18 }}>
-              <button type="button" onClick={() => setLogsSelectedParent(null)} style={{ border: '1px solid #d9deea', borderRadius: 999, padding: '9px 15px', background: logsSelectedParent === null ? '#10264a' : '#fff', color: logsSelectedParent === null ? '#fff' : '#26344d', fontWeight: 700 }}>All categories</button>
-              {logsParents.map(parent => <button key={parent.id} type="button" onClick={() => setLogsSelectedParent(parent.id)} style={{ border: '1px solid #d9deea', borderRadius: 999, padding: '9px 15px', background: logsSelectedParent === parent.id ? '#10264a' : '#fff', color: logsSelectedParent === parent.id ? '#fff' : '#26344d', fontWeight: 700 }}>{parent.name}</button>)}
-            </div>
-            {logsLoading ? <p style={{ color: '#64748b' }}>Loading live Social Logs catalogue…</p> : logsError ? <p role="status" style={{ color: '#a33' }}>{logsError}</p> : visibleLogs.length === 0 ? <p style={{ color: '#64748b' }}>No Social Logs categories are currently available.</p> :
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))', gap: 15 }}>
-                {visibleLogs.map(item => <article key={item.id} style={{ border: '1px solid #e6eaf1', borderRadius: 17, padding: 18, background: '#fff', boxShadow: '0 8px 24px rgba(16,38,74,.05)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                    <span style={{ fontSize: 10, fontWeight: 800, color: '#9a7428', letterSpacing: 1 }}>SOCIAL LOGS</span>
-                    <span style={{ fontSize: 11, color: item.available_quantity > 0 ? '#16834a' : '#a33', fontWeight: 700 }}>{item.available_quantity > 0 ? 'In stock' : 'Out of stock'}</span>
-                  </div>
-                  <h3 style={{ margin: '12px 0 6px', color: '#10264a', fontSize: 17 }}>{item.name}</h3>
-                  <p style={{ margin: '0 0 12px', color: '#667085', fontSize: 13, lineHeight: 1.5 }}>{item.description || item.parent_category?.name || 'Supplier-listed digital product'}</p>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 8 }}>
-                    <div><small style={{ color: '#667085' }}>Supplier price</small><div style={{ fontSize: 19, fontWeight: 800, color: '#10264a' }}>{money(Number(item.price) || 0)}</div></div>
-                    <small style={{ color: '#667085' }}>{item.available_quantity.toLocaleString('en-NG')} available</small>
-                  </div>
-                  <button type="button" onClick={() => { setSelectedLogId(selectedLogId === item.id ? null : item.id); setLogsQuantity(1); }} style={{ marginTop: 14, width: '100%', border: '1px solid #d9c18a', borderRadius: 10, padding: '10px 12px', background: '#fffaf0', color: '#10264a', fontWeight: 800, cursor: 'pointer' }}>
-                    {selectedLogId === item.id ? 'Hide details' : 'View product details'}
-                  </button>
-                  {selectedLogId === item.id && <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #edf0f5' }}>
-                    <div style={{ color: '#667085', fontSize: 12, lineHeight: 1.6 }}>Supplier category ID: {item.id} · Currency: {item.currency || 'NGN'}</div>
-                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, color: '#10264a', fontSize: 13, fontWeight: 700 }}>
-                      Quantity
-                      <input aria-label={'Quantity for ' + item.name} type="number" min="1" max={Math.min(100, Math.max(1, item.available_quantity))} step="1" disabled={item.available_quantity < 1} value={logsQuantity} onChange={event => setLogsQuantity(Math.max(1, Math.min(Math.min(100, Math.max(1, item.available_quantity)), Math.floor(Number(event.target.value) || 1))))} style={{ width: 84, border: '1px solid #d9deea', borderRadius: 8, padding: '8px 10px', color: '#10264a' }} />
-                    </label>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, color: '#10264a', fontWeight: 800 }}>
-                      <span>Estimated supplier total</span><span>{money((Number(item.price) || 0) * logsQuantity)}</span>
-                    </div>
-                    <button type="button" disabled={logsPurchaseBusy || item.available_quantity < 1} onClick={() => void purchaseSocialLog(item)} style={{ marginTop: 14, width: '100%', border: 0, borderRadius: 10, padding: '12px 14px', background: logsPurchaseBusy ? '#8793a5' : '#10264a', color: '#fff', fontWeight: 800, cursor: logsPurchaseBusy ? 'wait' : 'pointer' }}>
-                      {logsPurchaseBusy ? 'Processing securely…' : 'Purchase with wallet'}
-                    </button>
-                    {logsPurchaseNotice && <div role="status" style={{ marginTop: 10, padding: 12, borderRadius: 9, background: '#fffaf0', color: '#76551b', fontSize: 12, lineHeight: 1.6 }}>{logsPurchaseNotice}</div>}
-                    {logsDelivery && logsDelivery.length > 0 && <div style={{ marginTop: 12, padding: 12, border: '1px solid #d9c18a', borderRadius: 9, background: '#fff' }}>
-                      <strong style={{ color: '#10264a', fontSize: 13 }}>Your purchased delivery</strong>
-                      {logsDelivery.map((entry, index) => <pre key={index} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, color: '#26344a', margin: '10px 0 0' }}>{JSON.stringify(entry, null, 2)}</pre>)}
-                    </div>}
-                    <p style={{ margin: '10px 0 0', color: '#8a641f', fontSize: 12, lineHeight: 1.6 }}>Live supplier pricing and stock are rechecked at checkout. Your wallet is reserved before the supplier is contacted.</p>
-                  </div>}
-                </article>)}
-              </div>}
           </section>
           <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
