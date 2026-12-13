@@ -80,6 +80,12 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const category = unwrap(categoryPayload);
+    // Enforce the same product-level restriction server-side; category labels alone are not used.
+    const accountAccessListing = /\\b(?:accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|inboxes?|mail access|email access|mail password|2fa|otp code|full access|uid\\s*\\|\\s*pass)\\b/i;
+    if (accountAccessListing.test(String(category?.name ?? '') + ' ' + String(category?.description ?? ''))) {
+      response.status(403).json({ error: 'This listing is not eligible for purchase through LogifyX.' });
+      return;
+    }
     const price = ngnKobo(category?.price);
     const stock = Number(category?.available_quantity);
     if (String(category?.currency ?? 'NGN').toUpperCase() !== 'NGN' ||
