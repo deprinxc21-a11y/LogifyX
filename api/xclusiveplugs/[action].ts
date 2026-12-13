@@ -1,4 +1,5 @@
 import handler from '../../server/api/xclusiveplugs/[action].js';
+import logsPurchase from '../../server/api/xclusiveplugs/logs-purchase.js';
 
 type VercelRequest = {
   url?: string;
@@ -36,6 +37,10 @@ export default async function route(incoming: VercelRequest, response: VercelRes
       ...(body !== undefined ? { body } : {}),
     });
 
+    if (url.pathname.replace(/\\/+$/, '').endsWith('/logs-purchase')) {
+      await logsPurchase(request, response);
+      return;
+    }
     await handler(request, response);
   } catch {
     response.status(500).json({ error: 'Internal provider route error.' });
