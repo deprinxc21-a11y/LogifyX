@@ -840,7 +840,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{...styles.card,marginTop:16,border:'1px solid #e4eaf1'}}>
           <h3 style={{marginTop:0}}>eSIM pricing configuration</h3>
           <p>Customer prices will be calculated in Naira using the live USD/NGN reference rate plus your 25% profit margin. Supplier costs and API credentials stay server-side.</p>
-          <div className="lx-admin-notice">Live rate source: Open Exchange Rates API reference feed (mid-market reference, not a guaranteed bank or parallel-market execution quote). You can enter a manual rate below at any time.</div>
+          <div className="lx-admin-notice">Live rate source: ExchangeRate-API reference feed (mid-market reference, not a guaranteed bank or parallel-market execution quote). You can enter a manual rate below at any time.</div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14,marginTop:14}}>
             <label>Profit margin (%)<input style={styles.input} type="number" min="0" max="100" step="0.1" value={esimMarginDraft} onChange={e=>setEsimMarginDraft(e.target.value)}/></label>
             <label>Manual USD/NGN override (optional)<input style={styles.input} type="number" min="0.01" step="0.01" placeholder="Leave blank to use live rate" value={esimRateOverrideDraft} onChange={e=>setEsimRateOverrideDraft(e.target.value)}/></label>
