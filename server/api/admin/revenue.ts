@@ -12,7 +12,7 @@ export default async function handler(request:Request,response:Res){
    const completed=!refunded&&(rawStatus==='paid'||rawStatus==='completed'||rawStatus==='delivered'||String(order.paymentStatus??'').toLowerCase()==='paid');
    const pending=!refunded&&!completed;
    const items=Array.isArray(order.items)?order.items as Array<Record<string,unknown>>:[];
-   const revenueKobo=completed||refunded?Math.max(0,Math.round(Number(order.amount)||0)):0;
+   const revenueKobo=completed?Math.max(0,Math.round(Number(order.amount)||0)):0;
    let supplierCostKobo=0, costComplete=true;
    if(completed){
     for(const item of items){
