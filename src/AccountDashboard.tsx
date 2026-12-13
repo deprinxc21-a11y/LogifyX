@@ -781,21 +781,33 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-notice">Do not release a reservation until the supplier confirms that no purchase or charge occurred. Never retry an order with an uncertain supplier outcome.</div>
         <button type="button" style={styles.button} disabled={logsReconciliationBusy} onClick={() => { setLogsReconciliationBusy(true); void api.get('/api/admin/xclusiveplugs/logs-reconciliation').then(result => { setLogsReconciliation(Array.isArray(result.data?.orders) ? result.data.orders : []); setLogsSupplierHistory(Array.isArray(result.data?.supplierOrders) ? result.data.supplierOrders : []); setLogsReconciliationError(''); }).catch(() => setLogsReconciliationError('The reconciliation queue could not be loaded.')).finally(() => setLogsReconciliationBusy(false)); }}><RefreshCw size={15}/> Refresh queue</button>
         {logsReconciliationError && <p role="alert" style={{ color: '#a33' }}>{logsReconciliationError}</p>}
-        <div className="lx-admin-notice" style={{marginTop:12}}>Supplier history is account-wide and does not identify LogifyX customers or include delivered account details. Compare product, quantity, amount and date manually. No automatic matching, capture, release, refund or retry is performed.</div>
+        <div className="lx-admin-notice" style={{marginTop:12}}>Supplier history is account-wide and does not identify LogifyX customers or include delivered account details. Where a supplier order reference was saved, the dashboard highlights an exact reference match and shows whether quantity and amount agree. All outcomes still require manual review; no automatic capture, release, refund or retry is performed.</div>
         <h3 style={{marginTop:20}}>Supplier order history</h3>
         {logsSupplierHistory.length ? <div style={{display:'grid',gap:10,marginBottom:18}}>{logsSupplierHistory.map((order:any,index:number)=><article key={String(order.orderId??index)} className="lx-credential"><b>{order.productName || ('Supplier product '+(order.productId??''))}</b><small>Supplier order: {order.orderId ?? '—'} · {String(order.status??'unknown').toUpperCase()}</small><small>Product ID {order.productId??'—'} · Qty {order.quantity??'—'}</small><strong>{order.currency??'NGN'} {order.total??'—'}</strong><small>Unit price: {order.unitPrice??'—'} · {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small></article>)}</div> : <div className="lx-admin-empty">No supplier Logs orders were returned.</div>}
         <h3>Customer reservations needing review</h3>
         {logsReconciliationBusy ? <div className="lx-admin-empty">Loading pending orders…</div> : logsReconciliation.length ? <div style={{ display:'grid',gap:12,marginTop:16 }}>
-          {logsReconciliation.map((order:any) => <article key={order.id} className="lx-credential">
-            <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
-            <small>Customer reference: {order.id}</small><small>Customer ID: {order.userId}</small>
-            <small>Category {order.categoryId ?? '—'} · Quantity {order.quantity}</small>
-            <small>Status: {String(order.status).replaceAll('_',' ').toUpperCase()}</small>
-            <small>Supplier order: {order.providerOrderId || 'Not confirmed'}</small>
-            <small>Encrypted delivery saved: {order.hasEncryptedDelivery ? 'Yes' : 'No'}</small>
-            {order.failureReason && <small>Supplier response: {order.failureReason}</small>}
-            <small>Last update: {order.updatedAt ? new Date(order.updatedAt).toLocaleString() : '—'}</small>
-          </article>)}
+          {logsReconciliation.map((order:any) => {
+            const supplierMatch = order.providerOrderId ? logsSupplierHistory.find((item:any) => String(item.orderId) === String(order.providerOrderId)) : null;
+            const supplierTotalKobo = supplierMatch ? Math.round(Number(supplierMatch.total) * 100) : null;
+            const amountMatches = supplierMatch && Number.isSafeInteger(supplierTotalKobo) && supplierTotalKobo === Number(order.amountKobo);
+            const quantityMatches = supplierMatch && Number(supplierMatch.quantity) === Number(order.quantity);
+            return <article key={order.id} className="lx-credential">
+              <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
+              <small>Customer reference: {order.id}</small><small>Customer ID: {order.userId}</small>
+              <small>Category {order.categoryId ?? '—'} · Quantity {order.quantity}</small>
+              <small>Status: {String(order.status).replaceAll('_',' ').toUpperCase()}</small>
+              <small>Supplier order: {order.providerOrderId || 'Not confirmed'}</small>
+              {supplierMatch ? <div className="lx-admin-notice" style={{marginTop:8}}>
+                <b>Exact supplier reference match found</b>
+                <small style={{display:'block'}}>Supplier status: {String(supplierMatch.status ?? 'unknown').toUpperCase()}</small>
+                <small style={{display:'block'}}>Quantity: {quantityMatches ? 'MATCH' : 'MISMATCH'} · Amount: {amountMatches ? 'MATCH' : 'MISMATCH'}</small>
+                <small style={{display:'block'}}>Supplier total: {supplierMatch.currency ?? 'NGN'} {supplierMatch.total ?? '—'} · Supplier quantity: {supplierMatch.quantity ?? '—'}</small>
+              </div> : <small>No exact supplier order reference match is currently available.</small>}
+              <small>Encrypted delivery saved: {order.hasEncryptedDelivery ? 'Yes' : 'No'}</small>
+              {order.failureReason && <small>Supplier response: {order.failureReason}</small>}
+              <small>Last update: {order.updatedAt ? new Date(order.updatedAt).toLocaleString() : '—'}</small>
+            </article>;
+          })}
         </div> : <div className="lx-admin-empty">No Social Logs orders currently require reconciliation.</div>}
       </section>}
       {tab === 'payments' && admin && <section style={styles.card}>
