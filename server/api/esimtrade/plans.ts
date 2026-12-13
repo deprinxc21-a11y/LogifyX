@@ -68,7 +68,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
     try {
       const saved = await getRecord<PricingSettings>(TABLES.providerOrders, 'esim_pricing_settings');
       if (saved?.kind === 'esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent))) {
-        marginPercent = Math.min(100, Math.max(0, Number(saved.marginPercent)));
+        marginPercent = Math.min(99.99, Math.max(0, Number(saved.marginPercent)));
       }
       rate = await resolveUsdNgn(saved?.kind === 'esim_pricing_settings' ? saved : null);
     } catch (error) {
@@ -77,7 +77,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
 
     const plans = sourcePlans.map((plan: any) => {
       const currency = String(plan.currencyCode ?? plan.currency ?? '').toUpperCase();
-      const supplierPrice = Number(plan.retailPrice ?? plan.price);
+      // eSIMTrade documents `price` as the reseller-account price charged on purchase.\n      // `retailPrice` is a suggested retail reference, not LogifyX's acquisition cost.\n      const supplierPrice = Number(plan.price);
       const priceNgn = currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate
         ? Math.ceil((supplierPrice * rate) / (1 - marginPercent / 100))
         : null;
