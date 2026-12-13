@@ -1,5 +1,4 @@
-import surepluglogs from '../../server/api/surepluglogs/[action].js';
-import xclusiveplugs from '../../server/api/xclusiveplugs/[action].js';
+import handler from '../../server/api/xclusiveplugs/[action].js';
 
 type VercelRequest = {
   url?: string;
@@ -30,20 +29,13 @@ export default async function route(incoming: VercelRequest, response: VercelRes
     }
 
     const host = headers.get('host') || 'localhost';
-    const url = new URL(incoming.url || '/api', `https://${host}`);
+    const url = new URL(incoming.url || '/api/xclusiveplugs', `https://${host}`);
     const request = new Request(url, {
       method,
       headers,
       ...(body !== undefined ? { body } : {}),
     });
 
-    const [provider, action] = url.pathname.split('/').filter(Boolean).slice(1);
-    if (!action || !['surepluglogs', 'xclusiveplugs'].includes(provider)) {
-      response.status(404).json({ error: 'Provider route not found.' });
-      return;
-    }
-
-    const handler = provider === 'xclusiveplugs' ? xclusiveplugs : surepluglogs;
     await handler(request, response);
   } catch {
     response.status(500).json({ error: 'Internal provider route error.' });
