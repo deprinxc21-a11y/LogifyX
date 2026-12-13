@@ -107,17 +107,26 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       fetch('/api/xclusiveplugs/logs-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier products.'); return p; })
     ]).then(([parentsPayload, productsPayload]) => {
       if (!active) return;
-      const parents = Array.isArray(parentsPayload?.data) ? parentsPayload.data : [];
-      // Preserve supplier category navigation while excluding direct third-party account-access listings.
+      const rowsFrom = (payload: any): any[] => {
+        if (Array.isArray(payload)) return payload;
+        const candidates = [payload?.data, payload?.data?.data, payload?.data?.categories, payload?.data?.products, payload?.categories, payload?.products];
+        return candidates.find(Array.isArray) || [];
+      };
+      const parents = rowsFrom(parentsPayload);
+      // Keep supplier categories intact; eligibility is checked on each listing, not on category labels.
       const visibleParents = parents.filter((p: any) => Number(p.id) > 0 && String(p.name || '').trim());
       const visibleParentIds = new Set(visibleParents.map((p: any) => Number(p.id)));
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
-      const rows = Array.isArray(productsPayload?.data) ? productsPayload.data : [];
-      const accountAccessListing = /\b(?:accounts?|passwords?|credentials?|cookies?|sessions?|tokens?|inboxes?|mail access|email access|mail password|2fa|otp code|full access|uid\s*\|\s*pass)\b|\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,40}\b(?:logins?|access|credentials?)\b|\b(?:activated|dating)\b.{0,30}\b(?:facebook|instagram|tiktok|twitter|x)\b/i;
+      const rows = rowsFrom(productsPayload);
+      // Exclude direct sales of social-media account access without hiding unrelated products by generic words.
+      const accountAccessListing = /\\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\\b.{0,60}\\b(?:accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\\b|\\b(?:accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\\b.{0,60}\\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\\b/i;
       setLogsProducts(rows
-        .filter((p: any) => visibleParentIds.has(Number(p.parent_category?.id)) && String(p.currency || 'NGN').toUpperCase() === 'NGN')
-        .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'Supplier service'), price: Number(p.price) || 0, category: String(p.parent_category?.name || 'Services'), stock: Number(p.available_quantity) || 0, image: typeof p.image === 'string' ? p.image : undefined, description: String(p.description || '') }))
-        .filter((p: any) => p.id > 0 && p.price > 0 && !accountAccessListing.test(p.name + ' ' + p.description)));
+        .map((p: any) => {
+          const parentId = Number(p.parent_category?.id ?? p.parent_category_id ?? p.parent_id);
+          const parentName = String(p.parent_category?.name ?? p.parent_category_name ?? p.category?.name ?? 'Services');
+          return { id: Number(p.id), name: String(p.name || 'Supplier service'), price: Number(p.price) || 0, category: parentName, stock: Number(p.available_quantity ?? p.stock) || 0, image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined, description: String(p.description || ''), parentId, currency: String(p.currency || 'NGN') };
+        })
+        .filter((p: any) => p.id > 0 && p.price > 0 && (!Number.isFinite(p.parentId) || visibleParentIds.has(p.parentId)) && p.currency.toUpperCase() === 'NGN' && !accountAccessListing.test(p.name + ' ' + p.description)));
     }).catch(error => {
       if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load the supplier catalogue.');
     }).finally(() => { if (active) setCatalogueLoading(false); });
