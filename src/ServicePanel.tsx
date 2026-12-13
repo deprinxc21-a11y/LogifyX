@@ -27,7 +27,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [quantity, setQuantity] = useState('100');
   const [duration, setDuration] = useState('7 days');
   const [proxyType, setProxyType] = useState('Residential');
-  const [plan, setPlan] = useState('1 GB');
   const [esimPlans, setEsimPlans] = useState<EsimPlan[]>([]);
   const [esimDestination, setEsimDestination] = useState('All destinations');
   const [esimLoading, setEsimLoading] = useState(false);
