@@ -24,7 +24,10 @@ function ngnKobo(value: unknown) {
 }
 
 export default async function handler(request: Request, response: ApiResponse) {
-  response.setHeader?.('Cache-Control', 'no-store, max-age=0');
+  // Successful responses can contain account credentials; never cache them or vary across customers.
+  response.setHeader?.('Cache-Control', 'private, no-store, max-age=0');
+  response.setHeader?.('Pragma', 'no-cache');
+  response.setHeader?.('Vary', 'Authorization');
   if (request.method !== 'POST') {
     response.status(405).json({ error: 'Method not allowed.' });
     return;
