@@ -1,3 +1,5 @@
+import { requireAdmin } from '../_lib/appwrite.js';
+
 type VercelResponse = {
   status: (code:number) => VercelResponse;
   setHeader: (name:string, value:string) => void;
@@ -6,6 +8,12 @@ type VercelResponse = {
 
 /** Read-only supplier wallet check. This endpoint never funds or debits the wallet. */
 export default async function esimtradeBalance(request:Request, response:VercelResponse) {
+  try { await requireAdmin(request); }
+  catch (error) {
+    const message = error instanceof Error ? error.message : 'Authentication required.';
+    response.status(message.includes('Administrator') ? 403 : 401).json({ error:message });
+    return;
+  }
   if (request.method !== 'GET') {
     response.setHeader('Allow','GET');
     response.status(405).json({ error:'Method not allowed.' });
