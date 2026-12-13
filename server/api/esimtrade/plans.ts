@@ -1,8 +1,31 @@
+import { getRecord, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+
 type VercelResponse = {
   status: (code: number) => VercelResponse;
   setHeader: (name: string, value: string) => void;
   json: (body: unknown) => void;
 };
+
+type PricingSettings = StoredRecord & {
+  kind?: string;
+  marginPercent?: number;
+  exchangeRateOverrideNgnPerUsd?: number | null;
+};
+
+async function resolveUsdNgn(settings: PricingSettings | null) {
+  const override = settings?.exchangeRateOverrideNgnPerUsd;
+  if (typeof override === 'number' && Number.isFinite(override) && override > 0) return override;
+  const response = await fetch('https://open.er-api.com/v6/latest/USD', {
+    headers: { accept:'application/json' },
+    signal: AbortSignal.timeout(8000),
+    cache:'no-store',
+  });
+  if (!response.ok) throw new Error('Live USD/NGN reference rate unavailable.');
+  const data = await response.json() as { result?:string; rates?:Record<string,number> };
+  const rate = Number(data.rates?.NGN);
+  if (data.result !== 'success' || !Number.isFinite(rate) || rate <= 0) throw new Error('Live USD/NGN reference rate unavailable.');
+  return rate;
+}
 
 export default async function esimtradePlans(request: Request, response: VercelResponse) {
   if (request.method !== 'GET') {
@@ -23,11 +46,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
   try {
     const upstream = await fetch(`${baseUrl}/portal/plans`, {
       method: 'GET',
-      headers: {
-        'x-access-code': accessCode,
-        'x-secret-key': secretKey,
-        accept: 'application/json',
-      },
+      headers: { 'x-access-code': accessCode, 'x-secret-key': secretKey, accept: 'application/json' },
       signal: AbortSignal.timeout(15000),
       cache: 'no-store',
     });
@@ -42,9 +61,34 @@ export default async function esimtradePlans(request: Request, response: VercelR
     }
 
     const raw = payload?.data ?? payload;
-    const plans = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : raw ? [raw] : [];
+    const sourcePlans = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : raw ? [raw] : [];
+    let marginPercent = 25;
+    let rate: number | null = null;
+    let pricingError = '';
+    try {
+      const saved = await getRecord<PricingSettings>(TABLES.providerOrders, 'esim_pricing_settings');
+      if (saved?.kind === 'esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent))) {
+        marginPercent = Math.min(100, Math.max(0, Number(saved.marginPercent)));
+      }
+      rate = await resolveUsdNgn(saved?.kind === 'esim_pricing_settings' ? saved : null);
+    } catch (error) {
+      pricingError = error instanceof Error ? error.message : 'Naira pricing is temporarily unavailable.';
+    }
+
+    const plans = sourcePlans.map((plan: any) => {
+      const currency = String(plan.currencyCode ?? plan.currency ?? '').toUpperCase();
+      const supplierPrice = Number(plan.retailPrice ?? plan.price);
+      const priceNgn = currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate
+        ? Math.ceil((supplierPrice * rate) / (1 - marginPercent / 100))
+        : null;
+      return { ...plan, retailPriceNgn: priceNgn, pricingMarginPercent: marginPercent };
+    });
+
     response.setHeader('Cache-Control', 'private, no-store');
-    response.status(200).json({ plans });
+    response.status(200).json({
+      plans,
+      pricing: { currency:'NGN', marginPercent, exchangeRateNgnPerUsd:rate, available:rate !== null, error:pricingError },
+    });
   } catch {
     response.status(502).json({ error: 'Unable to reach the eSIM provider. Please try again.' });
   }
