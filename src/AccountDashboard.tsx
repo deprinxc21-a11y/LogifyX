@@ -49,6 +49,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [priceControls, setPriceControls] = useState<any[]>([]);
   const [priceDrafts, setPriceDrafts] = useState<Record<string,string>>({});
   const [priceBusy, setPriceBusy] = useState(false);
+  const [esimPricing, setEsimPricing] = useState<any>(null);
+  const [esimMarginDraft, setEsimMarginDraft] = useState('25');
+  const [esimRateOverrideDraft, setEsimRateOverrideDraft] = useState('');
+  const [esimPricingBusy, setEsimPricingBusy] = useState(false);
   const [revenueOrders, setRevenueOrders] = useState<any[]>([]);
   const [revenueDate, setRevenueDate] = useState('all');
   const [revenueType, setRevenueType] = useState('all');
@@ -198,13 +202,38 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     catch(e){setMessage(e instanceof Error?e.message:'Price control update failed.');}
     finally{setPriceBusy(false);}
   };
+  const loadEsimPricing = async () => {
+    setEsimPricingBusy(true);
+    try {
+      const r = await api.get('/api/admin/esim-pricing');
+      const settings = r.data?.settings ?? null;
+      setEsimPricing(settings);
+      setEsimMarginDraft(String(settings?.marginPercent ?? 25));
+      setEsimRateOverrideDraft(settings?.exchangeRateOverrideNgnPerUsd == null ? '' : String(settings.exchangeRateOverrideNgnPerUsd));
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'eSIM pricing settings could not be loaded.');
+    } finally { setEsimPricingBusy(false); }
+  };
+  const saveEsimPricing = async () => {
+    setEsimPricingBusy(true);
+    try {
+      const r = await api.patch('/api/admin/esim-pricing', {
+        marginPercent: Number(esimMarginDraft),
+        exchangeRateOverrideNgnPerUsd: esimRateOverrideDraft.trim() === '' ? null : Number(esimRateOverrideDraft),
+      });
+      setMessage('eSIM pricing settings saved. Customer purchases remain disabled until checkout and fulfilment are verified.');
+      await loadEsimPricing();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'eSIM pricing settings could not be saved.');
+    } finally { setEsimPricingBusy(false); }
+  };
   const loadRevenue = async () => {
     setPriceBusy(true);
     try { const r=await api.get('/api/admin/revenue'); setRevenueOrders(Array.isArray(r.data.orders)?r.data.orders:[]); }
     catch(e){setMessage(e instanceof Error?e.message:'Revenue data could not be loaded.');}
     finally{setPriceBusy(false);}
   };
-  useEffect(() => { if(admin && tab==='logsPrice') void loadPriceControls(); if(admin && tab==='revenue') void loadRevenue(); }, [tab, admin]);
+  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); }, [tab, admin]);
 
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
     const order = adminOrders.find(item => item.id === reference);
@@ -808,6 +837,24 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h2>Logs Control · Price Controls</h2>
         <p>Admin-only retail pricing. Supplier cost is private; customers only receive the approved selling price.</p>
         <div className="lx-admin-notice">Only reviewed, permitted digital services can be approved. Social-media account credentials, account access and login products are not eligible for listing or delivery.</div>
+        <div style={{...styles.card,marginTop:16,border:'1px solid #e4eaf1'}}>
+          <h3 style={{marginTop:0}}>eSIM pricing configuration</h3>
+          <p>Customer prices will be calculated in Naira using the live USD/NGN reference rate plus your 25% profit margin. Supplier costs and API credentials stay server-side.</p>
+          <div className="lx-admin-notice">Live rate source: Open Exchange Rates API reference feed (mid-market reference, not a guaranteed bank or parallel-market execution quote). You can enter a manual rate below at any time.</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14,marginTop:14}}>
+            <label>Profit margin (%)<input style={styles.input} type="number" min="0" max="100" step="0.1" value={esimMarginDraft} onChange={e=>setEsimMarginDraft(e.target.value)}/></label>
+            <label>Manual USD/NGN override (optional)<input style={styles.input} type="number" min="0.01" step="0.01" placeholder="Leave blank to use live rate" value={esimRateOverrideDraft} onChange={e=>setEsimRateOverrideDraft(e.target.value)}/></label>
+          </div>
+          <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',marginTop:12}}>
+            <strong>Current rate: {esimPricing?.exchangeRateNgnPerUsd ? '₦'+Number(esimPricing.exchangeRateNgnPerUsd).toLocaleString('en-NG',{maximumFractionDigits:2})+' / USD' : 'Unavailable'}</strong>
+            <span style={{fontSize:12,color:'#64748b'}}>Mode: {esimPricing?.exchangeRateMode==='manual_override'?'Manual override':'Live reference'}</span>
+            <button type="button" style={{...styles.button,background:'#64748b'}} disabled={esimPricingBusy} onClick={()=>void loadEsimPricing()}><RefreshCw size={14}/> Refresh rate</button>
+            <button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={esimPricingBusy} onClick={()=>void saveEsimPricing()}>Save eSIM pricing</button>
+          </div>
+          {esimPricing?.liveRateError&&<small style={{display:'block',color:'#a33',marginTop:8}}>Live rate unavailable: {esimPricing.liveRateError}. A valid manual override is required before pricing can be calculated.</small>}
+          {esimPricing?.exchangeRateUpdatedAt&&<small style={{display:'block',color:'#64748b',marginTop:6}}>Rate timestamp: {esimPricing.exchangeRateUpdatedAt}</small>}
+          <small style={{display:'block',marginTop:8,color:'#64748b'}}>No guessed rate is stored. Leaving the override blank uses the live reference rate; entering a number switches to your manual rate.</small>
+        </div>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'16px 0'}}><button type="button" style={styles.button} disabled={priceBusy} onClick={()=>void loadPriceControls()}><RefreshCw size={15}/> Refresh products</button><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{const productName=window.prompt('Product name (eligible digital service only)');if(!productName)return;const supplierName=window.prompt('Supplier name');if(!supplierName)return;const supplierCost=Number(window.prompt('Supplier cost in Naira','0'));if(!Number.isSafeInteger(supplierCost)||supplierCost<0){setMessage('Enter a valid supplier cost.');return;}void api.post('/api/admin/price-controls',{productName,supplierName,supplierCost,sellingPrice:0}).then(()=>loadPriceControls()).catch(e=>setMessage(e instanceof Error?e.message:'Product could not be added.'));}}>+ Add supplier product</button></div>
         <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Product Name','Supplier','Supplier Cost (Admin Only)','LogifyX Selling Price','Profit','Status','Availability','Action'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>
         {priceControls.map((p:any)=>{const draft=Number(priceDrafts[p.id]??p.sellingPrice??0);const invalid=draft<Number(p.supplierCost);return <tr key={p.id}><td style={{padding:10,borderBottom:'1px solid #edf0f4'}}>{p.productName}</td><td>{p.supplierName}</td><td>{naira(Number(p.supplierCost)*100)}</td><td><input aria-label={'Selling price for '+p.productName} type="number" min="0" value={priceDrafts[p.id]??p.sellingPrice??0} onChange={e=>setPriceDrafts(v=>({...v,[p.id]:e.target.value}))} style={{...styles.input,width:130,margin:0}}/>{invalid&&<small style={{display:'block',color:'#b42318',maxWidth:180}}>Selling price cannot be less than supplier cost</small>}</td><td style={{color:invalid?'#b42318':'#16804a',fontWeight:800}}>{naira(Math.max(0,draft-Number(p.supplierCost))*100)}</td><td>{String(p.status).toUpperCase()}{p.hidden?' · HIDDEN':''}</td><td><select value={p.availability} onChange={e=>void savePriceControl(p.id,{availability:e.target.value})}><option value="in_stock">In Stock</option><option value="out_of_stock">Out of Stock</option></select></td><td><div style={{display:'flex',gap:5,flexWrap:'wrap'}}><button type="button" disabled={priceBusy||invalid||draft<=0} style={{...styles.button,padding:'7px 9px',fontSize:11}} onClick={()=>void savePriceControl(p.id,{sellingPrice:draft,status:'approved',hidden:false})}>{p.status==='approved'?'Save & Approve':'Approve'}</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void savePriceControl(p.id,{status:'rejected',hidden:true})}>Reject</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#64748b'}} onClick={()=>void savePriceControl(p.id,{hidden:!p.hidden})}>{p.hidden?'Show':'Hide'}</button></div></td></tr>})}
