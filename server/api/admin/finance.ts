@@ -30,13 +30,16 @@ export default async function handler(request: Request, response: Res) {
       const business = rows.filter((r: any) => r.accountId === BUSINESS_ID && r.status === 'posted');
       const cashFlowTypes = new Set(['verified_funding', 'business_withdrawal', 'supplier_payment', 'business_expense']);
       const cashBalanceKobo = business.filter((r: any) => cashFlowTypes.has(r.entryType)).reduce((sum: number, r: any) => sum + (r.direction === 'in' ? r.amountKobo : r.direction === 'out' ? -r.amountKobo : 0), 0);
+      const customerWalletLiabilityKobo = rows
+        .filter((r: any) => r.accountType === 'liability' && r.entryType === 'customer_wallet_liability' && r.status === 'posted')
+        .reduce((sum: number, r: any) => sum + (r.direction === 'increase' ? r.amountKobo : r.direction === 'decrease' ? -r.amountKobo : 0), 0);
       const reservedKobo = business.filter((r: any) => r.entryType === 'allocation_reserve' && r.direction === 'reserve').reduce((s: number, r: any) => s + r.amountKobo, 0)
         - business.filter((r: any) => r.entryType === 'allocation_release' && r.direction === 'release').reduce((s: number, r: any) => s + r.amountKobo, 0);
       const snapshots = rows.filter((r: any) => r.entryType === 'supplier_balance_snapshot').reduce((map: Record<string, any>, r: any) => {
         if (!map[r.accountId] || new Date(r.createdAt).getTime() > new Date(map[r.accountId].createdAt).getTime()) map[r.accountId] = r;
         return map;
       }, {});
-      response.status(200).json({ business: { accountId: BUSINESS_ID, cashBalanceKobo, reservedKobo: Math.max(0, reservedKobo), availableKobo: Math.max(0, cashBalanceKobo - reservedKobo) }, supplierSnapshots: Object.values(snapshots), entries: rows });
+      response.status(200).json({ business: { accountId: BUSINESS_ID, cashBalanceKobo, reservedKobo: Math.max(0, reservedKobo), availableKobo: Math.max(0, cashBalanceKobo - reservedKobo) }, customerWalletLiabilityKobo: Math.max(0, customerWalletLiabilityKobo), supplierSnapshots: Object.values(snapshots), entries: rows });
       return;
     }
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
