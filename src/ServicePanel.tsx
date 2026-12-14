@@ -31,6 +31,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [esimDestination, setEsimDestination] = useState('All destinations');
   const [esimLoading, setEsimLoading] = useState(false);
   const [esimError, setEsimError] = useState('');
+  const [esimCheckout, setEsimCheckout] = useState<{reference:string;amount:number;bank:{bankName:string;accountName:string;accountNumber:string}}|null>(null);
+  const [esimCheckoutBusy, setEsimCheckoutBusy] = useState(false);
+  const [esimCheckoutError, setEsimCheckoutError] = useState('');
   const [recipient, setRecipient] = useState('');
   const [providerCountries, setProviderCountries] = useState<ProviderOption[]>([]);
   const [providerServices, setProviderServices] = useState<ProviderOption[]>([]);
@@ -255,9 +258,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Data</span><b>{item.data}</b></div>
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Validity</span><b>{item.validity}</b></div>
           <div style={{marginTop:4,padding:10,borderRadius:9,background:'#fff7e8',color:'#75551e',fontSize:14,lineHeight:1.5}}><b>{item.priceNgn && Number.isFinite(item.priceNgn) ? '₦'+Math.round(item.priceNgn).toLocaleString('en-NG') : 'Naira price temporarily unavailable'}</b>{item.priceNgn ? <><br/><small>Includes LogifyX retail margin.</small></> : <><br/><small>Pricing will appear when a valid live USD/NGN rate is available.</small></>}</div>
-          <button type="button" disabled style={{minHeight:42,border:0,borderRadius:9,background:'#e7eaf0',color:'#667085',fontWeight:800,cursor:'not-allowed'}}>Purchases not yet enabled</button>
+          <button type="button" disabled={esimCheckoutBusy || item.priceNgn == null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}setEsimCheckoutBusy(true);setEsimCheckoutError('');setEsimCheckout(null);try{const response=await fetch('/api/esimtrade/payment-intent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:item.slug})});const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Could not start eSIM checkout.');setEsimCheckout({reference:payload.reference,amount:Number(payload.amount),bank:payload.bank});}catch(error){setEsimCheckoutError(error instanceof Error?error.message:'Could not start eSIM checkout.');}finally{setEsimCheckoutBusy(false);}}} style={{minHeight:42,border:0,borderRadius:9,background:item.priceNgn!=null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:800,cursor:item.priceNgn!=null?'pointer':'not-allowed'}}>{esimCheckoutBusy?'Preparing OPay details…':!isLoggedIn?'Sign in to buy':'Continue with OPay'}</button>
         </article>)}
       </div>}
+      {esimCheckoutError&&<p className="lx-catalogue-error" role="alert">{esimCheckoutError}</p>}
+      {esimCheckout&&<section style={{border:'1px solid #e7c878',borderRadius:14,padding:16,background:'#fffaf0',display:'grid',gap:9}}><b style={{color:'#102746'}}>OPay transfer details</b><strong style={{fontSize:26,color:'#102746'}}>₦{esimCheckout.amount.toLocaleString('en-NG')}</strong><span>Bank: {esimCheckout.bank.bankName}</span><span>Account name: {esimCheckout.bank.accountName}</span><span>Account number: {esimCheckout.bank.accountNumber}</span><span>Payment reference: <b>{esimCheckout.reference}</b></span><small style={{color:'#74551f',lineHeight:1.5}}>Transfer the exact amount. Your eSIM is not ordered until LogifyX independently verifies the payment. Keep your transfer receipt and contact support with the reference after payment.</small></section>}
       {!!esimPlans.length && <div className="lx-safe-notice"><ShieldCheck size={18}/><div><b>Live supplier catalogue</b><p>Plans are read from eSIMTrade. Naira prices use the live USD/NGN reference rate and the configured 25% profit margin. Checkout remains disabled until payment confirmation and supplier fulfilment are implemented.</p></div></div>}
     </div>;
   } else if (title === 'Rentals') {
