@@ -36,6 +36,7 @@ import esimtradePlans from '../server/api/esimtrade/plans.js';
 import esimtradeBalance from '../server/api/esimtrade/balance.js';
 import esimtradeOrderStatus from '../server/api/esimtrade/order-status.js';
 import esimtradeOrders from '../server/api/esimtrade/orders.js';
+import esimtradePaymentIntent from '../server/api/esimtrade/payment-intent.js';
 
 type Handler = (request: Request, response: any) => unknown;
 type VercelRequest = {
@@ -52,6 +53,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/esimtrade/balance', handler: esimtradeBalance },
   { match: (p) => p === '/api/esimtrade/order-status', handler: esimtradeOrderStatus },
   { match: (p) => p === '/api/esimtrade/orders', handler: esimtradeOrders },
+  { match: (p, method) => p === '/api/esimtrade/payment-intent' && method === 'POST', handler: esimtradePaymentIntent },
   { match: (p) => p === '/api/account', handler: account },
   { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
