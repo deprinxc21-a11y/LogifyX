@@ -54,3 +54,12 @@ export async function pingAppwrite(): Promise<void> {
     console.error('[Appwrite] Connection check failed:', error);
   }
 }
+
+export async function requestPasswordRecovery(email: string): Promise<string> {
+  const token = await account.createRecoveryOTP({ email: email.trim() });
+  return token.$id;
+}
+
+export async function completePasswordRecovery(tokenId: string, secret: string, password: string): Promise<void> {
+  await account.updateRecoveryOTP({ tokenId, secret: secret.trim(), password });
+}

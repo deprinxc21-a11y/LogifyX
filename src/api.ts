@@ -32,5 +32,6 @@ async function download(path: string): Promise<Blob> {
 export const api = {
   get: <T = any>(path: string) => request<T>('GET', path),
   post: <T = any>(path: string, body?: unknown) => request<T>('POST', path, body),
+  patch: <T = any>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   download,
 };
