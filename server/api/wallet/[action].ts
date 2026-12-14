@@ -86,6 +86,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         requested.set(id, (requested.get(id) ?? 0) + quantity);
       }
       if ([...requested.values()].some(quantity => quantity > 20)) { response.status(400).json({ error: 'A product quantity exceeds the allowed limit.' }); return; }
+      const now = new Date().toISOString();
       const orderItems: Array<{ id: number; name: string; quantity: number; unitPrice: number; supplierCostKobo?: number; supplierName?: string; costStatus: 'verified' | 'missing'; priceControlId?: string; costCapturedAt: string }> = [];
       const fileAvailableByProduct = new Map<number, boolean>();
       let amount = 0;
@@ -107,7 +108,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (wallet.balanceKobo < amount) { response.status(400).json({ error: 'Insufficient wallet balance. Please fund your wallet or use OPay checkout.' }); return; }
 
       const reference = 'lx' + ID.unique().replace(/-/g, '');
-      const now = new Date().toISOString();
       const deliveredFiles: Array<Record<string, unknown>> = [];
       const deliveredAccounts: Array<Record<string, unknown>> = [];
       const claimed: Inventory[] = [];
