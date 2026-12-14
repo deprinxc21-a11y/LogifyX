@@ -703,6 +703,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </div>}
           {order.status === 'paid' && order.fulfillmentStatus !== 'delivered' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Payment confirmed. Delivery is still being prepared; contact support if this status does not update.</small>}
           {order.paymentStatus === 'awaiting_verification' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Transfer reference received. Your payment is awaiting administrator verification.</small>}
+          {order.paymentStatus === 'awaiting_customer_transfer' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Order created. Complete your OPay transfer and submit the transfer reference to begin payment verification.</small>}
+          {order.paymentStatus === 'rejected' && <small style={{display:'block',marginTop:8,color:'#a33'}}>Payment was not approved. Contact support before making another transfer.</small>}
         </article>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
         <h3 style={{ marginTop: 26, color: '#172940' }}>eSIM orders</h3>
         {esimOrdersBusy ? <p>Loading eSIM orders…</p> : esimOrders.length ? esimOrders.map(order => {
