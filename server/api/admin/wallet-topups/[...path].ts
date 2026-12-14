@@ -1,12 +1,15 @@
 import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
 type Topup = StoredRecord & {
   userId: string; email?: string; amountKobo: number; currency: 'NGN'; status: string;
   paymentMethod?: string; transferReference?: string; createdAt: string;
 };
 
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try {
     const admin = await requireAdmin(request);
     if (request.method === 'GET') {
