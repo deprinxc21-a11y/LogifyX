@@ -42,14 +42,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    const normalizedTransfer = transferReference.replace(/\\s+/g, '').toLowerCase();
+    const normalizedTransfer = transferReference.replace(/\s+/g, '').toLowerCase();
     const [previousTopups, previousOrders, previousProviderOrders] = await Promise.all([
       listRecords<StoredRecord>(TABLES.topups),
       listRecords<StoredRecord>(TABLES.orders),
       listRecords<StoredRecord>(TABLES.providerOrders),
     ]);
     const duplicateTransfer = [...previousTopups, ...previousOrders, ...previousProviderOrders].some(row =>
-      String(row.transferReference ?? '').replace(/\\s+/g, '').toLowerCase() === normalizedTransfer &&
+      String(row.transferReference ?? '').replace(/\s+/g, '').toLowerCase() === normalizedTransfer &&
       row.status !== 'rejected' && row.status !== 'payment_rejected' && row.paymentStatus !== 'rejected'
     );
     if (duplicateTransfer) {
