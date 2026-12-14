@@ -84,14 +84,25 @@ export default async function esimtradePlans(request: Request, response: VercelR
     let marginPercent = 25;
     let rate: number | null = null;
     let pricingError = '';
+    let settingsError = '';
+    let saved: PricingSettings | null = null;
+
     try {
-      const saved = await getRecord<PricingSettings>(TABLES.providerOrders, 'esim_pricing_settings');
+      saved = await getRecord<PricingSettings>(TABLES.providerOrders, 'esim_pricing_settings');
       if (saved?.kind === 'esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent))) {
         marginPercent = Math.min(99.99, Math.max(0, Number(saved.marginPercent)));
       }
+    } catch (error) {
+      settingsError = error instanceof Error ? error.message : 'Saved eSIM pricing settings could not be loaded.';
+    }
+
+    try {
       rate = await resolveUsdNgn(saved?.kind === 'esim_pricing_settings' ? saved : null);
     } catch (error) {
       pricingError = error instanceof Error ? error.message : 'Naira pricing is temporarily unavailable.';
+    }
+    if (!pricingError && settingsError) {
+      pricingError = 'Using the built-in 25% margin because saved eSIM pricing settings could not be loaded.';
     }
 
     const plans = sourcePlans.map((plan: any) => {
@@ -108,7 +119,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
     response.setHeader('Cache-Control', 'private, no-store');
     response.status(200).json({
       plans,
-      pricing: { currency: 'NGN', marginPercent, exchangeRateNgnPerUsd: rate, available: rate !== null, error: pricingError },
+      pricing: { currency: 'NGN', marginPercent, exchangeRateNgnPerUsd: rate, available: rate !== null, settingsLoaded: !settingsError, error: pricingError },
     });
   } catch {
     response.status(502).json({ error: 'Unable to reach the eSIM provider. Please try again.' });
