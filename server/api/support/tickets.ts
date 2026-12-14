@@ -19,5 +19,9 @@ export default async function handler(request:Request,response:ApiResponse){
   const ticket={id,userId:user.$id,customerEmail:user.email??'',status:'open',createdAt:now,updatedAt:now,messages:[{sender:'customer',body:message,createdAt:now}]};
   await createRecord(TABLES.tickets,id,ticket);
   response.status(201).json({ticket});
- }catch(error){response.status(401).json({error:error instanceof Error?error.message:'Authentication required.'});}
+ }catch(error){
+  const message=error instanceof Error?error.message:'';
+  const status=message.toLowerCase().includes('authentication')?401:500;
+  response.status(status).json({error:status===401?'Authentication required.':'Support request could not be processed. Please try again.'});
+ }
 }
