@@ -1,4 +1,4 @@
-import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type PriceRecord = StoredRecord & { kind: string; productName: string; supplierName: string; supplierCost: number; sellingPrice: number; status: string; availability: string; hidden?: boolean; source?: string; catalogueProductId?: string; supplierProductId?: string; createdAt: string; updatedAt: string };
 type Res = { status: (code: number) => Res; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
@@ -33,7 +33,7 @@ export default async function handler(request: Request, response: Res) {
       const id = 'pc_' + crypto.randomUUID().replace(/-/g, '');
       const now = new Date().toISOString();
       const record = { id, userId: 'admin', kind: 'price_control', source: 'manual_admin_entry', automaticMarginEligible: false, status: 'pending', amountKobo: 0, productName, supplierName, supplierCost, sellingPrice, profit: Math.max(0, sellingPrice - supplierCost), availability: body.availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock', hidden: false, createdAt: now, updatedAt: now };
-      await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'price_control', status: 'pending', amountKobo: 0, createdAt: now, updatedAt: now, payload: JSON.stringify(record) } });
+      await createRecord(TABLES.providerOrders, id, record);
       response.status(201).json({ product: record });
       return;
     }
@@ -77,7 +77,7 @@ export default async function handler(request: Request, response: Res) {
       }
       if (body.hidden !== undefined) patch.hidden = Boolean(body.hidden);
       const updated = { ...current, ...patch, id };
-      await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'price_control', status: String(updated.status), amountKobo: 0, createdAt: String(updated.createdAt), updatedAt: String(updated.updatedAt), payload: JSON.stringify(updated) } });
+      await updateRecord(TABLES.providerOrders, id, patch);
       response.status(200).json({ product: { ...updated, profit: Math.max(0, Number(updated.sellingPrice) - Number(updated.supplierCost)) } });
       return;
     }
