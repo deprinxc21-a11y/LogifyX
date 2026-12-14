@@ -53,7 +53,15 @@ export default async function handler(request: Request, response: ApiResponse) {
     const published = input.published !== false;
     const oldPrice = input.oldPrice == null || input.oldPrice === '' ? 0 : Number(input.oldPrice);
     const digitalFilePath = typeof input.digitalFilePath === 'string' ? input.digitalFilePath.trim() : '';
-    const validFilePath = !digitalFilePath || new RegExp('^' + STORAGE_BUCKET_ID + ':[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}
+    const validFilePath = !digitalFilePath || (
+      digitalFilePath.startsWith(STORAGE_BUCKET_ID + ':') &&
+      /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(digitalFilePath.slice(STORAGE_BUCKET_ID.length + 1))
+    );
+    if (!Number.isSafeInteger(id) || id < 1 || id > 5000 || !name || name.length > 100 ||
+        !category || category.length > 50 || !Number.isSafeInteger(price) || price < 0 ||
+        (published && price <= 0) || price > 100000000 || !Number.isSafeInteger(oldPrice) ||
+        oldPrice < 0 || oldPrice > 100000000 || description.length > 2000 ||
+        imageUrl.length > 2000 || (imageUrl && !imageUrl.startsWith('https://')) || !validFilePath) {
       response.status(400).json({ error: 'Check the product name, category, price, description and HTTPS image link.' });
       return;
     }
