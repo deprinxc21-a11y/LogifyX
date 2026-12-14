@@ -3,7 +3,7 @@ import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
-type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
+type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };\ntype Inventory = StoredRecord & { productId:number; status:string; account?:string; password?:string; notes?:string; createdAt?:string };
 
 async function ensureWallet(userId: string): Promise<Wallet> {
   const existing = await getRecord<Wallet>(TABLES.wallets, userId);
@@ -50,7 +50,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!user.email) { response.status(400).json({ error: 'Your account email is unavailable.' }); return; }
       const [savedProducts, inventory] = await Promise.all([
         listRecords<Product>(TABLES.catalogue),
-        listRecords<StoredRecord & { productId: number; status: string }>(TABLES.inventory),
+        listRecords<Inventory>(TABLES.inventory),
       ]);
       const products = new Map(savedProducts.map(p => [Number(p.id), p]));
       const requested = new Map<number, number>();
@@ -66,7 +66,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const [id, quantity] of requested) {
         const product = products.get(id);
         const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
-        if (!product || product.published === false || !product.digitalFilePath || available < quantity || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!product || product.published === false || (!product.digitalFilePath && available < quantity) || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your cart is invalid.' }); return;
         }
         orderItems.push({ id, name: product.name, quantity, unitPrice: product.price });
@@ -79,17 +79,27 @@ export default async function handler(request: Request, response: ApiResponse) {
       const reference = 'lx' + ID.unique().replace(/-/g, '');
       const now = new Date().toISOString();
       const deliveredFiles: Array<Record<string, unknown>> = [];
+      const deliveredAccounts: Array<Record<string, unknown>> = [];
+      const claimed: Inventory[] = [];
       let canDeliver = true;
       for (const line of orderItems) {
         const product = products.get(line.id);
-        if (!product?.digitalFilePath) { canDeliver = false; break; }
-        deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product.digitalFileName || 'download', storagePath: product.digitalFilePath });
+        if (product?.digitalFilePath) {
+          for (let i=0;i<line.quantity;i++) deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product.digitalFileName || 'download', storagePath: product.digitalFilePath });
+          continue;
+        }
+        const matches = inventory.filter(row => Number(row.productId)===line.id && row.status==='available' && !claimed.some(item=>item.id===row.id));
+        if (matches.length < line.quantity) { canDeliver = false; break; }
+        for (const stock of matches.slice(0,line.quantity)) {
+          claimed.push(stock);
+          deliveredAccounts.push({productId:line.id,productName:line.name,account:stock.account??'',password:stock.password??'',notes:stock.notes??''});
+        }
       }
       const fulfillmentStatus = canDeliver ? 'delivered' : 'awaiting_stock';
       const order = {
         id: reference, userId: user.$id, email: user.email, amount, currency: 'NGN', items: orderItems,
         status: 'paid', paymentMethod: 'wallet', paymentStatus: 'paid', fulfillmentStatus,
-        deliveredAccounts: [], deliveredFiles: canDeliver ? deliveredFiles : [],
+        deliveredAccounts: canDeliver ? deliveredAccounts : [], deliveredFiles: canDeliver ? deliveredFiles : [],
         createdAt: now, paidAt: now,
       };
       const tx = await db.createTransaction({ ttl: 60 });
@@ -99,6 +109,14 @@ export default async function handler(request: Request, response: ApiResponse) {
         const ledger = { userId: user.$id, type: 'debit', amountKobo: amount, reference, description: 'Purchase from LogifyX marketplace', status: 'successful', createdAt: now };
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId, data: { userId: user.$id, status: 'successful', amount, createdAt: now, payload: JSON.stringify(ledger) }, transactionId: tx.$id });
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.orders, rowId: reference, data: { userId: user.$id, email: user.email, amount, status: 'paid', createdAt: now, payload: JSON.stringify(order) }, transactionId: tx.$id });
+        if (canDeliver) {
+          for (const stock of claimed) {
+            const assigned = {...stock,status:'assigned',assignedOrder:reference,assignedTo:user.$id};
+            await db.updateRow({databaseId:'logifyx',tableId:TABLES.inventory,rowId:stock.id,data:{
+              userId:user.$id,status:'assigned',productId:stock.productId,createdAt:stock.createdAt??now,payload:JSON.stringify(assigned),
+            },transactionId:tx.$id});
+          }
+        }
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
       } catch (error) {
         try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
