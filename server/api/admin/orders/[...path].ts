@@ -2,20 +2,40 @@ import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord
 
 type Order = StoredRecord & { status: string; paymentStatus?: string; transferReference?: string; fulfillmentStatus: string; email: string; items: Array<{id:number;name:string;quantity:number;unitPrice:number}> };
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
+type Inventory = StoredRecord & { productId:number; status:string; account?:string; password?:string; notes?:string; createdAt?:string };
+type Fulfilment = {status:'delivered'|'awaiting_stock';deliveredAccounts:Array<Record<string,unknown>>;deliveredFiles:Array<Record<string,unknown>>;assigned:Inventory[]};
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
-async function buildFulfilment(order:Order) {
-  const products = await listRecords<Product>(TABLES.catalogue);
+async function buildFulfilment(order:Order):Promise<Fulfilment> {
+  const [products, inventory] = await Promise.all([
+    listRecords<Product>(TABLES.catalogue),
+    listRecords<Inventory>(TABLES.inventory),
+  ]);
   const productMap = new Map(products.map(p => [Number(p.id), p]));
-  const deliveredFiles: unknown[] = [];
-  for (const line of order.items) {
-    const product = productMap.get(line.id);
-    if (!product?.digitalFilePath) {
-      return {status:'awaiting_stock' as const,assigned:[],deliveredAccounts:[],deliveredFiles:[]};
+  const deliveredFiles:Array<Record<string,unknown>>=[];
+  const deliveredAccounts:Array<Record<string,unknown>>=[];
+  const assigned:Inventory[]=[];
+  for(const line of order.items){
+    const product=productMap.get(Number(line.id));
+    if(!product || product.published===false) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
+    if(product.digitalFilePath){
+      for(let i=0;i<line.quantity;i++) deliveredFiles.push({
+        productId:line.id,productName:line.name,
+        fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath,
+      });
+      continue;
     }
-    deliveredFiles.push({productId:line.id,productName:line.name,fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath});
+    const matches=inventory.filter(item=>Number(item.productId)===Number(line.id)&&item.status==='available'&&!assigned.some(x=>x.id===item.id));
+    if(matches.length<line.quantity) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
+    for(const stock of matches.slice(0,line.quantity)){
+      assigned.push(stock);
+      deliveredAccounts.push({
+        productId:line.id,productName:line.name,
+        account:stock.account??'',password:stock.password??'',notes:stock.notes??'',
+      });
+    }
   }
-  return {status:'delivered' as const,assigned:[],deliveredAccounts:[],deliveredFiles};
+  return {status:'delivered',assigned,deliveredAccounts,deliveredFiles};
 }
 
 export default async function handler(request:Request,response:ApiResponse){
@@ -39,7 +59,20 @@ export default async function handler(request:Request,response:ApiResponse){
       const tx=await getTablesDB().createTransaction();
       try{
         await updateRecord(TABLES.orders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:new Date().toISOString()},tx.$id,{status:order.status,paymentStatus:order.paymentStatus});
-        await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
+        if(plan.status==='delivered'){
+        for(const stock of plan.assigned){
+          const assigned={...stock,status:'assigned',assignedOrder:reference,assignedTo:admin.$id};
+          await getTablesDB().updateRow({
+            databaseId:'logifyx',tableId:TABLES.inventory,rowId:stock.id,
+            data:{
+              userId:admin.$id,status:'assigned',productId:stock.productId,
+              createdAt:stock.createdAt??now,payload:JSON.stringify(assigned),
+            },
+            transactionId:tx.$id,
+          });
+        }
+      }
+      await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
       }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
       response.status(200).json({rejected:true});return;
     }
