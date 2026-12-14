@@ -86,6 +86,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [transferReference, setTransferReference] = useState('');
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
+  const [inventoryEdit, setInventoryEdit] = useState<{id:string;productId:string;account:string;password:string;notes:string}|null>(null);
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
   const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Explore now', destinationUrl:'', active:true, order:0 });
   const [bannerImageBusy, setBannerImageBusy] = useState(false);
@@ -416,6 +417,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save inventory.'); }
     finally { setBusy(false); }
   };
+  const saveInventoryEdit = async () => {
+    if (!inventoryEdit || !inventoryEdit.account.trim()) { setMessage('Enter the inventory account/login.'); return; }
+    setBusy(true);
+    try {
+      await api.post('/api/admin/inventory', { action: 'edit', id: inventoryEdit.id, productId: Number(inventoryEdit.productId), account: inventoryEdit.account, password: inventoryEdit.password, notes: inventoryEdit.notes });
+      setInventoryEdit(null); setMessage('Inventory item updated.'); await load();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Inventory item could not be updated.'); }
+    finally { setBusy(false); }
+  };
   const updateInventoryStatus = async (id: string, status: 'available' | 'unavailable') => {
     setBusy(true);
     try {
@@ -437,16 +447,25 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally { setBusy(false); }
   };
   const importCsv = async () => {
-    const rows = csv.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const dataRows = rows[0]?.toLowerCase().includes('productid') ? rows.slice(1) : rows;
-    const items = dataRows.map(line => {
-      const [pid, login, pass, ...rest] = line.split(',');
-      return { productId: Number(pid), account: login?.trim(), password: pass?.trim(), notes: rest.join(',').trim() };
-    });
-    if (!items.length || items.length > 100) { setMessage('CSV upload must contain 1–100 account rows.'); return; }
-    setBusy(true);
+    const parseLine = (line: string) => {
+      const fields: string[] = []; let value = ''; let quoted = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"' && quoted && line[i + 1] === '"') { value += '"'; i++; }
+        else if (char === '"') quoted = !quoted;
+        else if (char === ',' && !quoted) { fields.push(value); value = ''; }
+        else value += char;
+      }
+      if (quoted) throw new Error('CSV contains an unclosed quotation mark.');
+      fields.push(value); return fields;
+    };
     try {
-      const result = await api.post('/api/admin/inventory', { items });
+      const rows = csv.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      const dataRows = rows[0]?.toLowerCase().includes('productid') ? rows.slice(1) : rows;
+      const items = dataRows.map(line => { const [pid, login, pass, ...rest] = parseLine(line); return { productId: Number(pid), account: login?.trim(), password: pass?.trim(), notes: rest.join(',').trim() }; });
+      if (!items.length || items.length > 100) { setMessage('CSV upload must contain 1–100 account rows.'); return; }
+      if (items.some(item => !Number.isInteger(item.productId) || !item.account || !item.password)) { setMessage('Each CSV row needs a product ID, account/login and password.'); return; }
+      setBusy(true); const result = await api.post('/api/admin/inventory', { items });
       setCsv(''); setMessage(result.data.added + ' accounts imported successfully.'); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : 'CSV import failed.'); }
     finally { setBusy(false); }
@@ -1014,7 +1033,18 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={e => void readFile(e.target.files?.[0])} />
         <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'productId,account,password,notes\n2,user@example.com,Pass123,30-day access'} />
         <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
-        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b><div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{item.status === 'available' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'unavailable')}>Mark unavailable</button>}{item.status === 'unavailable' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'available')}>Mark available</button>}{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void removeInventoryItem(item)}>Remove unused stock</button>}</div></div>)}</div>
+        {inventoryEdit && <div style={{ marginTop: 22, padding: 16, border: '1px solid #e4e9ef', borderRadius: 12 }}>
+          <h3 style={{ marginTop: 0 }}>Edit inventory item</h3>
+          <p style={{ color: '#778397', fontSize: 13 }}>Leave the replacement password blank to keep the current password unchanged.</p>
+          <div className="lx-admin-grid">
+            <label>Product<select style={styles.input} value={inventoryEdit.productId} onChange={e => setInventoryEdit({...inventoryEdit,productId:e.target.value})}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label>
+            <label>Account / username<input style={styles.input} value={inventoryEdit.account} onChange={e => setInventoryEdit({...inventoryEdit,account:e.target.value})} /></label>
+            <label>Replacement password (optional)<input style={styles.input} type="password" value={inventoryEdit.password} onChange={e => setInventoryEdit({...inventoryEdit,password:e.target.value})} placeholder="Leave blank to keep current" /></label>
+            <label>Notes / instructions<input style={styles.input} value={inventoryEdit.notes} onChange={e => setInventoryEdit({...inventoryEdit,notes:e.target.value})} /></label>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:12}}><button type="button" disabled={busy} style={styles.button} onClick={() => void saveInventoryEdit()}>Save changes</button><button type="button" disabled={busy} style={{...styles.button,background:'#fff',color:'#445',border:'1px solid #ccd4df'}} onClick={() => setInventoryEdit(null)}>Cancel</button></div>
+        </div>}
+        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b><div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>setInventoryEdit({id:item.id,productId:String(item.productId),account:item.account,password:'',notes:item.notes??''})}>Edit</button>}{item.status === 'available' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'unavailable')}>Mark unavailable</button>}{item.status === 'unavailable' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'available')}>Mark available</button>}{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void removeInventoryItem(item)}>Remove unused stock</button>}</div></div>)}</div>
       </section>}
       {!admin && <section className="lx-customer-care-dashboard">
         <div className="lx-care-copy"><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div className="lx-care-actions">
