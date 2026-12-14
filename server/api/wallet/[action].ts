@@ -38,9 +38,9 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (transferReference.length < 5 || transferReference.length > 100) {
         response.status(400).json({ error: 'Enter the transfer reference shown on your bank receipt.' }); return;
       }
-      const normalizedTransfer = transferReference.replace(/\\s+/g, '').toLowerCase();
+      const normalizedTransfer = transferReference.replace(/\s+/g, '').toLowerCase();
       const previousTopups = await listRecords<StoredRecord>(TABLES.topups);
-      if (previousTopups.some(row => String(row.transferReference ?? '').replace(/\\s+/g, '').toLowerCase() === normalizedTransfer && row.status !== 'rejected')) {
+      if (previousTopups.some(row => String(row.transferReference ?? '').replace(/\s+/g, '').toLowerCase() === normalizedTransfer && row.status !== 'rejected')) {
         response.status(409).json({ error: 'This transfer reference has already been submitted.' }); return;
       }
       await ensureWallet(user.$id);
