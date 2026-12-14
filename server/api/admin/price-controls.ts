@@ -1,11 +1,14 @@
 import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type PriceRecord = StoredRecord & { kind: string; productName: string; supplierName: string; supplierCost: number; sellingPrice: number; status: string; availability: string; hidden?: boolean; createdAt: string; updatedAt: string };
-type Res = { status: (code: number) => Res; json: (body: unknown) => void };
+type Res = { status: (code: number) => Res; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
 const forbidden = /(?:\b(?:instagram|facebook|tiktok|twitter|x account|snapchat|discord|linkedin)\b.{0,35}\b(?:account|login|password|credential|cookie|session|2fa|otp|mail access)\b)|(?:\b(?:account|login|password|credential|cookie|session|2fa|otp|mail access)\b.{0,35}\b(?:instagram|facebook|tiktok|twitter|snapchat|discord|linkedin)\b)/i;
 const money = (v: unknown) => { const n = Number(v); if (!Number.isSafeInteger(n) || n < 0 || n > 100000000) throw new Error('Enter a valid Naira amount.'); return n; };
 
 export default async function handler(request: Request, response: Res) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try {
     await requireAdmin(request);
     if (request.method === 'GET') {
