@@ -61,7 +61,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [revenueDate, setRevenueDate] = useState('all');
   const [revenueType, setRevenueType] = useState('all');
   const [revenueStatus, setRevenueStatus] = useState('all');
-  const [financeData, setFinanceData] = useState<any>({ business: { cashBalanceKobo: 0, reservedKobo: 0, availableKobo: 0 }, customerWalletLiabilityKobo: 0, customerOrderLiabilityKobo: 0, grossSalesKobo: 0, supplierSnapshots: [], entries: [] });
+  const [financeData, setFinanceData] = useState<any>({ business: { cashBalanceKobo: 0, reservedKobo: 0, availableKobo: 0 }, customerWalletLiabilityKobo: 0, customerOrderLiabilityKobo: 0, grossSalesKobo: 0, costOfGoodsSoldKobo: 0, supplierSnapshots: [], entries: [] });
   const [financeBusy, setFinanceBusy] = useState(false);
   const [supplierWallets, setSupplierWallets] = useState<any>({ xclusive: { status: 'not_checked' }, esim: { status: 'not_checked' } });
   const [financeKind, setFinanceKind] = useState<'business_funding' | 'supplier_balance_snapshot'>('business_funding');
@@ -1020,7 +1020,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <div><h2>Finance & Business Wallet</h2><p>Track verified LogifyX business cash separately from supplier-held balances.</p></div>
           <button type="button" style={styles.button} disabled={financeBusy} onClick={()=>void loadFinance()}><RefreshCw size={15}/> Refresh</button>
         </div>
-        <div className="lx-admin-notice" style={{margin:'14px 0'}}>Verified customer deposits increase treasury cash and customer wallet liabilities together. Wallet purchases reduce the customer liability and record gross sales; supplier costs are not guessed, so gross sales are not profit. Supplier balances are external snapshots and never count as LogifyX cash. No supplier payments, transfers or refunds are initiated here.</div>
+        <div className="lx-admin-notice" style={{margin:'14px 0'}}>Verified customer deposits increase treasury cash and customer wallet liabilities together. Wallet purchases reduce customer liabilities and record gross sales. Verified purchase-time supplier costs are shown separately as cost of goods sold; missing costs remain uncounted, so gross sales are not profit. Supplier balances are external snapshots and never count as LogifyX cash. No supplier payments, transfers or refunds are initiated here.</div>
         <div className="lx-admin-metric-grid">
           <article><small>Business cash balance</small><strong>{naira(Number(financeData.business?.cashBalanceKobo||0))}</strong><em>Ledger-based; not a bank live balance</em></article>
           <article><small>Reserved internally</small><strong>{naira(Number(financeData.business?.reservedKobo||0))}</strong><em>Internal allocation reservations</em></article>
@@ -1028,6 +1028,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <article><small>Customer wallet liabilities</small><strong>{naira(Number(financeData.customerWalletLiabilityKobo||0))}</strong><em>Unspent customer wallet balances</em></article>
           <article><small>Pending customer fulfilment</small><strong>{naira(Number(financeData.customerOrderLiabilityKobo||0))}</strong><em>Verified eSIM payments not yet fulfilled</em></article>
           <article><small>Gross sales</small><strong>{naira(Number(financeData.grossSalesKobo||0))}</strong><em>Recorded before supplier costs; not profit</em></article>
+          <article><small>Verified cost of goods sold</small><strong>{naira(Number(financeData.costOfGoodsSoldKobo||0))}</strong><em>Purchase-time cost snapshots only; not supplier payments</em></article>
           <article><small>Supplier snapshots</small><strong>{(financeData.supplierSnapshots||[]).length}</strong><em>External reported balances</em></article>
         </div>
         <h3 style={{marginTop:20}}>Live supplier wallets · read only</h3>
