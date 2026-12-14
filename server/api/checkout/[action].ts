@@ -136,6 +136,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       const order = await getRecord<Order>(TABLES.orders, reference);
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
       if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
+      const normalizedTransfer = transferReference.replace(/\\s+/g, '').toLowerCase();
+      const previousOrders = await listRecords<Order>(TABLES.orders);
+      if (previousOrders.some(row => row.id !== reference && String(row.transferReference ?? '').replace(/\\s+/g, '').toLowerCase() === normalizedTransfer && row.status !== 'payment_rejected')) {
+        response.status(409).json({ error: 'This transfer reference has already been used for another order.' }); return;
+      }
       if (order.userId) {
         const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
         if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
