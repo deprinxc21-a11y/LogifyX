@@ -35,7 +35,7 @@ export default async function handler(request:Request,response:Response) {
     }
     const now=new Date().toISOString();
     if(action==='reject_payment') {
-      await updateRecord(TABLES.providerOrders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:admin.email,updatedAt:now});
+      await updateRecord(TABLES.providerOrders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:admin.email,updatedAt:now},undefined,{paymentStatus:'awaiting_verification',transferReference:row.transferReference});
       response.status(200).json({updated:true,paymentStatus:'rejected'});
       return;
     }
