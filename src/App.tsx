@@ -259,6 +259,13 @@ function App() {
   const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
+  const accountSyncRef = useRef(0);
+  const refreshAccountUser = async () => {
+    const requestId = ++accountSyncRef.current;
+    const user = await getCurrentUser();
+    if (requestId === accountSyncRef.current) setAccountUser(user);
+    return user;
+  };
   const [accountOpen, setAccountOpen] = useState(false);
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
@@ -292,13 +299,25 @@ function App() {
 
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
-    getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
+    void refreshAccountUser();
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) setProducts(data.products.map((item: Record<string, unknown>) => {
         const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
         return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
       }));
     }).catch(() => setProducts(defaultProducts));
+  }, []);
+
+  useEffect(() => {
+    const syncOnReturn = () => {
+      if (document.visibilityState === 'visible') void refreshAccountUser();
+    };
+    window.addEventListener('focus', syncOnReturn);
+    document.addEventListener('visibilitychange', syncOnReturn);
+    return () => {
+      window.removeEventListener('focus', syncOnReturn);
+      document.removeEventListener('visibilitychange', syncOnReturn);
+    };
   }, []);
 
   useEffect(() => {
@@ -314,10 +333,11 @@ function App() {
   };
 
   const purchaseSocialLog = async (product: { id:number; name:string; price:number; category:string }) => {
-    if (!accountUser) {
+    const currentUser = await refreshAccountUser();
+    if (!currentUser) {
       setAuthMode('signin');
       setAuthOpen(true);
-      throw new Error('Please sign in to purchase this supplier service.');
+      throw new Error('Your session is not active. Please sign in to purchase Social Logs.');
     }
     const idempotencyKey = 'lx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
     const { data } = await api.post('/api/xclusiveplugs/logs-purchase', {
@@ -338,6 +358,7 @@ function App() {
   const handleSignOut = async () => {
     try {
       await signOut();
+      accountSyncRef.current += 1;
       setAccountUser(null);
       // Clear any in-memory Social Logs credentials before another account can use this browser session.
       setLogsDelivery(null);
@@ -369,6 +390,7 @@ function App() {
       const user = authMode === 'signup'
         ? await signUp(authName, authEmail, authPassword)
         : await signIn(authEmail, authPassword);
+      accountSyncRef.current += 1;
       setAccountUser(user);
       setAuthOpen(false);
       setAuthPassword('');
