@@ -20,7 +20,14 @@ export default async function handler(request:Request,response:ApiResponse){
    const current=items.find(item=>item.id===id);
    if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
    if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be changed here.'});return;}
-   await updateRecord(TABLES.inventory,id,{status:body.status},undefined,{status:current.status});
+   const tx=await getTablesDB().createTransaction();
+   try{
+    await updateRecord(TABLES.inventory,id,{status:body.status},tx.$id,{status:current.status});
+    await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
+   }catch(error){
+    try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
+    throw error;
+   }
    response.status(200).json({updated:true,status:body.status});return;
   }
   if(body.action==='delete'){
@@ -30,6 +37,20 @@ export default async function handler(request:Request,response:ApiResponse){
    const current=items.find(item=>item.id===id);
    if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
    if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be deleted.'});return;}
+   // First reserve the row as unavailable in a transaction. This makes it
+   // ineligible for fulfilment before the physical delete is attempted.
+   // If a concurrent order assignment wins the write race, this transaction
+   // conflicts and the delete is never attempted.
+   const tx=await getTablesDB().createTransaction();
+   try{
+    await updateRecord(TABLES.inventory,id,{status:'unavailable'},tx.$id,{status:current.status});
+    await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
+   }catch(error){
+    try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
+    throw error;
+   }
+   // If physical deletion fails, the row remains safely unavailable and can
+   // be retried by an administrator; it cannot be assigned in the meantime.
    await getTablesDB().deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id});
    response.status(200).json({deleted:true});return;
   }
