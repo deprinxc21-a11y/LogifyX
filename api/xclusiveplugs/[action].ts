@@ -1,5 +1,10 @@
 import handler from '../../server/api/xclusiveplugs/[action].js';
 import logsPurchase from '../../server/api/xclusiveplugs/logs-purchase.js';
+import esimtradePlans from '../../server/api/esimtrade/plans.js';
+import esimtradeBalance from '../../server/api/esimtrade/balance.js';
+import esimtradeOrderStatus from '../../server/api/esimtrade/order-status.js';
+import esimtradeOrders from '../../server/api/esimtrade/orders.js';
+import esimtradePaymentIntent from '../../server/api/esimtrade/payment-intent.js';
 
 type VercelRequest = {
   url?: string;
