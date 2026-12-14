@@ -161,7 +161,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
       const priceNgn = currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate
         ? Math.ceil((supplierPrice * rate) / (1 - marginPercent / 100))
         : null;
-      return { ...plan, retailPriceNgn: priceNgn, pricingMarginPercent: marginPercent };
+      return { ...plan, supplierSource: 'eSIMTrade', supplierProductId: String(plan.packageCode ?? plan.planId ?? plan.id ?? ''), pricingSource: 'verified_supplier_catalogue', automaticMarginEligible: priceNgn !== null, supplierCostNgn: currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate ? Math.ceil(supplierPrice * rate) : null, retailPriceNgn: priceNgn, pricingMarginPercent: marginPercent };
     });
 
     response.setHeader('Cache-Control', 'private, no-store');
