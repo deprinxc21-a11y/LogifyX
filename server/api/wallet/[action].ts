@@ -3,7 +3,8 @@ import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
-type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };\ntype Inventory = StoredRecord & { productId:number; status:string; account?:string; password?:string; notes?:string; createdAt?:string };
+type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
+type Inventory = StoredRecord & { productId:number; status:string; account?:string; password?:string; notes?:string; createdAt?:string };
 
 async function ensureWallet(userId: string): Promise<Wallet> {
   const existing = await getRecord<Wallet>(TABLES.wallets, userId);
