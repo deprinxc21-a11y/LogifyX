@@ -10,17 +10,6 @@ type Order = StoredRecord & {
 };
 
 const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
-const BASE_PRODUCTS: Record<number, { name: string; price: number; published: boolean }> = {
-  1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true },
-  2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, published: true },
-  3: { name: 'Telegram Premium Gift — 12 Months', price: 55000, published: true },
-  4: { name: 'Canva Pro — 30-Day Subscription', price: 7500, published: true },
-  5: { name: 'CapCut Pro — 30-Day Subscription', price: 8000, published: true },
-  6: { name: 'Spotify Premium — 30-Day Plan', price: 6500, published: true },
-  7: { name: 'YouTube Premium — 30-Day Plan', price: 8500, published: true },
-  8: { name: 'Microsoft 365 Personal — 30 Days', price: 12000, published: true },
-};
-
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
 async function fulfil(reference: string, order: Order) {
@@ -96,13 +85,24 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) {
         response.status(400).json({ error: 'Your shopping bag is empty or too large.' }); return;
       }
-      const products = await listRecords<Product>(TABLES.catalogue);
-      const items: OrderItem[] = [];
-      let amount = 0;
+      const [products, inventory] = await Promise.all([
+        listRecords<Product>(TABLES.catalogue),
+        listRecords<StoredRecord & { productId: number; status: string }>(TABLES.inventory),
+      ]);
+      const requested = new Map<number, number>();
       for (const raw of body.items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
-        const product = products.find(p => Number(p.id) === id) ?? (BASE_PRODUCTS[id] ? { id: String(id), ...BASE_PRODUCTS[id] } as Product : undefined);
-        if (!product || product.published === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!Number.isSafeInteger(id) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 20) {
+          response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
+        }
+        requested.set(id, (requested.get(id) ?? 0) + quantity);
+      }
+      const items: OrderItem[] = [];
+      let amount = 0;
+      for (const [id, quantity] of requested) {
+        const product = products.find(p => Number(p.id) === id);
+        const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
+        if (!product || product.published === false || !product.digitalFilePath || available < quantity || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
         items.push({ id, name: product.name, quantity, unitPrice: product.price });
