@@ -33,6 +33,21 @@ export default async function handler(request:Request,response:Response) {
       response.status(409).json({error:'This eSIM payment is not awaiting verification.'});
       return;
     }
+    if(action==='confirm_payment' && row.transferReference){
+      const normalized=row.transferReference.replace(/\s+/g,'').toLowerCase();
+      const [providerOrders,orders,topups]=await Promise.all([
+        listRecords<StoredRecord>(TABLES.providerOrders),
+        listRecords<StoredRecord>(TABLES.orders),
+        listRecords<StoredRecord>(TABLES.topups),
+      ]);
+      if([...providerOrders.filter(item=>item.id!==reference),...orders,...topups].some(item=>
+        String(item.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalized &&
+        item.status!=='payment_rejected' && item.status!=='rejected' && item.paymentStatus!=='rejected'
+      )){
+        response.status(409).json({error:'This transfer reference is already attached to another payment.'});
+        return;
+      }
+    }
     const now=new Date().toISOString();
     if(action==='reject_payment') {
       await updateRecord(TABLES.providerOrders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:admin.email,updatedAt:now},undefined,{paymentStatus:'awaiting_verification',transferReference:row.transferReference});
