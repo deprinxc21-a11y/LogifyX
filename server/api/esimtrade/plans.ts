@@ -15,16 +15,35 @@ type PricingSettings = StoredRecord & {
 async function resolveUsdNgn(settings: PricingSettings | null) {
   const override = settings?.exchangeRateOverrideNgnPerUsd;
   if (typeof override === 'number' && Number.isFinite(override) && override > 0) return override;
-  const response = await fetch('https://open.er-api.com/v6/latest/USD', {
-    headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(8000),
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error('Live USD/NGN reference rate unavailable.');
-  const data = await response.json() as { result?: string; rates?: Record<string, number> };
-  const rate = Number(data.rates?.NGN);
-  if (data.result !== 'success' || !Number.isFinite(rate) || rate <= 0) throw new Error('Live USD/NGN reference rate unavailable.');
-  return rate;
+
+  const sources = [
+    {
+      url: 'https://open.er-api.com/v6/latest/USD',
+      parse: (data: any) => data?.result === 'success' ? Number(data.rates?.NGN) : NaN,
+    },
+    {
+      url: 'https://open-rates.currencyfreaks.com/rates',
+      parse: (data: any) => String(data?.base || '').toUpperCase() === 'USD' ? Number(data.rates?.NGN) : NaN,
+    },
+  ];
+
+  for (const source of sources) {
+    try {
+      const response = await fetch(source.url, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(8000),
+        cache: 'no-store',
+      });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const rate = source.parse(data);
+      if (Number.isFinite(rate) && rate > 0) return rate;
+    } catch {
+      // Try the next independent reference-rate source.
+    }
+  }
+
+  throw new Error('Live USD/NGN reference rate unavailable from all sources.');
 }
 
 export default async function esimtradePlans(request: Request, response: VercelResponse) {
