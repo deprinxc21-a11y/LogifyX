@@ -179,7 +179,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(404).json({ error: 'Checkout endpoint not found.' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The checkout request could not be processed.';
-    const status = message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : 500;
+    const conflict = /record changed before transaction staging|record not found/i.test(message);
+    const status = message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : conflict ? 409 : 500;
     response.status(status).json({ error: message });
   }
 }
