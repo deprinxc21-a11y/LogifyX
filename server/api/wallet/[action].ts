@@ -5,17 +5,6 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
 
-const BASE: Record<number, { name: string; price: number; published: boolean }> = {
-  1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true },
-  2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, published: true },
-  3: { name: 'Telegram Premium Gift — 12 Months', price: 55000, published: true },
-  4: { name: 'Canva Pro — 30-Day Subscription', price: 7500, published: true },
-  5: { name: 'CapCut Pro — 30-Day Subscription', price: 8000, published: true },
-  6: { name: 'Spotify Premium — 30-Day Plan', price: 6500, published: true },
-  7: { name: 'YouTube Premium — 30-Day Plan', price: 8500, published: true },
-  8: { name: 'Microsoft 365 Personal — 30 Days', price: 12000, published: true },
-};
-
 async function ensureWallet(userId: string): Promise<Wallet> {
   const existing = await getRecord<Wallet>(TABLES.wallets, userId);
   if (existing) return existing;
@@ -59,14 +48,25 @@ export default async function handler(request: Request, response: ApiResponse) {
       const items = body.items;
       if (!Array.isArray(items) || items.length < 1 || items.length > 20) { response.status(400).json({ error: 'Your shopping cart is empty or invalid.' }); return; }
       if (!user.email) { response.status(400).json({ error: 'Your account email is unavailable.' }); return; }
-      const savedProducts = await listRecords<Product>(TABLES.catalogue);
+      const [savedProducts, inventory] = await Promise.all([
+        listRecords<Product>(TABLES.catalogue),
+        listRecords<StoredRecord & { productId: number; status: string }>(TABLES.inventory),
+      ]);
       const products = new Map(savedProducts.map(p => [Number(p.id), p]));
-      const orderItems: Array<{ id: number; name: string; quantity: number; unitPrice: number }> = [];
-      let amount = 0;
+      const requested = new Map<number, number>();
       for (const raw of items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
-        const product = products.get(id) ?? (BASE[id] ? { id: String(id), ...BASE[id] } as Product : undefined);
-        if (!product || product.published === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!Number.isSafeInteger(id) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 20) {
+          response.status(400).json({ error: 'A product or quantity in your cart is invalid.' }); return;
+        }
+        requested.set(id, (requested.get(id) ?? 0) + quantity);
+      }
+      const orderItems: Array<{ id: number; name: string; quantity: number; unitPrice: number }> = [];
+      let amount = 0;
+      for (const [id, quantity] of requested) {
+        const product = products.get(id);
+        const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
+        if (!product || product.published === false || !product.digitalFilePath || available < quantity || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your cart is invalid.' }); return;
         }
         orderItems.push({ id, name: product.name, quantity, unitPrice: product.price });
