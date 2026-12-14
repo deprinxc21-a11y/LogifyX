@@ -146,7 +146,10 @@ export default async function handler(request: Request, response: ApiResponse) {
         const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
         if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
       } else if (request.headers.get('authorization')) {
-        await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
+        const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
+        if (!user.email || user.email.trim().toLowerCase() !== order.email.trim().toLowerCase()) {
+          response.status(403).json({ error: 'This guest order email does not match your signed-in account.' }); return;
+        }
       }
       const normalizedTransfer = transferReference.replace(/\s+/g, '').toLowerCase();
       const [previousOrders,previousTopups,previousProviderOrders] = await Promise.all([
