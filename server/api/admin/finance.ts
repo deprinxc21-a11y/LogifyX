@@ -1,9 +1,9 @@
 import { Query } from 'node-appwrite';
-import { getTablesDB, requireAdmin } from '../_lib/appwrite.js';
+import { getTablesDB, requireAdmin, TABLES } from '../_lib/appwrite.js';
 
 type Res = { status: (code: number) => Res; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 const DATABASE_ID = 'logifyx';
-const TABLE_ID = 'logifyx_finance_ledger';
+const TABLE_ID = TABLES.finance;
 const BUSINESS_ID = 'business_main';
 const money = (value: unknown) => Number.isSafeInteger(Number(value)) ? Number(value) : 0;
 
@@ -15,8 +15,14 @@ export default async function handler(request: Request, response: Res) {
     const admin = await requireAdmin(request);
     const db = getTablesDB();
     if (request.method === 'GET') {
-      const result = await db.listRows({ databaseId: DATABASE_ID, tableId: TABLE_ID, queries: [Query.limit(100), Query.orderDesc('createdAt')] });
-      const rows = result.rows.map((row: any) => {
+      const rawRows: any[] = [];
+      while (true) {
+        const queries = [Query.limit(100), Query.orderDesc('createdAt'), ...(rawRows.length ? [Query.cursorAfter(rawRows[rawRows.length - 1].$id)] : [])];
+        const page = await db.listRows({ databaseId: DATABASE_ID, tableId: TABLE_ID, queries });
+        rawRows.push(...page.rows);
+        if (page.rows.length < 100) break;
+      }
+      const rows = rawRows.map((row: any) => {
         let payload: any = {};
         try { payload = JSON.parse(String(row.payload || '{}')); } catch { /* keep row metadata */ }
         return { ...payload, id: row.$id, accountId: row.accountId, accountType: row.accountType, entryType: row.entryType, direction: row.direction, amountKobo: money(row.amountKobo), reference: row.reference, relatedReference: row.relatedReference || '', status: row.status, reason: row.reason || '', createdAt: row.createdAt };
