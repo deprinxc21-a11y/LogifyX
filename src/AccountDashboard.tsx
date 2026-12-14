@@ -173,8 +173,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         setAdmin(adminAllowed);
         if (isAdminEmail && !adminAllowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
       } catch {
-        setAdmin(isAdminEmail);
-        if (isAdminEmail) setMessage('Administrator workspace is shown, but the server permission check failed. Admin actions remain protected until server access is verified.');
+        setAdmin(false);
+        if (isAdminEmail) setMessage('Administrator access could not be verified. The admin workspace remains hidden until the server confirms your permissions. Please refresh or sign in again.');
       }
 
       if (adminAllowed) {
