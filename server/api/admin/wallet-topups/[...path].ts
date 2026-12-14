@@ -39,9 +39,16 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
     if(action==='approve' && topup.transferReference){
       const normalized=topup.transferReference.replace(/\s+/g,'').toLowerCase();
-      const allTopups=await listRecords<Topup>(TABLES.topups);
-      if(allTopups.some(row=>row.id!==reference && String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalized && ['credited','awaiting_verification'].includes(row.status))){
-        response.status(409).json({error:'This transfer reference is already attached to another wallet request.'});return;
+      const [allTopups,orders,providerOrders]=await Promise.all([
+        listRecords<Topup>(TABLES.topups),
+        listRecords<StoredRecord>(TABLES.orders),
+        listRecords<StoredRecord>(TABLES.providerOrders),
+      ]);
+      if([...allTopups.filter(row=>row.id!==reference),...orders,...providerOrders].some(row=>
+        String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalized &&
+        row.status!=='payment_rejected' && row.status!=='rejected' && row.paymentStatus!=='rejected'
+      )){
+        response.status(409).json({error:'This transfer reference is already attached to another payment.'});return;
       }
     }
 
