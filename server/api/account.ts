@@ -10,7 +10,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const records=await listRecords<Order>(TABLES.orders);
   const orders=records.filter(order=>order.userId===user.$id || (user.emailVerification === true && order.email?.toLowerCase() === user.email?.toLowerCase())).map(order=>({
    id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
-   fulfillmentStatus:order.fulfillmentStatus,deliveredAccounts:order.status==='paid'?(order.deliveredAccounts??[]):[],
+   fulfillmentStatus:order.fulfillmentStatus,paymentStatus:order.paymentStatus??'pending',paymentMethod:order.paymentMethod??'',deliveredAccounts:order.status==='paid'?(order.deliveredAccounts??[]):[],
    deliveredFiles:order.status==='paid'?(order.deliveredFiles??[]).map(file=>({productId:file.productId,productName:file.productName,fileName:file.fileName})):[],
    createdAt:order.createdAt,
   }));
