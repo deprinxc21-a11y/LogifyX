@@ -8,7 +8,7 @@ async function hasValidDigitalFile(product: { digitalFilePath?: string }) {
   catch { return false; }
 }
 
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
 type Inventory = StoredRecord & { productId:number; status:string; account?:string; password?:string; notes?:string; createdAt?:string };
@@ -24,6 +24,9 @@ async function ensureWallet(userId: string): Promise<Wallet> {
 
 
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control', 'private, no-store, max-age=0');
+  response.setHeader?.('Pragma', 'no-cache');
+  response.setHeader?.('Vary', 'Authorization');
   try {
     const action = new URL(request.url).pathname.split('/').pop();
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
