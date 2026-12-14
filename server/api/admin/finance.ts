@@ -28,9 +28,10 @@ export default async function handler(request: Request, response: Res) {
         return { ...payload, id: row.$id, accountId: row.accountId, accountType: row.accountType, entryType: row.entryType, direction: row.direction, amountKobo: money(row.amountKobo), reference: row.reference, relatedReference: row.relatedReference || '', status: row.status, reason: row.reason || '', createdAt: row.createdAt };
       });
       const business = rows.filter((r: any) => r.accountId === BUSINESS_ID && r.status === 'posted');
-      const cashBalanceKobo = business.reduce((sum: number, r: any) => sum + (r.direction === 'in' ? r.amountKobo : r.direction === 'out' ? -r.amountKobo : 0), 0);
-      const reservedKobo = business.filter((r: any) => r.entryType === 'allocation_reserve' && r.direction === 'in').reduce((s: number, r: any) => s + r.amountKobo, 0)
-        - business.filter((r: any) => r.entryType === 'allocation_release' && r.direction === 'out').reduce((s: number, r: any) => s + r.amountKobo, 0);
+      const cashFlowTypes = new Set(['verified_funding', 'business_withdrawal', 'supplier_payment', 'business_expense']);
+      const cashBalanceKobo = business.filter((r: any) => cashFlowTypes.has(r.entryType)).reduce((sum: number, r: any) => sum + (r.direction === 'in' ? r.amountKobo : r.direction === 'out' ? -r.amountKobo : 0), 0);
+      const reservedKobo = business.filter((r: any) => r.entryType === 'allocation_reserve' && r.direction === 'reserve').reduce((s: number, r: any) => s + r.amountKobo, 0)
+        - business.filter((r: any) => r.entryType === 'allocation_release' && r.direction === 'release').reduce((s: number, r: any) => s + r.amountKobo, 0);
       const snapshots = rows.filter((r: any) => r.entryType === 'supplier_balance_snapshot').reduce((map: Record<string, any>, r: any) => {
         if (!map[r.accountId] || new Date(r.createdAt).getTime() > new Date(map[r.accountId].createdAt).getTime()) map[r.accountId] = r;
         return map;
