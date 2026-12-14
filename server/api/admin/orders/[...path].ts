@@ -1,4 +1,4 @@
-import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
+import { getRecord, getStorage, getTablesDB, listRecords, requireAdmin, TABLES, STORAGE_BUCKET_ID, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
 type Order = StoredRecord & { status: string; paymentStatus?: string; transferReference?: string; fulfillmentStatus: string; email: string; items: Array<{id:number;name:string;quantity:number;unitPrice:number}> };
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
@@ -15,10 +15,14 @@ async function buildFulfilment(order:Order):Promise<Fulfilment> {
   const deliveredFiles:Array<Record<string,unknown>>=[];
   const deliveredAccounts:Array<Record<string,unknown>>=[];
   const assigned:Inventory[]=[];
+  const storage=getStorage();
   for(const line of order.items){
     const product=productMap.get(Number(line.id));
     if(!product || product.published===false) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
     if(product.digitalFilePath){
+      const [bucketId,fileId]=product.digitalFilePath.split(':');
+      if(bucketId!==STORAGE_BUCKET_ID || !fileId || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId)) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
+      try { await storage.getFile({bucketId,fileId}); } catch { return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]}; }
       for(let i=0;i<line.quantity;i++) deliveredFiles.push({
         productId:line.id,productName:line.name,
         fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath,
