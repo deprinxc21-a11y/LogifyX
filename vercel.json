@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node scripts/prepare-api-imports.mjs && npm run build",
   "rewrites": [
     {
       "source": "/social-logs",
