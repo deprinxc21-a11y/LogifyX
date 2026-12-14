@@ -56,6 +56,13 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
 
+  // Supplier orders debit the provider's prepaid wallet. Keep this endpoint fail-closed
+  // until the owner explicitly enables supplier spending in the deployment environment.
+  if (process.env.XCLUSIVEPLUGS_LOGS_ORDERS_ENABLED !== 'true') {
+    response.status(503).json({ error: 'Social Logs ordering is temporarily paused while supplier spending authorization is pending.' });
+    return;
+  }
+
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) {
     response.status(503).json({ error: 'Social Logs purchasing is not configured yet.' });
