@@ -1,5 +1,5 @@
 import { ID } from 'node-appwrite';
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, STORAGE_BUCKET_ID, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 function hasValidDigitalFile(product: { digitalFilePath?: string }) {
   const [bucketId,fileId] = String(product.digitalFilePath ?? '').split(':');
@@ -129,10 +129,13 @@ export default async function handler(request: Request, response: ApiResponse) {
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.orders, rowId: reference, data: { userId: user.$id, email: user.email, amount, status: 'paid', createdAt: now, payload: JSON.stringify(order) }, transactionId: tx.$id });
         if (canDeliver) {
           for (const stock of claimed) {
-            const assigned = {...stock,status:'assigned',assignedOrder:reference,assignedTo:user.$id};
-            await db.updateRow({databaseId:'logifyx',tableId:TABLES.inventory,rowId:stock.id,data:{
-              userId:user.$id,status:'assigned',productId:stock.productId,createdAt:stock.createdAt??now,payload:JSON.stringify(assigned),
-            },transactionId:tx.$id});
+            await updateRecord(
+              TABLES.inventory,
+              stock.id,
+              {status:'assigned',assignedOrder:reference,assignedTo:user.$id},
+              tx.$id,
+              {status:'available',productId:stock.productId},
+            );
           }
         }
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
