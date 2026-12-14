@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createRecord, getRecord, listRecords, TABLES, STORAGE_BUCKET_ID, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, getStorage, listRecords, TABLES, STORAGE_BUCKET_ID, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
@@ -10,9 +10,11 @@ type Order = StoredRecord & {
 };
 
 const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
-function hasValidDigitalFile(product: { digitalFilePath?: string }) {
+async function hasValidDigitalFile(product: { digitalFilePath?: string }) {
   const [bucketId,fileId] = String(product.digitalFilePath ?? '').split(':');
-  return bucketId === STORAGE_BUCKET_ID && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId ?? '');
+  if (bucketId !== STORAGE_BUCKET_ID || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId ?? '')) return false;
+  try { await getStorage().getFile({bucketId,fileId}); return true; }
+  catch { return false; }
 }
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
@@ -108,7 +110,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const [id, quantity] of requested) {
         const product = products.find(p => Number(p.id) === id);
         const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
-        if (!product || product.published === false || (!hasValidDigitalFile(product) && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
+        const fileAvailable = product ? await hasValidDigitalFile(product) : false;
+        if (!product || product.published === false || (!fileAvailable && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
         items.push({ id, name: product.name, quantity, unitPrice: product.price });
