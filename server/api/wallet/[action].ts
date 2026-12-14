@@ -107,7 +107,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       let canDeliver = true;
       for (const line of orderItems) {
         const product = products.get(line.id);
-        if (fileAvailableByProduct.get(line.id)) {
+        if (product && fileAvailableByProduct.get(line.id)) {
           for (let i=0;i<line.quantity;i++) deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product.digitalFileName || 'download', storagePath: product.digitalFilePath });
           continue;
         }
