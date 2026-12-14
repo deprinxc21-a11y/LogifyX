@@ -447,26 +447,45 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally { setBusy(false); }
   };
   const importCsv = async () => {
-    const parseLine = (line: string) => {
-      const fields: string[] = []; let value = ''; let quoted = false;
-      for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        if (char === '"' && quoted && line[i + 1] === '"') { value += '"'; i++; }
-        else if (char === '"') quoted = !quoted;
-        else if (char === ',' && !quoted) { fields.push(value); value = ''; }
-        else value += char;
+    const parseCsv = (input: string): string[][] => {
+      const rows: string[][] = [];
+      let row: string[] = [];
+      let value = '';
+      let quoted = false;
+      for (let i = 0; i < input.length; i++) {
+        const char = input[i];
+        if (char === '"' && quoted && input[i + 1] === '"') { value += '"'; i++; }
+        else if (char === '"') { quoted = !quoted; }
+        else if (char === ',' && !quoted) { row.push(value); value = ''; }
+        else if ((char === '\\n' || char === '\\r') && !quoted) {
+          if (char === '\\r' && input[i + 1] === '\\n') i++;
+          row.push(value); value = '';
+          if (row.some(field => field.trim() !== '')) rows.push(row);
+          row = [];
+        } else value += char;
       }
       if (quoted) throw new Error('CSV contains an unclosed quotation mark.');
-      fields.push(value); return fields;
+      row.push(value);
+      if (row.some(field => field.trim() !== '')) rows.push(row);
+      return rows;
     };
     try {
-      const rows = csv.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-      const dataRows = rows[0]?.toLowerCase().includes('productid') ? rows.slice(1) : rows;
-      const items = dataRows.map(line => { const [pid, login, pass, ...rest] = parseLine(line); return { productId: Number(pid), account: login?.trim(), password: pass?.trim(), notes: rest.join(',').trim() }; });
+      const rows = parseCsv(csv);
+      const hasHeader = rows[0]?.[0]?.trim().toLowerCase() === 'productid';
+      const dataRows = hasHeader ? rows.slice(1) : rows;
+      const items = dataRows.map(fields => ({
+        productId: Number(fields[0]),
+        account: fields[1]?.trim() ?? '',
+        password: fields[2]?.trim() ?? '',
+        notes: fields.slice(3).join(',').trim(),
+      }));
       if (!items.length || items.length > 100) { setMessage('CSV upload must contain 1–100 account rows.'); return; }
-      if (items.some(item => !Number.isInteger(item.productId) || !item.account || !item.password)) { setMessage('Each CSV row needs a product ID, account/login and password.'); return; }
-      setBusy(true); const result = await api.post('/api/admin/inventory', { items });
-      setCsv(''); setMessage(result.data.added + ' accounts imported successfully.'); await load();
+      if (items.some(item => !Number.isInteger(item.productId) || item.productId < 1 || !item.account || !item.password)) { setMessage('Each CSV row needs a product ID, account/login and password.'); return; }
+      setBusy(true);
+      const result = await api.post('/api/admin/inventory', { items });
+      setCsv('');
+      setMessage(result.data.added + ' accounts imported successfully.');
+      await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : 'CSV import failed.'); }
     finally { setBusy(false); }
   };
