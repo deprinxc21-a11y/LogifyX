@@ -75,7 +75,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         listRecords<Inventory>(TABLES.inventory),
         listRecords<StoredRecord>(TABLES.providerOrders),
       ]);
-      const approvedCosts = priceControls.filter(row => row.kind === 'price_control' && row.status === 'approved');
+      const approvedCosts = priceControls.filter(row => row.kind === 'price_control' && row.status === 'approved' && row.source === 'verified_supplier_catalogue' && String(row.supplierProductId ?? '').trim() && String(row.catalogueProductId ?? '').trim());
       const products = new Map(savedProducts.map(p => [Number(p.id), p]));
       const requested = new Map<number, number>();
       for (const raw of items as Array<Record<string, unknown>>) {
@@ -98,7 +98,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         if (!product || product.published === false || (!fileAvailable && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your cart is invalid.' }); return;
         }
-        const matches = approvedCosts.filter(row => String(row.productName ?? '').trim().toLowerCase() === product.name.trim().toLowerCase() && Number.isSafeInteger(Number(row.supplierCost)) && Number(row.supplierCost) > 0);
+        const matches = approvedCosts.filter(row => String(row.catalogueProductId) === String(id) && Number.isSafeInteger(Number(row.supplierCost)) && Number(row.supplierCost) > 0);
         const cost = matches.length === 1 ? matches[0] : undefined;
         orderItems.push({ id, name: product.name, quantity, unitPrice: product.price, ...(cost ? { supplierCostKobo: Number(cost.supplierCost) * 100, supplierName: String(cost.supplierName), priceControlId: String(cost.id) } : {}), costStatus: cost ? 'verified' : 'missing', costCapturedAt: now });
         amount += product.price * quantity * 100;
