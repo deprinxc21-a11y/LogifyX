@@ -206,7 +206,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const field = (label: string, child: React.ReactNode) => <label className="lx-service-field"><span>{label}</span>{child}</label>;
   const select = (value: string, setter: (v: string) => void, options: string[]) => <select value={value} onChange={e => setter(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select>;
   const unavailable = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>Provider connection required</b><small>This panel is being prepared. Live availability, Naira pricing and order submission will appear after a verified provider is connected.</small></span></div>;
-  const numberProviderStatus = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>XclusivePlugs live SMS catalogue</b><small>Live country availability and service prices are shown in NGN. Checkout will be enabled after customer-wallet settlement safeguards are completed.</small></span></div>;
   const submit = (event: React.FormEvent) => event.preventDefault();
 
   let form: React.ReactNode = null;
@@ -225,7 +224,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {title === 'Buy Numbers' && field('Number type', select('Standard', () => {}, ['Standard']))}
       {catalogueLoading && <small className="lx-catalogue-loading">Checking provider catalogue…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      {numberProviderStatus}
       <button className="lx-panel-primary" type="button" disabled>Check availability <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Boost Socials') {
@@ -238,7 +236,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Available service', <select value={service} onChange={e => setService(e.target.value)}>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · ₦{(item.ratePerThousand || 0).toLocaleString('en-NG')} / 1,000 · min {item.min} · max {item.max}</option>)}</select>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>XclusivePlugs live boosting catalogue</b><small>Live service rates are displayed in Naira. Checkout remains unavailable until the customer-wallet order flow is verified.</small></span></div>
       <button className="lx-panel-primary" type="button" disabled>Continue <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Telegram Stars') {
@@ -312,7 +309,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         </article>)}
       </div>
       {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>₦{selectedLogsProduct.price.toLocaleString('en-NG')}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||selectedLogsProduct.stock<1} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(error instanceof Error?error.message:'Purchase could not be completed. Please try again.');}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || selectedLogsProduct.stock < 1) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
-      <div className="lx-safe-notice"><ShieldCheck size={20}/><div><b>Supplier catalogue</b><p>Supplier categories, product details, stock and Naira prices are loaded from XclusivePlugs.</p></div></div>
     </div>;  } else if (title === 'Number History' || title === 'Order History' || title === 'Account History') {
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
   } else if (title === 'Support' || title === 'Ask Questions') {
