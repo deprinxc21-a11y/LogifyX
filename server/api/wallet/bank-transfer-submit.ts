@@ -1,5 +1,5 @@
 import { ID } from 'node-appwrite';
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, type StoredRecord } from '../../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
