@@ -82,7 +82,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     if (!upstream.ok || payload?.success === false) {
-      response.status(502).json({ error: 'XclusivePlugs could not complete this catalogue request.' });
+      const providerMessage = typeof payload?.message === 'string' ? payload.message
+        : typeof payload?.error === 'string' ? payload.error
+        : 'The supplier rejected this catalogue request.';
+      response.status(502).json({
+        error: providerMessage.slice(0, 240),
+        providerStatus: upstream.status,
+        ...(typeof payload?.code === 'string' ? { providerCode: payload.code } : {}),
+      });
       return;
     }
     response.status(200).json(payload);
