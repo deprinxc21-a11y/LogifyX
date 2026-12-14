@@ -54,6 +54,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/esimtrade/order-status', handler: esimtradeOrderStatus },
   { match: (p) => p === '/api/esimtrade/orders', handler: esimtradeOrders },
   { match: (p, method) => p === '/api/esimtrade/payment-intent' && method === 'POST', handler: esimtradePaymentIntent },
+  { match: (p, method) => p === '/api/esimtrade/submit-transfer' && method === 'POST', handler: esimtradePaymentIntent },
   { match: (p) => p === '/api/account', handler: account },
   { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
