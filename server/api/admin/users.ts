@@ -91,6 +91,20 @@ export default async function handler(request: Request, response: ApiResponse) {
         } else {
           await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, min: 0, transactionId: transaction.$id });
         }
+        // Admin adjustments change the wallet liability but do not imply that cash was received.
+        await db.createRow({
+          databaseId: 'logifyx', tableId: TABLES.finance,
+          rowId: 'fin_' + crypto.randomUUID().replace(/-/g, ''),
+          data: {
+            payload: JSON.stringify({ kind: 'admin_wallet_adjustment', customerId: userId, walletLedgerId: ledgerId }),
+            accountId: 'customer_' + userId, accountType: 'liability',
+            entryType: 'customer_wallet_liability', direction: amountNaira > 0 ? 'increase' : 'decrease',
+            amountKobo, currency: 'NGN', reference: 'adminadjust:' + ledgerId + ':liability',
+            relatedReference: ledgerId, status: 'posted', actorId: admin.$id,
+            reason, createdAt: now,
+          },
+          transactionId: transaction.$id,
+        });
         await db.updateTransaction({ transactionId: transaction.$id, commit: true });
       } catch (error) {
         try { await db.updateTransaction({ transactionId: transaction.$id, rollback: true }); } catch { /* transaction may already be closed */ }
