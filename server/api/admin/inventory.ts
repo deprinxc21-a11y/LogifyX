@@ -12,6 +12,7 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(200).json({items:items.map(item=>({id:item.id,productId:item.productId,account:item.account,notes:item.notes,status:item.status,createdAt:item.createdAt}))});return;
   }
   if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
+  response.status(410).json({error:'Credential-based inventory is disabled. Do not add, edit, or assign account usernames or passwords. Use verified digital-file delivery instead.'});return;
   const body=await request.json() as {action?:string;id?:string;status?:string;productId?:number;account?:string;password?:string;notes?:string;items?:Array<Record<string,unknown>>};
   if(body.action==='status'){
    const id=typeof body.id==='string'?body.id.trim():'';
