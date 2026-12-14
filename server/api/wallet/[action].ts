@@ -1,5 +1,10 @@
 import { ID } from 'node-appwrite';
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
+
+function hasValidDigitalFile(product: { digitalFilePath?: string }) {
+  const [bucketId,fileId] = String(product.digitalFilePath ?? '').split(':');
+  return bucketId === STORAGE_BUCKET_ID && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId ?? '');
+}
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
@@ -67,7 +72,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const [id, quantity] of requested) {
         const product = products.get(id);
         const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
-        if (!product || product.published === false || (!product.digitalFilePath && available < quantity) || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!product || product.published === false || (!hasValidDigitalFile(product) && available < quantity) || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your cart is invalid.' }); return;
         }
         orderItems.push({ id, name: product.name, quantity, unitPrice: product.price });
