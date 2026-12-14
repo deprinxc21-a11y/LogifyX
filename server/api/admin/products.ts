@@ -34,10 +34,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       const overrides = new Map(saved.map(item => [Number(item.id), item]));
       const base = Object.entries(BASE).map(([key, product]) => {
         const id = Number(key);
-        return { imageUrl: '', rating: 4.8, featured: false, ...product, ...(overrides.get(id) ?? {}), id };
+        return { imageUrl: '', rating: 4.8, featured: false, pricingSource: 'manual_admin_entry', automaticMarginEligible: false, ...product, ...(overrides.get(id) ?? {}), id };
       });
       const custom = saved.filter(item => !BASE[Number(item.id)]).map(item => ({
-        imageUrl: '', rating: 4.8, featured: false, ...item, id: Number(item.id),
+        imageUrl: '', rating: 4.8, featured: false, pricingSource: 'manual_admin_entry', automaticMarginEligible: false, ...item, id: Number(item.id),
       }));
       response.status(200).json({ products: [...base, ...custom] });
       return;
@@ -69,7 +69,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const record = {
-      id: String(id), name, category, price, description, imageUrl,
+      id: String(id), name, category, price, description, imageUrl, pricingSource: 'manual_admin_entry', automaticMarginEligible: false,
       oldPrice,
       badge: typeof input.badge === 'string' ? input.badge.slice(0, 50) : '',
       tag: typeof input.tag === 'string' ? input.tag.slice(0, 50) : 'DIGITAL PRODUCT',
