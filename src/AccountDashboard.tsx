@@ -61,7 +61,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [revenueDate, setRevenueDate] = useState('all');
   const [revenueType, setRevenueType] = useState('all');
   const [revenueStatus, setRevenueStatus] = useState('all');
-  const [financeData, setFinanceData] = useState<any>({ business: { cashBalanceKobo: 0, reservedKobo: 0, availableKobo: 0 }, supplierSnapshots: [], entries: [] });
+  const [financeData, setFinanceData] = useState<any>({ business: { cashBalanceKobo: 0, reservedKobo: 0, availableKobo: 0 }, customerWalletLiabilityKobo: 0, grossSalesKobo: 0, supplierSnapshots: [], entries: [] });
   const [financeBusy, setFinanceBusy] = useState(false);
   const [supplierWallets, setSupplierWallets] = useState<any>({ xclusive: { status: 'not_checked' }, esim: { status: 'not_checked' } });
   const [financeKind, setFinanceKind] = useState<'business_funding' | 'supplier_balance_snapshot'>('business_funding');
@@ -1020,11 +1020,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <div><h2>Finance & Business Wallet</h2><p>Track verified LogifyX business cash separately from supplier-held balances.</p></div>
           <button type="button" style={styles.button} disabled={financeBusy} onClick={()=>void loadFinance()}><RefreshCw size={15}/> Refresh</button>
         </div>
-        <div className="lx-admin-notice" style={{margin:'14px 0'}}>Business cash is only increased by a funding entry after you independently confirm the money has arrived. Supplier balances are external snapshots and never count as LogifyX cash. No supplier payments, transfers or refunds are initiated here.</div>
+        <div className="lx-admin-notice" style={{margin:'14px 0'}}>Verified customer deposits increase treasury cash and customer wallet liabilities together. Wallet purchases reduce the customer liability and record gross sales; supplier costs are not guessed, so gross sales are not profit. Supplier balances are external snapshots and never count as LogifyX cash. No supplier payments, transfers or refunds are initiated here.</div>
         <div className="lx-admin-metric-grid">
           <article><small>Business cash balance</small><strong>{naira(Number(financeData.business?.cashBalanceKobo||0))}</strong><em>Ledger-based; not a bank live balance</em></article>
           <article><small>Reserved internally</small><strong>{naira(Number(financeData.business?.reservedKobo||0))}</strong><em>Internal allocation reservations</em></article>
           <article><small>Available business cash</small><strong>{naira(Number(financeData.business?.availableKobo||0))}</strong><em>Cash less internal reservations</em></article>
+          <article><small>Customer wallet liabilities</small><strong>{naira(Number(financeData.customerWalletLiabilityKobo||0))}</strong><em>Unspent customer wallet balances</em></article>
+          <article><small>Gross wallet sales</small><strong>{naira(Number(financeData.grossSalesKobo||0))}</strong><em>Sales recorded before supplier costs</em></article>
           <article><small>Supplier snapshots</small><strong>{(financeData.supplierSnapshots||[]).length}</strong><em>External reported balances</em></article>
         </div>
         <h3 style={{marginTop:20}}>Live supplier wallets · read only</h3>
