@@ -9,7 +9,7 @@ export default async function handler(request:Request,response:ApiResponse){
   await requireAdmin(request);
   if(request.method==='GET'){
    const items=await listRecords<Inventory>(TABLES.inventory);
-   response.status(200).json({items:items.map(item=>({id:item.id,productId:item.productId,account:item.account,notes:item.notes,status:item.status,createdAt:item.createdAt}))});return;
+   response.status(200).json({items:items.map(item=>({id:item.id,productId:item.productId,account:item.account,password:item.password,notes:item.notes,status:item.status,createdAt:item.createdAt}))});return;
   }
   if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
   const body=await request.json() as {action?:string;id?:string;status?:string;productId?:number;account?:string;password?:string;notes?:string;items?:Array<Record<string,unknown>>};
