@@ -1,8 +1,11 @@
 import { listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
-type Res = { status: (code: number) => Res; json: (body: unknown) => void };
+type Res = { status: (code: number) => Res; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
 
 export default async function handler(request: Request, response: Res) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try {
     await requireAdmin(request);
     if (request.method !== 'GET') {
