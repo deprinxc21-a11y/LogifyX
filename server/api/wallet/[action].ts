@@ -39,10 +39,16 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(400).json({ error: 'Enter the transfer reference shown on your bank receipt.' }); return;
       }
       const normalizedTransfer = transferReference.replace(/\s+/g, '').toLowerCase();
-      const previousTopups = await listRecords<StoredRecord>(TABLES.topups);
-      if (previousTopups.some(row => String(row.transferReference ?? '').replace(/\s+/g, '').toLowerCase() === normalizedTransfer && row.status !== 'rejected')) {
-        response.status(409).json({ error: 'This transfer reference has already been submitted.' }); return;
-      }
+      const [previousTopups,previousOrders,previousProviderOrders] = await Promise.all([
+        listRecords<StoredRecord>(TABLES.topups),
+        listRecords<StoredRecord>(TABLES.orders),
+        listRecords<StoredRecord>(TABLES.providerOrders),
+      ]);
+      const duplicateTransfer = [...previousTopups,...previousOrders,...previousProviderOrders].some(row =>
+        String(row.transferReference ?? '').replace(/\s+/g, '').toLowerCase() === normalizedTransfer &&
+        row.status !== 'rejected' && row.status !== 'payment_rejected' && row.paymentStatus !== 'rejected'
+      );
+      if (duplicateTransfer) { response.status(409).json({ error: 'This transfer reference has already been submitted.' }); return; }
       await ensureWallet(user.$id);
       const reference = 'lxwb' + ID.unique().replace(/-/g, '');
       const now = new Date().toISOString();
