@@ -137,10 +137,20 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
       if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
       const normalizedTransfer = transferReference.replace(/\s+/g, '').toLowerCase();
-      const previousOrders = await listRecords<Order>(TABLES.orders);
-      if (previousOrders.some(row => row.id !== reference && String(row.transferReference ?? '').replace(/\s+/g, '').toLowerCase() === normalizedTransfer && row.status !== 'payment_rejected')) {
-        response.status(409).json({ error: 'This transfer reference has already been used for another order.' }); return;
-      }
+      const [previousOrders,previousTopups,previousProviderOrders] = await Promise.all([
+        listRecords<Order>(TABLES.orders),
+        listRecords<StoredRecord>(TABLES.topups),
+        listRecords<StoredRecord>(TABLES.providerOrders),
+      ]);
+      const duplicateTransfer = [
+        ...previousOrders.filter(row=>row.id!==reference),
+        ...previousTopups,
+        ...previousProviderOrders,
+      ].some(row =>
+        String(row.transferReference ?? '').replace(/\s+/g, '').toLowerCase() === normalizedTransfer &&
+        row.status !== 'payment_rejected' && row.status !== 'rejected' && row.paymentStatus !== 'rejected'
+      );
+      if (duplicateTransfer) { response.status(409).json({ error: 'This transfer reference has already been used for another payment.' }); return; }
       if (order.userId) {
         const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
         if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
