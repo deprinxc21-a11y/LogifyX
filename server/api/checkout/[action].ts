@@ -169,7 +169,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       }, undefined, {
         status: 'pending',
         paymentStatus: 'awaiting_customer_transfer',
-        transferReference: undefined,
       });
       response.status(200).json({ verified: false, pendingApproval: true, message: 'Transfer reference submitted. Your order will be processed after the payment is confirmed by LogifyX.' });
       return;
