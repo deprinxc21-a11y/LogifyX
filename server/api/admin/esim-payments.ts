@@ -1,4 +1,4 @@
-import { listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
+import { listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type Response = { status:(code:number)=>Response; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 
@@ -27,7 +27,7 @@ export default async function handler(request:Request,response:Response) {
       response.status(400).json({error:'A valid eSIM reference and payment action are required.'});
       return;
     }
-    const row=await (await import('../../_lib/appwrite.js')).getRecord<StoredRecord>(TABLES.providerOrders,reference);
+    const row=await (await import('../_lib/appwrite.js')).getRecord<StoredRecord>(TABLES.providerOrders,reference);
     if(!row || row.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
     if(row.paymentStatus!=='awaiting_verification' || !row.transferReference) {
       response.status(409).json({error:'This eSIM payment is not awaiting verification.'});
