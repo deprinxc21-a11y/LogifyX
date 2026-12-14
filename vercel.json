@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node scripts/prepare-api-imports.mjs && npm run build",
+  "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
       "source": "/social-logs",
