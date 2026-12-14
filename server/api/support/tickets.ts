@@ -1,7 +1,10 @@
 import { createRecord, getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
-type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
+type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 type Ticket=StoredRecord & {userId:string;customerEmail:string;status:string;messages:Array<{sender:string;body:string;createdAt:string}>;createdAt:string;updatedAt:string};
 export default async function handler(request:Request,response:ApiResponse){
+ response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+ response.setHeader?.('Pragma','no-cache');
+ response.setHeader?.('Vary','Authorization');
  try{
   const user=await getAuthenticatedUser(request);
   if(request.method==='GET'){
