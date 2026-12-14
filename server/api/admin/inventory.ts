@@ -67,14 +67,14 @@ export default async function handler(request:Request,response:ApiResponse){
    const tx=await getTablesDB().createTransaction();
    try{
     await updateRecord(TABLES.inventory,id,{status:'unavailable'},tx.$id,{status:current.status});
+    // Stage the physical delete in the same transaction. This closes the
+    // gap where another admin could re-enable the row after reservation.
+    await getTablesDB().deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id,transactionId:tx.$id});
     await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
    }catch(error){
     try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
     throw error;
    }
-   // If physical deletion fails, the row remains safely unavailable and can
-   // be retried by an administrator; it cannot be assigned in the meantime.
-   await getTablesDB().deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id});
    response.status(200).json({deleted:true});return;
   }
   if(body.action){response.status(400).json({error:'Unsupported inventory action.'});return;}
