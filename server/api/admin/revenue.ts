@@ -48,7 +48,7 @@ export default async function handler(request: Request, response: Res) {
         status,
         createdAt: String(order.createdAt ?? ''),
         productType,
-        countsInRevenue: completed || refunded,
+        countsInRevenue: completed,
         costComplete: refunded || !completed || costComplete,
       };
     });
