@@ -155,13 +155,29 @@ export default async function esimtradePlans(request: Request, response: VercelR
 
     const plans = sourcePlans.map((plan: any) => {
       const currency = String(plan.currencyCode ?? plan.currency ?? '').toUpperCase();
-      // eSIMTrade documents price as the reseller-account price charged on purchase.
-      // retailPrice is a suggested retail reference, not LogifyX's acquisition cost.
-      const supplierPrice = Number(plan.price);
-      const priceNgn = currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate
-        ? Math.ceil((supplierPrice * rate) / (1 - marginPercent / 100))
+      // eSIMTrade documents `price` as the reseller-account price charged on purchase.
+      // It is a useful draft-pricing cost basis, but an NGN conversion is an estimate;
+      // actual COGS must be reconciled against the provider's order/wallet transaction.
+      // packageCode and slug are the documented identifiers for later purchase requests.
+      const accountPrice = Number(plan.price);
+      const supplierProductId = String(plan.packageCode ?? plan.slug ?? '').trim();
+      const estimatedAccountCostNgn = currency === 'USD' && Number.isFinite(accountPrice) && accountPrice > 0 && rate
+        ? Math.ceil(accountPrice * rate)
         : null;
-      return { ...plan, supplierSource: 'eSIMTrade', supplierProductId: String(plan.packageCode ?? plan.planId ?? plan.id ?? ''), pricingSource: 'verified_supplier_catalogue', automaticMarginEligible: priceNgn !== null, supplierCostNgn: currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate ? Math.ceil(supplierPrice * rate) : null, retailPriceNgn: priceNgn, pricingMarginPercent: marginPercent };
+      const priceNgn = estimatedAccountCostNgn !== null && supplierProductId
+        ? Math.ceil(estimatedAccountCostNgn / (1 - marginPercent / 100))
+        : null;
+      return {
+        ...plan,
+        supplierSource: 'eSIMTrade',
+        supplierProductId,
+        pricingSource: 'supplier_account_catalogue',
+        costStatus: 'estimated_account_rate',
+        automaticMarginEligible: priceNgn !== null,
+        estimatedAccountCostNgn,
+        retailPriceNgn: priceNgn,
+        pricingMarginPercent: marginPercent,
+      };
     });
 
     response.setHeader('Cache-Control', 'private, no-store');
