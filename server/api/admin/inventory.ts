@@ -36,7 +36,7 @@ export default async function handler(request:Request,response:ApiResponse){
    const account=typeof body.account==='string'?body.account.trim():'';
    const password=typeof body.password==='string'?body.password.trim():'';
    const notes=typeof body.notes==='string'?body.notes.trim():'';
-   if(!id||!Number.isInteger(productId)||!account||!password||account.length>500||password.length>500||notes.length>2000){response.status(400).json({error:'Provide a valid product, account/login and password.'});return;}
+   if(!id||!Number.isInteger(productId)||!account||account.length>500||password.length>500||notes.length>2000){response.status(400).json({error:'Provide a valid product and account/login.'});return;}
    const [items,catalogue]=await Promise.all([listRecords<Inventory>(TABLES.inventory),listRecords<StoredRecord>(TABLES.catalogue)]);
    const current=items.find(item=>item.id===id);
    const validIds=new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,...catalogue.map(p=>Number(p.id))]);
@@ -45,7 +45,7 @@ export default async function handler(request:Request,response:ApiResponse){
    if(!validIds.has(productId)){response.status(400).json({error:'Select a valid catalogue product.'});return;}
    const tx=await getTablesDB().createTransaction();
    try{
-    await updateRecord(TABLES.inventory,id,{productId,account,password,notes},tx.$id,{status:current.status,productId:current.productId});
+    await updateRecord(TABLES.inventory,id,{productId,account,notes,...(password?{password}:{})},tx.$id,{status:current.status,productId:current.productId});
     await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
    }catch(error){
     try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
