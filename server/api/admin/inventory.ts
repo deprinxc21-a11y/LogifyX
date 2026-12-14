@@ -12,7 +12,7 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(200).json({items:items.map(item=>({id:item.id,productId:item.productId,account:item.account,notes:item.notes,status:item.status,createdAt:item.createdAt}))});return;
   }
   if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
-  const body=await request.json() as {action?:string;id?:string;status?:string;items?:Array<Record<string,unknown>>};
+  const body=await request.json() as {action?:string;id?:string;status?:string;productId?:number;account?:string;password?:string;notes?:string;items?:Array<Record<string,unknown>>};
   if(body.action==='status'){
    const id=typeof body.id==='string'?body.id.trim():'';
    if(!id||!['available','unavailable'].includes(String(body.status))){response.status(400).json({error:'A valid item ID and status are required.'});return;}
@@ -29,6 +29,29 @@ export default async function handler(request:Request,response:ApiResponse){
     throw error;
    }
    response.status(200).json({updated:true,status:body.status});return;
+  }
+  if(body.action==='edit'){
+   const id=typeof body.id==='string'?body.id.trim():'';
+   const productId=Number(body.productId);
+   const account=typeof body.account==='string'?body.account.trim():'';
+   const password=typeof body.password==='string'?body.password.trim():'';
+   const notes=typeof body.notes==='string'?body.notes.trim():'';
+   if(!id||!Number.isInteger(productId)||!account||!password||account.length>500||password.length>500||notes.length>2000){response.status(400).json({error:'Provide a valid product, account/login and password.'});return;}
+   const [items,catalogue]=await Promise.all([listRecords<Inventory>(TABLES.inventory),listRecords<StoredRecord>(TABLES.catalogue)]);
+   const current=items.find(item=>item.id===id);
+   const validIds=new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,...catalogue.map(p=>Number(p.id))]);
+   if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
+   if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be edited.'});return;}
+   if(!validIds.has(productId)){response.status(400).json({error:'Select a valid catalogue product.'});return;}
+   const tx=await getTablesDB().createTransaction();
+   try{
+    await updateRecord(TABLES.inventory,id,{productId,account,password,notes},tx.$id,{status:current.status,productId:current.productId});
+    await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
+   }catch(error){
+    try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
+    throw error;
+   }
+   response.status(200).json({updated:true});return;
   }
   if(body.action==='delete'){
    const id=typeof body.id==='string'?body.id.trim():'';
