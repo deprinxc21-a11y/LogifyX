@@ -99,6 +99,18 @@ export default async function esimtradePlans(request: Request, response: VercelR
       }
     } catch (error) {
       settingsError = error instanceof Error ? error.message : 'Saved eSIM pricing settings could not be loaded.';
+      const cause = error instanceof Error ? (error as Error & { cause?: unknown }).cause : undefined;
+      const causeInfo = cause && typeof cause === 'object'
+        ? {
+            name: 'name' in cause ? String((cause as { name?: unknown }).name ?? '') : '',
+            code: 'code' in cause ? String((cause as { code?: unknown }).code ?? '') : '',
+          }
+        : undefined;
+      console.error('[eSIM pricing] Appwrite settings lookup failed', {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorMessage: settingsError,
+        cause: causeInfo,
+      });
     }
 
     try {
