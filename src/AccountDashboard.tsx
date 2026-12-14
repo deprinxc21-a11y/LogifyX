@@ -37,6 +37,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [esimOrders, setEsimOrders] = useState<CustomerEsimOrder[]>([]);
   const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [adminEsimPayments, setAdminEsimPayments] = useState<any[]>([]);
   const [smsCountries, setSmsCountries] = useState<any[]>([]);
   const [smsServices, setSmsServices] = useState<any>(null);
   const [smsBalance, setSmsBalance] = useState<any>(null);
@@ -178,6 +179,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       if (adminAllowed) {
         try { setLogsReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/logs-reconciliation'); setLogsReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setLogsSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setLogsReconciliationError(''); } catch { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); } finally { setLogsReconciliationBusy(false); }
         try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
+        try { const esimPaymentResponse = await api.get('/api/admin/esim-payments'); setAdminEsimPayments(Array.isArray(esimPaymentResponse.data.orders) ? esimPaymentResponse.data.orders : []); } catch { setAdminEsimPayments([]); }
         try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
         try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
         try {
@@ -614,6 +616,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {!admin && <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>}
         {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
         {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
+        {admin && <button onClick={() => setTab('esimPayments')} className={tab === 'esimPayments' ? 'active' : ''}>eSIM payments ({adminEsimPayments.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
         {admin && <button onClick={() => setTab('walletReviews')} className={tab === 'walletReviews' ? 'active' : ''}>Wallet transfers ({bankTopups.length})</button>}
         {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
         {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
@@ -949,6 +952,23 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </div>}
           {order.status === 'paid' && <small style={{ color: '#16804a', fontWeight: 700 }}>APPROVED · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>}
         </div>) : <p style={{ color: '#778397' }}>No OPay orders have been created yet.</p>}
+      </section>}
+      {tab === 'esimPayments' && admin && <section style={styles.card}>
+        <h2 style={{marginTop:0}}>eSIM OPay payment verification</h2>
+        <p style={{color:'#778397'}}>Verify each transfer directly in your OPay transaction history. Submitting a transfer reference does not confirm payment. Confirming payment here does not place a supplier order.</p>
+        <button style={{...styles.button,marginBottom:16}} onClick={()=>void load()}><RefreshCw size={15}/> Refresh eSIM payments</button>
+        {adminEsimPayments.length ? adminEsimPayments.map(order=><div key={order.reference} className='lx-credential' style={{marginBottom:14}}>
+          <b>{order.details?.planName || 'eSIM package'} · {order.details?.destination || 'Destination unavailable'}</b>
+          <small>Payment: {order.reference}</small><small>Customer ID: {order.userId}</small>
+          <strong style={{color:'#a77b32',fontSize:20}}>₦{(Number(order.amountKobo||0)/100).toLocaleString('en-NG')}</strong>
+          <small>Status: {String(order.paymentStatus||order.status).replaceAll('_',' ').toUpperCase()}</small>
+          <small>OPay transfer reference: {order.transferReference || 'Not submitted'}</small>
+          {order.paymentStatus==='awaiting_verification' && <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+            <button disabled={busy} style={styles.button} onClick={async()=>{if(!window.confirm('Have you independently confirmed this exact payment in OPay? This only marks payment confirmed; it does not order the eSIM.'))return;setBusy(true);try{await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'confirm_payment'});setMessage('eSIM payment confirmed. Supplier order has not been placed.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not confirm eSIM payment.');}finally{setBusy(false);}}}>Confirm payment</button>
+            <button disabled={busy} style={{...styles.button,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={async()=>{if(!window.confirm('Reject this eSIM payment submission?'))return;setBusy(true);try{await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'reject_payment'});setMessage('eSIM payment submission rejected.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not reject eSIM payment.');}finally{setBusy(false);}}}>Reject</button>
+          </div>}
+          {order.paymentStatus==='confirmed_manually'&&<small style={{color:'#16804a',fontWeight:700}}>PAYMENT CONFIRMED · SUPPLIER ORDER NOT PLACED</small>}
+        </div>) : <p style={{color:'#778397'}}>No eSIM payment requests have been created yet.</p>}
       </section>}
       {tab === 'walletReviews' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Wallet bank-transfer requests</h2>
