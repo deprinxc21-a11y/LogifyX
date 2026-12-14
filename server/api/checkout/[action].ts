@@ -102,7 +102,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const [id, quantity] of requested) {
         const product = products.find(p => Number(p.id) === id);
         const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
-        if (!product || product.published === false || !product.digitalFilePath || available < quantity || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!product || product.published === false || (!product.digitalFilePath && available < quantity) || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
         items.push({ id, name: product.name, quantity, unitPrice: product.price });
