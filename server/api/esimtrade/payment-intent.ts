@@ -96,7 +96,12 @@ export default async function handler(request:Request,response:ApiResponse) {
       },
       paymentStatus:'awaiting_customer_transfer',createdAt:now,updatedAt:now,
     };
-    await getTablesDB().createRow({\n      databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:reference,\n      data:{userId:user.$id,kind:'esim',status:'awaiting_customer_transfer',amountKobo,createdAt:now,updatedAt:now,payload:JSON.stringify(record)},\n    });
+    await getTablesDB().createRow({
+      databaseId:'logifyx',
+      tableId:TABLES.providerOrders,
+      rowId:reference,
+      data:{userId:user.$id,kind:'esim',status:'awaiting_customer_transfer',amountKobo,createdAt:now,updatedAt:now,payload:JSON.stringify(record)},
+    });
     response.status(200).json({
       reference,amount:amountNgn,amountKobo,currency:'NGN',paymentMethod:'OPay',
       bank:OPay,paymentStatus:'awaiting_customer_transfer',
