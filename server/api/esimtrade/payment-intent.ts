@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getAuthenticatedUser, getRecord, getTablesDB, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 type PricingSettings = StoredRecord & { kind?:string; marginPercent?:number; exchangeRateOverrideNgnPerUsd?:number|null };
@@ -30,6 +30,21 @@ export default async function handler(request:Request,response:ApiResponse) {
     return;
   }
   try {
+    if (request.url?.includes('/esimtrade/submit-transfer')) {
+      const user=await getAuthenticatedUser(request);
+      const body=await request.json() as Record<string,unknown>;
+      const reference=typeof body.reference==='string'?body.reference.trim():'';
+      const transferReference=typeof body.transferReference==='string'?body.transferReference.trim():'';
+      if(!/^ex[a-f0-9]{32}$/i.test(reference) || transferReference.length<4 || transferReference.length>100) { response.status(400).json({error:'Enter the eSIM payment reference and valid OPay transfer reference.'}); return; }
+      const order=await getRecord<StoredRecord>(TABLES.providerOrders,reference);
+      if(!order || order.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
+      if(order.userId!==user.$id) { response.status(403).json({error:'This payment request belongs to another account.'}); return; }
+      if(order.paymentStatus!=='awaiting_customer_transfer') { response.status(409).json({error:'This payment request has already been submitted or processed.'}); return; }
+      const now=new Date().toISOString();
+      await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now});
+      response.status(200).json({submitted:true,paymentStatus:'awaiting_verification',message:'Transfer reference submitted. Your eSIM will only be ordered after LogifyX independently confirms the payment.'});
+      return;
+    }
     const user=await getAuthenticatedUser(request);
     const body=await request.json() as Record<string,unknown>;
     const slug=typeof body.slug==='string'?body.slug.trim():'';
