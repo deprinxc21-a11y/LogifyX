@@ -102,12 +102,13 @@ export default async function handler(request: Request, response: ApiResponse) {
         }
         requested.set(id, (requested.get(id) ?? 0) + quantity);
       }
+      if ([...requested.values()].some(quantity => quantity > 20)) { response.status(400).json({ error: 'A product quantity exceeds the allowed limit.' }); return; }
       const items: OrderItem[] = [];
       let amount = 0;
       for (const [id, quantity] of requested) {
         const product = products.find(p => Number(p.id) === id);
         const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
-        if (!product || product.published === false || (!hasValidDigitalFile(product) && available < quantity) || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!product || product.published === false || (!hasValidDigitalFile(product) && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
         items.push({ id, name: product.name, quantity, unitPrice: product.price });
