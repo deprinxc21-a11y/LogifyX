@@ -28,13 +28,13 @@ export default async function handler(request: Request, response: Res) {
         return { ...payload, id: row.$id, accountId: row.accountId, accountType: row.accountType, entryType: row.entryType, direction: row.direction, amountKobo: money(row.amountKobo), reference: row.reference, relatedReference: row.relatedReference || '', status: row.status, reason: row.reason || '', createdAt: row.createdAt };
       });
       const business = rows.filter((r: any) => r.accountId === BUSINESS_ID && r.status === 'posted');
-      const cashFlowTypes = new Set(['verified_funding', 'business_withdrawal', 'supplier_payment', 'business_expense']);
+      const cashFlowTypes = new Set(['verified_funding', 'verified_order_payment', 'business_withdrawal', 'supplier_payment', 'business_expense']);
       const cashBalanceKobo = business.filter((r: any) => cashFlowTypes.has(r.entryType)).reduce((sum: number, r: any) => sum + (r.direction === 'in' ? r.amountKobo : r.direction === 'out' ? -r.amountKobo : 0), 0);
       const customerWalletLiabilityKobo = rows
         .filter((r: any) => r.accountType === 'liability' && r.entryType === 'customer_wallet_liability' && r.status === 'posted')
         .reduce((sum: number, r: any) => sum + (r.direction === 'increase' ? r.amountKobo : r.direction === 'decrease' ? -r.amountKobo : 0), 0);
       const grossSalesKobo = rows
-        .filter((r: any) => r.accountType === 'revenue' && r.entryType === 'wallet_sale' && r.status === 'posted' && r.direction === 'increase')
+        .filter((r: any) => r.accountType === 'revenue' && ['wallet_sale', 'direct_sale'].includes(r.entryType) && r.status === 'posted' && r.direction === 'increase')
         .reduce((sum: number, r: any) => sum + r.amountKobo, 0);
       const reservedKobo = business.filter((r: any) => r.entryType === 'allocation_reserve' && r.direction === 'reserve').reduce((s: number, r: any) => s + r.amountKobo, 0)
         - business.filter((r: any) => r.entryType === 'allocation_release' && r.direction === 'release').reduce((s: number, r: any) => s + r.amountKobo, 0);
