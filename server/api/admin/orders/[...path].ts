@@ -59,19 +59,6 @@ export default async function handler(request:Request,response:ApiResponse){
       const tx=await getTablesDB().createTransaction();
       try{
         await updateRecord(TABLES.orders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:new Date().toISOString()},tx.$id,{status:order.status,paymentStatus:order.paymentStatus});
-        if(plan.status==='delivered'){
-        for(const stock of plan.assigned){
-          const assigned={...stock,status:'assigned',assignedOrder:reference,assignedTo:admin.$id};
-          await getTablesDB().updateRow({
-            databaseId:'logifyx',tableId:TABLES.inventory,rowId:stock.id,
-            data:{
-              userId:admin.$id,status:'assigned',productId:stock.productId,
-              createdAt:stock.createdAt??now,payload:JSON.stringify(assigned),
-            },
-            transactionId:tx.$id,
-          });
-        }
-      }
       await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
       }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
       response.status(200).json({rejected:true});return;
@@ -91,6 +78,19 @@ export default async function handler(request:Request,response:ApiResponse){
         fulfillmentStatus:plan.status,
         ...(plan.status==='delivered'?{deliveredAccounts:plan.deliveredAccounts,deliveredFiles:plan.deliveredFiles,deliveredAt:now}:{})
       },tx.$id,{status:order.status,paymentStatus:order.paymentStatus,transferReference:order.transferReference});
+      if(plan.status==='delivered'){
+        for(const stock of plan.assigned){
+          const assigned={...stock,status:'assigned',assignedOrder:reference,assignedTo:order.userId??''};
+          await getTablesDB().updateRow({
+            databaseId:'logifyx',tableId:TABLES.inventory,rowId:stock.id,
+            data:{
+              userId:order.userId??'',status:'assigned',productId:stock.productId,
+              createdAt:stock.createdAt??now,payload:JSON.stringify(assigned),
+            },
+            transactionId:tx.$id,
+          });
+        }
+      }
       await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
     }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
     response.status(200).json({approved:true,fulfillmentStatus:plan.status});
