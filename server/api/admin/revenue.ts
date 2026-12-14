@@ -16,7 +16,7 @@ export default async function handler(request: Request, response: Res) {
       listRecords<StoredRecord>(TABLES.orders),
       listRecords<StoredRecord>(TABLES.providerOrders),
     ]);
-    const priceByName = new Map(prices.filter(x => x.kind === 'price_control').map(x => [String(x.productName ?? '').trim().toLowerCase(), Number(x.supplierCost) || 0]));
+    const priceByName = new Map(prices.filter(x => x.kind === 'price_control' && x.status === 'approved').map(x => [String(x.productName ?? '').trim().toLowerCase(), Number(x.supplierCost) || 0]));
     const rows = orders.map(order => {
       const rawStatus = String(order.status ?? order.paymentStatus ?? 'pending').toLowerCase();
       const refunded = rawStatus.includes('refund') || String(order.paymentStatus ?? '').toLowerCase().includes('refund');
