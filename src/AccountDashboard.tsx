@@ -61,6 +61,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [revenueDate, setRevenueDate] = useState('all');
   const [revenueType, setRevenueType] = useState('all');
   const [revenueStatus, setRevenueStatus] = useState('all');
+  const [financeData, setFinanceData] = useState<any>({ business: { cashBalanceKobo: 0, reservedKobo: 0, availableKobo: 0 }, supplierSnapshots: [], entries: [] });
+  const [financeBusy, setFinanceBusy] = useState(false);
+  const [financeKind, setFinanceKind] = useState<'business_funding' | 'supplier_balance_snapshot'>('business_funding');
+  const [financeAmount, setFinanceAmount] = useState('');
+  const [financeSupplier, setFinanceSupplier] = useState('');
+  const [financeReference, setFinanceReference] = useState('');
+  const [financeReason, setFinanceReason] = useState('');
   const [logsOrders, setLogsOrders] = useState<any[]>([]);
   const [logsOrdersBusy, setLogsOrdersBusy] = useState(false);
   const [logsReconciliation, setLogsReconciliation] = useState<any[]>([]);
@@ -90,7 +97,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
   const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Explore now', destinationUrl:'', active:true, order:0 });
   const [bannerImageBusy, setBannerImageBusy] = useState(false);
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'banners'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
@@ -245,7 +252,30 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     catch(e){setMessage(e instanceof Error?e.message:'Revenue data could not be loaded.');}
     finally{setPriceBusy(false);}
   };
-  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); }, [tab, admin]);
+  const loadFinance = async () => {
+    setFinanceBusy(true);
+    try { const r = await api.get('/api/admin/finance'); setFinanceData(r.data || { business: {}, supplierSnapshots: [], entries: [] }); }
+    catch (e) { setMessage(e instanceof Error ? e.message : 'Finance data could not be loaded.'); }
+    finally { setFinanceBusy(false); }
+  };
+  const saveFinanceEntry = async () => {
+    const amount = Number(financeAmount);
+    if (!Number.isSafeInteger(amount) || amount <= 0 || !financeReference.trim() || !financeReason.trim()) { setMessage('Enter a valid amount, reference and reason.'); return; }
+    if (financeKind === 'supplier_balance_snapshot' && !financeSupplier.trim()) { setMessage('Enter the supplier name.'); return; }
+    const prompt = financeKind === 'business_funding'
+      ? 'Confirm this exact amount has already arrived in LogifyX’s business bank/OPay account and you have verified it independently. This records the receipt; it does not move money.'
+      : 'Confirm this is the latest supplier-reported balance, in Naira, checked directly against the supplier account. It is a snapshot only and does not add to LogifyX cash.';
+    if (!window.confirm(prompt)) return;
+    setFinanceBusy(true);
+    try {
+      await api.post('/api/admin/finance', { kind: financeKind, amountNaira: amount, supplier: financeSupplier, reference: financeReference.trim(), reason: financeReason.trim() });
+      setFinanceAmount(''); setFinanceReference(''); setFinanceReason('');
+      setMessage('Finance record saved to the audit ledger.');
+      await loadFinance();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Finance record could not be saved.'); }
+    finally { setFinanceBusy(false); }
+  };
+  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); if(admin && tab==='finance') void loadFinance(); }, [tab, admin]);
 
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
     const order = adminOrders.find(item => item.id === reference);
@@ -629,6 +659,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
         <button className={tab==='logsPrice'?'active':''} onClick={()=>setTab('logsPrice')} style={{paddingLeft:34,fontSize:13}}>↳ Price Controls</button>
         <button className={tab==='revenue'?'active':''} onClick={()=>setTab('revenue')}><span>💰</span>Revenue</button>
+        <button className={tab==='finance'?'active':''} onClick={()=>setTab('finance')}><span>🏦</span>Finance & Wallet</button>
         <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
@@ -957,6 +988,33 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h2>Revenue</h2><p>Revenue is customer money received. Profit is revenue less recorded supplier cost.</p>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'14px 0'}}><label>Date <select value={revenueDate} onChange={e=>setRevenueDate(e.target.value)}><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="all">All Time</option></select></label><label>Product Type <select value={revenueType} onChange={e=>setRevenueType(e.target.value)}><option value="all">All</option>{['SMM','SMS','Social Logs','Storefront'].map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Status <select value={revenueStatus} onChange={e=>setRevenueStatus(e.target.value)}><option value="all">All</option>{['Completed','Refunded','Pending'].map(x=><option key={x}>{x}</option>)}</select></label><button style={styles.button} disabled={priceBusy} onClick={()=>void loadRevenue()}><RefreshCw size={15}/> Refresh</button></div>
         {(()=>{const now=new Date();const rows=revenueOrders.filter(o=>{const d=new Date(o.createdAt);const dateOk=revenueDate==='all'||(revenueDate==='today'?d.toDateString()===now.toDateString():revenueDate==='week'?now.getTime()-d.getTime()<=7*86400000&&d<=now: d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth());return dateOk&&(revenueType==='all'||o.productType===revenueType)&&(revenueStatus==='all'||o.status===revenueStatus);});const counted=rows.filter(o=>o.countsInRevenue);const revenue=counted.reduce((n,o)=>n+Number(o.sellingPriceKobo||0),0);const cost=counted.reduce((n,o)=>n+Number(o.supplierCostKobo||0),0);const missing=counted.some(o=>!o.costComplete);const profit=counted.reduce((n,o)=>n+(o.profitKobo===null?0:Number(o.profitKobo||0)),0);return <><div className="lx-admin-metric-grid"><article><small>Total Revenue</small><strong>{naira(revenue)}</strong></article><article><small>Supplier Cost</small><strong>{naira(cost)}</strong></article><article><small>LogifyX Profit</small><strong style={{color:'#16804a'}}>{missing?'Partial · ':''}{naira(profit)}</strong></article><article><small>Total Orders</small><strong>{counted.length}</strong></article></div>{missing&&<div className="lx-admin-notice" role="status">Some paid orders do not contain a saved supplier-cost snapshot. Their cost and profit are excluded from the calculated profit until the underlying order records are reconciled; revenue remains counted.</div>}<div style={{overflowX:'auto',marginTop:16}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Order ID','Product','Customer','Selling Price','Supplier Cost','LogifyX Profit','Status','Date'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>{rows.map(o=><tr key={o.id}><td>{o.id}</td><td>{o.product}</td><td>{o.customer}</td><td>{naira(o.sellingPriceKobo)}</td><td>{naira(o.supplierCostKobo)}</td><td style={{color:o.profitKobo===null?'#b7791f':o.profitKobo>=0?'#16804a':'#b42318',fontWeight:700}}>{o.profitKobo===null?'Cost missing':naira(o.profitKobo)}</td><td>{o.status}</td><td>{o.createdAt?new Date(o.createdAt).toLocaleDateString('en-NG'):'—'}</td></tr>)}</tbody></table></div>{!rows.length&&<div className="lx-admin-empty">No orders match these filters.</div>}</>})()}
+      </section>}
+      {admin && tab === 'finance' && <section className="lx-admin-panel">
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+          <div><h2>Finance & Business Wallet</h2><p>Track verified LogifyX business cash separately from supplier-held balances.</p></div>
+          <button type="button" style={styles.button} disabled={financeBusy} onClick={()=>void loadFinance()}><RefreshCw size={15}/> Refresh</button>
+        </div>
+        <div className="lx-admin-notice" style={{margin:'14px 0'}}>Business cash is only increased by a funding entry after you independently confirm the money has arrived. Supplier balances are external snapshots and never count as LogifyX cash. No supplier payments, transfers or refunds are initiated here.</div>
+        <div className="lx-admin-metric-grid">
+          <article><small>Business cash balance</small><strong>{naira(Number(financeData.business?.cashBalanceKobo||0))}</strong><em>Ledger-based; not a bank live balance</em></article>
+          <article><small>Reserved internally</small><strong>{naira(Number(financeData.business?.reservedKobo||0))}</strong><em>Internal allocation reservations</em></article>
+          <article><small>Available business cash</small><strong>{naira(Number(financeData.business?.availableKobo||0))}</strong><em>Cash less internal reservations</em></article>
+          <article><small>Supplier snapshots</small><strong>{(financeData.supplierSnapshots||[]).length}</strong><em>External reported balances</em></article>
+        </div>
+        <div style={{...styles.card,marginTop:16}}>
+          <h3 style={{marginTop:0}}>Record a finance update</h3>
+          <label>Record type<select value={financeKind} onChange={e=>setFinanceKind(e.target.value as any)} style={styles.input}><option value="business_funding">Verified business funding received</option><option value="supplier_balance_snapshot">Supplier balance snapshot</option></select></label>
+          {financeKind==='supplier_balance_snapshot'&&<label style={{display:'block',marginTop:12}}>Supplier name<input value={financeSupplier} onChange={e=>setFinanceSupplier(e.target.value)} placeholder="e.g. eSIMTrade" style={styles.input}/></label>}
+          <label style={{display:'block',marginTop:12}}>Amount in Naira<input type="number" min="1" step="1" value={financeAmount} onChange={e=>setFinanceAmount(e.target.value)} placeholder="Enter exact amount" style={styles.input}/></label>
+          <label style={{display:'block',marginTop:12}}>Unique reference<input value={financeReference} onChange={e=>setFinanceReference(e.target.value)} placeholder="Bank reference or supplier statement reference" style={styles.input}/></label>
+          <label style={{display:'block',marginTop:12}}>Reason / verification note<textarea value={financeReason} onChange={e=>setFinanceReason(e.target.value)} placeholder="Where it came from and how it was verified" style={{...styles.input,minHeight:76}}/></label>
+          <button type="button" style={{...styles.button,marginTop:14,background:'#b58d47',color:'#102746'}} disabled={financeBusy} onClick={()=>void saveFinanceEntry()}>{financeBusy?'Saving…':'Save finance record'}</button>
+        </div>
+        <h3>Latest supplier balance snapshots</h3>
+        <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:650,fontSize:13}}><thead><tr>{['Supplier account','Reported balance','Reference','Checked at','Verification note'].map(x=><th key={x} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{x}</th>)}</tr></thead><tbody>{(financeData.supplierSnapshots||[]).map((x:any)=><tr key={x.id}><td>{String(x.accountId).replace(/^supplier_/,'').replaceAll('_',' ')}</td><td>{naira(x.amountKobo)}</td><td>{x.reference}</td><td>{x.createdAt?new Date(x.createdAt).toLocaleString('en-NG'):'—'}</td><td>{x.reason}</td></tr>)}</tbody></table></div>
+        <h3 style={{marginTop:22}}>Finance audit history</h3>
+        <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:760,fontSize:13}}><thead><tr>{['Date','Account','Entry','Direction','Amount','Reference','Status','Reason'].map(x=><th key={x} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{x}</th>)}</tr></thead><tbody>{(financeData.entries||[]).map((x:any)=><tr key={x.id}><td>{x.createdAt?new Date(x.createdAt).toLocaleString('en-NG'):'—'}</td><td>{x.accountType==='business'?'LogifyX business':String(x.accountId).replace(/^supplier_/,'').replaceAll('_',' ')}</td><td>{String(x.entryType||'').replaceAll('_',' ')}</td><td>{x.direction}</td><td>{naira(x.amountKobo)}</td><td>{x.reference}</td><td>{x.status}</td><td>{x.reason}</td></tr>)}</tbody></table></div>
+        {!financeBusy&&!(financeData.entries||[]).length&&<div className="lx-admin-empty">No finance entries yet. The business wallet correctly starts at ₦0 until verified funding is recorded.</div>}
       </section>}
       {admin && tab === 'logs' && <section className="lx-admin-panel">
         <h2>Social Logs reconciliation</h2>
