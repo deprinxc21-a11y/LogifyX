@@ -74,6 +74,11 @@ export default async function handler(request:Request,response:ApiResponse){
     }
     if(order.status==='paid'){response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:order.fulfillmentStatus});return;}
     if(order.paymentStatus!=='awaiting_verification'||!order.transferReference){response.status(409).json({error:'Customer has not submitted a transfer reference.'});return;}
+    const normalizedTransfer=order.transferReference.replace(/\s+/g,'').toLowerCase();
+    const otherOrders=await listRecords<Order>(TABLES.orders);
+    if(otherOrders.some(row=>row.id!==reference && String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalizedTransfer && row.status!=='payment_rejected')){
+      response.status(409).json({error:'This transfer reference is already attached to another order. Verify the original payment before approving either order.'});return;
+    }
     const plan=await buildFulfilment(order);
     if(plan.status!=='delivered'){
       response.status(409).json({error:'Payment cannot be approved yet because this order does not have enough deliverable stock. Add stock or attach the digital file, then retry.'});
