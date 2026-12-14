@@ -683,7 +683,27 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {!admin && tab === 'orders' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Transaction history</h2>
-        {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
+        {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <article key={order.id} className="lx-order-row" style={{ display:'block', marginBottom:12 }}>
+          <div style={{ display:'flex', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
+            <div><b>{order.items.map(item => item.name).join(', ')}</b><small style={{display:'block'}}>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id} style={{display:'block'}}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div>
+            <div><b>{naira(order.amount)}</b><small style={{display:'block'}}>{String(order.status).toUpperCase()} · {String(order.fulfillmentStatus || 'pending').replaceAll('_', ' ').toUpperCase()}</small></div>
+          </div>
+          {order.status === 'paid' && (order.deliveredAccounts?.length > 0 || order.deliveredFiles?.length > 0) && <div style={{marginTop:14,padding:14,borderRadius:10,background:'#f8fafc'}}>
+            <b style={{fontSize:13,color:'#172940'}}>Your purchase delivery</b>
+            {order.deliveredAccounts?.map((item,index) => <div key={item.productId+'-'+index} style={{marginTop:10,paddingTop:10,borderTop:'1px solid #e5eaf0'}}>
+              <b style={{fontSize:13}}>{item.productName}</b>
+              {item.account && <p style={{margin:'6px 0',fontSize:13,overflowWrap:'anywhere'}}>Account: <strong>{item.account}</strong></p>}
+              {item.password && <p style={{margin:'6px 0',fontSize:13,overflowWrap:'anywhere'}}>Password: <strong>{item.password}</strong></p>}
+              {item.notes && <p style={{margin:'6px 0',fontSize:12,whiteSpace:'pre-wrap'}}>{item.notes}</p>}
+            </div>)}
+            {order.deliveredFiles?.map(file => <div key={file.productId} style={{marginTop:10}}>
+              <span style={{fontSize:13}}>{file.productName} · {file.fileName}</span>
+              <button type="button" style={{...styles.button,display:'block',marginTop:8}} onClick={() => void downloadPurchasedFile(order.id,file.productId)}>Download purchase</button>
+            </div>)}
+          </div>}
+          {order.status === 'paid' && order.fulfillmentStatus !== 'delivered' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Payment confirmed. Delivery is still being prepared; contact support if this status does not update.</small>}
+          {order.paymentStatus === 'awaiting_verification' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Transfer reference received. Your payment is awaiting administrator verification.</small>}
+        </article>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
         <h3 style={{ marginTop: 26, color: '#172940' }}>eSIM orders</h3>
         {esimOrdersBusy ? <p>Loading eSIM orders…</p> : esimOrders.length ? esimOrders.map(order => {
           const delivery = order.delivery ?? {};
