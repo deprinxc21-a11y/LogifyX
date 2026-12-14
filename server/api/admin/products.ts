@@ -5,7 +5,7 @@ type Product = StoredRecord & {
   imageUrl?: string; oldPrice?: number; badge?: string; tag?: string;
   published?: boolean; featured?: boolean; digitalFilePath?: string; digitalFileName?: string;
 };
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
 
 const BASE: Record<number, Omit<Product, 'id'>> = {
   1: { name: 'Telegram Premium Gift — 3 Months', category: 'Telegram Premium', price: 18000, description: 'A three-month Telegram Premium gift plan. Confirm recipient details and availability before fulfilment.', oldPrice: 22000, badge: 'Featured', tag: 'PREMIUM GIFT', published: true },
@@ -24,6 +24,9 @@ const BASE: Record<number, Omit<Product, 'id'>> = {
 };
 
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try {
     await requireAdmin(request);
     if (request.method === 'GET') {
