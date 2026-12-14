@@ -121,11 +121,17 @@ export default async function handler(request: Request, response: ApiResponse) {
           deliveredAccounts.push({productId:line.id,productName:line.name,account:stock.account??'',password:stock.password??'',notes:stock.notes??''});
         }
       }
-      const fulfillmentStatus = canDeliver ? 'delivered' : 'awaiting_stock';
+      // Never debit a wallet for an order that cannot be fulfilled immediately.
+      // The inventory snapshot may be stale; stock assignment is rechecked in the transaction below.
+      if (!canDeliver) {
+        response.status(409).json({ error: 'Stock changed while preparing your purchase. Your wallet was not charged. Refresh and try again.' });
+        return;
+      }
+      const fulfillmentStatus = 'delivered';
       const order = {
         id: reference, userId: user.$id, email: user.email, amount, currency: 'NGN', items: orderItems,
         status: 'paid', paymentMethod: 'wallet', paymentStatus: 'paid', fulfillmentStatus,
-        deliveredAccounts: canDeliver ? deliveredAccounts : [], deliveredFiles: canDeliver ? deliveredFiles : [],
+        deliveredAccounts, deliveredFiles,
         createdAt: now, paidAt: now,
       };
       const tx = await db.createTransaction({ ttl: 60 });
