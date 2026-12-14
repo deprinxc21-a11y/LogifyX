@@ -4,7 +4,7 @@ type Order = StoredRecord & { status: string; paymentStatus?: string; transferRe
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
 type Inventory = StoredRecord & { productId:number; status:string; account?:string; password?:string; notes?:string; createdAt?:string };
 type Fulfilment = {status:'delivered'|'awaiting_stock';deliveredAccounts:Array<Record<string,unknown>>;deliveredFiles:Array<Record<string,unknown>>;assigned:Inventory[]};
-type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
+type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 
 async function buildFulfilment(order:Order):Promise<Fulfilment> {
   const [products, inventory] = await Promise.all([
@@ -48,6 +48,9 @@ async function buildFulfilment(order:Order):Promise<Fulfilment> {
 }
 
 export default async function handler(request:Request,response:ApiResponse){
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try{
     const admin = await requireAdmin(request);
     const path=request.url||'';
