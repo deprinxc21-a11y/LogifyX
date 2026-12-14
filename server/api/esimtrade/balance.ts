@@ -25,7 +25,7 @@ export default async function esimtradeBalance(request: Request, response: Verce
   }
   const accessCode = process.env.ESIMTRADE_ACCESS_CODE;
   const secretKey = process.env.ESIMTRADE_SECRET_KEY;
-  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\\/+$/, '');
+  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\/+$/, '');
   if (!accessCode || !secretKey) {
     response.status(503).json({ error: 'eSIM supplier connection is not configured.' });
     return;
