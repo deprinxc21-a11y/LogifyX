@@ -41,9 +41,18 @@ export default async function handler(request:Request,response:ApiResponse) {
       if(order.userId!==user.$id) { response.status(403).json({error:'This payment request belongs to another account.'}); return; }
       if(order.paymentStatus!=='awaiting_customer_transfer') { response.status(409).json({error:'This payment request has already been submitted or processed.'}); return; }
       const normalizedTransfer=transferReference.replace(/\s+/g,'').toLowerCase();
-      const previous=await (await import('../_lib/appwrite.js')).listRecords<StoredRecord>(TABLES.providerOrders);
-      if(previous.some(row=>row.id!==reference && row.kind==='esim' && String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalizedTransfer && row.paymentStatus!=='rejected')) {
-        response.status(409).json({error:'This transfer reference has already been submitted for another eSIM payment.'}); return;
+      const appwrite=await import('../_lib/appwrite.js');
+      const [previousProviderOrders,previousOrders,previousTopups]=await Promise.all([
+        appwrite.listRecords<StoredRecord>(TABLES.providerOrders),
+        appwrite.listRecords<StoredRecord>(TABLES.orders),
+        appwrite.listRecords<StoredRecord>(TABLES.topups),
+      ]);
+      const duplicateTransfer=[...previousProviderOrders.filter(row=>row.id!==reference),...previousOrders,...previousTopups].some(row=>
+        String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalizedTransfer &&
+        row.status!=='payment_rejected' && row.status!=='rejected' && row.paymentStatus!=='rejected'
+      );
+      if(duplicateTransfer) {
+        response.status(409).json({error:'This transfer reference has already been submitted for another payment.'}); return;
       }
       const now=new Date().toISOString();
       await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now});
