@@ -70,21 +70,6 @@ export default async function handler(request:Request,response:ApiResponse){
       if(order.status==='paid'){response.status(409).json({error:'A paid order cannot be rejected.'});return;}
       const tx=await getTablesDB().createTransaction();
       try{
-        for(const line of costSnapshots){
-        if(line.costStatus!=='verified'||!Number.isSafeInteger(Number(line.supplierCostKobo))) continue;
-        const costKobo=Number(line.supplierCostKobo)*Math.max(1,Math.floor(Number(line.quantity)||1));
-        await getTablesDB().createRow({
-          databaseId:'logifyx',tableId:TABLES.finance,rowId:'fin_'+crypto.randomUUID().replace(/-/g,''),
-          data:{
-            payload:JSON.stringify({kind:'direct_order_cogs',orderReference:reference,productId:line.id,productName:line.name,supplierName:line.supplierName,quantity:line.quantity,priceControlId:line.priceControlId}),
-            accountId:'business_cogs',accountType:'expense',entryType:'cost_of_goods_sold',direction:'increase',
-            amountKobo:costKobo,currency:'NGN',reference:'order:'+reference+':cogs:'+line.id,
-            relatedReference:reference,status:'posted',
-            reason:'Verified supplier cost snapshot captured at order approval; not a supplier payment.',createdAt:now,
-          },
-          transactionId:tx.$id,
-        });
-      }
       await updateRecord(TABLES.orders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:new Date().toISOString()},tx.$id,{status:order.status,paymentStatus:order.paymentStatus});
       await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
       }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
@@ -146,6 +131,21 @@ export default async function handler(request:Request,response:ApiResponse){
             direction:entry.direction,amountKobo:orderAmountKobo,currency:'NGN',
             reference:entry.reference,relatedReference:reference,status:'posted',
             actorId:admin.$id,reason:entry.reason,createdAt:now,
+          },
+          transactionId:tx.$id,
+        });
+      }
+        for(const line of costSnapshots){
+        if(line.costStatus!=='verified'||!Number.isSafeInteger(Number(line.supplierCostKobo))) continue;
+        const costKobo=Number(line.supplierCostKobo)*Math.max(1,Math.floor(Number(line.quantity)||1));
+        await getTablesDB().createRow({
+          databaseId:'logifyx',tableId:TABLES.finance,rowId:'fin_'+crypto.randomUUID().replace(/-/g,''),
+          data:{
+            payload:JSON.stringify({kind:'direct_order_cogs',orderReference:reference,productId:line.id,productName:line.name,supplierName:line.supplierName,quantity:line.quantity,priceControlId:line.priceControlId}),
+            accountId:'business_cogs',accountType:'expense',entryType:'cost_of_goods_sold',direction:'increase',
+            amountKobo:costKobo,currency:'NGN',reference:'order:'+reference+':cogs:'+line.id,
+            relatedReference:reference,status:'posted',
+            reason:'Verified supplier cost snapshot captured at order approval; not a supplier payment.',createdAt:now,
           },
           transactionId:tx.$id,
         });
