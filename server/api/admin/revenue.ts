@@ -16,7 +16,6 @@ export default async function handler(request: Request, response: Res) {
       listRecords<StoredRecord>(TABLES.orders),
       listRecords<StoredRecord>(TABLES.providerOrders),
     ]);
-    const priceByName = new Map(prices.filter(x => x.kind === 'price_control' && x.status === 'approved').map(x => [String(x.productName ?? '').trim().toLowerCase(), Number(x.supplierCost) || 0]));
     const rows = orders.map(order => {
       const rawStatus = String(order.status ?? order.paymentStatus ?? 'pending').toLowerCase();
       const refunded = rawStatus.includes('refund') || String(order.paymentStatus ?? '').toLowerCase().includes('refund');
@@ -28,12 +27,10 @@ export default async function handler(request: Request, response: Res) {
       if (completed) {
         for (const item of items) {
           const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
-          const explicit = Number(item.supplierCostKobo ?? order.supplierCostKobo);
-          const known = Number.isFinite(explicit) && explicit >= 0
+          const explicit = Number(item.supplierCostKobo);
+          const known = item.costStatus === 'verified' && Number.isSafeInteger(explicit) && explicit > 0
             ? explicit
-            : (priceByName.has(String(item.name ?? '').trim().toLowerCase())
-              ? Number(priceByName.get(String(item.name ?? '').trim().toLowerCase())) * 100
-              : NaN);
+            : NaN;
           if (!Number.isFinite(known)) {
             costComplete = false;
             continue;
