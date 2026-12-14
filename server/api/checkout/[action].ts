@@ -139,6 +139,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       const order = await getRecord<Order>(TABLES.orders, reference);
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
       if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
+      if (order.status !== 'pending' || order.paymentStatus !== 'awaiting_customer_transfer' || order.transferReference) {
+        response.status(409).json({ error: 'A transfer reference has already been submitted or this order is no longer awaiting payment.' }); return;
+      }
+      if (order.userId) {
+        const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
+        if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
+      } else if (request.headers.get('authorization')) {
+        await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
+      }
       const normalizedTransfer = transferReference.replace(/\s+/g, '').toLowerCase();
       const [previousOrders,previousTopups,previousProviderOrders] = await Promise.all([
         listRecords<Order>(TABLES.orders),
@@ -154,16 +163,13 @@ export default async function handler(request: Request, response: ApiResponse) {
         row.status !== 'payment_rejected' && row.status !== 'rejected' && row.paymentStatus !== 'rejected'
       );
       if (duplicateTransfer) { response.status(409).json({ error: 'This transfer reference has already been used for another payment.' }); return; }
-      if (order.userId) {
-        const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
-        if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
-      } else if (request.headers.get('authorization')) {
-        // If a guest later signs in, still reject malformed or expired bearer tokens.
-        await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
-      }
       await updateRecord(TABLES.orders, reference, {
         transferReference, paymentStatus: 'awaiting_verification',
         transferSubmittedAt: new Date().toISOString(),
+      }, undefined, {
+        status: 'pending',
+        paymentStatus: 'awaiting_customer_transfer',
+        transferReference: undefined,
       });
       response.status(200).json({ verified: false, pendingApproval: true, message: 'Transfer reference submitted. Your order will be processed after the payment is confirmed by LogifyX.' });
       return;
