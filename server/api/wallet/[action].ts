@@ -1,9 +1,11 @@
 import { ID } from 'node-appwrite';
-import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, STORAGE_BUCKET_ID, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, getStorage, listRecords, TABLES, STORAGE_BUCKET_ID, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
-function hasValidDigitalFile(product: { digitalFilePath?: string }) {
+async function hasValidDigitalFile(product: { digitalFilePath?: string }) {
   const [bucketId,fileId] = String(product.digitalFilePath ?? '').split(':');
-  return bucketId === STORAGE_BUCKET_ID && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId ?? '');
+  if (bucketId !== STORAGE_BUCKET_ID || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId ?? '')) return false;
+  try { await getStorage().getFile({bucketId,fileId}); return true; }
+  catch { return false; }
 }
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
@@ -80,11 +82,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       if ([...requested.values()].some(quantity => quantity > 20)) { response.status(400).json({ error: 'A product quantity exceeds the allowed limit.' }); return; }
       const orderItems: Array<{ id: number; name: string; quantity: number; unitPrice: number }> = [];
+      const fileAvailableByProduct = new Map<number, boolean>();
       let amount = 0;
       for (const [id, quantity] of requested) {
         const product = products.get(id);
         const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
-        if (!product || product.published === false || (!hasValidDigitalFile(product) && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
+        const fileAvailable = product ? await hasValidDigitalFile(product) : false;
+        fileAvailableByProduct.set(id,fileAvailable);
+        if (!product || product.published === false || (!fileAvailable && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your cart is invalid.' }); return;
         }
         orderItems.push({ id, name: product.name, quantity, unitPrice: product.price });
@@ -102,7 +107,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       let canDeliver = true;
       for (const line of orderItems) {
         const product = products.get(line.id);
-        if (product?.digitalFilePath) {
+        if (fileAvailableByProduct.get(line.id)) {
           for (let i=0;i<line.quantity;i++) deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product.digitalFileName || 'download', storagePath: product.digitalFilePath });
           continue;
         }
