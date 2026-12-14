@@ -71,7 +71,7 @@ export default async function handler(request:Request,response:ApiResponse) {
         response.status(409).json({error:'This transfer reference has already been submitted for another payment.'}); return;
       }
       const now=new Date().toISOString();
-      await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now});
+      await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now},undefined,{userId:user.$id,paymentStatus:'awaiting_customer_transfer'});
       response.status(200).json({submitted:true,paymentStatus:'awaiting_verification',message:'Transfer reference submitted. Your eSIM will only be ordered after LogifyX independently confirms the payment.'});
       return;
     }
