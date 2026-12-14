@@ -37,6 +37,13 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(409).json({ error: 'This wallet request has already been reviewed.' });
       return;
     }
+    if(action==='approve' && topup.transferReference){
+      const normalized=topup.transferReference.replace(/\s+/g,'').toLowerCase();
+      const allTopups=await listRecords<Topup>(TABLES.topups);
+      if(allTopups.some(row=>row.id!==reference && String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalized && ['credited','awaiting_verification'].includes(row.status))){
+        response.status(409).json({error:'This transfer reference is already attached to another wallet request.'});return;
+      }
+    }
 
     const db = getTablesDB();
     const now = new Date().toISOString();
