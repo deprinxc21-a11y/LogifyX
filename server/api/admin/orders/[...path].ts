@@ -100,9 +100,9 @@ export default async function handler(request:Request,response:ApiResponse){
       return;
     }
     const now=new Date().toISOString();
-    const approvedCosts=providerOrders.filter(row=>row.kind==='price_control'&&row.status==='approved');
+    const approvedCosts=providerOrders.filter(row=>row.kind==='price_control'&&row.status==='approved'&&row.source==='verified_supplier_catalogue'&&String(row.supplierProductId??'').trim()&&String(row.catalogueProductId??'').trim());
     const costSnapshots=order.items.map(line=>{
-      const matches=approvedCosts.filter(row=>String(row.productName??'').trim().toLowerCase()===String(line.name??'').trim().toLowerCase()&&Number.isSafeInteger(Number(row.supplierCost))&&Number(row.supplierCost)>0);
+      const matches=approvedCosts.filter(row=>String(row.catalogueProductId)===String(line.id??line.productId??'')&&Number.isSafeInteger(Number(row.supplierCost))&&Number(row.supplierCost)>0);
       const cost=matches.length===1?matches[0]:undefined;
       return {...line,...(cost?{supplierCostKobo:Number(cost.supplierCost)*100,supplierName:String(cost.supplierName),priceControlId:String(cost.id)}:{}),costStatus:cost?'verified':'missing',costCapturedAt:now};
     });
