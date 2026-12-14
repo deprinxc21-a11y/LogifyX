@@ -40,9 +40,9 @@ export default async function handler(request:Request,response:ApiResponse) {
       if(!order || order.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
       if(order.userId!==user.$id) { response.status(403).json({error:'This payment request belongs to another account.'}); return; }
       if(order.paymentStatus!=='awaiting_customer_transfer') { response.status(409).json({error:'This payment request has already been submitted or processed.'}); return; }
-      const normalizedTransfer=transferReference.replace(/\\s+/g,'').toLowerCase();
+      const normalizedTransfer=transferReference.replace(/\s+/g,'').toLowerCase();
       const previous=await (await import('../_lib/appwrite.js')).listRecords<StoredRecord>(TABLES.providerOrders);
-      if(previous.some(row=>row.id!==reference && row.kind==='esim' && String(row.transferReference??'').replace(/\\s+/g,'').toLowerCase()===normalizedTransfer && row.paymentStatus!=='rejected')) {
+      if(previous.some(row=>row.id!==reference && row.kind==='esim' && String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalizedTransfer && row.paymentStatus!=='rejected')) {
         response.status(409).json({error:'This transfer reference has already been submitted for another eSIM payment.'}); return;
       }
       const now=new Date().toISOString();
