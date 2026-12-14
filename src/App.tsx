@@ -448,6 +448,7 @@ function App() {
       if (!data.reference || !data.bank || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
       setPendingOrder(data);
       setTransferReference('');
+      setCheckoutBusy(false);
       setNotice('Order created. Transfer the exact amount to the OPay account shown below.');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Checkout could not start. Please try again.');
