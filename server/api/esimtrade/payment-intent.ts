@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createRecord, getAuthenticatedUser, getRecord, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 type PricingSettings = StoredRecord & { kind?:string; marginPercent?:number; exchangeRateOverrideNgnPerUsd?:number|null };
@@ -81,7 +81,7 @@ export default async function handler(request:Request,response:ApiResponse) {
       },
       paymentStatus:'awaiting_customer_transfer',createdAt:now,updatedAt:now,
     };
-    await createRecord(TABLES.providerOrders,reference,record);
+    await getTablesDB().createRow({\n      databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:reference,\n      data:{userId:user.$id,kind:'esim',status:'awaiting_customer_transfer',amountKobo,createdAt:now,updatedAt:now,payload:JSON.stringify(record)},\n    });
     response.status(200).json({
       reference,amount:amountNgn,amountKobo,currency:'NGN',paymentMethod:'OPay',
       bank:OPay,paymentStatus:'awaiting_customer_transfer',
