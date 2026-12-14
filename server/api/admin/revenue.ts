@@ -12,10 +12,7 @@ export default async function handler(request: Request, response: Res) {
       response.status(405).json({ error: 'Method not allowed.' });
       return;
     }
-    const [orders, prices] = await Promise.all([
-      listRecords<StoredRecord>(TABLES.orders),
-      listRecords<StoredRecord>(TABLES.providerOrders),
-    ]);
+    const orders = await listRecords<StoredRecord>(TABLES.orders);
     const rows = orders.map(order => {
       const rawStatus = String(order.status ?? order.paymentStatus ?? 'pending').toLowerCase();
       const refunded = rawStatus.includes('refund') || String(order.paymentStatus ?? '').toLowerCase().includes('refund');
