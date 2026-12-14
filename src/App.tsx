@@ -372,18 +372,8 @@ function App() {
     }
   };
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const reference = params.get('reference');
-    if (!reference) return;
-    api.post('/api/checkout/verify', { reference })
-      .then(({ data }) => {
-        setNotice(data.verified ? 'Payment confirmed. Your order is recorded.' : 'Payment is not confirmed yet. Please contact support if you were charged.');
-        if (data.verified) setCart({});
-      })
-      .catch(() => setNotice('We could not confirm this payment yet. Please try again shortly.'))
-      .finally(() => window.history.replaceState({}, '', window.location.pathname + window.location.hash));
-  }, []);
+  // LogifyX uses manual OPay transfer verification; there is no payment-provider
+  // redirect callback. Customers submit the OPay receipt reference in checkout.
   const submitAuth = async (event: React.FormEvent) => {    event.preventDefault();
     setAuthBusy(true);
     try {
