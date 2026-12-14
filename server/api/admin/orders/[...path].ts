@@ -2,23 +2,17 @@ import { getRecord, getStorage, getTablesDB, listRecords, requireAdmin, TABLES, 
 
 type Order = StoredRecord & { status: string; paymentStatus?: string; transferReference?: string; fulfillmentStatus: string; email: string; items: Array<{id:number;name:string;quantity:number;unitPrice:number}> };
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
-type Inventory = StoredRecord & { productId:number; status:string; account?:string; password?:string; notes?:string; createdAt?:string };
-type Fulfilment = {status:'delivered'|'awaiting_stock';deliveredAccounts:Array<Record<string,unknown>>;deliveredFiles:Array<Record<string,unknown>>;assigned:Inventory[]};
+type Fulfilment = {status:'delivered'|'awaiting_stock';deliveredFiles:Array<Record<string,unknown>>};
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 
 async function buildFulfilment(order:Order):Promise<Fulfilment> {
-  const [products, inventory] = await Promise.all([
-    listRecords<Product>(TABLES.catalogue),
-    listRecords<Inventory>(TABLES.inventory),
-  ]);
+  const products = await listRecords<Product>(TABLES.catalogue);
   const productMap = new Map(products.map(p => [Number(p.id), p]));
   const deliveredFiles:Array<Record<string,unknown>>=[];
-  const deliveredAccounts:Array<Record<string,unknown>>=[];
-  const assigned:Inventory[]=[];
   const storage=getStorage();
   for(const line of order.items){
     const product=productMap.get(Number(line.id));
-    if(!product || product.published===false) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
+    if(!product || product.published===false) return {status:'awaiting_stock',deliveredFiles:[]};
     if(product.digitalFilePath){
       const [bucketId,fileId]=product.digitalFilePath.split(':');
       if(bucketId===STORAGE_BUCKET_ID && fileId && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId)){
@@ -30,21 +24,13 @@ async function buildFulfilment(order:Order):Promise<Fulfilment> {
           });
           continue;
         } catch {
-          // Fall back to separately stocked account inventory when configured.
+          // A missing digital file is not eligible for fulfilment.
         }
       }
     }
-    const matches=inventory.filter(item=>Number(item.productId)===Number(line.id)&&item.status==='available'&&!assigned.some(x=>x.id===item.id));
-    if(matches.length<line.quantity) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
-    for(const stock of matches.slice(0,line.quantity)){
-      assigned.push(stock);
-      deliveredAccounts.push({
-        productId:line.id,productName:line.name,
-        account:stock.account??'',password:stock.password??'',notes:stock.notes??'',
-      });
-    }
+    return {status:'awaiting_stock',deliveredFiles:[]};
   }
-  return {status:'delivered',assigned,deliveredAccounts,deliveredFiles};
+  return {status:'delivered',deliveredFiles};
 }
 
 export default async function handler(request:Request,response:ApiResponse){
@@ -91,7 +77,7 @@ export default async function handler(request:Request,response:ApiResponse){
     }
     const plan=await buildFulfilment(order);
     if(plan.status!=='delivered'){
-      response.status(409).json({error:'Payment cannot be approved yet because this order does not have enough deliverable stock. Add stock or attach the digital file, then retry.'});
+      response.status(409).json({error:'Payment cannot be approved yet because this order has no verified digital-file fulfilment. Attach a valid digital file, then retry. Account credentials are not an accepted delivery method.'});
       return;
     }
     const orderAmountKobo = Number((order as any).amount);
@@ -158,19 +144,8 @@ export default async function handler(request:Request,response:ApiResponse){
         approvedAt:now,
         approvedBy:admin.email,
         fulfillmentStatus:plan.status,
-        ...(plan.status==='delivered'?{deliveredAccounts:plan.deliveredAccounts,deliveredFiles:plan.deliveredFiles,deliveredAt:now}:{})
+        ...(plan.status==='delivered'?{deliveredAccounts:[],deliveredFiles:plan.deliveredFiles,deliveredAt:now}:{})
       },tx.$id,{status:order.status,paymentStatus:order.paymentStatus,transferReference:order.transferReference});
-      if(plan.status==='delivered'){
-        for(const stock of plan.assigned){
-          await updateRecord(
-            TABLES.inventory,
-            stock.id,
-            {status:'assigned',assignedOrder:reference,assignedTo:order.userId??''},
-            tx.$id,
-            {status:'available',productId:stock.productId},
-          );
-        }
-      }
       await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
     }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
     response.status(200).json({approved:true,fulfillmentStatus:plan.status});
