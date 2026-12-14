@@ -42,6 +42,30 @@ export default async function route(incoming: VercelRequest, response: VercelRes
       ...(body !== undefined ? { body } : {}),
     });
 
+    if (url.searchParams.get('provider') === 'esimtrade') {
+      const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
+      const esimRoutes: Record<string, { method: string; handler: (request: Request, response: VercelResponse) => unknown }> = {
+        plans: { method: 'GET', handler: esimtradePlans },
+        balance: { method: 'GET', handler: esimtradeBalance },
+        'order-status': { method: 'GET', handler: esimtradeOrderStatus },
+        orders: { method: 'GET', handler: esimtradeOrders },
+        'payment-intent': { method: 'POST', handler: esimtradePaymentIntent },
+        'submit-transfer': { method: 'POST', handler: esimtradePaymentIntent },
+      };
+      const route = esimRoutes[action];
+      if (!route) {
+        response.status(404).json({ error: 'eSIM endpoint not found.' });
+        return;
+      }
+      if (method !== route.method) {
+        response.setHeader('Allow', route.method);
+        response.status(405).json({ error: 'Method not allowed.' });
+        return;
+      }
+      await route.handler(request, response);
+      return;
+    }
+
     if (url.pathname.replace(/\/+$/, '').endsWith('/logs-purchase')) {
       await logsPurchase(request, response);
       return;
