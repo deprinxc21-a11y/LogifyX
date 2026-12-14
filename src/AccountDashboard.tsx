@@ -63,6 +63,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [revenueStatus, setRevenueStatus] = useState('all');
   const [financeData, setFinanceData] = useState<any>({ business: { cashBalanceKobo: 0, reservedKobo: 0, availableKobo: 0 }, supplierSnapshots: [], entries: [] });
   const [financeBusy, setFinanceBusy] = useState(false);
+  const [supplierWallets, setSupplierWallets] = useState<any>({ xclusive: { status: 'not_checked' }, esim: { status: 'not_checked' } });
   const [financeKind, setFinanceKind] = useState<'business_funding' | 'supplier_balance_snapshot'>('business_funding');
   const [financeAmount, setFinanceAmount] = useState('');
   const [financeSupplier, setFinanceSupplier] = useState('');
@@ -254,9 +255,34 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   };
   const loadFinance = async () => {
     setFinanceBusy(true);
-    try { const r = await api.get('/api/admin/finance'); setFinanceData(r.data || { business: {}, supplierSnapshots: [], entries: [] }); }
-    catch (e) { setMessage(e instanceof Error ? e.message : 'Finance data could not be loaded.'); }
-    finally { setFinanceBusy(false); }
+    const [ledger, xclusive, esim] = await Promise.allSettled([
+      api.get('/api/admin/finance'),
+      api.get('/api/xclusiveplugs/wallet'),
+      api.get('/api/esimtrade/balance'),
+    ]);
+    if (ledger.status === 'fulfilled') setFinanceData(ledger.value.data || { business: {}, supplierSnapshots: [], entries: [] });
+    else setMessage(ledger.reason instanceof Error ? ledger.reason.message : 'Finance data could not be loaded.');
+    setSupplierWallets({
+      xclusive: xclusive.status === 'fulfilled'
+        ? { status: 'connected', data: xclusive.value.data?.data ?? xclusive.value.data, checkedAt: new Date().toISOString() }
+        : { status: 'unavailable', error: xclusive.reason instanceof Error ? xclusive.reason.message : 'Balance unavailable' },
+      esim: esim.status === 'fulfilled'
+        ? { status: 'connected', data: esim.value.data, checkedAt: new Date().toISOString() }
+        : { status: 'unavailable', error: esim.reason instanceof Error ? esim.reason.message : 'Balance unavailable' },
+    });
+    setFinanceBusy(false);
+  };
+  const supplierBalanceText = (wallet: any, currencyFallback = 'NGN') => {
+    if (wallet?.status !== 'connected') return wallet?.status === 'unavailable' ? 'Temporarily unavailable' : 'Not checked';
+    const data = wallet.data ?? {};
+    const candidates = [data.balance, data.walletBalance, data.wallet_balance, data.availableBalance, data.available_balance, data.amount, data.walletBalanceUsd];
+    const value = candidates.find((item:any) => item !== undefined && item !== null && item !== '' && Number.isFinite(Number(item)));
+    if (value === undefined) return 'Connected · balance not supplied';
+    const currency = String(data.currency ?? data.currencyCode ?? data.currency_code ?? currencyFallback).toUpperCase();
+    const numeric = Number(value);
+    return currency === 'NGN' || currency === '₦'
+      ? '₦' + numeric.toLocaleString('en-NG', { maximumFractionDigits: 2 })
+      : currency + ' ' + numeric.toLocaleString('en-US', { maximumFractionDigits: 2 });
   };
   const saveFinanceEntry = async () => {
     const amount = Number(financeAmount);
@@ -1000,6 +1026,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <article><small>Reserved internally</small><strong>{naira(Number(financeData.business?.reservedKobo||0))}</strong><em>Internal allocation reservations</em></article>
           <article><small>Available business cash</small><strong>{naira(Number(financeData.business?.availableKobo||0))}</strong><em>Cash less internal reservations</em></article>
           <article><small>Supplier snapshots</small><strong>{(financeData.supplierSnapshots||[]).length}</strong><em>External reported balances</em></article>
+        </div>
+        <h3 style={{marginTop:20}}>Live supplier wallets · read only</h3>
+        <p>These figures are requested directly from each supplier. They are not LogifyX cash and this screen cannot fund, debit or transfer supplier money.</p>
+        <div className="lx-admin-metric-grid">
+          <article><small>XclusivePlugs wallet</small><strong>{supplierBalanceText(supplierWallets.xclusive)}</strong><em>{supplierWallets.xclusive.status==='connected'?'Live supplier response':supplierWallets.xclusive.error||'Connection not checked'}</em></article>
+          <article><small>eSIMTrade wallet</small><strong>{supplierBalanceText(supplierWallets.esim,'USD')}</strong><em>{supplierWallets.esim.status==='connected'?'Live supplier response':supplierWallets.esim.error||'Connection not checked'}</em></article>
         </div>
         <div style={{...styles.card,marginTop:16}}>
           <h3 style={{marginTop:0}}>Record a finance update</h3>
