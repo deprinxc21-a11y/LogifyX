@@ -1,4 +1,4 @@
-import { createRecord, getRecord, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, listRecords, requireAdmin, TABLES, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
 
 type Product = StoredRecord & {
   name: string; category: string; price: number; description: string;
@@ -51,7 +51,37 @@ export default async function handler(request: Request, response: ApiResponse) {
     const description = typeof input.description === 'string' ? input.description.trim() : '';
     const imageUrl = typeof input.imageUrl === 'string' ? input.imageUrl.trim() : '';
     const published = input.published !== false;
-    if (!Number.isInteger(id) || id < 1 || id > 5000 || !name || name.length > 100 || !category || category.length > 50 || !Number.isFinite(price) || price < 0 || (published && price <= 0) || price > 100000000 || description.length > 2000 || (imageUrl && !/^https:\/\//i.test(imageUrl))) {
+    const oldPrice = input.oldPrice == null || input.oldPrice === '' ? 0 : Number(input.oldPrice);
+    const digitalFilePath = typeof input.digitalFilePath === 'string' ? input.digitalFilePath.trim() : '';
+    const validFilePath = !digitalFilePath || new RegExp('^' + STORAGE_BUCKET_ID + ':[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}
+      response.status(400).json({ error: 'Check the product name, category, price, description and HTTPS image link.' });
+      return;
+    }
+    const record = {
+      id: String(id), name, category, price, description, imageUrl,
+      oldPrice,
+      badge: typeof input.badge === 'string' ? input.badge.slice(0, 50) : '',
+      tag: typeof input.tag === 'string' ? input.tag.slice(0, 50) : 'DIGITAL PRODUCT',
+      published, featured: input.featured === true,
+      digitalFilePath,
+      digitalFileName: typeof input.digitalFileName === 'string' ? input.digitalFileName.slice(0, 140) : '',
+      updatedAt: new Date().toISOString(),
+    };
+    const existing = await getRecord<Product>(TABLES.catalogue, String(id));
+    if (existing) {
+      const { updateRecord } = await import('../_lib/appwrite');
+      await updateRecord(TABLES.catalogue, String(id), record);
+    } else {
+      await createRecord(TABLES.catalogue, String(id), record);
+    }
+    response.status(200).json({ saved: true, product: record });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not process product request.';
+    response.status(message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : 500).json({ error: message });
+  }
+}
+).test(digitalFilePath);
+    if (!Number.isSafeInteger(id) || id < 1 || id > 5000 || !name || name.length > 100 || !category || category.length > 50 || !Number.isSafeInteger(price) || price < 0 || (published && price <= 0) || price > 100000000 || !Number.isSafeInteger(oldPrice) || oldPrice < 0 || oldPrice > 100000000 || description.length > 2000 || imageUrl.length > 2000 || (imageUrl && !/^https:\/\//i.test(imageUrl)) || !validFilePath) {
       response.status(400).json({ error: 'Check the product name, category, price, description and HTTPS image link.' });
       return;
     }
