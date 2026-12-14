@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
@@ -90,6 +91,38 @@ export default async function handler(request: Request, response: ApiResponse) {
         databaseId: 'logifyx', tableId: TABLES.wallets, rowId: topup.userId,
         column: 'balanceKobo', value: topup.amountKobo, transactionId: tx.$id,
       });
+      // Deposit accounting is posted atomically with the customer wallet credit.
+      // The same verified deposit increases treasury cash and customer liability;
+      // it is not revenue or profit.
+      const financeEntries = [
+        {
+          accountId: 'business_main', accountType: 'business', entryType: 'verified_funding',
+          direction: 'in', reference: 'topup:' + reference + ':treasury',
+          reason: 'Verified OPay wallet deposit received into LogifyX treasury.',
+        },
+        {
+          accountId: 'customer_' + topup.userId, accountType: 'liability', entryType: 'customer_wallet_liability',
+          direction: 'increase', reference: 'topup:' + reference + ':liability',
+          reason: 'Customer wallet liability created by verified OPay deposit.',
+        },
+      ];
+      for (const entry of financeEntries) {
+        const rowId = 'fin_' + randomUUID().replace(/-/g, '');
+        await db.createRow({
+          databaseId: 'logifyx', tableId: TABLES.finance, rowId,
+          data: {
+            payload: JSON.stringify({
+              kind: 'customer_wallet_deposit', topupReference: reference,
+              customerId: topup.userId, actorEmail: admin.email ?? '',
+            }),
+            accountId: entry.accountId, accountType: entry.accountType, entryType: entry.entryType,
+            direction: entry.direction, amountKobo: topup.amountKobo, currency: 'NGN',
+            reference: entry.reference, relatedReference: reference, status: 'posted',
+            actorId: admin.$id, reason: entry.reason, createdAt: now,
+          },
+          transactionId: tx.$id,
+        });
+      }
       await updateRecord(TABLES.topups, reference, {
         status: 'credited', reviewedAt: now, reviewedBy: admin.email ?? '', creditedAt: now,
       }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer' });
