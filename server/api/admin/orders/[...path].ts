@@ -94,9 +94,41 @@ export default async function handler(request:Request,response:ApiResponse){
       response.status(409).json({error:'Payment cannot be approved yet because this order does not have enough deliverable stock. Add stock or attach the digital file, then retry.'});
       return;
     }
+    const orderAmountKobo = Number((order as any).amount);
+    if (!Number.isSafeInteger(orderAmountKobo) || orderAmountKobo <= 0) {
+      response.status(409).json({error:'This order has no valid recorded payment amount and cannot be approved.'});
+      return;
+    }
     const now=new Date().toISOString();
     const tx=await getTablesDB().createTransaction();
     try{
+      // A manually verified direct OPay checkout is a treasury cash receipt and sale.
+      // It does not create a customer wallet liability.
+      const financeEntries = [
+        {
+          accountId:'business_main', accountType:'business', entryType:'verified_order_payment',
+          direction:'in', reference:'order:'+reference+':cash',
+          reason:'Direct OPay order payment independently verified by an administrator.',
+        },
+        {
+          accountId:'business_revenue', accountType:'revenue', entryType:'direct_sale',
+          direction:'increase', reference:'order:'+reference+':sale',
+          reason:'Gross direct OPay marketplace sale; supplier cost is not inferred.',
+        },
+      ];
+      for(const entry of financeEntries){
+        await getTablesDB().createRow({
+          databaseId:'logifyx',tableId:TABLES.finance,rowId:'fin_'+crypto.randomUUID().replace(/-/g,''),
+          data:{
+            payload:JSON.stringify({kind:'direct_opay_order',orderReference:reference,customerId:order.userId??'',actorEmail:admin.email??''}),
+            accountId:entry.accountId,accountType:entry.accountType,entryType:entry.entryType,
+            direction:entry.direction,amountKobo:orderAmountKobo,currency:'NGN',
+            reference:entry.reference,relatedReference:reference,status:'posted',
+            actorId:admin.$id,reason:entry.reason,createdAt:now,
+          },
+          transactionId:tx.$id,
+        });
+      }
       await updateRecord(TABLES.orders,reference,{
         status:'paid',
         paymentStatus:'approved_manually',
