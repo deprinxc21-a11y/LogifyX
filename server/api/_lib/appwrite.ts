@@ -14,6 +14,7 @@ export const TABLES = {
   ledger: 'logifyx_wallet_ledger',
   tickets: 'logifyx_support_tickets',
   providerOrders: 'logifyx_provider_orders',
+  finance: 'logifyx_finance_ledger',
 } as const;
 export const STORAGE_BUCKET_ID = 'logifyx_product_images';
 
