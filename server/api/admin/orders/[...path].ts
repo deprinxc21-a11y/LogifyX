@@ -66,6 +66,10 @@ export default async function handler(request:Request,response:ApiResponse){
     if(order.status==='paid'){response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:order.fulfillmentStatus});return;}
     if(order.paymentStatus!=='awaiting_verification'||!order.transferReference){response.status(409).json({error:'Customer has not submitted a transfer reference.'});return;}
     const plan=await buildFulfilment(order);
+    if(plan.status!=='delivered'){
+      response.status(409).json({error:'Payment cannot be approved yet because this order does not have enough deliverable stock. Add stock or attach the digital file, then retry.'});
+      return;
+    }
     const now=new Date().toISOString();
     const tx=await getTablesDB().createTransaction();
     try{
@@ -80,15 +84,13 @@ export default async function handler(request:Request,response:ApiResponse){
       },tx.$id,{status:order.status,paymentStatus:order.paymentStatus,transferReference:order.transferReference});
       if(plan.status==='delivered'){
         for(const stock of plan.assigned){
-          const assigned={...stock,status:'assigned',assignedOrder:reference,assignedTo:order.userId??''};
-          await getTablesDB().updateRow({
-            databaseId:'logifyx',tableId:TABLES.inventory,rowId:stock.id,
-            data:{
-              userId:order.userId??'',status:'assigned',productId:stock.productId,
-              createdAt:stock.createdAt??now,payload:JSON.stringify(assigned),
-            },
-            transactionId:tx.$id,
-          });
+          await updateRecord(
+            TABLES.inventory,
+            stock.id,
+            {status:'assigned',assignedOrder:reference,assignedTo:order.userId??''},
+            tx.$id,
+            {status:'available',productId:stock.productId},
+          );
         }
       }
       await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
