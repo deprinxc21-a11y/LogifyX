@@ -68,7 +68,7 @@ export default async function handler(request: Request, response: Res) {
       response.status(400).json({ error: 'Enter the supplier name for this balance snapshot.' }); return;
     }
     if (kind === 'business_funding') {
-      const normalize = (value: unknown) => String(value ?? '').replace(/\\s+/g, '').toLowerCase();
+      const normalize = (value: unknown) => String(value ?? '').replace(/\s+/g, '').toLowerCase();
       const [topups, orders, providerOrders] = await Promise.all([
         listRecords<StoredRecord>(TABLES.topups),
         listRecords<StoredRecord>(TABLES.orders),
