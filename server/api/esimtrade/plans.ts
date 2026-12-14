@@ -80,7 +80,12 @@ export default async function esimtradePlans(request: Request, response: VercelR
     }
 
     const raw = payload?.data ?? payload;
-    const sourcePlans = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : raw ? [raw] : [];
+    const sourceGroups: any[] = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : raw ? [raw] : [];
+    const sourcePlans = sourceGroups.flatMap((group: any) => {
+      if (!Array.isArray(group?.packageList)) return [group];
+      const { packageList, ...groupDetails } = group;
+      return packageList.map((plan: any) => ({ ...groupDetails, ...plan }));
+    });
     let marginPercent = 25;
     let rate: number | null = null;
     let pricingError = '';
