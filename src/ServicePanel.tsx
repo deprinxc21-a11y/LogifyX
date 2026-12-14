@@ -130,7 +130,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
       const rows = rowsFrom(productsPayload);
       // Exclude direct sales of social-media account access without hiding unrelated products by generic words.
-      const accountAccessListing = /\\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\\b.{0,60}\\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\\b|\\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\\b.{0,60}\\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\\b/i;
+      const accountAccessListing = /\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,60}\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b|\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b.{0,60}\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b/i;
       setLogsProducts(rows
         .map((p: any) => {
           const parentId = Number(p.parent_category?.id ?? p.parent_category_id ?? p.parent_id);
