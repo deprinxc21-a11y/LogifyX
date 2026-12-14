@@ -156,7 +156,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       } catch (error) {
         try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
         const existingOrder = await getRecord(TABLES.orders, reference);
-        if (!existingOrder) throw new Error('Wallet balance or stock changed during checkout. Refresh and try again.');
+        if (!existingOrder) throw new Error('Wallet balance or stock changed during checkout. No purchase was completed and your wallet was not charged. Refresh and try again.');
       }
       response.status(200).json({ purchased: true, reference, amount, balanceKobo: wallet.balanceKobo - amount, fulfillmentStatus });
       return;
@@ -165,7 +165,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(404).json({ error: 'Wallet endpoint not found.' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Wallet request could not be completed.';
-    const status = message.includes('Authentication') ? 401 : message.includes('Insufficient') ? 400 : 500;
+    const status = message.includes('Authentication') ? 401 : message.includes('Insufficient') ? 400 : message.includes('balance or stock changed during checkout') ? 409 : 500;
     response.status(status).json({ error: message });
   }
 }
