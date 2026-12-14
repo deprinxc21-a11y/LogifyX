@@ -114,9 +114,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     setCatalogueLoading(true);
     setCatalogueError('');
     Promise.all([
-      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.'); return p; }),
-      fetch('/api/xclusiveplugs/logs-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier products.'); return p; })
-    ]).then(([parentsPayload, productsPayload]) => {
+      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.'); return p; })
+    ]).then(async ([parentsPayload]) => {
       if (!active) return;
       const rowsFrom = (payload: any): any[] => {
         if (Array.isArray(payload)) return payload;
@@ -128,7 +127,15 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       const visibleParents = parents.filter((p: any) => Number(p.id) > 0 && String(p.name || '').trim());
       const visibleParentIds = new Set(visibleParents.map((p: any) => Number(p.id)));
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
-      const rows = rowsFrom(productsPayload);
+      // XclusivePlugs caps each category-list response at 100. Fetch each parent separately
+      // so a busy global catalogue cannot hide products beyond its first 100 entries.
+      const productPayloads = await Promise.all(visibleParents.map(async parent => {
+        const response = await fetch('/api/xclusiveplugs/logs-categories?parent_category_id=' + encodeURIComponent(String(parent.id)), { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Could not load supplier products.');
+        return payload;
+      }));
+      const rows = productPayloads.flatMap(rowsFrom);
       // Exclude direct sales of social-media account access without hiding unrelated products by generic words.
       const accountAccessListing = /\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,60}\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b|\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b.{0,60}\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b/i;
       setLogsProducts(rows
