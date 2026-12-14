@@ -1,5 +1,5 @@
 import { Query } from 'node-appwrite';
-import { getTablesDB, requireAdmin, TABLES } from '../_lib/appwrite.js';
+import { getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type Res = { status: (code: number) => Res; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 const DATABASE_ID = 'logifyx';
@@ -66,6 +66,23 @@ export default async function handler(request: Request, response: Res) {
     }
     if (kind === 'supplier_balance_snapshot' && (!supplier || supplier.length > 60)) {
       response.status(400).json({ error: 'Enter the supplier name for this balance snapshot.' }); return;
+    }
+    if (kind === 'business_funding') {
+      const normalize = (value: unknown) => String(value ?? '').replace(/\\s+/g, '').toLowerCase();
+      const [topups, orders, providerOrders] = await Promise.all([
+        listRecords<StoredRecord>(TABLES.topups),
+        listRecords<StoredRecord>(TABLES.orders),
+        listRecords<StoredRecord>(TABLES.providerOrders),
+      ]);
+      const normalized = normalize(reference);
+      const alreadyRecorded = [...topups, ...orders, ...providerOrders].some(row =>
+        normalized && normalize(row.transferReference) === normalized &&
+        row.status !== 'rejected' && row.status !== 'payment_rejected' && row.paymentStatus !== 'rejected'
+      );
+      if (alreadyRecorded) {
+        response.status(409).json({ error: 'That reference is already attached to a customer payment. Its treasury receipt is recorded through the customer payment approval flow; do not record it again as business funding.' });
+        return;
+      }
     }
     const accountId = kind === 'business_funding' ? BUSINESS_ID : 'supplier_' + supplier.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
     const accountType = kind === 'business_funding' ? 'business' : 'supplier';
