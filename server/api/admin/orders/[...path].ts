@@ -21,13 +21,18 @@ async function buildFulfilment(order:Order):Promise<Fulfilment> {
     if(!product || product.published===false) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
     if(product.digitalFilePath){
       const [bucketId,fileId]=product.digitalFilePath.split(':');
-      if(bucketId!==STORAGE_BUCKET_ID || !fileId || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId)) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
-      try { await storage.getFile({bucketId,fileId}); } catch { return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]}; }
-      for(let i=0;i<line.quantity;i++) deliveredFiles.push({
-        productId:line.id,productName:line.name,
-        fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath,
-      });
-      continue;
+      if(bucketId===STORAGE_BUCKET_ID && fileId && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId)){
+        try {
+          await storage.getFile({bucketId,fileId});
+          deliveredFiles.push({
+            productId:line.id,productName:line.name,
+            fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath,
+          });
+          continue;
+        } catch {
+          // Fall back to separately stocked account inventory when configured.
+        }
+      }
     }
     const matches=inventory.filter(item=>Number(item.productId)===Number(line.id)&&item.status==='available'&&!assigned.some(x=>x.id===item.id));
     if(matches.length<line.quantity) return {status:'awaiting_stock',assigned:[],deliveredAccounts:[],deliveredFiles:[]};
