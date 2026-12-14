@@ -151,6 +151,35 @@ export async function captureProviderReservation(idValue: string, providerOrderI
       }),
       transactionId: tx.$id,
     });
+    // The wallet reservation remained a customer liability until supplier success.
+    // Capture consumes that liability and recognizes gross sales, not net profit.
+    const financeEntries = [
+      {
+        accountId: 'customer_' + order.userId, accountType: 'liability',
+        entryType: 'customer_wallet_liability', direction: 'decrease',
+        reference: 'provider:' + id + ':liability',
+        reason: 'Customer wallet liability consumed after provider order success.',
+      },
+      {
+        accountId: 'business_revenue', accountType: 'revenue',
+        entryType: 'wallet_sale', direction: 'increase',
+        reference: 'provider:' + id + ':sale',
+        reason: 'Gross provider sale after successful supplier fulfilment; supplier cost is tracked separately.',
+      },
+    ];
+    for (const entry of financeEntries) {
+      await db.createRow({
+        databaseId: DATABASE_ID, tableId: TABLES.finance, rowId: 'fin_' + randomBytes(16).toString('hex'),
+        data: {
+          payload: JSON.stringify({ kind: 'provider_wallet_purchase', providerOrderId: id, customerId: order.userId, providerKind: order.kind }),
+          accountId: entry.accountId, accountType: entry.accountType, entryType: entry.entryType,
+          direction: entry.direction, amountKobo: order.amountKobo, currency: 'NGN',
+          reference: entry.reference, relatedReference: id, status: 'posted',
+          reason: entry.reason, createdAt: now,
+        },
+        transactionId: tx.$id,
+      });
+    }
     const next = { ...order, status: 'captured', ...(providerOrderId ? { providerOrderId } : {}), updatedAt: now };
     await db.updateRow({
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
