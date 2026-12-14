@@ -64,7 +64,14 @@ export default async function handler(request:Request,response:ApiResponse){
    return {productId,account,password,notes,status:'available',createdAt:new Date().toISOString()};
   });
   if(records.some(x=>!x)){response.status(400).json({error:'Each row needs a valid product ID, account/login and password.'});return;}
-  for(const item of records) await createRecord(TABLES.inventory,crypto.randomUUID(),item!);
+  const tx=await getTablesDB().createTransaction();
+  try{
+   for(const item of records) await createRecord(TABLES.inventory,crypto.randomUUID(),item!,tx.$id);
+   await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
+  }catch(error){
+   try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
+   throw error;
+  }
   response.status(200).json({added:records.length});
- }catch(error){const msg=error instanceof Error?error.message:'Could not save inventory.';response.status(msg.includes('Administrator')?403:msg.includes('Authentication')?401:500).json({error:msg});}
+ }catch(error){const msg=error instanceof Error?error.message:'Could not save inventory.';const conflict=/conflict|transaction|changed before/i.test(msg);response.status(msg.includes('Administrator')?403:msg.includes('Authentication')?401:conflict?409:500).json({error:conflict?'Inventory changed while this request was being saved. Refresh the stock list and try again.':msg});}
 }
