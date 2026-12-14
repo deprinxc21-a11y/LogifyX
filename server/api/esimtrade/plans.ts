@@ -1,4 +1,4 @@
-import { getRecord, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type VercelResponse = {
   status: (code: number) => VercelResponse;
@@ -11,6 +11,45 @@ type PricingSettings = StoredRecord & {
   marginPercent?: number;
   exchangeRateOverrideNgnPerUsd?: number | null;
 };
+
+async function loadPricingSettings(): Promise<PricingSettings | null> {
+  const endpoint = process.env.APPWRITE_ENDPOINT?.replace(/\\/+$/, '');
+  const projectId = process.env.APPWRITE_PROJECT_ID;
+  const apiKey = process.env.APPWRITE_API_KEY;
+  if (!endpoint || !projectId || !apiKey) {
+    throw new Error('Appwrite server configuration is incomplete.');
+  }
+
+  const url = `${endpoint}/tablesdb/logifyx/tables/${encodeURIComponent(TABLES.providerOrders)}/rows/${encodeURIComponent('esim_pricing_settings')}`;
+  const result = await fetch(url, {
+    method: 'GET',
+    headers: {
+      accept: 'application/json',
+      'X-Appwrite-Project': projectId,
+      'X-Appwrite-Key': apiKey,
+    },
+    signal: AbortSignal.timeout(12000),
+    cache: 'no-store',
+  });
+
+  if (result.status === 404) return null;
+  if (!result.ok) {
+    throw new Error(`Appwrite pricing settings request failed with HTTP ${result.status}.`);
+  }
+
+  const row = await result.json() as Record<string, any>;
+  let payload: Record<string, any> = {};
+  try {
+    payload = JSON.parse(String(row.payload ?? '{}'));
+  } catch {
+    throw new Error('Appwrite pricing settings row contains invalid payload JSON.');
+  }
+  return {
+    ...payload,
+    ...(row.balanceKobo !== undefined ? { balanceKobo: Number(row.balanceKobo) } : {}),
+    id: String(row.$id ?? row.id ?? 'esim_pricing_settings'),
+  } as PricingSettings;
+}
 
 async function resolveUsdNgn(settings: PricingSettings | null) {
   const override = settings?.exchangeRateOverrideNgnPerUsd;
@@ -55,7 +94,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
 
   const accessCode = process.env.ESIMTRADE_ACCESS_CODE;
   const secretKey = process.env.ESIMTRADE_SECRET_KEY;
-  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\/+$/, '');
+  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\\/+$/, '');
 
   if (!accessCode || !secretKey) {
     response.status(503).json({ error: 'eSIM catalogue is not configured yet.' });
@@ -93,23 +132,15 @@ export default async function esimtradePlans(request: Request, response: VercelR
     let saved: PricingSettings | null = null;
 
     try {
-      saved = await getRecord<PricingSettings>(TABLES.providerOrders, 'esim_pricing_settings');
+      saved = await loadPricingSettings();
       if (saved?.kind === 'esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent))) {
         marginPercent = Math.min(99.99, Math.max(0, Number(saved.marginPercent)));
       }
     } catch (error) {
       settingsError = error instanceof Error ? error.message : 'Saved eSIM pricing settings could not be loaded.';
-      const cause = error instanceof Error ? (error as Error & { cause?: unknown }).cause : undefined;
-      const causeInfo = cause && typeof cause === 'object'
-        ? {
-            name: 'name' in cause ? String((cause as { name?: unknown }).name ?? '') : '',
-            code: 'code' in cause ? String((cause as { code?: unknown }).code ?? '') : '',
-          }
-        : undefined;
-      console.error('[eSIM pricing] Appwrite settings lookup failed', {
+      console.error('[eSIM pricing] Direct Appwrite settings lookup failed', {
         errorName: error instanceof Error ? error.name : 'UnknownError',
         errorMessage: settingsError,
-        cause: causeInfo,
       });
     }
 
