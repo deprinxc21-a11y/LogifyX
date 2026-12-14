@@ -33,6 +33,9 @@ export default async function handler(request: Request, response: Res) {
       const customerWalletLiabilityKobo = rows
         .filter((r: any) => r.accountType === 'liability' && r.entryType === 'customer_wallet_liability' && r.status === 'posted')
         .reduce((sum: number, r: any) => sum + (r.direction === 'increase' ? r.amountKobo : r.direction === 'decrease' ? -r.amountKobo : 0), 0);
+      const customerOrderLiabilityKobo = rows
+        .filter((r: any) => r.accountType === 'liability' && r.entryType === 'customer_order_liability' && r.status === 'posted')
+        .reduce((sum: number, r: any) => sum + (r.direction === 'increase' ? r.amountKobo : r.direction === 'decrease' ? -r.amountKobo : 0), 0);
       const grossSalesKobo = rows
         .filter((r: any) => r.accountType === 'revenue' && ['wallet_sale', 'direct_sale'].includes(r.entryType) && r.status === 'posted' && r.direction === 'increase')
         .reduce((sum: number, r: any) => sum + r.amountKobo, 0);
@@ -42,7 +45,7 @@ export default async function handler(request: Request, response: Res) {
         if (!map[r.accountId] || new Date(r.createdAt).getTime() > new Date(map[r.accountId].createdAt).getTime()) map[r.accountId] = r;
         return map;
       }, {});
-      response.status(200).json({ business: { accountId: BUSINESS_ID, cashBalanceKobo, reservedKobo: Math.max(0, reservedKobo), availableKobo: Math.max(0, cashBalanceKobo - reservedKobo) }, customerWalletLiabilityKobo: Math.max(0, customerWalletLiabilityKobo), grossSalesKobo, supplierSnapshots: Object.values(snapshots), entries: rows });
+      response.status(200).json({ business: { accountId: BUSINESS_ID, cashBalanceKobo, reservedKobo: Math.max(0, reservedKobo), availableKobo: Math.max(0, cashBalanceKobo - reservedKobo) }, customerWalletLiabilityKobo: Math.max(0, customerWalletLiabilityKobo), customerOrderLiabilityKobo: Math.max(0, customerOrderLiabilityKobo), grossSalesKobo, supplierSnapshots: Object.values(snapshots), entries: rows });
       return;
     }
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
