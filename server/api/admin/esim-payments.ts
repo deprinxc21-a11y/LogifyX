@@ -39,7 +39,7 @@ export default async function handler(request:Request,response:Response) {
       response.status(200).json({updated:true,paymentStatus:'rejected'});
       return;
     }
-    await updateRecord(TABLES.providerOrders,reference,{status:'payment_confirmed',paymentStatus:'confirmed_manually',paidAt:now,confirmedBy:admin.email,updatedAt:now});
+    await updateRecord(TABLES.providerOrders,reference,{status:'payment_confirmed',paymentStatus:'confirmed_manually',paidAt:now,confirmedBy:admin.email,updatedAt:now},undefined,{paymentStatus:'awaiting_verification',transferReference:row.transferReference});
     response.status(200).json({updated:true,paymentStatus:'confirmed_manually',supplierOrderCreated:false,message:'Payment marked as confirmed. No eSIMTrade order was placed and no supplier wallet funds were spent.'});
   } catch(error) {
     const message=error instanceof Error?error.message:'Unable to process eSIM payment review.';
