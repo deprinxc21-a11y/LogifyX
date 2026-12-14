@@ -13,7 +13,7 @@ type PricingSettings = StoredRecord & {
 };
 
 async function loadPricingSettings(): Promise<PricingSettings | null> {
-  const endpoint = process.env.APPWRITE_ENDPOINT?.replace(/\\/+$/, '');
+  const endpoint = (process.env.APPWRITE_ENDPOINT || '').replace(/\/+$/, '');
   const projectId = process.env.APPWRITE_PROJECT_ID;
   const apiKey = process.env.APPWRITE_API_KEY;
   if (!endpoint || !projectId || !apiKey) {
@@ -94,7 +94,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
 
   const accessCode = process.env.ESIMTRADE_ACCESS_CODE;
   const secretKey = process.env.ESIMTRADE_SECRET_KEY;
-  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\\/+$/, '');
+  const baseUrl = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/api/v1').replace(/\/+$/, '');
 
   if (!accessCode || !secretKey) {
     response.status(503).json({ error: 'eSIM catalogue is not configured yet.' });
