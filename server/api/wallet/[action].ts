@@ -140,6 +140,35 @@ export default async function handler(request: Request, response: ApiResponse) {
         const ledgerId = 'd' + reference;
         const ledger = { userId: user.$id, type: 'debit', amountKobo: amount, reference, description: 'Purchase from LogifyX marketplace', status: 'successful', createdAt: now };
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId, data: { userId: user.$id, status: 'successful', amount, createdAt: now, payload: JSON.stringify(ledger) }, transactionId: tx.$id });
+        // Wallet spend consumes the customer's deposit liability and recognizes
+        // gross sales. Supplier cost is deliberately not guessed from retail price.
+        const saleEntries = [
+          {
+            accountId: 'customer_' + user.$id, accountType: 'liability',
+            entryType: 'customer_wallet_liability', direction: 'decrease',
+            reference: 'purchase:' + reference + ':liability',
+            reason: 'Customer wallet liability consumed by a completed marketplace purchase.',
+          },
+          {
+            accountId: 'business_revenue', accountType: 'revenue',
+            entryType: 'wallet_sale', direction: 'increase',
+            reference: 'purchase:' + reference + ':sale',
+            reason: 'Gross marketplace sale paid from customer wallet; supplier cost not yet allocated.',
+          },
+        ];
+        for (const entry of saleEntries) {
+          await db.createRow({
+            databaseId: 'logifyx', tableId: TABLES.finance, rowId: 'fin_' + ID.unique().replace(/-/g, ''),
+            data: {
+              payload: JSON.stringify({ kind: 'wallet_purchase', orderReference: reference, customerId: user.$id, items: orderItems }),
+              accountId: entry.accountId, accountType: entry.accountType, entryType: entry.entryType,
+              direction: entry.direction, amountKobo: amount, currency: 'NGN',
+              reference: entry.reference, relatedReference: reference, status: 'posted',
+              reason: entry.reason, createdAt: now,
+            },
+            transactionId: tx.$id,
+          });
+        }
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.orders, rowId: reference, data: { userId: user.$id, email: user.email, amount, status: 'paid', createdAt: now, payload: JSON.stringify(order) }, transactionId: tx.$id });
         if (canDeliver) {
           for (const stock of claimed) {
