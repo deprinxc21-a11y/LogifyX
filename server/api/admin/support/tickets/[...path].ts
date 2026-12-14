@@ -1,7 +1,10 @@
 import { getRecord, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../../_lib/appwrite.js';
-type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
+type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 type Ticket=StoredRecord & {messages:Array<{sender:string;body:string;createdAt:string}>;status:string;updatedAt:string};
 export default async function handler(request:Request,response:ApiResponse){
+ response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+ response.setHeader?.('Pragma','no-cache');
+ response.setHeader?.('Vary','Authorization');
  try{
   await requireAdmin(request);
   if(request.method==='GET'){
