@@ -70,10 +70,12 @@ export default async function handler(request: Request, response: ApiResponse) {
       const items = body.items;
       if (!Array.isArray(items) || items.length < 1 || items.length > 20) { response.status(400).json({ error: 'Your shopping cart is empty or invalid.' }); return; }
       if (!user.email) { response.status(400).json({ error: 'Your account email is unavailable.' }); return; }
-      const [savedProducts, inventory] = await Promise.all([
+      const [savedProducts, inventory, priceControls] = await Promise.all([
         listRecords<Product>(TABLES.catalogue),
         listRecords<Inventory>(TABLES.inventory),
+        listRecords<StoredRecord>(TABLES.providerOrders),
       ]);
+      const approvedCosts = priceControls.filter(row => row.kind === 'price_control' && row.status === 'approved');
       const products = new Map(savedProducts.map(p => [Number(p.id), p]));
       const requested = new Map<number, number>();
       for (const raw of items as Array<Record<string, unknown>>) {
@@ -84,7 +86,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         requested.set(id, (requested.get(id) ?? 0) + quantity);
       }
       if ([...requested.values()].some(quantity => quantity > 20)) { response.status(400).json({ error: 'A product quantity exceeds the allowed limit.' }); return; }
-      const orderItems: Array<{ id: number; name: string; quantity: number; unitPrice: number }> = [];
+      const orderItems: Array<{ id: number; name: string; quantity: number; unitPrice: number; supplierCostKobo?: number; supplierName?: string; costStatus: 'verified' | 'missing'; priceControlId?: string; costCapturedAt: string }> = [];
       const fileAvailableByProduct = new Map<number, boolean>();
       let amount = 0;
       for (const [id, quantity] of requested) {
@@ -95,7 +97,9 @@ export default async function handler(request: Request, response: ApiResponse) {
         if (!product || product.published === false || (!fileAvailable && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your cart is invalid.' }); return;
         }
-        orderItems.push({ id, name: product.name, quantity, unitPrice: product.price });
+        const matches = approvedCosts.filter(row => String(row.productName ?? '').trim().toLowerCase() === product.name.trim().toLowerCase() && Number.isSafeInteger(Number(row.supplierCost)) && Number(row.supplierCost) > 0);
+        const cost = matches.length === 1 ? matches[0] : undefined;
+        orderItems.push({ id, name: product.name, quantity, unitPrice: product.price, ...(cost ? { supplierCostKobo: Number(cost.supplierCost) * 100, supplierName: String(cost.supplierName), priceControlId: String(cost.id) } : {}), costStatus: cost ? 'verified' : 'missing', costCapturedAt: now });
         amount += product.price * quantity * 100;
       }
       if (!Number.isSafeInteger(amount) || amount < 1) { response.status(400).json({ error: 'The order total is invalid.' }); return; }
@@ -165,6 +169,22 @@ export default async function handler(request: Request, response: ApiResponse) {
               direction: entry.direction, amountKobo: amount, currency: 'NGN',
               reference: entry.reference, relatedReference: reference, status: 'posted',
               reason: entry.reason, createdAt: now,
+            },
+            transactionId: tx.$id,
+          });
+        }
+        for (const line of orderItems) {
+          if (line.costStatus !== 'verified' || !Number.isSafeInteger(line.supplierCostKobo)) continue;
+          const costKobo = Number(line.supplierCostKobo) * line.quantity;
+          await db.createRow({
+            databaseId: 'logifyx', tableId: TABLES.finance, rowId: 'fin_' + ID.unique().replace(/-/g, ''),
+            data: {
+              payload: JSON.stringify({ kind: 'wallet_purchase_cogs', orderReference: reference, productId: line.id, productName: line.name, supplierName: line.supplierName, quantity: line.quantity, priceControlId: line.priceControlId }),
+              accountId: 'business_cogs', accountType: 'expense', entryType: 'cost_of_goods_sold',
+              direction: 'increase', amountKobo: costKobo, currency: 'NGN',
+              reference: 'purchase:' + reference + ':cogs:' + line.id, relatedReference: reference,
+              status: 'posted', reason: 'Verified supplier cost snapshot captured at wallet purchase; not a supplier payment.',
+              createdAt: now,
             },
             transactionId: tx.$id,
           });
