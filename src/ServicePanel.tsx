@@ -18,6 +18,12 @@ type EsimPlan = { id:string; name:string; destination:string; locationCode:strin
 const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
 const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
+const countryFlag = (item: ProviderOption) => {
+  const code = (item.image || '').match(/\/([a-z]{2})\.(?:png|svg|webp)(?:\?|$)/i)?.[1]?.toUpperCase();
+  if (code && code.length === 2) return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
+  return '🌐';
+};
+const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
 
 export default function ServicePanel({ title, detail, onClose, onRequireLogin, onSupport, isPage = false, isLoggedIn = false, onPurchaseLogs }: Props) {
   const [country, setCountry] = useState('United States');
@@ -105,7 +111,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       .then(data => {
         if (!active) return;
         const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id), name: String(row.service_name ?? row.name ?? ''), price: Number(row.price), available: Number(row.available_quantity) })).filter((row: ProviderOption) => row.id && row.name);
+        const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id), name: String(row.service_name ?? row.name ?? ''), image: row.image || row.logo || undefined, price: Number(row.price), available: Number(row.available_quantity) })).filter((row: ProviderOption) => row.id && row.name);
         setProviderServices(options);
         if (options.length) setService(current => options.some(item => item.id === current) ? current : (options.find(item => /livescore/i.test(item.name)) || options.find(item => /whatsapp/i.test(item.name)) || options[0]).id);
         if (!options.length) setCatalogueError('No services are currently listed for this country.');
@@ -229,7 +235,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const countryOptions = providerCountries.length ? providerCountries : [];
     const serviceOptions = providerServices.length ? providerServices : [];
     const popularCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada'];
-    const popularServices = ['WhatsApp', 'Telegram', 'Google', 'Facebook'];
+    const popularServices = ['WhatsApp', 'Telegram', 'Gmail', 'Facebook'];
     const visibleCountries = countryOptions.filter(item => item.name.toLowerCase().includes(countrySearch.trim().toLowerCase()));
     const visibleServices = serviceOptions.filter(item => item.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()));
     const buyNumber = async () => {
@@ -269,7 +275,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Country', <div className="lx-search-select">
         <input type="search" value={countrySearch} onChange={e => setCountrySearch(e.target.value)} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
         <select value={country} onChange={e => { setCountry(e.target.value); setAvailabilityResult(null); }} disabled={!countryOptions.length} size={Math.min(6, Math.max(2, visibleCountries.length + 1))}>
-          {popularCountries.map(name => countryOptions.find(item => item.name.toLowerCase() === name.toLowerCase())).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {item!.name}</option>)}
+          {popularCountries.map(name => countryOptions.find(item => item.name.toLowerCase() === name.toLowerCase())).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {countryFlag(item!)} {item!.name}</option>)}
           {visibleCountries.filter(item => !popularCountries.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           {!visibleCountries.length && <option disabled value="">No results found</option>}
         </select>
@@ -277,7 +283,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Service', <div className="lx-search-select">
         <input type="search" value={serviceSearch} onChange={e => setServiceSearch(e.target.value)} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
         <select value={service} onChange={e => { setService(e.target.value); setAvailabilityResult(null); }} disabled={!serviceOptions.length} size={Math.min(6, Math.max(2, visibleServices.length + 1))}>
-          {popularServices.map(name => serviceOptions.find(item => item.name.toLowerCase() === name.toLowerCase())).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {item!.name}{Number.isFinite(item!.price) ? ' · ₦'+item!.price!.toLocaleString('en-NG') : ''}</option>)}
+          {popularServices.map(name => serviceOptions.find(item => item.name.toLowerCase() === name.toLowerCase() || (name === 'Gmail' && /google/i.test(item.name)))).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {item!.name}{Number.isFinite(item!.price) ? ' · ₦'+item!.price!.toLocaleString('en-NG') : ''}</option>)}
           {visibleServices.filter(item => !popularServices.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}{Number.isFinite(item.price) ? ' · ₦'+item.price!.toLocaleString('en-NG') : ''}</option>)}
           {!visibleServices.length && <option disabled value="">No results found</option>}
         </select>
