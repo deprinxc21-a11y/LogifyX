@@ -1,3 +1,4 @@
+import { checkEsimTradeSupplierFunds } from '../_lib/supplier-alerts.js';
 import { randomUUID } from 'node:crypto';
 import { getAuthenticatedUser, getRecord, getTablesDB, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
@@ -76,6 +77,8 @@ export default async function handler(request:Request,response:ApiResponse) {
     }
     const margin= saved?.kind==='esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent))
       ? Math.min(99.99,Math.max(0,Number(saved.marginPercent))) : 25;
+    const supplierFunds=await checkEsimTradeSupplierFunds(supplierPrice,{product:String(plan.name??plan.packageName??slug),orderReference:'eSIM payment intent'});
+    if(!supplierFunds.sufficient){response.status(503).json({error:'The eSIM supplier wallet cannot cover this package. Please try again later.'});return;}
     const rate=await getRate(saved?.kind==='esim_pricing_settings'?saved:null);
     const amountNgn=Math.ceil((supplierPrice*rate)/(1-margin/100));
     const amountKobo=amountNgn*100;
