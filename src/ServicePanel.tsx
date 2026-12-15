@@ -284,7 +284,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         <input type="search" value={serviceSearch} onChange={e => setServiceSearch(e.target.value)} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
         <select value={service} onChange={e => { setService(e.target.value); setAvailabilityResult(null); }} disabled={!serviceOptions.length} size={Math.min(6, Math.max(2, visibleServices.length + 1))}>
           {popularServices.map(name => serviceOptions.find(item => item.name.toLowerCase() === name.toLowerCase() || (name === 'Gmail' && /google/i.test(item.name)))).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {item!.name}{Number.isFinite(item!.price) ? ' · ₦'+item!.price!.toLocaleString('en-NG') : ''}</option>)}
-          {visibleServices.filter(item => !popularServices.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}{Number.isFinite(item.price) ? ' · ₦'+item.price!.toLocaleString('en-NG') : ''}</option>)}
+          {visibleServices.filter(item => !popularServices.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{serviceIcon(item.name)} {item.name}{Number.isFinite(item.price) ? ' · ₦'+item.price!.toLocaleString('en-NG') : ''}</option>)}
           {!visibleServices.length && <option disabled value="">No results found</option>}
         </select>
       </div>)}
