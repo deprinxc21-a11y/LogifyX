@@ -21,7 +21,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const price=Number(quote.price);
   if(!Number.isFinite(price)||price<=0||String(quote.currency||'NGN').toUpperCase()!=='NGN'){response.status(502).json({error:'The provider returned an invalid Naira price.'});return;}
   const amountKobo=Math.round(price*100);
-  const reservation=await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:price}});
+  await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:price}});
   const claimed=await markProviderPending(key);
   if(!claimed){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'This number order is already processing. Check your number history; do not submit it again.'});return;}
   dispatched=true;
