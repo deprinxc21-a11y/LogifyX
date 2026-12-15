@@ -61,6 +61,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [revenueDate, setRevenueDate] = useState('all');
   const [revenueType, setRevenueType] = useState('all');
   const [revenueStatus, setRevenueStatus] = useState('all');
+  const [financeData, setFinanceData] = useState<any>(null);
+  const [financeBusy, setFinanceBusy] = useState(false);
   const [logsOrders, setLogsOrders] = useState<any[]>([]);
   const [logsOrdersBusy, setLogsOrdersBusy] = useState(false);
   const [logsReconciliation, setLogsReconciliation] = useState<any[]>([]);
@@ -89,7 +91,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
   const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Explore now', destinationUrl:'', active:true, order:0 });
   const [bannerImageBusy, setBannerImageBusy] = useState(false);
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'banners'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
@@ -245,7 +247,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     catch(e){setMessage(e instanceof Error?e.message:'Revenue data could not be loaded.');}
     finally{setPriceBusy(false);}
   };
-  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); }, [tab, admin]);
+  const loadFinance = async () => { setFinanceBusy(true); try { const r=await api.get('/api/admin/finance'); setFinanceData(r.data || null); } catch(e) { setMessage(e instanceof Error ? e.message : 'Finance data could not be loaded.'); } finally { setFinanceBusy(false); } };
+  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); if(admin && tab==='finance') void loadFinance(); }, [tab, admin]);
 
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
     const order = adminOrders.find(item => item.id === reference);
@@ -592,6 +595,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
         <button className={tab==='logsPrice'?'active':''} onClick={()=>setTab('logsPrice')} style={{paddingLeft:34,fontSize:13}}>↳ Price Controls</button>
         <button className={tab==='revenue'?'active':''} onClick={()=>setTab('revenue')}><span>💰</span>Revenue</button>
+        <button className={tab==='finance'?'active':''} onClick={()=>setTab('finance')}><span>🏦</span>Finance &amp; Treasury</button>
         <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
@@ -893,6 +897,23 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Product Name','Supplier','Supplier Cost (Admin Only)','LogifyX Selling Price','Profit','Status','Availability','Action'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>
         {priceControls.map((p:any)=>{const draft=Number(priceDrafts[p.id]??p.sellingPrice??0);const invalid=draft<Number(p.supplierCost);return <tr key={p.id}><td style={{padding:10,borderBottom:'1px solid #edf0f4'}}>{p.productName}</td><td>{p.supplierName}</td><td>{naira(Number(p.supplierCost)*100)}</td><td><input aria-label={'Selling price for '+p.productName} type="number" min="0" value={priceDrafts[p.id]??p.sellingPrice??0} onChange={e=>setPriceDrafts(v=>({...v,[p.id]:e.target.value}))} style={{...styles.input,width:130,margin:0}}/>{invalid&&<small style={{display:'block',color:'#b42318',maxWidth:180}}>Selling price cannot be less than supplier cost</small>}</td><td style={{color:invalid?'#b42318':'#16804a',fontWeight:800}}>{naira(Math.max(0,draft-Number(p.supplierCost))*100)}</td><td>{String(p.status).toUpperCase()}{p.hidden?' · HIDDEN':''}</td><td><select value={p.availability} onChange={e=>void savePriceControl(p.id,{availability:e.target.value})}><option value="in_stock">In Stock</option><option value="out_of_stock">Out of Stock</option></select></td><td><div style={{display:'flex',gap:5,flexWrap:'wrap'}}><button type="button" disabled={priceBusy||invalid||draft<=0} style={{...styles.button,padding:'7px 9px',fontSize:11}} onClick={()=>void savePriceControl(p.id,{sellingPrice:draft,status:'approved',hidden:false})}>{p.status==='approved'?'Save & Approve':'Approve'}</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void savePriceControl(p.id,{status:'rejected',hidden:true})}>Reject</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#64748b'}} onClick={()=>void savePriceControl(p.id,{hidden:!p.hidden})}>{p.hidden?'Show':'Hide'}</button></div></td></tr>})}
         </tbody></table></div>{!priceControls.length&&<div className="lx-admin-empty">{priceBusy?'Loading price controls…':'No supplier products submitted yet. Add a reviewed product to begin.'}</div>}
+      </section>}
+      {admin && tab === 'finance' && <section className="lx-admin-panel">
+        <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}><div><h2>Finance &amp; Treasury</h2><p>Read-only financial position from recorded LogifyX records. This does not represent your OPay bank balance.</p></div><button type="button" style={styles.button} disabled={financeBusy} onClick={()=>void loadFinance()}><RefreshCw size={15}/> Refresh</button></div>
+        {financeBusy && <p>Loading verified finance records…</p>}
+        {financeData && <>
+          <div className="lx-admin-metric-grid">
+            <article><small>Recorded Treasury Cash</small><strong>{financeData.treasuryReconciled ? naira(Number(financeData.treasuryCashKobo||0)) : 'Not reconciled'}</strong><em>{financeData.treasuryEntryCount||0} posted treasury entries</em></article>
+            <article><small>Customer Wallet Liabilities</small><strong>{naira(Number(financeData.customerLiabilitiesKobo||0))}</strong><em>{financeData.customerWalletCount||0} wallet records</em></article>
+            <article><small>Pending Wallet Deposits</small><strong>{naira(Number(financeData.pendingTopupsKobo||0))}</strong><em>{financeData.pendingTopupCount||0} awaiting verification</em></article>
+            <article><small>Supplier Costs</small><strong>See Revenue</strong><em>Only verified cost snapshots are counted</em></article>
+          </div>
+          {!financeData.treasuryReconciled && <div className="lx-admin-notice" role="status">No posted treasury entries were found. Treasury cash is therefore not yet established; no opening balance has been assumed. Record and reconcile actual deposits and movements before treating this as available cash.</div>}
+          <div className="lx-admin-notice" style={{marginTop:14}}>Customer wallet balances are liabilities owed to customers, not LogifyX profit. Pending deposits are not included in treasury cash or customer wallet balances.</div>
+          <h3 style={{marginTop:22}}>Finance ledger</h3>
+          <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:850,fontSize:13}}><thead><tr>{['Date','Account','Entry','Direction','Amount','Reference','Status','Reason'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>{(financeData.entries||[]).map((row:any)=><tr key={row.id}><td>{row.createdAt?new Date(row.createdAt).toLocaleString('en-NG'):'—'}</td><td>{row.accountType}</td><td>{row.entryType}</td><td>{row.direction}</td><td>{naira(Number(row.amountKobo||0))}</td><td>{row.reference}</td><td>{row.status}</td><td>{row.reason||'—'}</td></tr>)}</tbody></table></div>
+          {!(financeData.entries||[]).length && <div className="lx-admin-empty">No finance-ledger entries have been recorded yet.</div>}
+        </>}
       </section>}
       {admin && tab === 'revenue' && <section className="lx-admin-panel">
         <h2>Revenue</h2><p>Revenue is customer money received. Profit is revenue less recorded supplier cost.</p>
