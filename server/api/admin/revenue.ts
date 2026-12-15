@@ -39,14 +39,11 @@ export default async function handler(request: Request, response: Res) {
       return;
     }
 
-    const [orders, prices, providerOrders] = await Promise.all([
+    const [orders, providerOrders] = await Promise.all([
       listRecords<StoredRecord>(TABLES.orders),
-      listRecords<StoredRecord>(TABLES.providerOrders),
-      listRecords<ProviderOrder>(TABLES.providerOrders, [
-        JSON.stringify({ method: 'equal', attribute: 'kind', values: ['smm'] }),
-      ]),
+      listRecords<ProviderOrder>(TABLES.providerOrders),
     ]);
-    const priceByName = new Map(prices.filter(x => x.kind === 'price_control').map(x => [String(x.productName ?? '').trim().toLowerCase(), Number(x.supplierCost) || 0]));
+    const priceByName = new Map(providerOrders.filter(x => x.kind === 'price_control').map(x => [String(x.productName ?? '').trim().toLowerCase(), Number(x.supplierCost) || 0]));
     const rows = orders.map(order => {
       const rawStatus = String(order.status ?? order.paymentStatus ?? 'pending').toLowerCase();
       const refunded = rawStatus.includes('refund') || String(order.paymentStatus ?? '').toLowerCase().includes('refund');
@@ -121,7 +118,6 @@ export default async function handler(request: Request, response: Res) {
       const costComplete = Number.isFinite(Number(details.supplierCostKobo)) && supplierCostKobo > 0;
       const revenueKobo = completed && !refunded ? amountKobo : 0;
       const cost = completed && !refunded && costComplete ? supplierCostKobo : 0;
-      boostRows.length; // keep this loop side-effect free; no ledger entries are created here.
       rows.push({
         id,
         product: String(details.serviceName ?? 'Boost Socials'),
