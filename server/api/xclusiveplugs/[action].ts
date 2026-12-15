@@ -6,7 +6,7 @@ type ApiResponse = {
   json: (body: unknown) => void;
 };
 
-const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 const ALLOWED_ACTIONS = new Set(['wallet', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services', 'logs-parent-categories', 'logs-categories', 'logs-category']);
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -63,10 +63,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     upstreamUrl.searchParams.set('per_page', '100');
     if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
   }
-  if (action === 'smm-services') {
-    // The supplier's live SMM catalogue validates server_id even though older docs omit it.
-    upstreamUrl.searchParams.set('server_id', url.searchParams.get('server_id') || '1');
-    if (url.searchParams.has('category')) upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
+  if (action === 'smm-services' && url.searchParams.has('category')) {
+    upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
   }
 
   try {
