@@ -1,3 +1,4 @@
+import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
 import { getAuthenticatedUser } from '../_lib/appwrite.js';
 import {
   reserveProviderOrder,
@@ -96,6 +97,9 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
     const amountKobo = price * quantity;
     if (!Number.isSafeInteger(amountKobo)) throw new Error('The requested total is outside the supported range.');
+
+    const supplierFunds=await checkXclusiveSupplierFunds(amountKobo,{product:String(category?.name??'Social Logs'),orderReference:idempotencyKey});
+    if(!supplierFunds.sufficient){response.status(503).json({error:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
 
     const reservation = await reserveProviderOrder({
       id: idempotencyKey,
