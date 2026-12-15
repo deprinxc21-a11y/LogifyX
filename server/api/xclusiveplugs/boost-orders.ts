@@ -5,6 +5,23 @@ type ProviderOrder = StoredRecord & {
   userId: string; kind: string; status: string; amountKobo: number;
   providerOrderId?: string; details?: Record<string, unknown>;
 };
+const BASE = 'https://api.xclusiveplugs.com/api/v1';
+
+async function getLiveStatus(providerOrderId: string, headers: Record<string, string>) {
+  try {
+    const response = await fetch(BASE + '/boost/orders/' + encodeURIComponent(providerOrderId), {
+      headers, cache: 'no-store', signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return null;
+    const payload: any = await response.json().catch(() => null);
+    if (!payload || payload.success === false) return null;
+    const order = payload.data ?? payload;
+    const status = typeof order.status === 'string' ? order.status : null;
+    return status ? { status, progress: Number.isFinite(Number(order.progress)) ? Number(order.progress) : null } : null;
+  } catch {
+    return null;
+  }
+}
 
 export default async function handler(request: Request, response: ApiResponse) {
   response.setHeader?.('Cache-Control', 'private, no-store, max-age=0');
@@ -17,13 +34,31 @@ export default async function handler(request: Request, response: ApiResponse) {
       JSON.stringify({ method: 'equal', attribute: 'userId', values: [user.$id] }),
       JSON.stringify({ method: 'equal', attribute: 'kind', values: ['smm'] }),
     ]);
-    const orders = rows
+    const selected = rows
       .filter(row => row.userId === user.$id && row.kind === 'smm')
       .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
-      .slice(0, 50)
-      .map(row => ({
+      .slice(0, 50);
+    const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
+    const headers = apiKey ? { Accept: 'application/json', Authorization: 'Bearer ' + apiKey } : null;
+    // Refresh only active orders; completed history remains served from the local record.
+    const active = selected.filter(row => row.providerOrderId && !/^(completed|cancelled|canceled|failed|refunded)$/i.test(String(row.status || '')));
+    const live = new Map<string, { status: string; progress: number | null }>();
+    if (headers) {
+      for (let i = 0; i < active.length; i += 5) {
+        const batch = active.slice(i, i + 5);
+        const results = await Promise.all(batch.map(async row => [row.id, await getLiveStatus(String(row.providerOrderId), headers)] as const));
+        for (const [id, result] of results) if (result) live.set(id, result);
+      }
+    }
+    const orders = selected.map(row => {
+      const supplier = live.get(row.id);
+      return {
         id: row.id,
-        status: row.status,
+        status: supplier?.status ?? row.status,
+        localStatus: row.status,
+        supplierStatus: supplier?.status ?? null,
+        progress: supplier?.progress ?? null,
+        liveStatusChecked: Boolean(supplier),
         amountKobo: Number(row.amountKobo) || 0,
         providerOrderId: row.providerOrderId ?? null,
         createdAt: row.createdAt ?? null,
@@ -32,8 +67,9 @@ export default async function handler(request: Request, response: ApiResponse) {
         category: String(row.details?.category ?? ''),
         quantity: Number(row.details?.quantity) || 0,
         target: String(row.details?.link ?? ''),
-      }));
-    response.status(200).json({ orders });
+      };
+    });
+    response.status(200).json({ orders, liveStatusAvailable: Boolean(headers) });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     response.status(message.toLowerCase().includes('authentication') ? 401 : 500).json({
