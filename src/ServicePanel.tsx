@@ -75,6 +75,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
   const [logsPurchaseMessage, setLogsPurchaseMessage] = useState('');
 
+  const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
+  const usesBoostProvider = title === 'Boost Socials';
+
 
   // Keep an active SMS activation refreshed while the customer waits for an OTP.
   // The authenticated check endpoint owns provider reconciliation and wallet capture/release.
@@ -102,8 +105,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     return () => { active = false; window.clearInterval(timer); };
   }, [usesNumberProvider, isLoggedIn, numberPurchaseResult?.id, numberPurchaseResult?.status, numberPurchaseResult?.code]);
 
-  const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
-  const usesBoostProvider = title === 'Boost Socials';
 
   useEffect(() => {
     if (!usesNumberProvider) return;
