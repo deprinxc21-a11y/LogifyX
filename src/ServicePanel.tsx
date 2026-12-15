@@ -266,7 +266,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       setNumberPurchaseBusy(true); setNumberPurchaseError('');
       try {
         const idempotencyKey = crypto.randomUUID().replace(/-/g, '');
-        const { data } = await api.post('/api/numbers/purchase', { countryId: availabilityResult.countryId || country, serviceId: availabilityResult.serviceId || service, idempotencyKey });
+        const { data } = await api.post('/api/numbers/purchase', { countryId: availabilityResult.countryId || country, serviceId: availabilityResult.serviceId || service, customerPrice: availabilityResult.price, idempotencyKey });
         setNumberPurchaseResult(data.order || data);
       } catch (error) { setNumberPurchaseError(error instanceof Error ? error.message : 'Could not place number order. Please try again.'); }
       finally { setNumberPurchaseBusy(false); }
@@ -284,13 +284,13 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       if (!country || !service || availabilityBusy) return;
       setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null); setNumberPurchaseResult(null); setNumberPurchaseError('');
       try {
-        const params = new URLSearchParams({ country, service, type: 'standard' });
+        const params = new URLSearchParams({ country, service });
         const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || 'Could not check availability.');
+        if (!response.ok && !payload.reason) throw new Error(payload.message || payload.error || 'Provider request failed.');
         setAvailabilityResult(payload);
-      } catch {
-        setAvailabilityError('Could not check availability, please try again.');
+      } catch (error) {
+        setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: error instanceof Error ? error.message : 'The number provider is temporarily unavailable.' });
       } finally { setAvailabilityBusy(false); }
     };
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
@@ -310,7 +310,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           {!visibleServices.length && <option disabled value="">No results found</option>}
         </select>
       </div>)}
-      {title === 'Buy Numbers' && field('Number type', select('Standard', () => {}, ['Standard']))}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading provider catalogue…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       <button className="lx-panel-primary" type="submit" disabled={availabilityBusy || !country || !service || !serviceOptions.length} style={{position:'relative',zIndex:2,touchAction:'manipulation'}}>
@@ -319,15 +318,20 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {availabilityError && <p className="lx-catalogue-error" role="alert">{availabilityError}</p>}
       {availabilityResult && (availabilityResult.available ? <section className="lx-number-result" role="status">
         <b>✅ Available — {availabilityResult.count} numbers in stock</b>
-        <strong>Price: ₦{Number(availabilityResult.price || 0).toLocaleString('en-NG')}</strong>
-        <small>Live stock and price confirmed by the number provider.</small>
+        {(availabilityResult.servers || []).map((server:any)=><article key={server.id} style={{border:'1px solid #dce5ef',borderRadius:12,padding:13,marginTop:10,background:'#f8fafc'}}>
+          <b>{server.name || server.provider}</b><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong>
+          <small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small>
+          <small style={{display:'block',marginTop:4}}>Automatic profit margin: {Number(server.markupPercent ?? availabilityResult.markupPercent ?? 0)}%</small>
+        </article>)}
+        <small>Price is refreshed again securely before checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {numberPurchaseError && <p className="lx-catalogue-error" role="alert">{numberPurchaseError}</p>}
         {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <strong>{numberPurchaseResult.number}</strong>}<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code && <strong>SMS code: {numberPurchaseResult.code}</strong>}{!numberPurchaseResult.code && <button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>}</div>}
       </section> : <section className="lx-number-result" role="status">
-        <b>❌ Not available for {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'this country'} / {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'this service'} right now.</b>
-        <small>Try another country or service.</small>
-        {!!availabilityResult.alternatives?.length && <div><b>Suggested alternatives</b>{availabilityResult.alternatives.map((item:any)=><button type="button" key={item.id} onClick={()=>{setService(item.id);setAvailabilityResult(null);}}>{item.name} {item.price ? '· ₦'+Number(item.price).toLocaleString('en-NG') : ''}</button>)}</div>}
+        {availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
+         availabilityResult.reason === 'LOW_BALANCE' ? <><b>⚠️ This service is temporarily unavailable.</b><small>Please try another server or try again later.</small></> :
+         <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Provider temporarily unavailable'}</b><small>{availabilityResult.message || 'The number provider is temporarily unavailable. Please try again shortly.'}</small></>}
+        {!!availabilityResult.alternatives?.length && <div style={{display:'grid',gap:8,marginTop:10}}><b>Suggested countries with stock</b>{availabilityResult.alternatives.slice(0,3).map((item:any)=><button type="button" key={item.id} onClick={()=>{setCountry(item.id);setAvailabilityResult(null);}} style={{textAlign:'left',padding:10,borderRadius:9,border:'1px solid #dce5ef',background:'#fff'}}>🌍 {item.name} · {item.stock} in stock {item.price ? '· ₦'+Number(item.price).toLocaleString('en-NG') : ''}</button>)}</div>}
       </section>)}
     </form>;
   } else if (title === 'Boost Socials') {
