@@ -73,7 +73,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/admin/orders', handler: adminOrders },
   { match: (p) => p === '/api/admin/users', handler: adminUsers },
   { match: (p, method) => p === '/api/admin/wallet-topups' && method === 'GET', handler: adminWalletTopups },
-  { match: (p) => p.startsWith('/api/admin/wallet-topups/') && (p.endsWith('/approve') || p.endsWith('/reject')) && p.split('/').length === 6, handler: adminWalletTopups },
+  { match: (p, method) => p === '/api/admin/wallet-topups' && (method === 'GET' || method === 'POST'), handler: adminWalletTopups },
   { match: (p) => p.startsWith('/api/admin/orders/') && (p.endsWith('/approve') || p.endsWith('/reject')) && p.split('/').length === 6, handler: adminOrderAction },
   { match: (p) => p === '/api/admin/support/tickets', handler: adminSupport },
   { match: (p) => p.startsWith('/api/admin/support/tickets/') && p.endsWith('/reply') && p.split('/').length === 7, handler: adminSupportReply },
@@ -89,7 +89,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
   { match: (p) => p === '/api/support/tickets', handler: support },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
-  { match: (p) => p === '/api/wallet/purchase' || p === '/api/wallet/bank-transfer-submit' || p === '/api/wallet/bank-submit', handler: walletAction },
+  { match: (p, method) => p === '/api/wallet' && method === 'POST', handler: walletAction },
 ];
 
 export default async function handler(incoming: VercelRequest, response: any) {
