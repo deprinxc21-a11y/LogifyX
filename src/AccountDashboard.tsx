@@ -278,7 +278,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }
     setWalletBusy(true);
     try {
-      await api.post('/api/wallet/bank-transfer-submit', { amount, transferReference: transferReference.trim() });
+      await api.post('/api/wallet', { action: 'bank-transfer-submit', amount, transferReference: transferReference.trim() });
       setTransferReference('');
       setShowBankTransfer(false);
       setMessage('Your bank-transfer request has been submitted. Your wallet will be credited after the owner verifies the payment.');
@@ -294,7 +294,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if (!window.confirm(confirmation)) return;
     setBusy(true);
     try {
-      await api.post('/api/admin/wallet-topups/' + encodeURIComponent(reference) + '/' + action, {});
+      await api.post('/api/admin/wallet-topups', { reference, action });
       setMessage(action === 'approve' ? 'Wallet funding approved and credited.' : 'Wallet funding request rejected.');
       await load();
     } catch (e) {
