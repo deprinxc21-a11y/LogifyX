@@ -6,7 +6,7 @@ type ApiResponse = {
   json: (body: unknown) => void;
 };
 
-const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 
 function safeOrder(order: any, kind: 'sms' | 'smm') {
   if (!order || typeof order !== 'object') return null;
