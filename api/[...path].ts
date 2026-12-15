@@ -29,6 +29,9 @@ import walletAction from '../server/api/wallet/[action].js';
 import wallet from '../server/api/wallet/index.js';
 import surepluglogs from '../server/api/surepluglogs/[action].js';
 import xclusivePlugs from '../server/api/xclusiveplugs/[action].js';
+import numbersPurchase from '../server/api/numbers/purchase.js';
+import numbersAvailability from '../server/api/numbers/availability.js';
+import numbersCheck from '../server/api/numbers/check.js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
 import xclusiveOrderDetail from '../server/api/xclusiveplugs/order-detail.js';
 import xclusiveLogsOrders from '../server/api/xclusiveplugs/logs-orders.js';
@@ -83,6 +86,9 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p.startsWith('/api/ai/'), handler: ai },
   { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
+  { match: (p, method) => p === '/api/numbers/availability' && method === 'GET', handler: numbersAvailability },
+  { match: (p, method) => p === '/api/numbers/purchase' && method === 'POST', handler: numbersPurchase },
+  { match: (p, method) => p === '/api/numbers/check' && method === 'POST', handler: numbersCheck },
   { match: (p) => p === '/api/xclusiveplugs/logs-purchase', handler: xclusiveLogsPurchase },
   { match: (p) => p === '/api/xclusiveplugs/logs-orders', handler: xclusiveLogsOrders },
   { match: (p) => p === '/api/admin/xclusiveplugs/logs-reconciliation', handler: xclusiveLogsReconciliation },
