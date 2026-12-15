@@ -1,5 +1,5 @@
 import { getAuthenticatedUser } from '../_lib/appwrite.js';
-import { reserveProviderOrder, markProviderPending, captureProviderReservation, encryptLogsDelivery } from '../_lib/provider-wallet.js';
+import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, encryptLogsDelivery } from '../_lib/provider-wallet.js';
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://www.xclusiveplugs.com/api/v1';
 export default async function handler(request:Request,response:ApiResponse){
@@ -30,13 +30,13 @@ export default async function handler(request:Request,response:ApiResponse){
   catch{
    const check=await fetch(BASE+'/numbers/purchases/'+encodeURIComponent(key),{headers,cache:'no-store',signal:AbortSignal.timeout(12000)}).catch(()=>null);
    const outcome:any=check?await check.json().catch(()=>null):null;
-   if(outcome?.order_outcome==='not_placed'){response.status(502).json({error:'The supplier did not place this order. Your wallet reservation is being reconciled; contact support if it does not return shortly.'});return;}
+   if(outcome?.order_outcome==='not_placed'){await markProviderFailed(key,'Supplier confirmed the number order was not placed.');await releaseProviderReservation(key,'Supplier confirmed the number order was not placed.');response.status(502).json({error:'The supplier did not place this order. Your wallet reservation has been returned.'});return;}
    response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier is confirming this number order. Your wallet amount is safely reserved. Do not retry this purchase.'});return;
   }
   const payload:any=await upstream.json().catch(()=>null);
   if(!upstream.ok||!payload||payload.success===false){
    const code=String(payload?.code||'').toUpperCase();
-   if(upstream.status===409&&code==='NUMBER_OUT_OF_STOCK'){response.status(409).json({error:'This number just sold out. Please check availability again.'});return;}
+   if(upstream.status===409&&code==='NUMBER_OUT_OF_STOCK'){await markProviderFailed(key,'Supplier confirmed no number was available at checkout.');await releaseProviderReservation(key,'Supplier confirmed no number was available at checkout.');response.status(409).json({error:'This number just sold out. Your wallet reservation has been returned. Please check availability again.'});return;}
    response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier did not confirm the final outcome. Your wallet amount is reserved safely; do not retry.'});return;
   }
   const order=payload.data??payload;
