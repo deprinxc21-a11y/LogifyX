@@ -69,6 +69,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [logsSupplierHistory, setLogsSupplierHistory] = useState<any[]>([]);
   const [logsReconciliationBusy, setLogsReconciliationBusy] = useState(false);
   const [logsReconciliationError, setLogsReconciliationError] = useState('');
+  const [boostReconciliation, setBoostReconciliation] = useState<any[]>([]);
+  const [boostSupplierHistory, setBoostSupplierHistory] = useState<any[]>([]);
+  const [boostReconciliationBusy, setBoostReconciliationBusy] = useState(false);
+  const [boostReconciliationError, setBoostReconciliationError] = useState('');
   const [providerOrders, setProviderOrders] = useState<{sms:any[];smm:any[]}>({sms:[],smm:[]});
   const [providerOrdersBusy, setProviderOrdersBusy] = useState(false);
   const [providerOrdersError, setProviderOrdersError] = useState('');
@@ -181,6 +185,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
       if (adminAllowed) {
         try { setLogsReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/logs-reconciliation'); setLogsReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setLogsSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setLogsReconciliationError(''); } catch { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); } finally { setLogsReconciliationBusy(false); }
+        try { setBoostReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/boost-reconciliation'); setBoostReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setBoostSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setBoostReconciliationError(''); } catch { setBoostReconciliation([]); setBoostReconciliationError('Boost reconciliation queue could not be loaded.'); } finally { setBoostReconciliationBusy(false); }
         try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
         try { const esimPaymentResponse = await api.get('/api/admin/esim-payments'); setAdminEsimPayments(Array.isArray(esimPaymentResponse.data.orders) ? esimPaymentResponse.data.orders : []); } catch { setAdminEsimPayments([]); }
         try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
@@ -956,6 +961,33 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             </article>;
           })}
         </div> : <div className="lx-admin-empty">No Social Logs orders currently require reconciliation.</div>}
+      </section>}
+      {tab === 'logs' && admin && <section style={styles.card}>
+        <h2 style={{marginTop:0}}>Boost Socials reconciliation</h2>
+        <p>Review customer wallet reservations against the supplier's Boost order history. This is a read-only review: no automatic capture, release, refund or retry is performed.</p>
+        <div className="lx-admin-notice">Only an exact supplier order ID is treated as a match. Check the supplier status, quantity, currency and amount before taking any manual action. Uncertain outcomes must not be retried.</div>
+        <button type="button" style={{...styles.button,marginTop:12}} disabled={boostReconciliationBusy} onClick={()=>{setBoostReconciliationBusy(true);void api.get('/api/admin/xclusiveplugs/boost-reconciliation').then(result=>{setBoostReconciliation(Array.isArray(result.data?.orders)?result.data.orders:[]);setBoostSupplierHistory(Array.isArray(result.data?.supplierOrders)?result.data.supplierOrders:[]);setBoostReconciliationError('');}).catch(()=>setBoostReconciliationError('Boost reconciliation queue could not be loaded.')).finally(()=>setBoostReconciliationBusy(false));}}><RefreshCw size={15}/> Refresh Boost queue</button>
+        {boostReconciliationError && <p role="alert" style={{color:'#a33'}}>{boostReconciliationError}</p>}
+        <h3 style={{marginTop:20}}>Supplier Boost order history</h3>
+        {boostSupplierHistory.length ? <div style={{display:'grid',gap:10}}>{boostSupplierHistory.map((item:any,index:number)=><article key={String(item.orderId??index)} className="lx-credential"><b>{item.serviceName||'Boost service'}</b><small>Supplier order: {item.orderId??'—'} · {String(item.status??'unknown').toUpperCase()}</small><small>Quantity: {item.quantity??'—'} · {item.currency??'NGN'} {item.price??'—'}</small></article>)}</div> : <div className="lx-admin-empty">No supplier Boost orders returned.</div>}
+        <h3 style={{marginTop:20}}>Customer reservations needing review</h3>
+        {boostReconciliationBusy ? <div className="lx-admin-empty">Loading Boost reconciliation…</div> : boostReconciliation.length ? <div style={{display:'grid',gap:12}}>{boostReconciliation.map((order:any)=>{
+          const match=order.providerOrderId?boostSupplierHistory.find((item:any)=>String(item.orderId)===String(order.providerOrderId)):null;
+          const currencyOk=match&&String(match.currency??'').toUpperCase()==='NGN';
+          const supplierAmount=match?Number(match.price):NaN;
+          const amountOk=currencyOk&&Number.isFinite(supplierAmount)&&Math.round(supplierAmount*100)===Number(order.amountKobo);
+          const quantityOk=match&&Number(match.quantity)===Number(order.quantity);
+          return <article key={order.id} className="lx-credential">
+            <b>{order.serviceName}</b><strong style={{color:'#a77b32',fontSize:18}}>{naira(order.amountKobo)}</strong>
+            <small>Customer reference: {order.id} · Customer ID: {order.userId}</small>
+            <small>Category: {order.category||'—'} · Service ID: {order.serviceId||'—'} · Quantity: {order.quantity}</small>
+            <small>Status: {String(order.status).replaceAll('_',' ').toUpperCase()} · Supplier reference: {order.providerOrderId||'Not confirmed'}</small>
+            <small>Target: {order.link}</small>
+            {match?<div className="lx-admin-notice" style={{marginTop:8}}><b>Exact supplier order reference match</b><small style={{display:'block'}}>Supplier status: {String(match.status??'unknown').toUpperCase()}</small><small style={{display:'block'}}>Quantity: {quantityOk?'MATCH':'MISMATCH'} · Currency: {currencyOk?'NGN':'MISMATCH / UNKNOWN'} · Amount: {amountOk?'MATCH':'MISMATCH'}</small></div>:<small>No exact supplier order reference match is currently available.</small>}
+            {order.failureReason&&<small>Recorded supplier response: {order.failureReason}</small>}
+            <small>Last updated: {order.updatedAt?new Date(order.updatedAt).toLocaleString():'—'}</small>
+          </article>;
+        })}</div>:<div className="lx-admin-empty">No Boost Socials reservations currently require reconciliation.</div>}
       </section>}
       {tab === 'payments' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>OPay transfer verification</h2>
