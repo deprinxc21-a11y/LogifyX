@@ -1,0 +1,30 @@
+import { getAuthenticatedUser, getRecord, getTablesDB, TABLES } from '../_lib/appwrite.js';
+import { captureProviderReservation, decryptLogsDelivery, encryptLogsDelivery, releaseProviderReservation, markProviderFailed } from '../_lib/provider-wallet.js';
+type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
+const BASE='https://www.xclusiveplugs.com/api/v1';
+export default async function handler(request:Request,response:ApiResponse){
+ response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+ if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
+ let user:any;try{user=await getAuthenticatedUser(request);}catch{response.status(401).json({error:'Please sign in to check this number.'});return;}
+ const body:any=await request.json().catch(()=>null);const id=String(body?.orderId||'');
+ if(!/^[A-Za-z0-9_-]{16,32}$/.test(id)){response.status(400).json({error:'A valid number order reference is required.'});return;}
+ const order:any=await getRecord(TABLES.providerOrders,id);
+ if(!order||order.userId!==user.$id||order.kind!=='sms'){response.status(404).json({error:'Number order not found.'});return;}
+ if(!order.providerOrderId){response.status(202).json({status:'pending_reconciliation',message:'The supplier order ID is not available yet.'});return;}
+ const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number provider is not configured.'});return;}
+ try{
+  const upstream=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(order.providerOrderId)+'/check',{method:'POST',headers:{Accept:'application/json',Authorization:`Bearer ${apiKey}`},cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const payload:any=await upstream.json().catch(()=>null);if(!upstream.ok||!payload||payload.success===false){response.status(502).json({error:payload?.message||'Could not check the SMS code yet.'});return;}
+  const result=payload.data??payload;const status=String(result.status||'waiting_for_code');const code=result.code==null?'':String(result.code);
+  const prior=order.deliveryCiphertext?decryptLogsDelivery(order.deliveryCiphertext) as any:{};
+  const delivery={number:String(result.number||prior?.number||''),code:code||prior?.code||null,providerOrderId:order.providerOrderId};
+  const now=new Date().toISOString();
+  const updated={...order,deliveryCiphertext:encryptLogsDelivery(delivery),details:{...(order.details||{}),providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged)},updatedAt:now};
+  await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:String(order.status),amountKobo:Number(order.amountKobo),payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
+  if(code){await captureProviderReservation(id,order.providerOrderId);}
+  else if(['expired','cancelled','refunded'].includes(status.toLowerCase())||result.refunded===true){
+   if(order.status==='provider_pending'){await markProviderFailed(id,'Supplier number activation ended without an SMS code; provider confirmed no charge.');await releaseProviderReservation(id,'Supplier confirmed the number expired or was cancelled without an SMS code.');}
+  }
+  response.status(200).json({orderId:id,status,number:delivery.number,code:delivery.code,charged:Boolean(result.charged),timeLeft:Number(result.time_left)||0,refunded:Boolean(result.refunded)});
+ }catch{response.status(502).json({error:'Could not check the SMS code. Please try again.'});}
+}
