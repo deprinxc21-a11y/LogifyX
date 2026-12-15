@@ -52,6 +52,7 @@ export async function getAuthenticatedUser(request: Request) {
 }
 
 const ADMIN_EMAILS = new Set(['deprinxc21@gmail.com']);
+export function getAdminAlertEmails(): string[] { return [...ADMIN_EMAILS]; }
 
 export function isAdminEmail(email?: string | null): boolean {
   return ADMIN_EMAILS.has((email ?? '').trim().toLowerCase());
