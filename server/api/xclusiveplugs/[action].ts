@@ -57,6 +57,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     'logs-category': '/logs/categories/' + (url.searchParams.get('id') || ''),
   };
   const upstreamUrl = new URL(BASE_URL + paths[action]);
+  if (action === 'sms-countries' || action === 'sms-services') upstreamUrl.searchParams.set('server_id', url.searchParams.get('server_id') || '1');
   if (action === 'sms-services') upstreamUrl.searchParams.set('country_id', url.searchParams.get('country_id')!);
   if (action === 'logs-categories') {
     upstreamUrl.searchParams.set('per_page', '100');
