@@ -2,48 +2,97 @@ type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: s
 const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 const SERVER_ID = '1';
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+const money = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
+const failure = (reason: string, message: string, extra: Record<string, unknown> = {}) => ({ available: false, reason, message, servers: [], alternatives: [], ...extra });
 
 export default async function handler(request: Request, response: ApiResponse) {
   response.setHeader?.('Cache-Control', 'no-store, max-age=0');
-  if (request.method !== 'GET') { response.status(405).json({ error: 'Method not allowed.' }); return; }
+  if (request.method !== 'GET') { response.status(405).json(failure('INVALID_REQUEST', 'Method not allowed.')); return; }
   const url = new URL(request.url);
   const country = url.searchParams.get('country')?.trim() || '';
   const service = url.searchParams.get('service')?.trim() || '';
-  const type = (url.searchParams.get('type') || 'standard').trim().toLowerCase();
-  if (!country || !service || type !== 'standard') { response.status(400).json({ error: 'Country, service and a supported number type are required.' }); return; }
+  if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
-  if (!apiKey) { response.status(503).json({ error: 'Number provider is not configured.' }); return; }
+  if (!apiKey) { response.status(200).json(failure('PROVIDER_DOWN', 'Number provider is not configured. Please try again later.')); return; }
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` };
+  const getJson = async (path: string) => {
+    const upstream = await fetch(BASE_URL + path, { headers, cache: 'no-store', signal: AbortSignal.timeout(12000) });
+    const payload: any = await upstream.json().catch(() => null);
+    if (upstream.status === 409 && String(payload?.code || '').toUpperCase() === 'NUMBER_OUT_OF_STOCK') return { __outOfStock: true, payload };
+    if (!upstream.ok || !payload || payload.success === false) {
+      const error: any = new Error(String(payload?.message || 'Provider request failed.'));
+      error.status = upstream.status; error.code = String(payload?.code || '').toUpperCase();
+      throw error;
+    }
+    return payload;
+  };
   try {
-    const getJson = async (path: string) => {
-      const upstream = await fetch(BASE_URL + path, { headers, cache: 'no-store', signal: AbortSignal.timeout(15000) });
-      const payload: any = await upstream.json().catch(() => null);
-      if (!upstream.ok || !payload || payload.success === false) throw new Error(typeof payload?.message === 'string' ? payload.message : 'The number provider could not complete this request.');
-      return payload;
-    };
-    const countries = await getJson('/numbers/countries?server_id=' + SERVER_ID);
-    const countryRows = Array.isArray(countries?.data) ? countries.data : [];
-    const countryRow = countryRows.find((row: any) => String(row.id) === country || normalize(row.short) === normalize(country) || normalize(row.name) === normalize(country));
-    if (!countryRow) { response.status(200).json({ available: false, count: 0, alternatives: countryRows.slice(0, 4).map((row: any) => ({ id: String(row.id), name: String(row.name), flag: row.image || null })) }); return; }
-    const services = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)));
-    const serviceRows = Array.isArray(services?.data) ? services.data : [];
+    const countriesPayload: any = await getJson('/numbers/countries?server_id=' + SERVER_ID);
+    const countries = Array.isArray(countriesPayload?.data) ? countriesPayload.data : [];
+    const countryRow = countries.find((row: any) => String(row.id) === country || normalize(row.short) === normalize(country) || normalize(row.name) === normalize(country));
+    if (!countryRow) { response.status(200).json(failure('NO_STOCK', 'This country is not currently supported by the number provider.', { country, service })); return; }
+
+    const servicesPayload: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)));
+    const serviceRows = Array.isArray(servicesPayload?.data) ? servicesPayload.data : [];
     const serviceRow = serviceRows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
     if (!serviceRow) {
-      response.status(200).json({ available: false, count: 0, country: countryRow.name, service, alternatives: serviceRows.slice(0, 5).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
+      response.status(200).json(failure('NO_STOCK', 'This service is not listed for the selected country right now.', {
+        country: countryRow.name, countryId: String(countryRow.id), service,
+        alternatives: serviceRows.slice(0, 3).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: money(row.price) }))
+      }));
       return;
     }
-    const quoteUrl = BASE_URL + '/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id));
-    const quoteResponse = await fetch(quoteUrl, { headers, cache: 'no-store', signal: AbortSignal.timeout(15000) });
-    const quote: any = await quoteResponse.json().catch(() => null);
-    if (quoteResponse.status === 409 && String(quote?.code || '').toUpperCase() === 'NUMBER_OUT_OF_STOCK') {
-      response.status(200).json({ available: false, count: 0, country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name, serviceId: String(serviceRow.service_id), alternatives: serviceRows.filter((row: any) => String(row.service_id) !== String(serviceRow.service_id)).slice(0, 5).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
+
+    const quotePath = '/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id));
+    const quote: any = await getJson(quotePath);
+    if (quote.__outOfStock) {
+      const alternatives: any[] = [];
+      for (const candidate of countries) {
+        if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
+        try {
+          const list: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)));
+          const rows = Array.isArray(list?.data) ? list.data : [];
+          const match = rows.find((row: any) => normalize(row.service_name) === normalize(serviceRow.service_name) || String(row.service_id) === String(serviceRow.service_id));
+          if (!match) continue;
+          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          if (q.__outOfStock) continue;
+          const d = q?.data ?? q;
+          const stock = Math.max(0, Number(d.available_quantity) || 0);
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: money(d.price) });
+        } catch { /* skip an unavailable alternative; never invent stock */ }
+      }
+      response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
+        country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name,
+        serviceId: String(serviceRow.service_id), alternatives
+      }));
       return;
     }
-    if (!quoteResponse.ok || !quote || quote.success === false) throw new Error(typeof quote?.message === 'string' ? quote.message : 'The live number quote could not be checked.');
     const result = quote?.data ?? quote;
     const count = Math.max(0, Number(result.available_quantity) || 0);
-    response.status(200).json({ available: count > 0, count, country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name, serviceId: String(serviceRow.service_id), serverId: 1, price: Number(result.price), currency: String(result.currency || 'NGN'), alternatives: count > 0 ? [] : serviceRows.slice(0, 5).filter((row: any) => String(row.service_id) !== String(serviceRow.service_id)).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
-  } catch (error) {
-    response.status(502).json({ error: error instanceof Error ? error.message.slice(0, 220) : 'Could not check number availability.' });
+    if (count < 1) {
+      response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', { country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name, serviceId: String(serviceRow.service_id), alternatives: [] }));
+      return;
+    }
+    const providerPrice = money(result.price);
+    if (!(providerPrice > 0) || String(result.currency || 'NGN').toUpperCase() !== 'NGN') {
+      response.status(200).json(failure('PROVIDER_DOWN', 'The provider returned an invalid live price. Please try again later.'));
+      return;
+    }
+    const markupPercent = Math.max(0, Math.min(200, money(process.env.NUMBERS_MARKUP_PERCENT ?? 30)));
+    const customerPrice = Math.ceil(providerPrice * (1 + markupPercent / 100));
+    response.status(200).json({
+      available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
+      service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
+      servers: [{ id: 'xclusiveplugs:1', provider: 'XclusivePlugs', name: 'Standard server', serverId: 1, available: true, stock: count, providerPrice, price: customerPrice, markupPercent, currency: 'NGN', speed: 'Instant', successRate: null }],
+      selectedServerId: 'xclusiveplugs:1', count, price: customerPrice, providerPrice, markupPercent, currency: 'NGN',
+      alternatives: []
+    });
+  } catch (error: any) {
+    const message = String(error?.message || '');
+    const code = String(error?.code || '').toUpperCase();
+    const lowBalance = /insufficient|low.?balance|wallet.*(low|insufficient)|balance.*(low|insufficient)|not enough balance/i.test(message) || ['LOW_BALANCE','INSUFFICIENT_BALANCE'].includes(code);
+    response.status(200).json(failure(lowBalance ? 'LOW_BALANCE' : 'PROVIDER_DOWN',
+      lowBalance ? 'This service is temporarily unavailable. Please try another server or try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
+      { provider: 'XclusivePlugs', retryable: !lowBalance }));
   }
 }
