@@ -70,7 +70,25 @@ export default async function handler(request: Request, response: ApiResponse) {
     const result = quote?.data ?? quote;
     const count = Math.max(0, Number(result.available_quantity) || 0);
     if (count < 1) {
-      response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', { country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name, serviceId: String(serviceRow.service_id), alternatives: [] }));
+      const alternatives: any[] = [];
+      for (const candidate of countries) {
+        if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
+        try {
+          const list: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)));
+          const rows = Array.isArray(list?.data) ? list.data : [];
+          const match = rows.find((row: any) => normalize(row.service_name) === normalize(serviceRow.service_name) || String(row.service_id) === String(serviceRow.service_id));
+          if (!match) continue;
+          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          if (q.__outOfStock) continue;
+          const d = q?.data ?? q;
+          const stock = Math.max(0, Number(d.available_quantity) || 0);
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: money(d.price) });
+        } catch { /* skip unavailable alternatives; never invent stock */ }
+      }
+      response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
+        country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name,
+        serviceId: String(serviceRow.service_id), alternatives
+      }));
       return;
     }
     const providerPrice = money(result.price);
