@@ -14,7 +14,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(typeof data.error === 'string' ? data.error : data.message || `Request failed (${response.status})`);
+    throw Object.assign(new Error(typeof data.error === 'string' ? data.error : data.message || `Request failed (${response.status})`), { status: response.status, data });
   }
   return { data } as ApiResponse<T>;
 }
