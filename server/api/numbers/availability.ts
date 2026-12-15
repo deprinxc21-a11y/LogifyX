@@ -110,8 +110,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(200).json(failure('PROVIDER_DOWN', 'The provider returned an invalid live price. Please try again later.'));
       return;
     }
-    const markupPercent = Math.max(0, Math.min(200, money(process.env.NUMBERS_MARKUP_PERCENT ?? 30)));
-    const customerPrice = Math.ceil(providerPrice * (1 + markupPercent / 100));
+    const marginPercent = Math.max(0, Math.min(99.99, money(process.env.NUMBERS_MARGIN_PERCENT ?? process.env.NUMBERS_MARKUP_PERCENT ?? 30)));
+    const customerPrice = Math.ceil(providerPrice / (1 - marginPercent / 100));
     response.status(200).json({
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
