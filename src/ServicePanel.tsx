@@ -214,7 +214,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     if (!usesBoostProvider || !boostCategory) return;
     let active = true;
     setCatalogueLoading(true);
-    fetch('/api/xclusiveplugs/smm-services?server_id=1&category=' + encodeURIComponent(boostCategory), { cache: 'no-store' })
+    fetch('/api/xclusiveplugs/smm-services?category=' + encodeURIComponent(boostCategory), { cache: 'no-store' })
       .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boosting services.'); return payload; })
       .then(payload => {
         if (!active) return;
