@@ -58,6 +58,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [providerServices, setProviderServices] = useState<ProviderOption[]>([]);
   const [boostCategories, setBoostCategories] = useState<string[]>([]);
   const [boostServices, setBoostServices] = useState<ProviderOption[]>([]);
+  const [boostContinueReady, setBoostContinueReady] = useState(false);
   const [boostCategory, setBoostCategory] = useState('');
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
@@ -213,12 +214,17 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     if (!usesBoostProvider || !boostCategory) return;
     let active = true;
     setCatalogueLoading(true);
-    fetch('/api/xclusiveplugs/smm-services?category=' + encodeURIComponent(boostCategory), { cache: 'no-store' })
+    fetch('/api/xclusiveplugs/smm-services?server_id=1&category=' + encodeURIComponent(boostCategory), { cache: 'no-store' })
       .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boosting services.'); return payload; })
       .then(payload => {
         if (!active) return;
         const rows = Array.isArray(payload?.data) ? payload.data : [];
-        setBoostServices(rows.map((row: any) => ({ id: String(row.service_id), name: String(row.service_name ?? row.name ?? ''), ratePerThousand: Number(row.rate_per_1000), min: Number(row.min), max: Number(row.max) })).filter((row: ProviderOption) => row.id && row.name));
+        const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id ?? ''), name: String(row.service_name ?? row.name ?? ''), ratePerThousand: Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min: Number(row.min ?? row.min_quantity), max: Number(row.max ?? row.max_quantity) })).filter((row: ProviderOption) => row.id && row.name);
+        setBoostServices(options);
+        setService(current => options.some(item => item.id === current) ? current : (options.length === 1 ? options[0].id : ''));
+        setBoostContinueReady(false);
+        if (!options.length) setCatalogueError('No service available for this category right now, please try another category.');
+        else setCatalogueError('');
       })
       .catch(error => { if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load boosting services.'); })
       .finally(() => { if (active) setCatalogueLoading(false); });
@@ -309,16 +315,21 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       </section>)}
     </form>;
   } else if (title === 'Boost Socials') {
-    form = <form className="lx-service-form" onSubmit={submit}>
+    const selectedBoostService = boostServices.find(item => item.id === service);
+    const quantityValue = Number(quantity);
+    const quantityValid = Number.isInteger(quantityValue) && quantityValue > 0 && (!selectedBoostService?.min || quantityValue >= selectedBoostService.min) && (!selectedBoostService?.max || quantityValue <= selectedBoostService.max);
+    form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostContinueReady(true); setCatalogueError(''); }}>
       {field('Platform', select(platform, setPlatform, platforms))}
       {field('Promotion type', select(action, setAction, ['Followers', 'Likes', 'Views', 'Comments', 'Shares', 'Subscribers']))}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
       {field('Quantity', <input type="number" min="1" value={quantity} onChange={e => setQuantity(e.target.value)} />)}
-      {field('Boost category', <select value={boostCategory} onChange={e => setBoostCategory(e.target.value)}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
-      {field('Available service', <select value={service} onChange={e => setService(e.target.value)}>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · ₦{(item.ratePerThousand || 0).toLocaleString('en-NG')} / 1,000 · min {item.min} · max {item.max}</option>)}</select>)}
+      {field('Boost category', <select value={boostCategory} onChange={e => setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
+      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'Currently unavailable'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · ₦{(item.ratePerThousand || 0).toLocaleString('en-NG')} / 1,000 · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      <button className="lx-panel-primary" type="button" disabled>Continue <ArrowRight size={16}/></button>
+      {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name} · ₦{(selectedBoostService.ratePerThousand || 0).toLocaleString('en-NG')} per 1,000</small>}
+      <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || !selectedBoostService || !target.trim() || !quantityValid}>Continue <ArrowRight size={16}/></button>
+      {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status"><b>Service selected and details validated.</b><small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small></div>}
     </form>;
   } else if (title === 'Telegram Stars') {
     form = <form className="lx-service-form" onSubmit={submit}>
