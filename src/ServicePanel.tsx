@@ -76,6 +76,32 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [logsPurchaseMessage, setLogsPurchaseMessage] = useState('');
 
 
+  // Keep an active SMS activation refreshed while the customer waits for an OTP.
+  // The authenticated check endpoint owns provider reconciliation and wallet capture/release.
+  useEffect(() => {
+    if (!usesNumberProvider || !isLoggedIn || !numberPurchaseResult?.id || numberPurchaseResult?.code) return;
+    const terminal = /^(completed|cancelled|canceled|expired|refunded|failed)$/i.test(String(numberPurchaseResult.status || ''));
+    if (terminal) return;
+    let active = true;
+    let busy = false;
+    const refresh = async () => {
+      if (busy || !active) return;
+      busy = true;
+      try {
+        const { data } = await api.post('/api/numbers/check', { orderId: numberPurchaseResult.id });
+        if (active) setNumberPurchaseResult((current: any) =>
+          current?.id === numberPurchaseResult.id ? { ...current, ...data } : current
+        );
+      } catch {
+        // A temporary provider/network error should not discard the active number.
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [usesNumberProvider, isLoggedIn, numberPurchaseResult?.id, numberPurchaseResult?.status, numberPurchaseResult?.code]);
+
   const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
   const usesBoostProvider = title === 'Boost Socials';
 
