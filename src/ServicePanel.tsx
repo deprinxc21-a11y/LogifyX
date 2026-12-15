@@ -71,7 +71,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetch('/api/xclusiveplugs/sms-countries', { cache: 'no-store' })
+    fetch('/api/xclusiveplugs/sms-countries?server_id=1', { cache: 'no-store' })
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Could not load supported countries.');
@@ -96,7 +96,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     setCatalogueLoading(true);
     setCatalogueError('');
     setProviderServices([]);
-    fetch('/api/xclusiveplugs/sms-services?country_id=' + encodeURIComponent(country), { cache: 'no-store' })
+    fetch('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country), { cache: 'no-store' })
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Could not load services for this country.');
