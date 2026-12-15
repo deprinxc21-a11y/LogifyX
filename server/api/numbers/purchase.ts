@@ -29,7 +29,7 @@ export default async function handler(request:Request,response:ApiResponse){
   if(!claimed){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'This number order is already processing. Check your number history; do not submit it again.'});return;}
   dispatched=true;
   let upstream:Response;
-  try{upstream=await fetch(BASE+'/numbers/orders',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({server_id:1,country_id:Number(countryId),service_id:/^\d+$/.test(serviceId)?Number(serviceId):serviceId,expected_price:price,idempotency_key:key}),cache:'no-store',signal:AbortSignal.timeout(25000)});}
+  try{upstream=await fetch(BASE+'/numbers/orders',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({server_id:1,country_id:Number(countryId),service_id:/^\d+$/.test(serviceId)?Number(serviceId):serviceId,idempotency_key:key}),cache:'no-store',signal:AbortSignal.timeout(25000)});}
   catch{
    const check=await fetch(BASE+'/numbers/purchases/'+encodeURIComponent(key),{headers,cache:'no-store',signal:AbortSignal.timeout(12000)}).catch(()=>null);
    const outcome:any=check?await check.json().catch(()=>null):null;
@@ -39,6 +39,12 @@ export default async function handler(request:Request,response:ApiResponse){
   const payload:any=await upstream.json().catch(()=>null);
   if(!upstream.ok||!payload||payload.success===false){
    const code=String(payload?.code||'').toUpperCase();
+   const supplierMessage=String(payload?.message||'');
+   if(['LOW_BALANCE','INSUFFICIENT_BALANCE','WALLET_LOW'].includes(code)||/insufficient|low.?balance|not enough balance/i.test(supplierMessage)){
+    await markProviderFailed(key,'Supplier reported insufficient provider balance.');
+    await releaseProviderReservation(key,'Supplier reported insufficient provider balance; customer reservation returned.');
+    response.status(503).json({reason:'LOW_BALANCE',message:'This service is temporarily unavailable. Please try another server or try again later.'});return;
+   }
    if(upstream.status===409&&code==='NUMBER_OUT_OF_STOCK'){await markProviderFailed(key,'Supplier confirmed no number was available at checkout.');await releaseProviderReservation(key,'Supplier confirmed no number was available at checkout.');response.status(409).json({error:'This number just sold out. Your wallet reservation has been returned. Please check availability again.'});return;}
    response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier did not confirm the final outcome. Your wallet amount is reserved safely; do not retry.'});return;
   }
