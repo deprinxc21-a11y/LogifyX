@@ -1,4 +1,5 @@
 import { getAuthenticatedUser } from '../_lib/appwrite.js';
+import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
 import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation } from '../_lib/provider-wallet.js';
 
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
@@ -41,6 +42,8 @@ export default async function handler(request:Request,response:ApiResponse){
   const amountKobo=Math.round(supplierCostKobo*(1+markupPercent/100));
   if(!Number.isSafeInteger(supplierCostKobo)||supplierCostKobo<=0||!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Invalid supplier or retail price.');
   const grossProfitKobo=amountKobo-supplierCostKobo;
+  const supplierFunds=await checkXclusiveSupplierFunds(supplierCostKobo,{product:String(service.service_name??serviceId),orderReference:idempotencyKey});
+  if(!supplierFunds.sufficient){response.status(503).json({reason:'SUPPLIER_INSUFFICIENT_FUNDS',error:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
   await reserveProviderOrder({id:idempotencyKey,userId:user.$id,kind:'smm',amountKobo,details:{serviceId,serviceName:String(service.service_name??''),category:String(service.category??''),link,quantity,supplierRatePerThousand:rate,supplierCostKobo,markupPercent,grossProfitKobo,currency:'NGN'}});
   if(!await markProviderPending(idempotencyKey)){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'This boost order is already being processed. Check order history; do not submit it again.'});return;
