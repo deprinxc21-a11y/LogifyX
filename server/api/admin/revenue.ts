@@ -9,7 +9,10 @@ const SUPPLIER_BASE = 'https://api.xclusiveplugs.com/api/v1';
 
 async function getBoostStatus(providerOrderId: string, apiKey: string): Promise<string | null> {
   try {
-    const result = await fetch(SUPPLIER_BASE + '/boost/orders/' + encodeURIComponent(providerOrderId), {
+    // GET returns only the supplier's last stored status. POST /check
+    // refreshes the live status, which is required before revenue recognition.
+    const result = await fetch(SUPPLIER_BASE + '/boost/orders/' + encodeURIComponent(providerOrderId) + '/check', {
+      method: 'POST',
       headers: { Accept: 'application/json', Authorization: 'Bearer ' + apiKey },
       cache: 'no-store',
       signal: AbortSignal.timeout(10000),
