@@ -13,7 +13,7 @@ type Props = {
   onPurchaseLogs?: (product: { id:number; name:string; price:number; category:string }) => Promise<string | void>;
 };
 
-type ProviderOption = { id: string; name: string; price?: number; available?: number; ratePerThousand?: number; min?: number; max?: number };
+type ProviderOption = { id: string; name: string; price?: number; available?: number; image?: string; ratePerThousand?: number; min?: number; max?: number };
 type EsimPlan = { id:string; name:string; destination:string; locationCode:string; data:string; validity:string; price:number; priceNgn:number|null; currency:string; slug:string; packageCode:string };
 const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
@@ -22,6 +22,11 @@ const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Goog
 export default function ServicePanel({ title, detail, onClose, onRequireLogin, onSupport, isPage = false, isLoggedIn = false, onPurchaseLogs }: Props) {
   const [country, setCountry] = useState('United States');
   const [service, setService] = useState('WhatsApp');
+  const [countrySearch, setCountrySearch] = useState('');
+  const [serviceSearch, setServiceSearch] = useState('');
+  const [availabilityBusy, setAvailabilityBusy] = useState(false);
+  const [availabilityResult, setAvailabilityResult] = useState<any>(null);
+  const [availabilityError, setAvailabilityError] = useState('');
   const [platform, setPlatform] = useState('Instagram');
   const [action, setAction] = useState('Followers');
   const [target, setTarget] = useState('');
@@ -71,9 +76,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       .then(data => {
         if (!active) return;
         const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        const options = rows.map((row: any) => ({ id: String(row.country_id ?? row.id), name: String(row.country_name ?? row.name ?? row.country ?? '') })).filter((row: ProviderOption) => row.id && row.name);
+        const options = rows.map((row: any) => ({ id: String(row.country_id ?? row.id), name: String(row.country_name ?? row.name ?? row.country ?? ''), image: row.image || row.flag || undefined })).filter((row: ProviderOption) => row.id && row.name);
         setProviderCountries(options);
-        if (options.length) setCountry(current => options.some(item => item.id === current) ? current : options[0].id);
+        if (options.length) setCountry(current => options.some(item => item.id === current) ? current : (options.find(item => /united states/i.test(item.name)) || options[0]).id);
         if (!options.length) setCatalogueError('The provider returned no supported countries.');
       })
       .catch(error => { if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load provider countries.'); })
@@ -98,7 +103,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
         const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id), name: String(row.service_name ?? row.name ?? ''), price: Number(row.price), available: Number(row.available_quantity) })).filter((row: ProviderOption) => row.id && row.name);
         setProviderServices(options);
-        if (options.length) setService(options[0].id);
+        if (options.length) setService(current => options.some(item => item.id === current) ? current : (options.find(item => /livescore/i.test(item.name)) || options.find(item => /whatsapp/i.test(item.name)) || options[0]).id);
         if (!options.length) setCatalogueError('No services are currently listed for this country.');
       })
       .catch(error => { if (active) setCatalogueError(error instanceof Error ? error.message : 'Could not load provider services.'); })
@@ -219,19 +224,57 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   if (usesNumberProvider) {
     const countryOptions = providerCountries.length ? providerCountries : [];
     const serviceOptions = providerServices.length ? providerServices : [];
-    form = <form className="lx-service-form" onSubmit={submit}>
-      {field('Country', <select value={country} onChange={e => setCountry(e.target.value)} disabled={catalogueLoading && !countryOptions.length}>
-        {countryOptions.map(option => <option key={option.id} value={option.id}>{option.name}{Number.isFinite(option.price) ? ` · ₦${option.price!.toLocaleString('en-NG')}` : ''}{Number.isFinite(option.available) ? ` · ${option.available} available` : ''}</option>)}
-        {!countryOptions.length && <option value="">{catalogueLoading ? 'Loading countries…' : 'Provider countries unavailable'}</option>}
-      </select>)}
-      {field('Service', <select value={service} onChange={e => setService(e.target.value)} disabled={!serviceOptions.length}>
-        {serviceOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-        {!serviceOptions.length && <option value="">{catalogueLoading ? 'Loading services…' : 'No services available'}</option>}
-      </select>)}
+    const popularCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada'];
+    const popularServices = ['WhatsApp', 'Telegram', 'Google', 'Facebook'];
+    const visibleCountries = countryOptions.filter(item => item.name.toLowerCase().includes(countrySearch.trim().toLowerCase()));
+    const visibleServices = serviceOptions.filter(item => item.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()));
+    const checkAvailability = async () => {
+      if (!country || !service || availabilityBusy) return;
+      setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null);
+      try {
+        const params = new URLSearchParams({ country, service, type: 'standard' });
+        const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'Could not check availability.');
+        setAvailabilityResult(payload);
+      } catch {
+        setAvailabilityError('Could not check availability, please try again.');
+      } finally { setAvailabilityBusy(false); }
+    };
+    form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
+      {field('Country', <div className="lx-search-select">
+        <input type="search" value={countrySearch} onChange={e => setCountrySearch(e.target.value)} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
+        <select value={country} onChange={e => { setCountry(e.target.value); setAvailabilityResult(null); }} disabled={!countryOptions.length} size={Math.min(6, Math.max(2, visibleCountries.length + 1))}>
+          {popularCountries.map(name => countryOptions.find(item => item.name.toLowerCase() === name.toLowerCase())).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {item!.name}</option>)}
+          {visibleCountries.filter(item => !popularCountries.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {!visibleCountries.length && <option disabled value="">No results found</option>}
+        </select>
+      </div>)}
+      {field('Service', <div className="lx-search-select">
+        <input type="search" value={serviceSearch} onChange={e => setServiceSearch(e.target.value)} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
+        <select value={service} onChange={e => { setService(e.target.value); setAvailabilityResult(null); }} disabled={!serviceOptions.length} size={Math.min(6, Math.max(2, visibleServices.length + 1))}>
+          {popularServices.map(name => serviceOptions.find(item => item.name.toLowerCase() === name.toLowerCase())).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {item!.name}{Number.isFinite(item!.price) ? ' · ₦'+item!.price!.toLocaleString('en-NG') : ''}</option>)}
+          {visibleServices.filter(item => !popularServices.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}{Number.isFinite(item.price) ? ' · ₦'+item.price!.toLocaleString('en-NG') : ''}</option>)}
+          {!visibleServices.length && <option disabled value="">No results found</option>}
+        </select>
+      </div>)}
       {title === 'Buy Numbers' && field('Number type', select('Standard', () => {}, ['Standard']))}
-      {catalogueLoading && <small className="lx-catalogue-loading">Checking provider catalogue…</small>}
+      {catalogueLoading && <small className="lx-catalogue-loading">Loading provider catalogue…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      <button className="lx-panel-primary" type="button" disabled>Check availability <ArrowRight size={16}/></button>
+      <button className="lx-panel-primary" type="submit" disabled={availabilityBusy || !country || !service || !serviceOptions.length} style={{position:'relative',zIndex:2,touchAction:'manipulation'}}>
+        {availabilityBusy ? 'Checking…' : 'Check availability'} {!availabilityBusy && <ArrowRight size={16}/>}
+      </button>
+      {availabilityError && <p className="lx-catalogue-error" role="alert">{availabilityError}</p>}
+      {availabilityResult && (availabilityResult.available ? <section className="lx-number-result" role="status">
+        <b>✅ Available — {availabilityResult.count} numbers in stock</b>
+        <strong>Price: ₦{Number(availabilityResult.price || 0).toLocaleString('en-NG')}</strong>
+        <small>Live stock and price confirmed by the number provider.</small>
+        <button type="button" className="lx-panel-primary" disabled>Buy Now</button>
+      </section> : <section className="lx-number-result" role="status">
+        <b>❌ Not available for {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'this country'} / {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'this service'} right now.</b>
+        <small>Try another country or service.</small>
+        {!!availabilityResult.alternatives?.length && <div><b>Suggested alternatives</b>{availabilityResult.alternatives.map((item:any)=><button type="button" key={item.id} onClick={()=>{setService(item.id);setAvailabilityResult(null);}}>{item.name} {item.price ? '· ₦'+Number(item.price).toLocaleString('en-NG') : ''}</button>)}</div>}
+      </section>)}
     </form>;
   } else if (title === 'Boost Socials') {
     form = <form className="lx-service-form" onSubmit={submit}>
