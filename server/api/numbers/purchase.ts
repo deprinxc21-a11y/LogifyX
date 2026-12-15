@@ -27,7 +27,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const amountKobo=Math.round(customerPrice*100);
   const supplierFunds=await checkXclusiveSupplierFunds(Math.round(price*100),{product:String(quote.service_name||serviceId),orderReference:key});
   if(!supplierFunds.sufficient){response.status(503).json({reason:'SUPPLIER_INSUFFICIENT_FUNDS',message:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
-  await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:customerPrice,providerPriceNaira:price,markupPercent}});
+  await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:customerPrice,providerPriceNaira:price,marginPercent}});
   const claimed=await markProviderPending(key);
   if(!claimed){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'This number order is already processing. Check your number history; do not submit it again.'});return;}
   dispatched=true;
