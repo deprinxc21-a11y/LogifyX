@@ -79,6 +79,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [providerOrderDetail, setProviderOrderDetail] = useState<any>(null);
   const [providerOrderDetailBusy, setProviderOrderDetailBusy] = useState(false);
   const [providerOrderDetailError, setProviderOrderDetailError] = useState('');
+  const [customerBoostOrders, setCustomerBoostOrders] = useState<any[]>([]);
+  const [customerBoostActions, setCustomerBoostActions] = useState<Record<string,string>>({});
+  const [customerBoostMessages, setCustomerBoostMessages] = useState<Record<string,string>>({});
 
   const [appwriteUsers, setAppwriteUsers] = useState<Array<{ id:string; email:string; name:string; status:boolean; registration:string|null; lastSignIn:string|null; walletBalanceKobo:number }>>([]);
   const [selectedAdminUser, setSelectedAdminUser] = useState('');
@@ -138,6 +141,24 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const fileRef = useRef<HTMLInputElement>(null);
   const inventoryCatalog = [...catalog, ...managedProducts.filter(product => !catalog.some(item => item.id === product.id)).map(product => ({ id: product.id, name: product.name }))];
 
+  const manageCustomerBoostCancellation = async (order:any) => {
+    const action=order.cancelRequested?'check':'cancel';
+    setCustomerBoostActions(current=>({...current,[order.id]:action}));
+    setCustomerBoostMessages(current=>({...current,[order.id]:''}));
+    try{
+      const {data}=await api.post('/api/xclusiveplugs/boost-cancel',{orderId:order.id,action});
+      setCustomerBoostMessages(current=>({...current,[order.id]:data.message||'Cancellation status updated.'}));
+      const [history,wallet]=await Promise.all([api.get('/api/xclusiveplugs/boost-orders'),api.get('/api/wallet')]);
+      setCustomerBoostOrders(Array.isArray(history.data?.orders)?history.data.orders:[]);
+      setWalletBalance(Number(wallet.data?.balanceKobo)||0);
+      setWalletTransactions(Array.isArray(wallet.data?.transactions)?wallet.data.transactions:[]);
+    }catch(error){
+      setCustomerBoostMessages(current=>({...current,[order.id]:error instanceof Error?error.message:'Cancellation could not be processed.'}));
+    }finally{
+      setCustomerBoostActions(current=>{const next={...current};delete next[order.id];return next;});
+    }
+  };
+
   const load = async () => {
     setBusy(true);
     let accountLoaded = false;
@@ -167,6 +188,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         setLogsOrders(Array.isArray(logsHistory.data?.orders) ? logsHistory.data.orders : []);
       } catch { setLogsOrders([]); }
       finally { setLogsOrdersBusy(false); }
+      try { const boostHistory=await api.get('/api/xclusiveplugs/boost-orders'); setCustomerBoostOrders(Array.isArray(boostHistory.data?.orders)?boostHistory.data.orders:[]); } catch { setCustomerBoostOrders([]); }
       try {
         const walletResponse = await api.get('/api/wallet');
         setWalletBalance(Number(walletResponse.data.balanceKobo) || 0);
@@ -781,6 +803,17 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           {order.deliveryUnavailable && <small style={{ display: 'block', color: '#9a7428', marginTop: 8 }}>Delivery is temporarily unavailable. Please contact support with this order reference.</small>}
         </article>) : <p style={{ color: '#778397' }}>No Social Media Logs orders yet. Your purchases will appear here.</p>}
         <button type="button" style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} disabled={logsOrdersBusy} onClick={() => { setLogsOrdersBusy(true); void api.get('/api/xclusiveplugs/logs-orders').then(result => setLogsOrders(Array.isArray(result.data?.orders) ? result.data.orders : [])).catch(() => setMessage('Social Logs order history could not be refreshed.')).finally(() => setLogsOrdersBusy(false)); }}><RefreshCw size={15}/> Refresh Social Logs</button>
+        <h3 style={{ marginTop: 26, color: '#172940' }}>Boost Socials orders</h3>
+        {customerBoostOrders.length ? customerBoostOrders.map((order:any)=><article key={order.id} style={{border:'1px solid #e5eaf0',borderRadius:12,padding:14,marginTop:10}}>
+          <b>{order.serviceName||'Boost Socials'} · {Number(order.quantity)||0}</b>
+          <small style={{display:'block',color:'#778397',marginTop:5}}>Order {order.id} · {order.createdAt?new Date(order.createdAt).toLocaleString():'Date unavailable'}</small>
+          <strong style={{display:'block',marginTop:6}}>{naira(Number(order.amountKobo)||0)}</strong>
+          <small style={{display:'block',marginTop:4}}>Status: {String(order.status||'pending').replaceAll('_',' ').toUpperCase()}</small>
+          {order.target&&<small style={{display:'block',overflowWrap:'anywhere',marginTop:4}}>Target: {order.target}</small>}
+          {(order.cancelRequested&&!/^(refunded)$/i.test(String(order.localStatus||'')) || (!order.cancelRequested&&!/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|failed)$/i.test(String(order.status||''))))&&<button type="button" disabled={!!customerBoostActions[order.id]} onClick={()=>void manageCustomerBoostCancellation(order)} style={{...styles.button,marginTop:10,background:'#fff',color:'#a32121',border:'1px solid #e3caca'}}>{customerBoostActions[order.id]?(customerBoostActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
+          {customerBoostMessages[order.id]&&<small role="status" style={{display:'block',color:'#8a5a16',marginTop:7}}>{customerBoostMessages[order.id]}</small>}
+        </article>) : <p style={{color:'#778397'}}>No Boost Socials orders yet.</p>}
+        <button type="button" style={{...styles.button,marginTop:12,background:'#fff',color:'#14243a',border:'1px solid #d8e0e9'}} onClick={async()=>{try{const result=await api.get('/api/xclusiveplugs/boost-orders');setCustomerBoostOrders(Array.isArray(result.data?.orders)?result.data.orders:[]);}catch{setMessage('Boost Socials order history could not be refreshed.');}}}><RefreshCw size={15}/> Refresh Boost Socials</button>
       </section>}
       {!admin && tab === 'products' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>My purchases</h2>{delivered.length || orders.some(order => (order.deliveredFiles ?? []).length) ? <>{delivered.map((item, index) => <div key={item.orderId + index} className="lx-credential"><b>{item.productName}</b><small>{productDetails(item.productId)?.category || 'Digital product'} · Order {item.orderId}</small><p style={{ color: '#778397', marginBottom: 0 }}>Your purchase has been delivered. For your security, sensitive access details are not displayed in this dashboard. Contact support if you need assistance.</p></div>)}{orders.flatMap(order => (order.deliveredFiles ?? []).map(file => ({ ...file, orderId: order.id }))).map((file, index) => <div key={file.orderId + '-file-' + index} className="lx-credential"><b>{file.productName}</b><small>{productDetails(file.productId)?.category || 'Digital product'} · {file.fileName} · Order {file.orderId}</small>{productDetails(file.productId)?.description && <p className="lx-product-description">{productDetails(file.productId)?.description}</p>}<button style={styles.button} onClick={() => void downloadPurchasedFile(file.orderId, file.productId)}><Package size={14} /> Download purchase</button></div>)}</> : <p style={{ color: '#778397' }}>Your delivered purchases will appear here after successful payment and fulfilment.</p>}</section>}
       {!admin && tab === 'support' && <section style={styles.card}>
