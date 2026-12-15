@@ -17,6 +17,7 @@ import adminPriceControls from '../server/api/admin/price-controls.js';
 import adminEsimPricing from '../server/api/admin/esim-pricing.js';
 import adminEsimPayments from '../server/api/admin/esim-payments.js';
 import adminRevenue from '../server/api/admin/revenue.js';
+import adminFinance from '../server/api/admin/finance.js';
 import adminSupport from '../server/api/admin/support/tickets.js';
 import adminSupportReply from '../server/api/admin/support/tickets/[...path].js';
 import adminWalletTopups from '../server/api/admin/wallet-topups/[...path].js';
@@ -68,6 +69,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/admin/esim-pricing', handler: adminEsimPricing },
   { match: (p) => p === '/api/admin/esim-payments', handler: adminEsimPayments },
   { match: (p) => p === '/api/admin/revenue', handler: adminRevenue },
+  { match: (p) => p === '/api/admin/finance', handler: adminFinance },
   { match: (p) => p === '/api/admin/inventory', handler: adminInventory },
   { match: (p) => p === '/api/admin/product-image' || p === '/api/admin/digital-file', handler: adminUpload },
   { match: (p) => p === '/api/admin/orders', handler: adminOrders },
