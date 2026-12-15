@@ -1,0 +1,72 @@
+import { getAuthenticatedUser } from '../_lib/appwrite.js';
+import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation } from '../_lib/provider-wallet.js';
+
+type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
+const BASE='https://api.xclusiveplugs.com/api/v1';
+const keyPattern=/^[A-Za-z0-9_-]{16,32}$/;
+
+export default async function handler(request:Request,response:ApiResponse){
+ response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+ response.setHeader?.('Pragma','no-cache');
+ response.setHeader?.('Vary','Authorization');
+ if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
+ let user:any;
+ try{user=await getAuthenticatedUser(request);}catch{response.status(401).json({error:'Please sign in before placing a boost order.'});return;}
+ const body:any=await request.json().catch(()=>null);
+ const serviceId=String(body?.serviceId??'').trim();
+ const link=String(body?.link??'').trim();
+ const quantity=Number(body?.quantity);
+ const idempotencyKey=String(body?.idempotencyKey??'');
+ if(!serviceId||serviceId.length>50||!/^https:\/\//i.test(link)||link.length>2048||!Number.isSafeInteger(quantity)||quantity<1||!keyPattern.test(idempotencyKey)){
+  response.status(400).json({error:'Select a valid boost service, public link and quantity.'});return;
+ }
+ const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();
+ if(!apiKey){response.status(503).json({error:'Boost Socials purchasing is not configured.'});return;}
+ const headers={Accept:'application/json',Authorization:'Bearer '+apiKey};
+ let dispatched=false;
+ try{
+  const quoteResponse=await fetch(BASE+'/boost/services/'+encodeURIComponent(serviceId),{headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const quotePayload:any=await quoteResponse.json().catch(()=>null);
+  if(!quoteResponse.ok||!quotePayload||quotePayload.success===false){response.status(409).json({error:'This boost service is no longer available. Refresh the catalogue and try again.'});return;}
+  const service=quotePayload.data??quotePayload;
+  const min=Number(service.min??1),max=Number(service.max??Number.MAX_SAFE_INTEGER);
+  const rate=Number(service.rate_per_1000);
+  if(String(service.service_id??serviceId)!==serviceId||!Number.isFinite(rate)||rate<=0||String(service.currency??'NGN').toUpperCase()!=='NGN'||quantity<min||quantity>max){
+   response.status(409).json({error:'The selected service price or quantity limits have changed. Refresh and try again.'});return;
+  }
+  const amountKobo=Math.round(rate*quantity/1000*100);
+  if(!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Invalid supplier price.');
+  await reserveProviderOrder({id:idempotencyKey,userId:user.$id,kind:'smm',amountKobo,details:{serviceId,serviceName:String(service.service_name??''),category:String(service.category??''),link,quantity,ratePerThousand:rate,currency:'NGN'}});
+  if(!await markProviderPending(idempotencyKey)){
+   response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'This boost order is already being processed. Check order history; do not submit it again.'});return;
+  }
+  dispatched=true;
+  let upstream:Response;
+  try{
+   upstream=await fetch(BASE+'/boost/orders',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({service_id:serviceId,link,quantity,idempotency_key:idempotencyKey}),cache:'no-store',signal:AbortSignal.timeout(25000)});
+  }catch{
+   response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier response is not yet confirmed. Your wallet amount remains reserved; do not retry.'});return;
+  }
+  const payload:any=await upstream.json().catch(()=>null);
+  if(!upstream.ok||!payload||payload.success===false){
+   const code=String(payload?.code??'').toUpperCase();
+   if(upstream.status>=400&&upstream.status<500&&['VALIDATION_FAILED','BOOST_SERVICE_NOT_FOUND','BOOST_QUANTITY_REQUIRED','BOOST_QUANTITY_OUT_OF_RANGE','BOOST_LINK_REQUIRED'].includes(code)){
+    await markProviderFailed(idempotencyKey,'Supplier explicitly rejected the boost before purchase.');
+    await releaseProviderReservation(idempotencyKey,'Supplier confirmed the boost order was not placed.');
+    response.status(409).json({error:'The supplier rejected this order before purchase. Your reserved wallet amount has been returned.'});return;
+   }
+   response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier outcome is uncertain. Your wallet amount remains reserved; do not retry.'});return;
+  }
+  const order=payload.data??payload;
+  const providerOrderId=String(order.order_id??'');
+  const charged=Number(order.price);
+  const chargedKobo=Number.isFinite(charged)?Math.round(charged*100):-1;
+  if(!providerOrderId||!Number.isSafeInteger(chargedKobo)||chargedKobo!==amountKobo||String(order.currency??'NGN').toUpperCase()!=='NGN'){
+   response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier accepted the order but its receipt needs reconciliation. Your reserved balance remains held.'});return;
+  }
+  await captureProviderReservation(idempotencyKey,providerOrderId);
+  response.status(201).json({order:{id:idempotencyKey,providerOrderId,status:String(order.status??'pending'),serviceName:String(order.service_name??service.service_name??''),link:String(order.link??link),quantity,amountKobo,currency:'NGN',createdAt:order.created_at??new Date().toISOString()}});
+ }catch(error){
+  response.status(dispatched?202:500).json({error:dispatched?'The supplier outcome is being reconciled. Do not retry this boost order.':'Could not prepare boost checkout. Please try again.'});
+ }
+}
