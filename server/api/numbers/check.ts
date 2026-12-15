@@ -1,7 +1,7 @@
 import { getAuthenticatedUser, getRecord, getTablesDB, TABLES } from '../_lib/appwrite.js';
 import { captureProviderReservation, decryptLogsDelivery, encryptLogsDelivery, releaseProviderReservation, markProviderFailed } from '../_lib/provider-wallet.js';
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
-const BASE='https://www.xclusiveplugs.com/api/v1';
+const BASE='https://api.xclusiveplugs.com/api/v1';
 export default async function handler(request:Request,response:ApiResponse){
  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
  if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
