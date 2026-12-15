@@ -38,6 +38,7 @@ import xclusiveLogsOrders from '../server/api/xclusiveplugs/logs-orders.js';
 import xclusiveLogsPurchase from '../server/api/xclusiveplugs/logs-purchase.js';
 import xclusiveBoostPurchase from '../server/api/xclusiveplugs/boost-purchase.js';
 import xclusiveBoostOrders from '../server/api/xclusiveplugs/boost-orders.js';
+import xclusiveBoostReconciliation from '../server/api/xclusiveplugs/boost-reconciliation.js';
 import xclusiveLogsReconciliation from '../server/api/xclusiveplugs/logs-reconciliation.js';
 import esimtradePlans from '../server/api/esimtrade/plans.js';
 import esimtradeBalance from '../server/api/esimtrade/balance.js';
@@ -93,6 +94,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p, method) => p === '/api/numbers/check' && method === 'POST', handler: numbersCheck },
   { match: (p, method) => p === '/api/xclusiveplugs/boost-purchase' && method === 'POST', handler: xclusiveBoostPurchase },
   { match: (p, method) => p === '/api/xclusiveplugs/boost-orders' && method === 'GET', handler: xclusiveBoostOrders },
+  { match: (p, method) => p === '/api/admin/xclusiveplugs/boost-reconciliation' && method === 'GET', handler: xclusiveBoostReconciliation },
   { match: (p) => p === '/api/xclusiveplugs/logs-purchase', handler: xclusiveLogsPurchase },
   { match: (p) => p === '/api/xclusiveplugs/logs-orders', handler: xclusiveLogsOrders },
   { match: (p) => p === '/api/admin/xclusiveplugs/logs-reconciliation', handler: xclusiveLogsReconciliation },
