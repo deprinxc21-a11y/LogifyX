@@ -85,7 +85,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [userSearch, setUserSearch] = useState('');
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
   const [walletBalance, setWalletBalance] = useState(0);
-  const [walletTransactions, setWalletTransactions] = useState<Array<{ id: string; type: string; amountKobo: number; description: string; status: string; createdAt: string }>>([]);
+  const [walletTransactions, setWalletTransactions] = useState<any[]>([]);
+  const [walletFilter, setWalletFilter] = useState<'all'|'topups'|'orders'|'refunds'>('all');
+  const [walletSearch, setWalletSearch] = useState('');
+  const [walletSelected, setWalletSelected] = useState<any>(null);
   const [topupAmount, setTopupAmount] = useState('1000');
   const [walletBusy, setWalletBusy] = useState(false);
   const [showBankTransfer, setShowBankTransfer] = useState(false);
@@ -687,9 +690,63 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <button type="button" style={{ ...styles.button, marginTop: 12 }} disabled={walletBusy} onClick={() => void submitBankTransfer()}>{walletBusy ? 'Submitting request…' : 'I have transferred — submit for verification'}</button>
           </div>}
         </div>
-        <h3 style={{ marginTop: 28 }}>Wallet transactions</h3>
-        {walletTransactions.length ? walletTransactions.map(item => <div key={item.id} className="lx-order-row"><div><b>{item.description}</b><small>{new Date(item.createdAt).toLocaleString()}</small></div><div><b style={{ color: item.type === 'credit' ? '#16804a' : '#a33' }}>{item.type === 'credit' ? '+' : '−'}{naira(item.amountKobo)}</b><small>{String(item.status).toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No wallet transactions yet. Fund your wallet when you are ready.</p>}
-        <button style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} onClick={() => void load()}><RefreshCw size={15} /> Refresh wallet</button>
+        {(() => {
+          const internal = (item:any) => /reservation captured|purchase attempt claimed|wallet reservation|provider order wallet reservation/i.test(String(item.description||item.reason||item.entryType||''));
+          const orderKey = (item:any) => String(item.orderId || item.reference || item.relatedReference || item.metadata?.orderId || item.metadata?.reference || item.id);
+          const grouped = new Map<string, any[]>();
+          walletTransactions.forEach((item:any) => {
+            const key = orderKey(item);
+            const rows = grouped.get(key) || [];
+            rows.push(item); grouped.set(key, rows);
+          });
+          const cards = [...grouped.entries()].map(([key,rows]) => {
+            const sorted = [...rows].sort((a,b)=>new Date(a.createdAt||0).getTime()-new Date(b.createdAt||0).getTime());
+            const refund = sorted.find((x:any)=>/refund/i.test(String(x.entryType||x.description||x.reason||'')) || (String(x.type).toLowerCase()==='credit' && /refund/i.test(String(x.description||''))));
+            const debit = sorted.find((x:any)=>String(x.type||x.direction||'').toLowerCase()==='debit' || Number(x.amountKobo)<0);
+            const primary = debit || sorted[0];
+            const isRefund = Boolean(refund);
+            const isTopup = sorted.some((x:any)=>/top.?up|deposit|funding/i.test(String(x.entryType||x.description||x.type||''))) && !debit;
+            const description = String(primary.description||primary.reason||primary.productName||primary.serviceName||(isTopup?'Wallet top-up':'Wallet transaction'))
+              .replace(/provider order reservation captured|single provider purchase attempt claimed|provider order wallet reservation/ig,'')
+              .replace(/supplier confirmed the boost order was not placed/ig,'Supplier could not place the order')
+              .trim() || (isTopup?'Wallet top-up':'Order payment');
+            const amount = Math.abs(Number(primary.amountKobo)||0);
+            const statusText = isRefund ? 'REFUNDED' : String(primary.status||'pending').replaceAll('_',' ').toUpperCase();
+            return {key,rows:sorted,primary,refund,isRefund,isTopup,description,amount,statusText,createdAt:primary.createdAt||sorted[0]?.createdAt};
+          }).filter((card:any)=>!card.rows.every(internal))
+            .sort((a:any,b:any)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime());
+          const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0,0,0,0);
+          const spentMonth = walletTransactions.filter((x:any)=>new Date(x.createdAt||0)>=monthStart && !internal(x) && !/refund/i.test(String(x.entryType||x.description||'')) && (String(x.type||x.direction||'').toLowerCase()==='debit' || Number(x.amountKobo)<0)).reduce((n:number,x:any)=>n+Math.abs(Number(x.amountKobo)||0),0);
+          const reserved = walletTransactions.filter((x:any)=>/reserv/i.test(String(x.entryType||x.description||'')) && !/captured|released|refunded/i.test(String(x.status||''))).reduce((n:number,x:any)=>n+Math.abs(Number(x.amountKobo)||0),0);
+          const visible = cards.filter((card:any)=>{
+            const typeOk = walletFilter==='all' || (walletFilter==='topups' && card.isTopup) || (walletFilter==='refunds' && card.isRefund) || (walletFilter==='orders' && !card.isTopup && !card.isRefund);
+            const haystack = [card.description,card.key,...card.rows.map((x:any)=>x.orderId||x.reference||'')].join(' ').toLowerCase();
+            return typeOk && haystack.includes(walletSearch.trim().toLowerCase());
+          });
+          const money = (amount:number) => '₦'+(Math.abs(amount)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
+          return <>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10,margin:'18px 0'}}>
+              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Available balance</small><b style={{display:'block',fontSize:23,color:'#102746'}}>{naira(walletBalance)}</b></div>
+              {reserved>0&&<div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Reserved / on hold</small><b style={{display:'block',fontSize:18,color:'#a66a13'}}>{money(reserved)}</b></div>}
+              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Spent this month</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(spentMonth)}</b></div>
+            </div>
+            <h3 style={{marginTop:26}}>Wallet transactions</h3>
+            <div style={{display:'flex',gap:7,flexWrap:'wrap',marginBottom:12}}>
+              {(['all','topups','orders','refunds'] as const).map(value=><button key={value} type="button" onClick={()=>setWalletFilter(value)} style={{border:'1px solid '+(walletFilter===value?'#102746':'#d8e0e9'),background:walletFilter===value?'#102746':'#fff',color:walletFilter===value?'#fff':'#344054',borderRadius:20,padding:'8px 13px',fontWeight:700}}>{value==='all'?'All':value==='topups'?'Top-ups':value==='orders'?'Orders':'Refunds'}</button>)}
+            </div>
+            <input aria-label="Search wallet transactions" value={walletSearch} onChange={e=>setWalletSearch(e.target.value)} placeholder="Search by order ID or service name" style={{...styles.input,margin:'0 0 14px'}}/>
+            {visible.length ? visible.map((card:any)=>{
+              const outgoing=!card.isTopup&&!card.isRefund;
+              const refunded=card.isRefund;
+              return <button type="button" key={card.key} onClick={()=>setWalletSelected(card)} style={{width:'100%',textAlign:'left',display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12,padding:14,marginBottom:9,border:'1px solid #e5eaf0',borderRadius:13,background:'#fff',color:'#172940',cursor:'pointer',minWidth:0}}>
+                <span style={{display:'flex',gap:10,minWidth:0}}><span style={{fontSize:21}}>{card.isTopup?'↗':refunded?'↩':'🛍️'}</span><span style={{minWidth:0}}><b style={{display:'block',overflowWrap:'anywhere'}}>{card.description}</b><small style={{display:'block',color:'#778397',marginTop:4}}>{card.createdAt?new Date(card.createdAt).toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable'} · {card.primary.orderId||card.primary.reference||card.key}</small><small style={{display:'block',marginTop:5,color:refunded?'#16804a':outgoing?'#a33':'#16804a',fontWeight:800}}>{refunded?'Money returned to your wallet':outgoing?'Wallet payment':'Wallet credit'} · {card.statusText}</small></span></span>
+                <span style={{whiteSpace:'nowrap',fontWeight:800,color:refunded||card.isTopup?'#16804a':'#a33'}}>{refunded?'+':''}{outgoing?'-':'+'}{money(card.amount)}</span>
+              </button>;
+            }) : <p style={{color:'#778397'}}>No transactions yet. Top up your wallet to start.</p>}
+            {walletSelected&&<div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,20,35,.48)',display:'grid',placeItems:'center',padding:14}} onClick={()=>setWalletSelected(null)}><section onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:16,padding:20,width:'min(480px,100%)',maxHeight:'85vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.2)'}}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><h3 style={{marginTop:0}}>Transaction details</h3><button type="button" onClick={()=>setWalletSelected(null)} aria-label="Close details">✕</button></div><b>{walletSelected.description}</b><p style={{color:'#667085',fontSize:13}}>{walletSelected.primary.orderId||walletSelected.primary.reference||walletSelected.key}</p><div style={{fontWeight:800,color:walletSelected.isRefund?'#16804a':'#102746',fontSize:22}}>{walletSelected.isRefund?'+':''}{walletSelected.isTopup?'+':walletSelected.isRefund?'':'-'}{money(walletSelected.amount)}</div><h4>Timeline</h4>{walletSelected.rows.map((row:any,index:number)=><div key={row.id||index} style={{borderLeft:'2px solid #d8e0e9',padding:'3px 0 12px 12px',marginLeft:4}}><b style={{fontSize:13}}>{new Date(row.createdAt||Date.now()).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'})} · {String(row.description||row.entryType||row.reason||row.status||'Wallet update').replaceAll('_',' ')}</b><small style={{display:'block',color:'#667085'}}>{row.status?String(row.status).toUpperCase():''}</small></div>)}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}><button type="button" style={styles.button} onClick={()=>{setWalletSelected(null);setTab('support');}}>Contact Support</button>{/fail|reject|refund/i.test(walletSelected.statusText)&&<button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{setWalletSelected(null);setMessage('To avoid duplicate charges, contact support to confirm the supplier outcome before retrying this order.');setTab('support');}}>Retry Order</button>}</div></section></div>}
+            <button style={{...styles.button,marginTop:14,background:'#fff',color:'#14243a',border:'1px solid #d8e0e9'}} onClick={()=>void load()}><RefreshCw size={15}/> Refresh wallet</button>
+          </>;
+        })()}
       </section>}
       {!admin && tab === 'orders' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Transaction history</h2>
