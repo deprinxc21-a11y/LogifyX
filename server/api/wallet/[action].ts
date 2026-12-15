@@ -28,10 +28,11 @@ async function ensureWallet(userId: string): Promise<Wallet> {
 
 export default async function handler(request: Request, response: ApiResponse) {
   try {
-    const action = new URL(request.url).pathname.split('/').pop();
+    const pathnameAction = new URL(request.url).pathname.split('/').pop();
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
     const user = await getAuthenticatedUser(request);
     const body = await request.json() as Record<string, unknown>;
+    const action = pathnameAction === 'wallet' ? String(body.action ?? '') : pathnameAction;
     const db = getTablesDB();
 
     if (action === 'bank-transfer-submit' || action === 'bank-submit') {
