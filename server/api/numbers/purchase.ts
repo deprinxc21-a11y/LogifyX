@@ -20,8 +20,10 @@ export default async function handler(request:Request,response:ApiResponse){
   const quote=quotePayload.data??quotePayload;
   const price=Number(quote.price);
   if(!Number.isFinite(price)||price<=0||String(quote.currency||'NGN').toUpperCase()!=='NGN'){response.status(502).json({error:'The provider returned an invalid Naira price.'});return;}
-  const amountKobo=Math.round(price*100);
-  await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:price}});
+  const markupPercent=Math.max(0,Math.min(200,Number(process.env.NUMBERS_MARKUP_PERCENT??30)||0));
+  const customerPrice=Math.ceil(price*(1+markupPercent/100));
+  const amountKobo=Math.round(customerPrice*100);
+  await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:customerPrice,providerPriceNaira:price,markupPercent}});
   const claimed=await markProviderPending(key);
   if(!claimed){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'This number order is already processing. Check your number history; do not submit it again.'});return;}
   dispatched=true;
@@ -47,7 +49,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const {getRecord,getTablesDB,TABLES}=await import('../_lib/appwrite.js');
   const current=await getRecord(TABLES.providerOrders,key);
   if(current){const next={...current,providerOrderId:orderId,deliveryCiphertext:ciphertext,details:{...(current.details||{}),providerStatus:String(order.status||'waiting_for_code')},updatedAt:new Date().toISOString()};await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:key,data:{userId:user.$id,kind:'sms',status:'provider_pending',amountKobo,payload:JSON.stringify(next),createdAt:String(current.createdAt||new Date().toISOString()),updatedAt:next.updatedAt}});}
-  response.status(201).json({order:{id:key,providerOrderId:orderId,status:String(order.status||'waiting_for_code'),number:phone,country:String(order.country_name||quote.country_name||''),service:String(order.service_name||quote.service_name||''),priceNaira:price,currency:'NGN',timeLeft:Number(order.time_left)||0}});
+  response.status(201).json({order:{id:key,providerOrderId:orderId,status:String(order.status||'waiting_for_code'),number:phone,country:String(order.country_name||quote.country_name||''),service:String(order.service_name||quote.service_name||''),priceNaira:customerPrice,providerPriceNaira:price,markupPercent,currency:'NGN',timeLeft:Number(order.time_left)||0}});
  }catch(error){
   response.status(500).json({error:dispatched?'The supplier outcome is being reconciled. Do not retry this number order.':'Could not prepare number checkout. Please try again.'});
  }
