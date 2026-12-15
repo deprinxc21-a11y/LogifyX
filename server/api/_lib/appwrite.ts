@@ -68,7 +68,10 @@ export type StoredRecord = Record<string, any> & { id: string };
 function parseRow(row: Record<string, any>): StoredRecord {
   let payload: Record<string, any> = {};
   try { payload = JSON.parse(String(row.payload ?? '{}')); } catch { /* malformed legacy row */ }
-  return { ...payload, ...(row.balanceKobo !== undefined ? { balanceKobo: Number(row.balanceKobo) } : {}), id: String(row.$id ?? row.id ?? '') };
+  // Preserve Appwrite table columns as well as the JSON payload. Finance ledger
+  // entries use typed columns (accountType, direction, amountKobo, etc.) that
+  // are not duplicated inside payload on every legacy row.
+  return { ...row, ...payload, ...(row.balanceKobo !== undefined ? { balanceKobo: Number(row.balanceKobo) } : {}), id: String(row.$id ?? row.id ?? '') };
 }
 
 function rowData(record: Record<string, any>) {
