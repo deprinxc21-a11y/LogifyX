@@ -407,10 +407,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
       {field('Quantity', <input type="number" min="1" value={quantity} onChange={e => setQuantity(e.target.value)} />)}
       {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
-      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'Currently unavailable'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · ₦{(item.ratePerThousand || 0).toLocaleString('en-NG')} / 1,000 · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
+      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'Currently unavailable'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name} · ₦{(selectedBoostService.ratePerThousand || 0).toLocaleString('en-NG')} per 1,000</small>}
+      {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name}</small>}
       <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || !selectedBoostService || !target.trim() || !quantityValid}>Continue <ArrowRight size={16}/></button>
       {isLoggedIn && <section className="lx-number-result" aria-label="Your Boost Socials orders" style={{marginTop:14}}>
         <b>Your Boost Socials orders</b>
@@ -429,8 +429,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
-        <strong>Estimated total: ₦{((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000).toLocaleString('en-NG', {maximumFractionDigits:2})}</strong>
-        <small>Final amount is rechecked against the supplier's live price at checkout.</small>
+        <strong>Estimated total: ₦{(((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000) * 1.3).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
+        <small>Includes 30% LogifyX service margin. Final amount is rechecked against the supplier's live price at checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
         {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Reference: {boostPurchaseResult.id || boostPurchaseResult.orderId}</small><small>Your order has been submitted. Check your account order history for updates.</small></div>}
