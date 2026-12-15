@@ -6,7 +6,7 @@ type ApiResponse = {
   json: (body: unknown) => void;
 };
 
-const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 
 export default async function handler(request: Request, response: ApiResponse) {
   response.setHeader?.('Cache-Control', 'no-store, max-age=0');
