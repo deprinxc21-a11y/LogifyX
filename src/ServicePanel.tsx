@@ -405,7 +405,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Platform', select(platform, setPlatform, platforms))}
       {field('Promotion type', select(action, setAction, ['Followers', 'Likes', 'Views', 'Comments', 'Shares', 'Subscribers']))}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
-      {field('Quantity', <input type="number" min="1" value={quantity} onChange={e => setQuantity(e.target.value)} />)}
+      {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
+      {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
+        <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>LIVE LOGIFYX PRICE</small>
+        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>₦{(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3 / 100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
+        <small>{quantityValue.toLocaleString('en-NG')} units · Includes 30% LogifyX margin. Price updates automatically when quantity changes.</small>
+      </section>}
       {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
       {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'Currently unavailable'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
@@ -429,8 +434,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
-        <strong>Estimated total: ₦{(((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000) * 1.3).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
-        <small>Includes 30% LogifyX service margin. Final amount is rechecked against the supplier's live price at checkout.</small>
+        <strong>LogifyX total: ₦{(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3 / 100).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
+        <small>Includes 30% LogifyX margin. Final amount is verified against the supplier's live price at checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
         {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Reference: {boostPurchaseResult.id || boostPurchaseResult.orderId}</small><small>Your order has been submitted. Check your account order history for updates.</small></div>}
