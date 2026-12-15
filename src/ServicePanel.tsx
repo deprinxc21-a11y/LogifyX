@@ -60,6 +60,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [boostServices, setBoostServices] = useState<ProviderOption[]>([]);
   const [boostContinueReady, setBoostContinueReady] = useState(false);
   const [boostPurchaseBusy, setBoostPurchaseBusy] = useState(false);
+  const [boostQuote, setBoostQuote] = useState<{serviceId:string;quantity:number;amountNaira:number}|null>(null);
+  const [boostQuoteBusy, setBoostQuoteBusy] = useState(false);
   const [boostPurchaseResult, setBoostPurchaseResult] = useState<any>(null);
   const [boostPurchaseError, setBoostPurchaseError] = useState('');
   const [boostOrders, setBoostOrders] = useState<any[]>([]);
@@ -401,22 +403,22 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const selectedBoostService = boostServices.find(item => item.id === service);
     const quantityValue = Number(quantity);
     const quantityValid = Number.isInteger(quantityValue) && quantityValue > 0 && (!selectedBoostService?.min || quantityValue >= selectedBoostService.min) && (!selectedBoostService?.max || quantityValue <= selectedBoostService.max);
-    form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostContinueReady(true); setCatalogueError(''); }}>
+    form = <form className="lx-service-form" onSubmit={async event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostQuoteBusy(true); setBoostQuote(null); setCatalogueError(''); setBoostPurchaseError(''); try { const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue))); setBoostQuote({serviceId:selectedBoostService.id,quantity:quantityValue,amountNaira:Number(data.amountNaira)}); setBoostContinueReady(true); } catch (error) { setBoostContinueReady(false); setCatalogueError(error instanceof Error ? error.message : 'Could not confirm the current price. Please try again.'); } finally { setBoostQuoteBusy(false); } }}>
       {field('Platform', select(platform, setPlatform, platforms))}
       {field('Promotion type', select(action, setAction, ['Followers', 'Likes', 'Views', 'Comments', 'Shares', 'Subscribers']))}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
       {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
-      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'Currently unavailable'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
-      {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
+      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'Currently unavailable'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
+      {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
-        <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>LIVE LOGIFYX PRICE</small>
-        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>₦{(Math.round(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3) / 100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
-        <small>{quantityValue.toLocaleString('en-NG')} units · Includes 30% LogifyX margin. Price updates automatically when quantity changes.</small>
+        <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
+        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price confirmed at Continue'}</strong>
+        <small>{quantityValue.toLocaleString('en-NG')} units · Final retail price is calculated securely by LogifyX and confirmed against the supplier before checkout.</small>
       </section>}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name}</small>}
-      <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || !selectedBoostService || !target.trim() || !quantityValid}>Continue <ArrowRight size={16}/></button>
+      <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || boostQuoteBusy || !selectedBoostService || !target.trim() || !quantityValid}>{boostQuoteBusy?'Confirming price…':'Continue'} {!boostQuoteBusy&&<ArrowRight size={16}/>}</button>
       {isLoggedIn && <section className="lx-number-result" aria-label="Your Boost Socials orders" style={{marginTop:14}}>
         <b>Your Boost Socials orders</b>
         {boostOrdersLoading && <small>Loading your order history…</small>}
@@ -434,9 +436,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
-        <strong>LogifyX total: ₦{(Math.round(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3) / 100).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
-        <small>Includes 30% LogifyX margin. Final amount is verified against the supplier's live price at checkout.</small>
-        <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
+        <strong>LogifyX total: {boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price needs refreshing'}</strong>
+        <small>This price is calculated on the server using the current supplier rate and LogifyX pricing settings. It is checked again at checkout.</small>
+        <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult || boostQuote?.serviceId!==selectedBoostService.id || boostQuote?.quantity!==quantityValue}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
         {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Reference: {boostPurchaseResult.id || boostPurchaseResult.orderId}</small><small>Your order has been submitted. Check your account order history for updates.</small></div>}
       </div>}
