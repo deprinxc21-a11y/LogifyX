@@ -1,5 +1,6 @@
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const SERVER_ID = '1';
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -20,19 +21,21 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!upstream.ok || !payload || payload.success === false) throw new Error(typeof payload?.message === 'string' ? payload.message : 'The number provider could not complete this request.');
       return payload;
     };
-    const countries = await getJson('/numbers/countries');
+    const countries = await getJson('/numbers/countries?server_id=' + SERVER_ID);
     const countryRows = Array.isArray(countries?.data) ? countries.data : [];
     const countryRow = countryRows.find((row: any) => String(row.id) === country || normalize(row.short) === normalize(country) || normalize(row.name) === normalize(country));
     if (!countryRow) { response.status(200).json({ available: false, count: 0, alternatives: countryRows.slice(0, 4).map((row: any) => ({ id: String(row.id), name: String(row.name), flag: row.image || null })) }); return; }
-    const services = await getJson('/numbers/services?country_id=' + encodeURIComponent(String(countryRow.id)));
+    const services = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)));
     const serviceRows = Array.isArray(services?.data) ? services.data : [];
     const serviceRow = serviceRows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
     if (!serviceRow) {
-      response.status(200).json({ available: false, count: 0, country: countryRow.name, service, alternatives: serviceRows.slice(0, 5).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null, available: Number(row.available_quantity) || 0 })) });
+      response.status(200).json({ available: false, count: 0, country: countryRow.name, service, alternatives: serviceRows.slice(0, 5).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
       return;
     }
-    const count = Math.max(0, Number(serviceRow.available_quantity) || 0);
-    response.status(200).json({ available: count > 0, count, country: countryRow.name, service: serviceRow.service_name, price: Number(serviceRow.price) || null, currency: String(serviceRow.currency || 'NGN'), countryId: String(countryRow.id), serviceId: String(serviceRow.service_id), alternatives: count > 0 ? [] : serviceRows.filter((row: any) => Number(row.available_quantity) > 0).slice(0, 5).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null, available: Number(row.available_quantity) || 0 })) });
+    const quote = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id)));
+    const result = quote?.data ?? quote;
+    const count = Math.max(0, Number(result.available_quantity) || 0);
+    response.status(200).json({ available: count > 0, count, country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name, serviceId: String(serviceRow.service_id), serverId: 1, price: Number(result.price), currency: String(result.currency || 'NGN'), alternatives: count > 0 ? [] : serviceRows.slice(0, 5).filter((row: any) => String(row.service_id) !== String(serviceRow.service_id)).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
   } catch (error) {
     response.status(502).json({ error: error instanceof Error ? error.message.slice(0, 220) : 'Could not check number availability.' });
   }
