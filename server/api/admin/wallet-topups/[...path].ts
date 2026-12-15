@@ -22,12 +22,13 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const match = new URL(request.url).pathname.match(/\/api\/admin\/wallet-topups\/([^/]+)\/(approve|reject)$/);
-    if (!match) {
-      response.status(404).json({ error: 'Wallet funding action not found.' });
+    const body = match ? {} : await request.json().catch(() => ({})) as Record<string, unknown>;
+    const reference = decodeURIComponent(match?.[1] ?? String(body.reference ?? ''));
+    const action = match?.[2] ?? body.action;
+    if (!reference || (action !== 'approve' && action !== 'reject')) {
+      response.status(400).json({ error: 'Wallet funding action or reference is invalid.' });
       return;
     }
-    const reference = decodeURIComponent(match[1]);
-    const action = match[2];
     const topup = await getRecord<Topup>(TABLES.topups, reference);
     if (!topup || topup.paymentMethod !== 'opay_bank_transfer') {
       response.status(404).json({ error: 'Bank-transfer wallet request not found.' });
