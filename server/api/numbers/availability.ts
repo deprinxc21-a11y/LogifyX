@@ -1,5 +1,5 @@
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
-const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 const SERVER_ID = '1';
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 
