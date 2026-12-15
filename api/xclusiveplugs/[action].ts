@@ -5,6 +5,7 @@ import esimtradeBalance from '../../server/api/esimtrade/balance.js';
 import esimtradeOrderStatus from '../../server/api/esimtrade/order-status.js';
 import esimtradeOrders from '../../server/api/esimtrade/orders.js';
 import esimtradePaymentIntent from '../../server/api/esimtrade/payment-intent.js';
+import walletAction from '../../server/api/wallet/[action].js';
 
 type VercelRequest = {
   url?: string;
@@ -63,6 +64,22 @@ export default async function route(incoming: VercelRequest, response: VercelRes
         return;
       }
       await route.handler(request, response);
+      return;
+    }
+
+    if (url.searchParams.get('provider') === 'wallet') {
+      const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
+      const walletActions = new Set(['purchase', 'bank-transfer-submit', 'bank-submit']);
+      if (!walletActions.has(action)) {
+        response.status(404).json({ error: 'Wallet endpoint not found.' });
+        return;
+      }
+      if (method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        response.status(405).json({ error: 'Method not allowed.' });
+        return;
+      }
+      await walletAction(request, response);
       return;
     }
 
