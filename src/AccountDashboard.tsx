@@ -137,8 +137,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const accountResponse = await api.get('/api/account');
         setOrders(accountResponse.data.orders ?? []);
         accountLoaded = true;
-      } catch {
+      } catch (error) {
         setOrders([]);
+        setMessage(error instanceof Error ? error.message : 'Account history could not be loaded. Please refresh.');
       }
       try {
         setEsimOrdersBusy(true);
