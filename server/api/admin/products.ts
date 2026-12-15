@@ -67,7 +67,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     };
     const existing = await getRecord<Product>(TABLES.catalogue, String(id));
     if (existing) {
-      const { updateRecord } = await import('../_lib/appwrite');
+      const { updateRecord } = await import('../_lib/appwrite.js');
       await updateRecord(TABLES.catalogue, String(id), record);
     } else {
       await createRecord(TABLES.catalogue, String(id), record);
