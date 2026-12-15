@@ -34,9 +34,13 @@ export default async function handler(request:Request,response:ApiResponse){
   if(String(service.service_id??serviceId)!==serviceId||!Number.isFinite(rate)||rate<=0||String(service.currency??'NGN').toUpperCase()!=='NGN'||quantity<min||quantity>max){
    response.status(409).json({error:'The selected service price or quantity limits have changed. Refresh and try again.'});return;
   }
-  const amountKobo=Math.round(rate*quantity/1000*100);
-  if(!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Invalid supplier price.');
-  await reserveProviderOrder({id:idempotencyKey,userId:user.$id,kind:'smm',amountKobo,details:{serviceId,serviceName:String(service.service_name??''),category:String(service.category??''),link,quantity,ratePerThousand:rate,currency:'NGN'}});
+  const supplierCostKobo=Math.round(rate*quantity/1000*100);
+  const markupPercent=Number(process.env.BOOST_MARKUP_PERCENT??30);
+  if(!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>300)throw new Error('Invalid Boost markup configuration.');
+  const amountKobo=Math.round(supplierCostKobo*(1+markupPercent/100));
+  if(!Number.isSafeInteger(supplierCostKobo)||supplierCostKobo<=0||!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Invalid supplier or retail price.');
+  const grossProfitKobo=amountKobo-supplierCostKobo;
+  await reserveProviderOrder({id:idempotencyKey,userId:user.$id,kind:'smm',amountKobo,details:{serviceId,serviceName:String(service.service_name??''),category:String(service.category??''),link,quantity,supplierRatePerThousand:rate,supplierCostKobo,markupPercent,grossProfitKobo,currency:'NGN'}});
   if(!await markProviderPending(idempotencyKey)){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'This boost order is already being processed. Check order history; do not submit it again.'});return;
   }
@@ -67,11 +71,11 @@ export default async function handler(request:Request,response:ApiResponse){
   const providerOrderId=String(order.order_id??'');
   const charged=Number(order.price);
   const chargedKobo=Number.isFinite(charged)?Math.round(charged*100):-1;
-  if(!providerOrderId||!Number.isSafeInteger(chargedKobo)||chargedKobo!==amountKobo||String(order.currency??'NGN').toUpperCase()!=='NGN'){
+  if(!providerOrderId||!Number.isSafeInteger(chargedKobo)||chargedKobo!==supplierCostKobo||String(order.currency??'NGN').toUpperCase()!=='NGN'){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier accepted the order but its receipt needs reconciliation. Your reserved balance remains held.'});return;
   }
   await captureProviderReservation(idempotencyKey,providerOrderId);
-  response.status(201).json({order:{id:idempotencyKey,providerOrderId,status:String(order.status??'pending'),serviceName:String(order.service_name??service.service_name??''),link:String(order.link??link),quantity,amountKobo,currency:'NGN',createdAt:order.created_at??new Date().toISOString()}});
+  response.status(201).json({order:{id:idempotencyKey,providerOrderId,status:String(order.status??'pending'),serviceName:String(order.service_name??service.service_name??''),link:String(order.link??link),quantity,amountKobo,supplierCostKobo,grossProfitKobo,markupPercent,currency:'NGN',createdAt:order.created_at??new Date().toISOString()}});
  }catch(error){
   response.status(dispatched?202:500).json({error:dispatched?'The supplier outcome is being reconciled. Do not retry this boost order.':'Could not prepare boost checkout. Please try again.'});
  }
