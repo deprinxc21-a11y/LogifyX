@@ -408,7 +408,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>LIVE LOGIFYX PRICE</small>
-        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>₦{(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3 / 100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
+        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>₦{(Math.round(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3) / 100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
         <small>{quantityValue.toLocaleString('en-NG')} units · Includes 30% LogifyX margin. Price updates automatically when quantity changes.</small>
       </section>}
       {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
@@ -434,7 +434,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
-        <strong>LogifyX total: ₦{(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3 / 100).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
+        <strong>LogifyX total: ₦{(Math.round(Math.round((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000 * 100) * 1.3) / 100).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
         <small>Includes 30% LogifyX margin. Final amount is verified against the supplier's live price at checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
