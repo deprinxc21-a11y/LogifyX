@@ -62,8 +62,13 @@ export default async function handler(request: Request, response: ApiResponse) {
     upstreamUrl.searchParams.set('per_page', '100');
     if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
   }
-  if (action === 'smm-services' && url.searchParams.has('category')) {
-    upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
+  if (action === 'smm-services') {
+    // The live supplier gateway currently validates server_id even though
+    // the published Boosting API guide omits it. Keep it server-side.
+    upstreamUrl.searchParams.set('server_id', url.searchParams.get('server_id') || '1');
+    if (url.searchParams.has('category')) {
+      upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
+    }
   }
 
   try {
