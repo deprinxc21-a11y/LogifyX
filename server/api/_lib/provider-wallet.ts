@@ -318,3 +318,42 @@ export function decryptLogsDelivery(envelope: string): unknown {
   ]);
   return JSON.parse(plaintext.toString('utf8'));
 }
+
+
+/** Refund a captured provider reservation exactly once, after supplier-confirmed cancellation. */
+export async function refundCapturedProviderReservation(idValue: string, reason: string) {
+  const id = safeId(idValue);
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order) throw new Error('Provider order was not found.');
+  if (order.status === 'refunded') return order;
+  if (order.status !== 'captured') throw new Error('Only a captured provider order can be refunded.');
+  const now = new Date().toISOString();
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.createRow({
+      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'r' + id,
+      data: ledgerData({
+        userId: order.userId, type: 'provider_cancellation_refund', amountKobo: order.amountKobo,
+        reference: id, description: reason.slice(0, 240), status: 'successful', createdAt: now,
+      }),
+      transactionId: tx.$id,
+    });
+    await db.incrementRowColumn({
+      databaseId: DATABASE_ID, tableId: TABLES.wallets, rowId: order.userId,
+      column: 'balanceKobo', value: order.amountKobo, transactionId: tx.$id,
+    });
+    const next = { ...order, status: 'refunded', refundReason: reason.slice(0, 240), refundedAt: now, updatedAt: now };
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status === 'refunded') return latest;
+    throw error;
+  }
+}
