@@ -7,7 +7,7 @@ export default async function handler(request:Request,response:ApiResponse){
  if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
  let user:any;try{user=await getAuthenticatedUser(request);}catch{response.status(401).json({error:'Please sign in before buying a number.'});return;}
  const body:any=await request.json().catch(()=>null);
- const countryId=String(body?.countryId??'');const serviceId=String(body?.serviceId??'');const key=String(body?.idempotencyKey??'');
+ const countryId=String(body?.countryId??'');const serviceId=String(body?.serviceId??'');const key=String(body?.idempotencyKey??'');const clientPrice=Number(body?.customerPrice);
  if(!/^\d+$/.test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
  const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number purchasing is not configured.'});return;}
  const headers={Accept:'application/json',Authorization:`Bearer ${apiKey}`};
@@ -22,6 +22,7 @@ export default async function handler(request:Request,response:ApiResponse){
   if(!Number.isFinite(price)||price<=0||String(quote.currency||'NGN').toUpperCase()!=='NGN'){response.status(502).json({error:'The provider returned an invalid Naira price.'});return;}
   const markupPercent=Math.max(0,Math.min(200,Number(process.env.NUMBERS_MARKUP_PERCENT??30)||0));
   const customerPrice=Math.ceil(price*(1+markupPercent/100));
+  if(!Number.isFinite(clientPrice)||clientPrice!==customerPrice){response.status(409).json({reason:'PRICE_CHANGED',price:customerPrice,currency:'NGN',message:'Price updated. Review the new price and tap Buy Now to continue.'});return;}
   const amountKobo=Math.round(customerPrice*100);
   await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:customerPrice,providerPriceNaira:price,markupPercent}});
   const claimed=await markProviderPending(key);
