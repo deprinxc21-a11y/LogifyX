@@ -62,6 +62,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [boostPurchaseBusy, setBoostPurchaseBusy] = useState(false);
   const [boostPurchaseResult, setBoostPurchaseResult] = useState<any>(null);
   const [boostPurchaseError, setBoostPurchaseError] = useState('');
+  const [boostOrders, setBoostOrders] = useState<any[]>([]);
+  const [boostOrdersLoading, setBoostOrdersLoading] = useState(false);
+  const [boostOrdersError, setBoostOrdersError] = useState('');
   const [boostCategory, setBoostCategory] = useState('');
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
@@ -234,6 +237,18 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     return () => { active = false; };
   }, [boostCategory, usesBoostProvider]);
 
+  useEffect(() => {
+    if (!usesBoostProvider || !isLoggedIn) return;
+    let active = true;
+    setBoostOrdersLoading(true);
+    setBoostOrdersError('');
+    api.get('/api/xclusiveplugs/boost-orders')
+      .then(({ data }) => { if (active) setBoostOrders(Array.isArray(data?.orders) ? data.orders : []); })
+      .catch(error => { if (active) setBoostOrdersError(error instanceof Error ? error.message : 'Could not load your boost orders.'); })
+      .finally(() => { if (active) setBoostOrdersLoading(false); });
+    return () => { active = false; };
+  }, [usesBoostProvider, isLoggedIn, boostPurchaseResult]);
+
   const buyBoost = async (selected: ProviderOption, link: string, count: number) => {
     if (!isLoggedIn) { onRequireLogin(); return; }
     if (boostPurchaseBusy || boostPurchaseResult) return;
@@ -358,6 +373,20 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name} · ₦{(selectedBoostService.ratePerThousand || 0).toLocaleString('en-NG')} per 1,000</small>}
       <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || !selectedBoostService || !target.trim() || !quantityValid}>Continue <ArrowRight size={16}/></button>
+      {isLoggedIn && <section className="lx-number-result" aria-label="Your Boost Socials orders" style={{marginTop:14}}>
+        <b>Your Boost Socials orders</b>
+        {boostOrdersLoading && <small>Loading your order history…</small>}
+        {boostOrdersError && <small className="lx-catalogue-error" role="alert">{boostOrdersError}</small>}
+        {!boostOrdersLoading && !boostOrdersError && boostOrders.length === 0 && <small>No Boost Socials orders yet.</small>}
+        {boostOrders.map(order => <article key={order.id} style={{borderTop:'1px solid #dce5ef',paddingTop:10,marginTop:10,display:'grid',gap:4}}>
+          <b>{order.serviceName} · {order.quantity}</b>
+          <small>Status: {String(order.status).replace(/_/g,' ')}</small>
+          <small>Amount: ₦{(Number(order.amountKobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</small>
+          <small>Reference: {order.id}</small>
+          {order.target && <small style={{overflowWrap:'anywhere'}}>Target: {order.target}</small>}
+          {order.providerOrderId && <small>Supplier reference: {order.providerOrderId}</small>}
+        </article>)}
+      </section>}
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
