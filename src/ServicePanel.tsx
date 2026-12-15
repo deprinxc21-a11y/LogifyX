@@ -67,6 +67,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [boostOrders, setBoostOrders] = useState<any[]>([]);
   const [boostOrdersLoading, setBoostOrdersLoading] = useState(false);
   const [boostOrdersError, setBoostOrdersError] = useState('');
+  const [boostOrderActions, setBoostOrderActions] = useState<Record<string,string>>({});
+  const [boostOrderMessages, setBoostOrderMessages] = useState<Record<string,string>>({});
   const [boostCategory, setBoostCategory] = useState('');
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
@@ -290,6 +292,22 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     return () => { active = false; window.clearInterval(timer); };
   }, [usesBoostProvider, isLoggedIn, boostPurchaseResult]);
 
+  const manageBoostCancellation = async (order:any) => {
+    const action = order.cancelRequested ? 'check' : 'cancel';
+    setBoostOrderActions(current => ({...current,[order.id]:action}));
+    setBoostOrderMessages(current => ({...current,[order.id]:''}));
+    try {
+      const {data} = await api.post('/api/xclusiveplugs/boost-cancel',{orderId:order.id,action});
+      setBoostOrderMessages(current => ({...current,[order.id]:data.message || 'Cancellation status updated.'}));
+      const refreshed = await api.get('/api/xclusiveplugs/boost-orders');
+      setBoostOrders(Array.isArray(refreshed.data?.orders)?refreshed.data.orders:[]);
+    } catch(error) {
+      setBoostOrderMessages(current => ({...current,[order.id]:error instanceof Error?error.message:'Cancellation could not be processed.'}));
+    } finally {
+      setBoostOrderActions(current => {const next={...current};delete next[order.id];return next;});
+    }
+  };
+
   const buyBoost = async (selected: ProviderOption, link: string, count: number) => {
     if (!isLoggedIn) { onRequireLogin(); return; }
     if (boostPurchaseBusy || boostPurchaseResult) return;
@@ -431,6 +449,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <small>Reference: {order.id}</small>
           {order.target && <small style={{overflowWrap:'anywhere'}}>Target: {order.target}</small>}
           {order.providerOrderId && <small>Supplier reference: {order.providerOrderId}</small>}
+          {!/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|failed)$/i.test(String(order.status||'')) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
+          {boostOrderMessages[order.id] && <small role="status" style={{color:'#8a5a16'}}>{boostOrderMessages[order.id]}</small>}
         </article>)}
       </section>}
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
