@@ -12,5 +12,11 @@ export default async function handler(request:Request,response:ApiResponse){
    createdAt:order.createdAt,
   }));
   response.status(200).json({orders,email:user.email??''});
- }catch(error){response.status(401).json({error:error instanceof Error?error.message:'Authentication required.'});}
+ }catch(error){
+  const message=error instanceof Error?error.message:'Account data could not be loaded.';
+  const code=(error as {code?:number})?.code;
+  const isAuth=code===401 || /authentication required|unauthorized/i.test(message);
+  if(!isAuth) console.error('[LogifyX account] Account data request failed:', error);
+  response.status(isAuth?401:500).json({error:isAuth?'Authentication required.':'Account data could not be loaded. Please try again.'});
+ }
 }
