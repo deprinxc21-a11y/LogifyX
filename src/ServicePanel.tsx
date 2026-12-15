@@ -59,6 +59,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [boostCategories, setBoostCategories] = useState<string[]>([]);
   const [boostServices, setBoostServices] = useState<ProviderOption[]>([]);
   const [boostContinueReady, setBoostContinueReady] = useState(false);
+  const [boostPurchaseBusy, setBoostPurchaseBusy] = useState(false);
+  const [boostPurchaseResult, setBoostPurchaseResult] = useState<any>(null);
+  const [boostPurchaseError, setBoostPurchaseError] = useState('');
   const [boostCategory, setBoostCategory] = useState('');
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
@@ -231,6 +234,19 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     return () => { active = false; };
   }, [boostCategory, usesBoostProvider]);
 
+  const buyBoost = async (selected: ProviderOption, link: string, count: number) => {
+    if (!isLoggedIn) { onRequireLogin(); return; }
+    if (boostPurchaseBusy || boostPurchaseResult) return;
+    setBoostPurchaseBusy(true); setBoostPurchaseError('');
+    try {
+      const idempotencyKey = crypto.randomUUID().replace(/-/g, '');
+      const { data } = await api.post('/api/xclusiveplugs/boost-purchase', { serviceId: selected.id, link, quantity: count, idempotencyKey });
+      setBoostPurchaseResult(data.order || data);
+    } catch (error) {
+      setBoostPurchaseError(error instanceof Error ? error.message : 'Could not place boost order. Please try again.');
+    } finally { setBoostPurchaseBusy(false); }
+  };
+
   const field = (label: string, child: React.ReactNode) => <label className="lx-service-field"><span>{label}</span>{child}</label>;
   const select = (value: string, setter: (v: string) => void, options: string[]) => <select value={value} onChange={e => setter(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select>;
   const unavailable = <div className="lx-provider-status"><ShieldCheck size={17}/><span><b>Provider connection required</b><small>This panel is being prepared. Live availability, Naira pricing and order submission will appear after a verified provider is connected.</small></span></div>;
@@ -329,7 +345,15 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name} · ₦{(selectedBoostService.ratePerThousand || 0).toLocaleString('en-NG')} per 1,000</small>}
       <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || !selectedBoostService || !target.trim() || !quantityValid}>Continue <ArrowRight size={16}/></button>
-      {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status"><b>Service selected and details validated.</b><small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small></div>}
+      {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
+        <b>Order summary</b>
+        <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
+        <strong>Estimated total: ₦{((selectedBoostService.ratePerThousand || 0) * quantityValue / 1000).toLocaleString('en-NG', {maximumFractionDigits:2})}</strong>
+        <small>Final amount is rechecked against the supplier's live price at checkout.</small>
+        <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
+        {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
+        {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Reference: {boostPurchaseResult.id || boostPurchaseResult.orderId}</small><small>Your order has been submitted. Check your account order history for updates.</small></div>}
+      </div>}
     </form>;
   } else if (title === 'Telegram Stars') {
     form = <form className="lx-service-form" onSubmit={submit}>
