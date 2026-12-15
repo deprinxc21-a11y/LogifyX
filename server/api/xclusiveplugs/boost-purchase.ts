@@ -41,13 +41,19 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'This boost order is already being processed. Check order history; do not submit it again.'});return;
   }
   dispatched=true;
+  const supplierRequest={service_id:serviceId,link,quantity,idempotency_key:idempotencyKey};
+  console.info('[LogifyX Boost] Supplier request',JSON.stringify({endpoint:BASE+'/boost/orders',method:'POST',payload:supplierRequest,apiKeyLast4:apiKey.slice(-4)}));
   let upstream:Response;
   try{
-   upstream=await fetch(BASE+'/boost/orders',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({service_id:serviceId,link,quantity,idempotency_key:idempotencyKey}),cache:'no-store',signal:AbortSignal.timeout(25000)});
-  }catch{
+   upstream=await fetch(BASE+'/boost/orders',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(supplierRequest),cache:'no-store',signal:AbortSignal.timeout(25000)});
+  }catch(error){
+   console.error('[LogifyX Boost] Supplier request transport failure',JSON.stringify({orderId:idempotencyKey,error:String(error)}));
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier response is not yet confirmed. Your wallet amount remains reserved; do not retry.'});return;
   }
-  const payload:any=await upstream.json().catch(()=>null);
+  const rawSupplierBody=await upstream.text().catch(()=> '');
+  let payload:any=null;
+  try{payload=rawSupplierBody?JSON.parse(rawSupplierBody):null;}catch{}
+  console.info('[LogifyX Boost] Supplier response',JSON.stringify({orderId:idempotencyKey,httpStatus:upstream.status,ok:upstream.ok,rawBody:rawSupplierBody.slice(0,6000)}));
   if(!upstream.ok||!payload||payload.success===false){
    const code=String(payload?.code??'').toUpperCase();
    if(upstream.status>=400&&upstream.status<500&&['VALIDATION_FAILED','BOOST_SERVICE_NOT_FOUND','BOOST_QUANTITY_REQUIRED','BOOST_QUANTITY_OUT_OF_RANGE','BOOST_LINK_REQUIRED'].includes(code)){
