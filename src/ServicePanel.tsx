@@ -463,7 +463,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <small>Reference: {order.id}</small>
           {order.target && <small style={{overflowWrap:'anywhere'}}>Target: {order.target}</small>}
           {order.providerOrderId && <small>Supplier reference: {order.providerOrderId}</small>}
-          {(order.cancelRequested && order.localStatus !== 'refunded') || !/^(completedcompleted|complete|delivered|success|successful|cancelled|canceled|refunded|failed)$/i.test(String(order.status||'')) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
+          {((order.cancelRequested && order.localStatus !== 'refunded') || !/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|failed)$/i.test(String(order.status||''))) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
           {boostOrderMessages[order.id] && <small role="status" style={{color:'#8a5a16'}}>{boostOrderMessages[order.id]}</small>}
         </article>)}
       </section>}
