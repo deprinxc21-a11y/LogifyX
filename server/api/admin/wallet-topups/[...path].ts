@@ -74,6 +74,25 @@ export default async function handler(request: Request, response: ApiResponse) {
         databaseId: 'logifyx', tableId: TABLES.wallets, rowId: topup.userId,
         column: 'balanceKobo', value: topup.amountKobo, transactionId: tx.$id,
       });
+      // Record the verified incoming transfer in the central treasury ledger
+      // in the same transaction as the customer wallet credit.
+      const financeReference = `wallet-topup:${reference}`;
+      await db.createRow({
+        databaseId: 'logifyx', tableId: 'logifyx_finance_ledger', rowId: `ft-${reference}`,
+        data: {
+          payload: JSON.stringify({
+            accountId: 'treasury', accountType: 'treasury', entryType: 'customer_wallet_topup',
+            direction: 'credit', amountKobo: topup.amountKobo, currency: 'NGN',
+            reference: financeReference, relatedReference: reference, status: 'posted',
+            actorId: admin.$id ?? '', reason: 'Verified OPay wallet top-up', createdAt: now,
+          }),
+          accountId: 'treasury', accountType: 'treasury', entryType: 'customer_wallet_topup',
+          direction: 'credit', amountKobo: topup.amountKobo, currency: 'NGN',
+          reference: financeReference, relatedReference: reference, status: 'posted',
+          actorId: admin.$id ?? '', reason: 'Verified OPay wallet top-up', createdAt: now,
+        },
+        transactionId: tx.$id,
+      });
       await updateRecord(TABLES.topups, reference, {
         status: 'credited', reviewedAt: now, reviewedBy: admin.email ?? '', creditedAt: now,
       }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer' });
