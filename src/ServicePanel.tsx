@@ -268,7 +268,16 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const idempotencyKey = crypto.randomUUID().replace(/-/g, '');
         const { data } = await api.post('/api/numbers/purchase', { countryId: availabilityResult.countryId || country, serviceId: availabilityResult.serviceId || service, customerPrice: availabilityResult.price, idempotencyKey });
         setNumberPurchaseResult(data.order || data);
-      } catch (error) { setNumberPurchaseError(error instanceof Error ? error.message : 'Could not place number order. Please try again.'); }
+      } catch (error: any) {
+        const data = error?.data || {};
+        if (data.reason === 'PRICE_CHANGED' && Number(data.price) > 0) {
+          setAvailabilityResult((current:any) => ({ ...current, available: true, reason: null, price: Number(data.price), servers: (current?.servers || []).map((server:any) => ({ ...server, price: Number(data.price) })) }));
+          setNumberPurchaseError('Price updated to ₦' + Number(data.price).toLocaleString('en-NG') + ' — review the new price and tap Buy Now to continue.');
+        } else if (data.reason === 'LOW_BALANCE') {
+          setAvailabilityResult((current:any) => ({ ...current, available: false, reason: 'LOW_BALANCE', message: data.message }));
+          setNumberPurchaseError(data.message || 'This service is temporarily unavailable. Please try another server or try again later.');
+        } else setNumberPurchaseError(error instanceof Error ? error.message : 'Could not place number order. Please try again.');
+      }
       finally { setNumberPurchaseBusy(false); }
     };
     const checkNumberCode = async () => {
