@@ -79,7 +79,7 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier accepted the order but its receipt needs reconciliation. Your reserved balance remains held.'});return;
   }
   await captureProviderReservation(idempotencyKey,providerOrderId);
-  response.status(201).json({order:{id:idempotencyKey,providerOrderId,status:String(order.status??'pending'),serviceName:String(order.service_name??service.service_name??''),link:String(order.link??link),quantity,amountKobo,supplierCostKobo,grossProfitKobo,markupPercent,currency:'NGN',createdAt:order.created_at??new Date().toISOString()}});
+  response.status(201).json({order:{id:idempotencyKey,providerOrderId,status:String(order.status??'pending'),serviceName:String(order.service_name??service.service_name??''),link:String(order.link??link),quantity,amountKobo,currency:'NGN',createdAt:order.created_at??new Date().toISOString()}});
  }catch(error){
   response.status(dispatched?202:500).json({error:dispatched?'The supplier outcome is being reconciled. Do not retry this boost order.':'Could not prepare boost checkout. Please try again.'});
  }
