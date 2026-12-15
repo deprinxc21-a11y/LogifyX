@@ -1,2 +1,3 @@
 import handler from '../../../server/api/xclusiveplugs/boost-reconciliation.js';
-export default handler;
+import { withFetchRequest } from '../../../_dispatch.js';
+export default withFetchRequest(handler);
