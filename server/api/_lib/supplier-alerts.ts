@@ -19,7 +19,7 @@ async function sendAlert(supplier:Supplier,balance:number,required:number,curren
   const alertId='swa_'+(supplier==='XclusivePlugs'?'xclusive':'esim')+'_'+day.replace(/-/g,'');
   const existing=await getRecord(TABLES.providerOrders,alertId);
   if(existing?.status==='email_sent') return true;
-  if(existing?.status==='sending') return false;
+  if(existing && ['sending','email_failed'].includes(String(existing.status)) && Date.now()-new Date(String(existing.updatedAt||existing.createdAt||0)).getTime()<5*60*1000) return false;
   const now=new Date().toISOString();
   const record={id:alertId,userId:'admin',kind:'supplier_wallet_alert',status:'sending',supplier,balance,required,shortfall:Math.max(0,required-balance),currency,product:String(context.product||'Not specified').slice(0,180),orderReference:String(context.orderReference||'Not available').slice(0,100),createdAt:now,updatedAt:now};
   if(existing) await updateRecord(TABLES.providerOrders,alertId,record);
