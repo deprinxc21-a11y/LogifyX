@@ -40,7 +40,7 @@ export default async function route(incoming: VercelRequest, response: VercelRes
       ...(body !== undefined ? { body } : {}),
     });
 
-    const action = url.pathname.replace(/\\/+$/, '').split('/').filter(Boolean).at(-1) || '';
+    const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
     if (action === 'logs-purchase') {
       await logsPurchase(request, response);
       return;
