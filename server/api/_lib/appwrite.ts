@@ -66,12 +66,28 @@ export async function requireAdmin(request: Request) {
 export type StoredRecord = Record<string, any> & { id: string };
 
 function parseRow(row: Record<string, any>): StoredRecord {
+  // Older writers sometimes serialized an already-wrapped { payload: ... }
+  // record, leaving business fields one or more JSON layers deep.
   let payload: Record<string, any> = {};
-  try { payload = JSON.parse(String(row.payload ?? '{}')); } catch { /* malformed legacy row */ }
-  // Preserve Appwrite table columns as well as the JSON payload. Finance ledger
-  // entries use typed columns (accountType, direction, amountKobo, etc.) that
-  // are not duplicated inside payload on every legacy row.
-  return { ...row, ...payload, ...(row.balanceKobo !== undefined ? { balanceKobo: Number(row.balanceKobo) } : {}), id: String(row.$id ?? row.id ?? '') };
+  let candidate: unknown = row.payload;
+  for (let depth = 0; depth < 4 && typeof candidate === 'string'; depth++) {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        payload = { ...payload, ...parsed };
+        candidate = (parsed as Record<string, unknown>).payload;
+      } else break;
+    } catch { break; }
+  }
+  // Typed Appwrite columns are authoritative; parsed payload fills fields
+  // that were not promoted to columns (for example provider order details).
+  const { payload: _rawPayload, ...columns } = row;
+  return {
+    ...payload,
+    ...columns,
+    ...(row.balanceKobo !== undefined ? { balanceKobo: Number(row.balanceKobo) } : {}),
+    id: String(row.$id ?? row.id ?? ''),
+  };
 }
 
 function rowData(record: Record<string, any>) {
