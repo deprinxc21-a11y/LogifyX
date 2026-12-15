@@ -1,11 +1,11 @@
-import { createRecord, getRecord, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, listRecords, requireAdmin, TABLES, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
 
 type Product = StoredRecord & {
   name: string; category: string; price: number; description: string;
   imageUrl?: string; oldPrice?: number; badge?: string; tag?: string;
   published?: boolean; featured?: boolean; digitalFilePath?: string; digitalFileName?: string;
 };
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
 
 const BASE: Record<number, Omit<Product, 'id'>> = {
   1: { name: 'Telegram Premium Gift — 3 Months', category: 'Telegram Premium', price: 18000, description: 'A three-month Telegram Premium gift plan. Confirm recipient details and availability before fulfilment.', oldPrice: 22000, badge: 'Featured', tag: 'PREMIUM GIFT', published: true },
@@ -24,6 +24,9 @@ const BASE: Record<number, Omit<Product, 'id'>> = {
 };
 
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try {
     await requireAdmin(request);
     if (request.method === 'GET') {
@@ -31,10 +34,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       const overrides = new Map(saved.map(item => [Number(item.id), item]));
       const base = Object.entries(BASE).map(([key, product]) => {
         const id = Number(key);
-        return { imageUrl: '', rating: 4.8, featured: false, ...product, ...(overrides.get(id) ?? {}), id };
+        return { imageUrl: '', rating: 4.8, featured: false, ...product, ...(overrides.get(id) ?? {}), id, pricingSource: 'manual_admin_entry', automaticMarginEligible: false };
       });
       const custom = saved.filter(item => !BASE[Number(item.id)]).map(item => ({
-        imageUrl: '', rating: 4.8, featured: false, ...item, id: Number(item.id),
+        imageUrl: '', rating: 4.8, featured: false, ...item, id: Number(item.id), pricingSource: 'manual_admin_entry', automaticMarginEligible: false,
       }));
       response.status(200).json({ products: [...base, ...custom] });
       return;
@@ -51,17 +54,27 @@ export default async function handler(request: Request, response: ApiResponse) {
     const description = typeof input.description === 'string' ? input.description.trim() : '';
     const imageUrl = typeof input.imageUrl === 'string' ? input.imageUrl.trim() : '';
     const published = input.published !== false;
-    if (!Number.isInteger(id) || id < 1 || id > 5000 || !name || name.length > 100 || !category || category.length > 50 || !Number.isFinite(price) || price < 0 || (published && price <= 0) || price > 100000000 || description.length > 2000 || (imageUrl && !/^https:\/\//i.test(imageUrl))) {
+    const oldPrice = input.oldPrice == null || input.oldPrice === '' ? 0 : Number(input.oldPrice);
+    const digitalFilePath = typeof input.digitalFilePath === 'string' ? input.digitalFilePath.trim() : '';
+    const validFilePath = !digitalFilePath || (
+      digitalFilePath.startsWith(STORAGE_BUCKET_ID + ':') &&
+      /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(digitalFilePath.slice(STORAGE_BUCKET_ID.length + 1))
+    );
+    if (!Number.isSafeInteger(id) || id < 1 || id > 5000 || !name || name.length > 100 ||
+        !category || category.length > 50 || !Number.isSafeInteger(price) || price < 0 ||
+        (published && price <= 0) || price > 100000000 || !Number.isSafeInteger(oldPrice) ||
+        oldPrice < 0 || oldPrice > 100000000 || description.length > 2000 ||
+        imageUrl.length > 2000 || (imageUrl && !imageUrl.startsWith('https://')) || !validFilePath) {
       response.status(400).json({ error: 'Check the product name, category, price, description and HTTPS image link.' });
       return;
     }
     const record = {
-      id: String(id), name, category, price, description, imageUrl,
-      oldPrice: Number(input.oldPrice) || 0,
+      id: String(id), name, category, price, description, imageUrl, pricingSource: 'manual_admin_entry', automaticMarginEligible: false,
+      oldPrice,
       badge: typeof input.badge === 'string' ? input.badge.slice(0, 50) : '',
       tag: typeof input.tag === 'string' ? input.tag.slice(0, 50) : 'DIGITAL PRODUCT',
       published, featured: input.featured === true,
-      digitalFilePath: typeof input.digitalFilePath === 'string' ? input.digitalFilePath.slice(0, 200) : '',
+      digitalFilePath,
       digitalFileName: typeof input.digitalFileName === 'string' ? input.digitalFileName.slice(0, 140) : '',
       updatedAt: new Date().toISOString(),
     };

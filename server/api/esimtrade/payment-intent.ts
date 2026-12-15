@@ -10,12 +10,28 @@ const BASE_URL = (process.env.ESIMTRADE_BASE_URL || 'https://api.esimtrade.com/a
 async function getRate(settings:PricingSettings|null):Promise<number> {
   const override=settings?.exchangeRateOverrideNgnPerUsd;
   if(typeof override==='number' && Number.isFinite(override) && override>0) return override;
-  const response=await fetch('https://open.er-api.com/v6/latest/USD',{cache:'no-store',signal:AbortSignal.timeout(8000)});
-  if(!response.ok) throw new Error('The live USD/NGN reference rate is unavailable.');
-  const payload=await response.json() as {result?:string;rates?:Record<string,number>};
-  const rate=Number(payload.rates?.NGN);
-  if(payload.result!=='success' || !Number.isFinite(rate) || rate<=0) throw new Error('The live USD/NGN reference rate is unavailable.');
-  return rate;
+  const sources=[
+    {
+      url:'https://open.er-api.com/v6/latest/USD',
+      parse:(data:any)=>data?.result==='success'?Number(data.rates?.NGN):NaN,
+    },
+    {
+      url:'https://open-rates.currencyfreaks.com/rates',
+      parse:(data:any)=>String(data?.base??'').toUpperCase()==='USD'?Number(data.rates?.NGN):NaN,
+    },
+  ];
+  for(const source of sources){
+    try{
+      const response=await fetch(source.url,{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(!response.ok) continue;
+      const data=await response.json();
+      const rate=source.parse(data);
+      if(Number.isFinite(rate)&&rate>0) return rate;
+    }catch{
+      // Continue to the independent reference-rate source.
+    }
+  }
+  throw new Error('The live USD/NGN reference rate is unavailable.');
 }
 
 /**
@@ -40,8 +56,22 @@ export default async function handler(request:Request,response:ApiResponse) {
       if(!order || order.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
       if(order.userId!==user.$id) { response.status(403).json({error:'This payment request belongs to another account.'}); return; }
       if(order.paymentStatus!=='awaiting_customer_transfer') { response.status(409).json({error:'This payment request has already been submitted or processed.'}); return; }
+      const normalizedTransfer=transferReference.replace(/\s+/g,'').toLowerCase();
+      const appwrite=await import('../_lib/appwrite.js');
+      const [previousProviderOrders,previousOrders,previousTopups]=await Promise.all([
+        appwrite.listRecords<StoredRecord>(TABLES.providerOrders),
+        appwrite.listRecords<StoredRecord>(TABLES.orders),
+        appwrite.listRecords<StoredRecord>(TABLES.topups),
+      ]);
+      const duplicateTransfer=[...previousProviderOrders.filter(row=>row.id!==reference),...previousOrders,...previousTopups].some(row=>
+        String(row.transferReference??'').replace(/\s+/g,'').toLowerCase()===normalizedTransfer &&
+        row.status!=='payment_rejected' && row.status!=='rejected' && row.paymentStatus!=='rejected'
+      );
+      if(duplicateTransfer) {
+        response.status(409).json({error:'This transfer reference has already been submitted for another payment.'}); return;
+      }
       const now=new Date().toISOString();
-      await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now});
+      await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now},undefined,{userId:user.$id,paymentStatus:'awaiting_customer_transfer'});
       response.status(200).json({submitted:true,paymentStatus:'awaiting_verification',message:'Transfer reference submitted. Your eSIM will only be ordered after LogifyX independently confirms the payment.'});
       return;
     }
@@ -65,7 +95,12 @@ export default async function handler(request:Request,response:ApiResponse) {
     if(!plansResponse.ok) { response.status(502).json({error:'The eSIM supplier could not validate this package. Please try again.'}); return; }
     const payload=await plansResponse.json() as any;
     const raw=payload?.data??payload;
-    const plans=Array.isArray(raw)?raw:Array.isArray(raw?.plans)?raw.plans:[];
+    const sourceGroups:any[]=Array.isArray(raw)?raw:Array.isArray(raw?.plans)?raw.plans:raw?[raw]:[];
+    const plans=sourceGroups.flatMap((group:any)=>{
+      if(!Array.isArray(group?.packageList)) return [group];
+      const {packageList,...groupDetails}=group;
+      return packageList.map((item:any)=>({...groupDetails,...item}));
+    });
     const plan=plans.find((item:any)=>String(item.slug??'')===slug);
     if(!plan) { response.status(409).json({error:'This eSIM package is no longer available. Refresh the catalogue.'}); return; }
 

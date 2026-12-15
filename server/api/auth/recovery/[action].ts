@@ -12,6 +12,7 @@ type ApiRequest = {
 type ApiResponse = {
   status: (code: number) => ApiResponse;
   json: (body: unknown) => void;
+  setHeader?: (name: string, value: string) => void;
 };
 
 async function readBody(request: ApiRequest): Promise<Record<string, unknown>> {
@@ -59,6 +60,9 @@ async function callAppwrite(path: string, method: 'POST' | 'PUT', payload: Recor
 }
 
 export default async function handler(request: ApiRequest, response: ApiResponse) {
+  response.setHeader?.('Cache-Control', 'no-store, private, max-age=0');
+  response.setHeader?.('Pragma', 'no-cache');
+  response.setHeader?.('Vary', 'Authorization');
   try {
     if (request.method !== 'POST') {
       response.status(405).json({ error: 'Method not allowed.' });

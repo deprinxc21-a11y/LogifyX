@@ -61,6 +61,14 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [revenueDate, setRevenueDate] = useState('all');
   const [revenueType, setRevenueType] = useState('all');
   const [revenueStatus, setRevenueStatus] = useState('all');
+  const [financeData, setFinanceData] = useState<any>({ business: { cashBalanceKobo: 0, reservedKobo: 0, availableKobo: 0 }, customerWalletLiabilityKobo: 0, customerOrderLiabilityKobo: 0, grossSalesKobo: 0, costOfGoodsSoldKobo: 0, supplierSnapshots: [], entries: [] });
+  const [financeBusy, setFinanceBusy] = useState(false);
+  const [supplierWallets, setSupplierWallets] = useState<any>({ xclusive: { status: 'not_checked' }, esim: { status: 'not_checked' } });
+  const [financeKind, setFinanceKind] = useState<'business_funding' | 'supplier_balance_snapshot'>('business_funding');
+  const [financeAmount, setFinanceAmount] = useState('');
+  const [financeSupplier, setFinanceSupplier] = useState('');
+  const [financeReference, setFinanceReference] = useState('');
+  const [financeReason, setFinanceReason] = useState('');
   const [logsOrders, setLogsOrders] = useState<any[]>([]);
   const [logsOrdersBusy, setLogsOrdersBusy] = useState(false);
   const [logsReconciliation, setLogsReconciliation] = useState<any[]>([]);
@@ -86,10 +94,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [transferReference, setTransferReference] = useState('');
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
+  const [inventoryEdit, setInventoryEdit] = useState<{id:string;productId:string;account:string;password:string;notes:string}|null>(null);
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
   const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Explore now', destinationUrl:'', active:true, order:0 });
   const [bannerImageBusy, setBannerImageBusy] = useState(false);
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'banners'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
@@ -172,8 +181,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         setAdmin(adminAllowed);
         if (isAdminEmail && !adminAllowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
       } catch {
-        setAdmin(isAdminEmail);
-        if (isAdminEmail) setMessage('Administrator workspace is shown, but the server permission check failed. Admin actions remain protected until server access is verified.');
+        setAdmin(false);
+        if (isAdminEmail) setMessage('Administrator access could not be verified. The admin workspace remains hidden until the server confirms your permissions. Please refresh or sign in again.');
       }
 
       if (adminAllowed) {
@@ -244,7 +253,55 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     catch(e){setMessage(e instanceof Error?e.message:'Revenue data could not be loaded.');}
     finally{setPriceBusy(false);}
   };
-  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); }, [tab, admin]);
+  const loadFinance = async () => {
+    setFinanceBusy(true);
+    const [ledger, xclusive, esim] = await Promise.allSettled([
+      api.get('/api/admin/finance'),
+      api.get('/api/xclusiveplugs/wallet'),
+      api.get('/api/esimtrade/balance'),
+    ]);
+    if (ledger.status === 'fulfilled') setFinanceData(ledger.value.data || { business: {}, supplierSnapshots: [], entries: [] });
+    else setMessage(ledger.reason instanceof Error ? ledger.reason.message : 'Finance data could not be loaded.');
+    setSupplierWallets({
+      xclusive: xclusive.status === 'fulfilled'
+        ? { status: 'connected', data: xclusive.value.data?.data ?? xclusive.value.data, checkedAt: new Date().toISOString() }
+        : { status: 'unavailable', error: xclusive.reason instanceof Error ? xclusive.reason.message : 'Balance unavailable' },
+      esim: esim.status === 'fulfilled'
+        ? { status: 'connected', data: esim.value.data, checkedAt: new Date().toISOString() }
+        : { status: 'unavailable', error: esim.reason instanceof Error ? esim.reason.message : 'Balance unavailable' },
+    });
+    setFinanceBusy(false);
+  };
+  const supplierBalanceText = (wallet: any, currencyFallback = 'NGN') => {
+    if (wallet?.status !== 'connected') return wallet?.status === 'unavailable' ? 'Temporarily unavailable' : 'Not checked';
+    const data = wallet.data ?? {};
+    const candidates = [data.balance, data.walletBalance, data.wallet_balance, data.availableBalance, data.available_balance, data.amount, data.walletBalanceUsd];
+    const value = candidates.find((item:any) => item !== undefined && item !== null && item !== '' && Number.isFinite(Number(item)));
+    if (value === undefined) return 'Connected · balance not supplied';
+    const currency = String(data.currency ?? data.currencyCode ?? data.currency_code ?? currencyFallback).toUpperCase();
+    const numeric = Number(value);
+    return currency === 'NGN' || currency === '₦'
+      ? '₦' + numeric.toLocaleString('en-NG', { maximumFractionDigits: 2 })
+      : currency + ' ' + numeric.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  };
+  const saveFinanceEntry = async () => {
+    const amount = Number(financeAmount);
+    if (!Number.isSafeInteger(amount) || amount <= 0 || !financeReference.trim() || !financeReason.trim()) { setMessage('Enter a valid amount, reference and reason.'); return; }
+    if (financeKind === 'supplier_balance_snapshot' && !financeSupplier.trim()) { setMessage('Enter the supplier name.'); return; }
+    const prompt = financeKind === 'business_funding'
+      ? 'Confirm this exact amount has already arrived in LogifyX’s business bank/OPay account and you have verified it independently. This records the receipt; it does not move money.'
+      : 'Confirm this is the latest supplier-reported balance, in Naira, checked directly against the supplier account. It is a snapshot only and does not add to LogifyX cash.';
+    if (!window.confirm(prompt)) return;
+    setFinanceBusy(true);
+    try {
+      await api.post('/api/admin/finance', { kind: financeKind, amountNaira: amount, supplier: financeSupplier, reference: financeReference.trim(), reason: financeReason.trim() });
+      setFinanceAmount(''); setFinanceReference(''); setFinanceReason('');
+      setMessage('Finance record saved to the audit ledger.');
+      await loadFinance();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Finance record could not be saved.'); }
+    finally { setFinanceBusy(false); }
+  };
+  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); if(admin && tab==='finance') void loadFinance(); }, [tab, admin]);
 
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
     const order = adminOrders.find(item => item.id === reference);
@@ -416,6 +473,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save inventory.'); }
     finally { setBusy(false); }
   };
+  const saveInventoryEdit = async () => {
+    if (!inventoryEdit || !inventoryEdit.account.trim()) { setMessage('Enter the inventory account/login.'); return; }
+    setBusy(true);
+    try {
+      await api.post('/api/admin/inventory', { action: 'edit', id: inventoryEdit.id, productId: Number(inventoryEdit.productId), account: inventoryEdit.account, password: inventoryEdit.password, notes: inventoryEdit.notes });
+      setInventoryEdit(null); setMessage('Inventory item updated.'); await load();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Inventory item could not be updated.'); }
+    finally { setBusy(false); }
+  };
   const updateInventoryStatus = async (id: string, status: 'available' | 'unavailable') => {
     setBusy(true);
     try {
@@ -437,17 +503,45 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally { setBusy(false); }
   };
   const importCsv = async () => {
-    const rows = csv.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const dataRows = rows[0]?.toLowerCase().includes('productid') ? rows.slice(1) : rows;
-    const items = dataRows.map(line => {
-      const [pid, login, pass, ...rest] = line.split(',');
-      return { productId: Number(pid), account: login?.trim(), password: pass?.trim(), notes: rest.join(',').trim() };
-    });
-    if (!items.length || items.length > 100) { setMessage('CSV upload must contain 1–100 account rows.'); return; }
-    setBusy(true);
+    const parseCsv = (input: string): string[][] => {
+      const rows: string[][] = [];
+      let row: string[] = [];
+      let value = '';
+      let quoted = false;
+      for (let i = 0; i < input.length; i++) {
+        const char = input[i];
+        if (char === '"' && quoted && input[i + 1] === '"') { value += '"'; i++; }
+        else if (char === '"') { quoted = !quoted; }
+        else if (char === ',' && !quoted) { row.push(value); value = ''; }
+        else if ((char === '\\n' || char === '\\r') && !quoted) {
+          if (char === '\\r' && input[i + 1] === '\\n') i++;
+          row.push(value); value = '';
+          if (row.some(field => field.trim() !== '')) rows.push(row);
+          row = [];
+        } else value += char;
+      }
+      if (quoted) throw new Error('CSV contains an unclosed quotation mark.');
+      row.push(value);
+      if (row.some(field => field.trim() !== '')) rows.push(row);
+      return rows;
+    };
     try {
+      const rows = parseCsv(csv);
+      const hasHeader = rows[0]?.[0]?.trim().toLowerCase() === 'productid';
+      const dataRows = hasHeader ? rows.slice(1) : rows;
+      const items = dataRows.map(fields => ({
+        productId: Number(fields[0]),
+        account: fields[1]?.trim() ?? '',
+        password: fields[2]?.trim() ?? '',
+        notes: fields.slice(3).join(',').trim(),
+      }));
+      if (!items.length || items.length > 100) { setMessage('CSV upload must contain 1–100 account rows.'); return; }
+      if (items.some(item => !Number.isInteger(item.productId) || item.productId < 1 || !item.account || !item.password)) { setMessage('Each CSV row needs a product ID, account/login and password.'); return; }
+      setBusy(true);
       const result = await api.post('/api/admin/inventory', { items });
-      setCsv(''); setMessage(result.data.added + ' accounts imported successfully.'); await load();
+      setCsv('');
+      setMessage(result.data.added + ' accounts imported successfully.');
+      await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : 'CSV import failed.'); }
     finally { setBusy(false); }
   };
@@ -591,6 +685,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
         <button className={tab==='logsPrice'?'active':''} onClick={()=>setTab('logsPrice')} style={{paddingLeft:34,fontSize:13}}>↳ Price Controls</button>
         <button className={tab==='revenue'?'active':''} onClick={()=>setTab('revenue')}><span>💰</span>Revenue</button>
+        <button className={tab==='finance'?'active':''} onClick={()=>setTab('finance')}><span>🏦</span>Finance & Wallet</button>
         <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
@@ -683,7 +778,29 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {!admin && tab === 'orders' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Transaction history</h2>
-        {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small></div></div>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
+        {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <article key={order.id} className="lx-order-row" style={{ display:'block', marginBottom:12 }}>
+          <div style={{ display:'flex', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
+            <div><b>{order.items.map(item => item.name).join(', ')}</b><small style={{display:'block'}}>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id} style={{display:'block'}}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div>
+            <div><b>{naira(order.amount)}</b><small style={{display:'block'}}>{String(order.status).toUpperCase()} · {String(order.fulfillmentStatus || 'pending').replaceAll('_', ' ').toUpperCase()}</small></div>
+          </div>
+          {order.status === 'paid' && (order.deliveredAccounts?.length > 0 || order.deliveredFiles?.length > 0) && <div style={{marginTop:14,padding:14,borderRadius:10,background:'#f8fafc'}}>
+            <b style={{fontSize:13,color:'#172940'}}>Your purchase delivery</b>
+            {order.deliveredAccounts?.map((item,index) => <div key={item.productId+'-'+index} style={{marginTop:10,paddingTop:10,borderTop:'1px solid #e5eaf0'}}>
+              <b style={{fontSize:13}}>{item.productName}</b>
+              {item.account && <p style={{margin:'6px 0',fontSize:13,overflowWrap:'anywhere'}}>Account: <strong>{item.account}</strong></p>}
+              {item.password && <p style={{margin:'6px 0',fontSize:13,overflowWrap:'anywhere'}}>Password: <strong>{item.password}</strong></p>}
+              {item.notes && <p style={{margin:'6px 0',fontSize:12,whiteSpace:'pre-wrap'}}>{item.notes}</p>}
+            </div>)}
+            {order.deliveredFiles?.map(file => <div key={file.productId} style={{marginTop:10}}>
+              <span style={{fontSize:13}}>{file.productName} · {file.fileName}</span>
+              <button type="button" style={{...styles.button,display:'block',marginTop:8}} onClick={() => void downloadPurchasedFile(order.id,file.productId)}>Download purchase</button>
+            </div>)}
+          </div>}
+          {order.status === 'paid' && order.fulfillmentStatus !== 'delivered' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Payment confirmed. Delivery is still being prepared; contact support if this status does not update.</small>}
+          {order.paymentStatus === 'awaiting_verification' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Transfer reference received. Your payment is awaiting administrator verification.</small>}
+          {order.paymentStatus === 'awaiting_customer_transfer' && <small style={{display:'block',marginTop:8,color:'#9a7428'}}>Order created. Complete your OPay transfer and submit the transfer reference to begin payment verification.</small>}
+          {order.paymentStatus === 'rejected' && <small style={{display:'block',marginTop:8,color:'#a33'}}>Payment was not approved. Contact support before making another transfer.</small>}
+        </article>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
         <h3 style={{ marginTop: 26, color: '#172940' }}>eSIM orders</h3>
         {esimOrdersBusy ? <p>Loading eSIM orders…</p> : esimOrders.length ? esimOrders.map(order => {
           const delivery = order.delivery ?? {};
@@ -888,6 +1005,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           {esimPricing?.exchangeRateUpdatedAt&&<small style={{display:'block',color:'#64748b',marginTop:6}}>Rate timestamp: {esimPricing.exchangeRateUpdatedAt}</small>}
           <small style={{display:'block',marginTop:8,color:'#64748b'}}>No guessed rate is stored. Leaving the override blank uses the live reference rate; entering a number switches to your manual rate.</small>
         </div>
+        <p style={{fontSize:13,color:'#64748b',lineHeight:1.6,margin:'10px 0'}}>Automatic profit margins apply only to supplier-provided catalogue items with verified supplier pricing and an exact product mapping. Products entered here are manually priced and will never be automatically marked up or repriced.</p>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'16px 0'}}><button type="button" style={styles.button} disabled={priceBusy} onClick={()=>void loadPriceControls()}><RefreshCw size={15}/> Refresh products</button><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{const productName=window.prompt('Product name (eligible digital service only)');if(!productName)return;const supplierName=window.prompt('Supplier name');if(!supplierName)return;const supplierCost=Number(window.prompt('Supplier cost in Naira','0'));if(!Number.isSafeInteger(supplierCost)||supplierCost<0){setMessage('Enter a valid supplier cost.');return;}void api.post('/api/admin/price-controls',{productName,supplierName,supplierCost,sellingPrice:0}).then(()=>loadPriceControls()).catch(e=>setMessage(e instanceof Error?e.message:'Product could not be added.'));}}>+ Add supplier product</button></div>
         <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Product Name','Supplier','Supplier Cost (Admin Only)','LogifyX Selling Price','Profit','Status','Availability','Action'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>
         {priceControls.map((p:any)=>{const draft=Number(priceDrafts[p.id]??p.sellingPrice??0);const invalid=draft<Number(p.supplierCost);return <tr key={p.id}><td style={{padding:10,borderBottom:'1px solid #edf0f4'}}>{p.productName}</td><td>{p.supplierName}</td><td>{naira(Number(p.supplierCost)*100)}</td><td><input aria-label={'Selling price for '+p.productName} type="number" min="0" value={priceDrafts[p.id]??p.sellingPrice??0} onChange={e=>setPriceDrafts(v=>({...v,[p.id]:e.target.value}))} style={{...styles.input,width:130,margin:0}}/>{invalid&&<small style={{display:'block',color:'#b42318',maxWidth:180}}>Selling price cannot be less than supplier cost</small>}</td><td style={{color:invalid?'#b42318':'#16804a',fontWeight:800}}>{naira(Math.max(0,draft-Number(p.supplierCost))*100)}</td><td>{String(p.status).toUpperCase()}{p.hidden?' · HIDDEN':''}</td><td><select value={p.availability} onChange={e=>void savePriceControl(p.id,{availability:e.target.value})}><option value="in_stock">In Stock</option><option value="out_of_stock">Out of Stock</option></select></td><td><div style={{display:'flex',gap:5,flexWrap:'wrap'}}><button type="button" disabled={priceBusy||invalid||draft<=0} style={{...styles.button,padding:'7px 9px',fontSize:11}} onClick={()=>void savePriceControl(p.id,{sellingPrice:draft,status:'approved',hidden:false})}>{p.status==='approved'?'Save & Approve':'Approve'}</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void savePriceControl(p.id,{status:'rejected',hidden:true})}>Reject</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#64748b'}} onClick={()=>void savePriceControl(p.id,{hidden:!p.hidden})}>{p.hidden?'Show':'Hide'}</button></div></td></tr>})}
@@ -897,6 +1015,43 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h2>Revenue</h2><p>Revenue is customer money received. Profit is revenue less recorded supplier cost.</p>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'14px 0'}}><label>Date <select value={revenueDate} onChange={e=>setRevenueDate(e.target.value)}><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="all">All Time</option></select></label><label>Product Type <select value={revenueType} onChange={e=>setRevenueType(e.target.value)}><option value="all">All</option>{['SMM','SMS','Social Logs','Storefront'].map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Status <select value={revenueStatus} onChange={e=>setRevenueStatus(e.target.value)}><option value="all">All</option>{['Completed','Refunded','Pending'].map(x=><option key={x}>{x}</option>)}</select></label><button style={styles.button} disabled={priceBusy} onClick={()=>void loadRevenue()}><RefreshCw size={15}/> Refresh</button></div>
         {(()=>{const now=new Date();const rows=revenueOrders.filter(o=>{const d=new Date(o.createdAt);const dateOk=revenueDate==='all'||(revenueDate==='today'?d.toDateString()===now.toDateString():revenueDate==='week'?now.getTime()-d.getTime()<=7*86400000&&d<=now: d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth());return dateOk&&(revenueType==='all'||o.productType===revenueType)&&(revenueStatus==='all'||o.status===revenueStatus);});const counted=rows.filter(o=>o.countsInRevenue);const revenue=counted.reduce((n,o)=>n+Number(o.sellingPriceKobo||0),0);const cost=counted.reduce((n,o)=>n+Number(o.supplierCostKobo||0),0);const missing=counted.some(o=>!o.costComplete);const profit=counted.reduce((n,o)=>n+(o.profitKobo===null?0:Number(o.profitKobo||0)),0);return <><div className="lx-admin-metric-grid"><article><small>Total Revenue</small><strong>{naira(revenue)}</strong></article><article><small>Supplier Cost</small><strong>{naira(cost)}</strong></article><article><small>LogifyX Profit</small><strong style={{color:'#16804a'}}>{missing?'Partial · ':''}{naira(profit)}</strong></article><article><small>Total Orders</small><strong>{counted.length}</strong></article></div>{missing&&<div className="lx-admin-notice" role="status">Some paid orders do not contain a saved supplier-cost snapshot. Their cost and profit are excluded from the calculated profit until the underlying order records are reconciled; revenue remains counted.</div>}<div style={{overflowX:'auto',marginTop:16}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Order ID','Product','Customer','Selling Price','Supplier Cost','LogifyX Profit','Status','Date'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>{rows.map(o=><tr key={o.id}><td>{o.id}</td><td>{o.product}</td><td>{o.customer}</td><td>{naira(o.sellingPriceKobo)}</td><td>{naira(o.supplierCostKobo)}</td><td style={{color:o.profitKobo===null?'#b7791f':o.profitKobo>=0?'#16804a':'#b42318',fontWeight:700}}>{o.profitKobo===null?'Cost missing':naira(o.profitKobo)}</td><td>{o.status}</td><td>{o.createdAt?new Date(o.createdAt).toLocaleDateString('en-NG'):'—'}</td></tr>)}</tbody></table></div>{!rows.length&&<div className="lx-admin-empty">No orders match these filters.</div>}</>})()}
+      </section>}
+      {admin && tab === 'finance' && <section className="lx-admin-panel">
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+          <div><h2>Finance & Business Wallet</h2><p>Track verified LogifyX business cash separately from supplier-held balances.</p></div>
+          <button type="button" style={styles.button} disabled={financeBusy} onClick={()=>void loadFinance()}><RefreshCw size={15}/> Refresh</button>
+        </div>
+        <div className="lx-admin-notice" style={{margin:'14px 0'}}>Verified customer deposits increase treasury cash and customer wallet liabilities together. Wallet purchases reduce customer liabilities and record gross sales. Verified purchase-time supplier costs are shown separately as cost of goods sold; missing costs remain uncounted, so gross sales are not profit. Supplier balances are external snapshots and never count as LogifyX cash. No supplier payments, transfers or refunds are initiated here.</div>
+        <div className="lx-admin-metric-grid">
+          <article><small>Business cash balance</small><strong>{naira(Number(financeData.business?.cashBalanceKobo||0))}</strong><em>Ledger-based; not a bank live balance</em></article>
+          <article><small>Reserved internally</small><strong>{naira(Number(financeData.business?.reservedKobo||0))}</strong><em>Internal allocation reservations</em></article>
+          <article><small>Available business cash</small><strong>{naira(Number(financeData.business?.availableKobo||0))}</strong><em>Cash less internal reservations</em></article>
+          <article><small>Customer wallet liabilities</small><strong>{naira(Number(financeData.customerWalletLiabilityKobo||0))}</strong><em>Unspent customer wallet balances</em></article>
+          <article><small>Pending customer fulfilment</small><strong>{naira(Number(financeData.customerOrderLiabilityKobo||0))}</strong><em>Verified eSIM payments not yet fulfilled</em></article>
+          <article><small>Gross sales</small><strong>{naira(Number(financeData.grossSalesKobo||0))}</strong><em>Recorded before supplier costs; not profit</em></article>
+          <article><small>Verified cost of goods sold</small><strong>{naira(Number(financeData.costOfGoodsSoldKobo||0))}</strong><em>Purchase-time cost snapshots only; not supplier payments</em></article>
+          <article><small>Supplier snapshots</small><strong>{(financeData.supplierSnapshots||[]).length}</strong><em>External reported balances</em></article>
+        </div>
+        <h3 style={{marginTop:20}}>Live supplier wallets · read only</h3>
+        <p>These figures are requested directly from each supplier. They are not LogifyX cash and this screen cannot fund, debit or transfer supplier money.</p>
+        <div className="lx-admin-metric-grid">
+          <article><small>XclusivePlugs wallet</small><strong>{supplierBalanceText(supplierWallets.xclusive)}</strong><em>{supplierWallets.xclusive.status==='connected'?'Live supplier response':supplierWallets.xclusive.error||'Connection not checked'}</em></article>
+          <article><small>eSIMTrade wallet</small><strong>{supplierBalanceText(supplierWallets.esim,'USD')}</strong><em>{supplierWallets.esim.status==='connected'?'Live supplier response':supplierWallets.esim.error||'Connection not checked'}</em></article>
+        </div>
+        <div style={{...styles.card,marginTop:16}}>
+          <h3 style={{marginTop:0}}>Record a finance update</h3>
+          <label>Record type<select value={financeKind} onChange={e=>setFinanceKind(e.target.value as any)} style={styles.input}><option value="business_funding">Verified business funding received</option><option value="supplier_balance_snapshot">Supplier balance snapshot</option></select></label>
+          {financeKind==='supplier_balance_snapshot'&&<label style={{display:'block',marginTop:12}}>Supplier name<input value={financeSupplier} onChange={e=>setFinanceSupplier(e.target.value)} placeholder="e.g. eSIMTrade" style={styles.input}/></label>}
+          <label style={{display:'block',marginTop:12}}>Amount in Naira<input type="number" min="1" step="1" value={financeAmount} onChange={e=>setFinanceAmount(e.target.value)} placeholder="Enter exact amount" style={styles.input}/></label>
+          <label style={{display:'block',marginTop:12}}>Unique reference<input value={financeReference} onChange={e=>setFinanceReference(e.target.value)} placeholder="Bank reference or supplier statement reference" style={styles.input}/></label>
+          <label style={{display:'block',marginTop:12}}>Reason / verification note<textarea value={financeReason} onChange={e=>setFinanceReason(e.target.value)} placeholder="Where it came from and how it was verified" style={{...styles.input,minHeight:76}}/></label>
+          <button type="button" style={{...styles.button,marginTop:14,background:'#b58d47',color:'#102746'}} disabled={financeBusy} onClick={()=>void saveFinanceEntry()}>{financeBusy?'Saving…':'Save finance record'}</button>
+        </div>
+        <h3>Latest supplier balance snapshots</h3>
+        <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:650,fontSize:13}}><thead><tr>{['Supplier account','Reported balance','Reference','Checked at','Verification note'].map(x=><th key={x} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{x}</th>)}</tr></thead><tbody>{(financeData.supplierSnapshots||[]).map((x:any)=><tr key={x.id}><td>{String(x.accountId).replace(/^supplier_/,'').replaceAll('_',' ')}</td><td>{naira(x.amountKobo)}</td><td>{x.reference}</td><td>{x.createdAt?new Date(x.createdAt).toLocaleString('en-NG'):'—'}</td><td>{x.reason}</td></tr>)}</tbody></table></div>
+        <h3 style={{marginTop:22}}>Finance audit history</h3>
+        <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:760,fontSize:13}}><thead><tr>{['Date','Account','Entry','Direction','Amount','Reference','Status','Reason'].map(x=><th key={x} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{x}</th>)}</tr></thead><tbody>{(financeData.entries||[]).map((x:any)=><tr key={x.id}><td>{x.createdAt?new Date(x.createdAt).toLocaleString('en-NG'):'—'}</td><td>{x.accountType==='business'?'LogifyX business':String(x.accountId).replace(/^supplier_/,'').replaceAll('_',' ')}</td><td>{String(x.entryType||'').replaceAll('_',' ')}</td><td>{x.direction}</td><td>{naira(x.amountKobo)}</td><td>{x.reference}</td><td>{x.status}</td><td>{x.reason}</td></tr>)}</tbody></table></div>
+        {!financeBusy&&!(financeData.entries||[]).length&&<div className="lx-admin-empty">No finance entries yet. The business wallet correctly starts at ₦0 until verified funding is recorded.</div>}
       </section>}
       {admin && tab === 'logs' && <section className="lx-admin-panel">
         <h2>Social Logs reconciliation</h2>
@@ -992,7 +1147,18 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={e => void readFile(e.target.files?.[0])} />
         <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'productId,account,password,notes\n2,user@example.com,Pass123,30-day access'} />
         <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
-        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b><div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{item.status === 'available' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'unavailable')}>Mark unavailable</button>}{item.status === 'unavailable' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'available')}>Mark available</button>}{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void removeInventoryItem(item)}>Remove unused stock</button>}</div></div>)}</div>
+        {inventoryEdit && <div style={{ marginTop: 22, padding: 16, border: '1px solid #e4e9ef', borderRadius: 12 }}>
+          <h3 style={{ marginTop: 0 }}>Edit inventory item</h3>
+          <p style={{ color: '#778397', fontSize: 13 }}>Leave the replacement password blank to keep the current password unchanged.</p>
+          <div className="lx-admin-grid">
+            <label>Product<select style={styles.input} value={inventoryEdit.productId} onChange={e => setInventoryEdit({...inventoryEdit,productId:e.target.value})}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label>
+            <label>Account / username<input style={styles.input} value={inventoryEdit.account} onChange={e => setInventoryEdit({...inventoryEdit,account:e.target.value})} /></label>
+            <label>Replacement password (optional)<input style={styles.input} type="password" value={inventoryEdit.password} onChange={e => setInventoryEdit({...inventoryEdit,password:e.target.value})} placeholder="Leave blank to keep current" /></label>
+            <label>Notes / instructions<input style={styles.input} value={inventoryEdit.notes} onChange={e => setInventoryEdit({...inventoryEdit,notes:e.target.value})} /></label>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:12}}><button type="button" disabled={busy} style={styles.button} onClick={() => void saveInventoryEdit()}>Save changes</button><button type="button" disabled={busy} style={{...styles.button,background:'#fff',color:'#445',border:'1px solid #ccd4df'}} onClick={() => setInventoryEdit(null)}>Cancel</button></div>
+        </div>}
+        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b><div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>setInventoryEdit({id:item.id,productId:String(item.productId),account:item.account,password:'',notes:item.notes??''})}>Edit</button>}{item.status === 'available' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'unavailable')}>Mark unavailable</button>}{item.status === 'unavailable' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'available')}>Mark available</button>}{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void removeInventoryItem(item)}>Remove unused stock</button>}</div></div>)}</div>
       </section>}
       {!admin && <section className="lx-customer-care-dashboard">
         <div className="lx-care-copy"><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div className="lx-care-actions">

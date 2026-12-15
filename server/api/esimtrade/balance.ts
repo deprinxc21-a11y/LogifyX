@@ -8,6 +8,9 @@ type VercelResponse = {
 
 /** Read-only supplier wallet check. This endpoint never funds or debits the wallet. */
 export default async function esimtradeBalance(request: Request, response: VercelResponse) {
+  response.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  response.setHeader('Pragma', 'no-cache');
+  response.setHeader('Vary', 'Authorization');
   try {
     await requireAdmin(request);
   } catch (error) {
@@ -45,7 +48,6 @@ export default async function esimtradeBalance(request: Request, response: Verce
     const data = payload?.data ?? payload;
     const balanceUsd = Number(data?.walletBalanceUsd ?? data?.balance);
     const balanceCents = Number(data?.walletBalanceCents);
-    response.setHeader('Cache-Control', 'private, no-store');
     response.status(200).json({
       balance: Number.isFinite(balanceUsd) ? balanceUsd : null,
       balanceCents: Number.isSafeInteger(balanceCents) ? balanceCents : null,

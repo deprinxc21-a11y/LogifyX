@@ -1,17 +1,20 @@
-import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
-type PriceRecord = StoredRecord & { kind: string; productName: string; supplierName: string; supplierCost: number; sellingPrice: number; status: string; availability: string; hidden?: boolean; createdAt: string; updatedAt: string };
-type Res = { status: (code: number) => Res; json: (body: unknown) => void };
+type PriceRecord = StoredRecord & { kind: string; productName: string; supplierName: string; supplierCost: number; sellingPrice: number; status: string; availability: string; hidden?: boolean; source?: string; catalogueProductId?: string; supplierProductId?: string; createdAt: string; updatedAt: string };
+type Res = { status: (code: number) => Res; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
 const forbidden = /(?:\b(?:instagram|facebook|tiktok|twitter|x account|snapchat|discord|linkedin)\b.{0,35}\b(?:account|login|password|credential|cookie|session|2fa|otp|mail access)\b)|(?:\b(?:account|login|password|credential|cookie|session|2fa|otp|mail access)\b.{0,35}\b(?:instagram|facebook|tiktok|twitter|snapchat|discord|linkedin)\b)/i;
 const money = (v: unknown) => { const n = Number(v); if (!Number.isSafeInteger(n) || n < 0 || n > 100000000) throw new Error('Enter a valid Naira amount.'); return n; };
 
 export default async function handler(request: Request, response: Res) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try {
     await requireAdmin(request);
     if (request.method === 'GET') {
       const records = (await listRecords<PriceRecord>(TABLES.providerOrders))
         .filter(x => x.kind === 'price_control')
-        .map(x => ({ ...x, profit: Math.max(0, Number(x.sellingPrice) - Number(x.supplierCost)) }));
+        .map(x => ({ ...x, source: x.source || 'manual_admin_entry', automaticMarginEligible: false, profit: Math.max(0, Number(x.sellingPrice) - Number(x.supplierCost)) }));
       response.status(200).json({ products: records });
       return;
     }
@@ -25,10 +28,12 @@ export default async function handler(request: Request, response: Res) {
         response.status(400).json({ error: 'Enter an eligible digital service product and supplier. Social-media account access or login products cannot be listed.' });
         return;
       }
+      // This admin-entered record is not a supplier API catalogue item.
+      // It must never receive automatic margin calculation or automatic repricing.
       const id = 'pc_' + crypto.randomUUID().replace(/-/g, '');
       const now = new Date().toISOString();
-      const record = { id, userId: 'admin', kind: 'price_control', status: 'pending', amountKobo: 0, productName, supplierName, supplierCost, sellingPrice, profit: Math.max(0, sellingPrice - supplierCost), availability: body.availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock', hidden: false, createdAt: now, updatedAt: now };
-      await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'price_control', status: 'pending', amountKobo: 0, createdAt: now, updatedAt: now, payload: JSON.stringify(record) } });
+      const record = { id, userId: 'admin', kind: 'price_control', source: 'manual_admin_entry', automaticMarginEligible: false, status: 'pending', amountKobo: 0, productName, supplierName, supplierCost, sellingPrice, profit: Math.max(0, sellingPrice - supplierCost), availability: body.availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock', hidden: false, createdAt: now, updatedAt: now };
+      await createRecord(TABLES.providerOrders, id, record);
       response.status(201).json({ product: record });
       return;
     }
@@ -43,7 +48,7 @@ export default async function handler(request: Request, response: Res) {
         response.status(404).json({ error: 'Price control product not found.' });
         return;
       }
-      const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+      const patch: Record<string, unknown> = { updatedAt: new Date().toISOString(), source: current.source || 'manual_admin_entry', automaticMarginEligible: false };
       if (body.sellingPrice !== undefined) {
         patch.sellingPrice = money(body.sellingPrice);
         patch.profit = Math.max(0, Number(patch.sellingPrice) - Number(current.supplierCost));
@@ -72,7 +77,7 @@ export default async function handler(request: Request, response: Res) {
       }
       if (body.hidden !== undefined) patch.hidden = Boolean(body.hidden);
       const updated = { ...current, ...patch, id };
-      await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'price_control', status: String(updated.status), amountKobo: 0, createdAt: String(updated.createdAt), updatedAt: String(updated.updatedAt), payload: JSON.stringify(updated) } });
+      await updateRecord(TABLES.providerOrders, id, patch);
       response.status(200).json({ product: { ...updated, profit: Math.max(0, Number(updated.sellingPrice) - Number(updated.supplierCost)) } });
       return;
     }

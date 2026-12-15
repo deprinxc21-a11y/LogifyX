@@ -6,7 +6,7 @@ type ApiResponse = {
   json: (body: unknown) => void;
 };
 
-const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const BASE_URL = 'https://xclusiveplugs.com/api/v1';
 const ALLOWED_ACTIONS = new Set(['wallet', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services', 'logs-parent-categories', 'logs-categories', 'logs-category']);
 
 export default async function handler(request: Request, response: ApiResponse) {

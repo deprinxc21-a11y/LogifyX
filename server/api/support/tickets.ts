@@ -1,7 +1,10 @@
 import { createRecord, getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
-type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
+type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 type Ticket=StoredRecord & {userId:string;customerEmail:string;status:string;messages:Array<{sender:string;body:string;createdAt:string}>;createdAt:string;updatedAt:string};
 export default async function handler(request:Request,response:ApiResponse){
+ response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+ response.setHeader?.('Pragma','no-cache');
+ response.setHeader?.('Vary','Authorization');
  try{
   const user=await getAuthenticatedUser(request);
   if(request.method==='GET'){
@@ -16,5 +19,9 @@ export default async function handler(request:Request,response:ApiResponse){
   const ticket={id,userId:user.$id,customerEmail:user.email??'',status:'open',createdAt:now,updatedAt:now,messages:[{sender:'customer',body:message,createdAt:now}]};
   await createRecord(TABLES.tickets,id,ticket);
   response.status(201).json({ticket});
- }catch(error){response.status(401).json({error:error instanceof Error?error.message:'Authentication required.'});}
+ }catch(error){
+  const message=error instanceof Error?error.message:'';
+  const status=message.toLowerCase().includes('authentication')?401:500;
+  response.status(status).json({error:status===401?'Authentication required.':'Support request could not be processed. Please try again.'});
+ }
 }

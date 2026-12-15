@@ -1,19 +1,18 @@
 import { listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
-type Res = { status: (code: number) => Res; json: (body: unknown) => void };
+type Res = { status: (code: number) => Res; setHeader?:(name:string,value:string)=>void; json: (body: unknown) => void };
 
 export default async function handler(request: Request, response: Res) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Pragma','no-cache');
+  response.setHeader?.('Vary','Authorization');
   try {
     await requireAdmin(request);
     if (request.method !== 'GET') {
       response.status(405).json({ error: 'Method not allowed.' });
       return;
     }
-    const [orders, prices] = await Promise.all([
-      listRecords<StoredRecord>(TABLES.orders),
-      listRecords<StoredRecord>(TABLES.providerOrders),
-    ]);
-    const priceByName = new Map(prices.filter(x => x.kind === 'price_control').map(x => [String(x.productName ?? '').trim().toLowerCase(), Number(x.supplierCost) || 0]));
+    const orders = await listRecords<StoredRecord>(TABLES.orders);
     const rows = orders.map(order => {
       const rawStatus = String(order.status ?? order.paymentStatus ?? 'pending').toLowerCase();
       const refunded = rawStatus.includes('refund') || String(order.paymentStatus ?? '').toLowerCase().includes('refund');
@@ -25,12 +24,10 @@ export default async function handler(request: Request, response: Res) {
       if (completed) {
         for (const item of items) {
           const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
-          const explicit = Number(item.supplierCostKobo ?? order.supplierCostKobo);
-          const known = Number.isFinite(explicit) && explicit >= 0
+          const explicit = Number(item.supplierCostKobo);
+          const known = item.costStatus === 'verified' && Number.isSafeInteger(explicit) && explicit > 0
             ? explicit
-            : (priceByName.has(String(item.name ?? '').trim().toLowerCase())
-              ? Number(priceByName.get(String(item.name ?? '').trim().toLowerCase())) * 100
-              : NaN);
+            : NaN;
           if (!Number.isFinite(known)) {
             costComplete = false;
             continue;
@@ -51,7 +48,7 @@ export default async function handler(request: Request, response: Res) {
         status,
         createdAt: String(order.createdAt ?? ''),
         productType,
-        countsInRevenue: completed || refunded,
+        countsInRevenue: completed,
         costComplete: refunded || !completed || costComplete,
       };
     });

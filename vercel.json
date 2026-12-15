@@ -1,5 +1,14 @@
 {
+  "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
+    {
+      "source": "/api/wallet/:action",
+      "destination": "/api/xclusiveplugs/:action?provider=wallet"
+    },
+    {
+      "source": "/api/esimtrade/:action",
+      "destination": "/api/xclusiveplugs/:action?provider=esimtrade"
+    },
     {
       "source": "/social-logs",
       "destination": "/"

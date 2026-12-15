@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, getStorage, listRecords, TABLES, STORAGE_BUCKET_ID, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
@@ -10,16 +10,12 @@ type Order = StoredRecord & {
 };
 
 const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
-const BASE_PRODUCTS: Record<number, { name: string; price: number; published: boolean }> = {
-  1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true },
-  2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, published: true },
-  3: { name: 'Telegram Premium Gift — 12 Months', price: 55000, published: true },
-  4: { name: 'Canva Pro — 30-Day Subscription', price: 7500, published: true },
-  5: { name: 'CapCut Pro — 30-Day Subscription', price: 8000, published: true },
-  6: { name: 'Spotify Premium — 30-Day Plan', price: 6500, published: true },
-  7: { name: 'YouTube Premium — 30-Day Plan', price: 8500, published: true },
-  8: { name: 'Microsoft 365 Personal — 30 Days', price: 12000, published: true },
-};
+async function hasValidDigitalFile(product: { digitalFilePath?: string }) {
+  const [bucketId,fileId] = String(product.digitalFilePath ?? '').split(':');
+  if (bucketId !== STORAGE_BUCKET_ID || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId ?? '')) return false;
+  try { await getStorage().getFile({bucketId,fileId}); return true; }
+  catch { return false; }
+}
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
@@ -96,13 +92,26 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) {
         response.status(400).json({ error: 'Your shopping bag is empty or too large.' }); return;
       }
-      const products = await listRecords<Product>(TABLES.catalogue);
-      const items: OrderItem[] = [];
-      let amount = 0;
+      const [products, inventory] = await Promise.all([
+        listRecords<Product>(TABLES.catalogue),
+        listRecords<StoredRecord & { productId: number; status: string }>(TABLES.inventory),
+      ]);
+      const requested = new Map<number, number>();
       for (const raw of body.items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
-        const product = products.find(p => Number(p.id) === id) ?? (BASE_PRODUCTS[id] ? { id: String(id), ...BASE_PRODUCTS[id] } as Product : undefined);
-        if (!product || product.published === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!Number.isSafeInteger(id) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 20) {
+          response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
+        }
+        requested.set(id, (requested.get(id) ?? 0) + quantity);
+      }
+      if ([...requested.values()].some(quantity => quantity > 20)) { response.status(400).json({ error: 'A product quantity exceeds the allowed limit.' }); return; }
+      const items: OrderItem[] = [];
+      let amount = 0;
+      for (const [id, quantity] of requested) {
+        const product = products.find(p => Number(p.id) === id);
+        const available = inventory.filter(row => Number(row.productId) === id && row.status === 'available').length;
+        const fileAvailable = product ? await hasValidDigitalFile(product) : false;
+        if (!product || product.published === false || (!fileAvailable && available < quantity) || !Number.isSafeInteger(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
         items.push({ id, name: product.name, quantity, unitPrice: product.price });
@@ -130,16 +139,39 @@ export default async function handler(request: Request, response: ApiResponse) {
       const order = await getRecord<Order>(TABLES.orders, reference);
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
       if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
+      if (order.status !== 'pending' || order.paymentStatus !== 'awaiting_customer_transfer' || order.transferReference) {
+        response.status(409).json({ error: 'A transfer reference has already been submitted or this order is no longer awaiting payment.' }); return;
+      }
       if (order.userId) {
         const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
         if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
       } else if (request.headers.get('authorization')) {
-        // If a guest later signs in, still reject malformed or expired bearer tokens.
-        await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
+        const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
+        if (!user.email || user.email.trim().toLowerCase() !== order.email.trim().toLowerCase()) {
+          response.status(403).json({ error: 'This guest order email does not match your signed-in account.' }); return;
+        }
       }
+      const normalizedTransfer = transferReference.replace(/\s+/g, '').toLowerCase();
+      const [previousOrders,previousTopups,previousProviderOrders] = await Promise.all([
+        listRecords<Order>(TABLES.orders),
+        listRecords<StoredRecord>(TABLES.topups),
+        listRecords<StoredRecord>(TABLES.providerOrders),
+      ]);
+      const duplicateTransfer = [
+        ...previousOrders.filter(row=>row.id!==reference),
+        ...previousTopups,
+        ...previousProviderOrders,
+      ].some(row =>
+        String(row.transferReference ?? '').replace(/\s+/g, '').toLowerCase() === normalizedTransfer &&
+        row.status !== 'payment_rejected' && row.status !== 'rejected' && row.paymentStatus !== 'rejected'
+      );
+      if (duplicateTransfer) { response.status(409).json({ error: 'This transfer reference has already been used for another payment.' }); return; }
       await updateRecord(TABLES.orders, reference, {
         transferReference, paymentStatus: 'awaiting_verification',
         transferSubmittedAt: new Date().toISOString(),
+      }, undefined, {
+        status: 'pending',
+        paymentStatus: 'awaiting_customer_transfer',
       });
       response.status(200).json({ verified: false, pendingApproval: true, message: 'Transfer reference submitted. Your order will be processed after the payment is confirmed by LogifyX.' });
       return;
@@ -147,7 +179,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(404).json({ error: 'Checkout endpoint not found.' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The checkout request could not be processed.';
-    const status = message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : 500;
+    const conflict = /record changed before transaction staging|record not found/i.test(message);
+    const status = message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : conflict ? 409 : 500;
     response.status(status).json({ error: message });
   }
 }
