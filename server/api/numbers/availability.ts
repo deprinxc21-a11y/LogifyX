@@ -115,8 +115,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(200).json({
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
-      servers: [{ id: 'xclusiveplugs:1', provider: 'XclusivePlugs', name: 'Standard server', serverId: 1, available: true, stock: count, providerPrice, price: customerPrice, markupPercent, currency: 'NGN', speed: 'Instant', successRate: null }],
-      selectedServerId: 'xclusiveplugs:1', count, price: customerPrice, providerPrice, markupPercent, currency: 'NGN',
+      servers: [{ id: 'xclusiveplugs:1', provider: 'XclusivePlugs', name: 'Standard server', serverId: 1, available: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null }],
+      selectedServerId: 'xclusiveplugs:1', count, price: customerPrice, currency: 'NGN',
       alternatives: []
     });
   } catch (error: any) {
