@@ -267,13 +267,25 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   useEffect(() => {
     if (!usesBoostProvider || !isLoggedIn) return;
     let active = true;
-    setBoostOrdersLoading(true);
-    setBoostOrdersError('');
-    api.get('/api/xclusiveplugs/boost-orders')
-      .then(({ data }) => { if (active) setBoostOrders(Array.isArray(data?.orders) ? data.orders : []); })
-      .catch(error => { if (active) setBoostOrdersError(error instanceof Error ? error.message : 'Could not load your boost orders.'); })
-      .finally(() => { if (active) setBoostOrdersLoading(false); });
-    return () => { active = false; };
+    let busy = false;
+    const refreshOrders = async (showLoading = false) => {
+      if (busy || !active) return;
+      busy = true;
+      if (showLoading) setBoostOrdersLoading(true);
+      setBoostOrdersError('');
+      try {
+        const { data } = await api.get('/api/xclusiveplugs/boost-orders');
+        if (active) setBoostOrders(Array.isArray(data?.orders) ? data.orders : []);
+      } catch (error) {
+        if (active && showLoading) setBoostOrdersError(error instanceof Error ? error.message : 'Could not load your boost orders.');
+      } finally {
+        busy = false;
+        if (active && showLoading) setBoostOrdersLoading(false);
+      }
+    };
+    void refreshOrders(true);
+    const timer = window.setInterval(() => void refreshOrders(false), 30000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [usesBoostProvider, isLoggedIn, boostPurchaseResult]);
 
   const buyBoost = async (selected: ProviderOption, link: string, count: number) => {
