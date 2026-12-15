@@ -37,9 +37,9 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(409).json({error:'The selected service price or quantity limits have changed. Refresh and try again.'});return;
   }
   const supplierCostKobo=Math.round(rate*quantity/1000*100);
-  const markupPercent=Number(process.env.BOOST_MARKUP_PERCENT??30);
-  if(!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>300)throw new Error('Invalid Boost markup configuration.');
-  const amountKobo=Math.round(supplierCostKobo*(1+markupPercent/100));
+  const marginPercent=Number(process.env.BOOST_MARGIN_PERCENT??process.env.BOOST_MARKUP_PERCENT??30);
+  if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>=100)throw new Error('Invalid Boost margin configuration.');
+  const amountKobo=Math.ceil(supplierCostKobo/(1-marginPercent/100));
   if(!Number.isSafeInteger(supplierCostKobo)||supplierCostKobo<=0||!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Invalid supplier or retail price.');
   const grossProfitKobo=amountKobo-supplierCostKobo;
   const supplierFunds=await checkXclusiveSupplierFunds(supplierCostKobo,{product:String(service.service_name??serviceId),orderReference:idempotencyKey});
