@@ -32,7 +32,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(200).json({ available: false, count: 0, country: countryRow.name, service, alternatives: serviceRows.slice(0, 5).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
       return;
     }
-    const quote = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id)));
+    const quoteUrl = BASE_URL + '/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id));
+    const quoteResponse = await fetch(quoteUrl, { headers, cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    const quote: any = await quoteResponse.json().catch(() => null);
+    if (quoteResponse.status === 409 && String(quote?.code || '').toUpperCase() === 'NUMBER_OUT_OF_STOCK') {
+      response.status(200).json({ available: false, count: 0, country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name, serviceId: String(serviceRow.service_id), alternatives: serviceRows.filter((row: any) => String(row.service_id) !== String(serviceRow.service_id)).slice(0, 5).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
+      return;
+    }
+    if (!quoteResponse.ok || !quote || quote.success === false) throw new Error(typeof quote?.message === 'string' ? quote.message : 'The live number quote could not be checked.');
     const result = quote?.data ?? quote;
     const count = Math.max(0, Number(result.available_quantity) || 0);
     response.status(200).json({ available: count > 0, count, country: countryRow.name, countryId: String(countryRow.id), service: serviceRow.service_name, serviceId: String(serviceRow.service_id), serverId: 1, price: Number(result.price), currency: String(result.currency || 'NGN'), alternatives: count > 0 ? [] : serviceRows.slice(0, 5).filter((row: any) => String(row.service_id) !== String(serviceRow.service_id)).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: Number(row.price) || null })) });
