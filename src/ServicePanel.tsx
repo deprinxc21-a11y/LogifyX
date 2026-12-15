@@ -27,6 +27,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [availabilityResult, setAvailabilityResult] = useState<any>(null);
   const [availabilityError, setAvailabilityError] = useState('');
+  const [numberPurchaseBusy, setNumberPurchaseBusy] = useState(false);
+  const [numberPurchaseResult, setNumberPurchaseResult] = useState<any>(null);
+  const [numberPurchaseError, setNumberPurchaseError] = useState('');
+  const [numberCodeBusy, setNumberCodeBusy] = useState(false);
   const [platform, setPlatform] = useState('Instagram');
   const [action, setAction] = useState('Followers');
   const [target, setTarget] = useState('');
@@ -228,9 +232,29 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const popularServices = ['WhatsApp', 'Telegram', 'Google', 'Facebook'];
     const visibleCountries = countryOptions.filter(item => item.name.toLowerCase().includes(countrySearch.trim().toLowerCase()));
     const visibleServices = serviceOptions.filter(item => item.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()));
+    const buyNumber = async () => {
+      if (!isLoggedIn) { onRequireLogin(); return; }
+      if (!availabilityResult?.available || numberPurchaseBusy) return;
+      setNumberPurchaseBusy(true); setNumberPurchaseError('');
+      try {
+        const idempotencyKey = crypto.randomUUID().replace(/-/g, '');
+        const { data } = await api.post('/api/numbers/purchase', { countryId: availabilityResult.countryId || country, serviceId: availabilityResult.serviceId || service, idempotencyKey });
+        setNumberPurchaseResult(data.order || data);
+      } catch (error) { setNumberPurchaseError(error instanceof Error ? error.message : 'Could not place number order. Please try again.'); }
+      finally { setNumberPurchaseBusy(false); }
+    };
+    const checkNumberCode = async () => {
+      if (!numberPurchaseResult?.id || numberCodeBusy) return;
+      setNumberCodeBusy(true); setNumberPurchaseError('');
+      try {
+        const { data } = await api.post('/api/numbers/check', { orderId: numberPurchaseResult.id });
+        setNumberPurchaseResult((current:any) => ({ ...current, ...data }));
+      } catch (error) { setNumberPurchaseError(error instanceof Error ? error.message : 'Could not check SMS code yet.'); }
+      finally { setNumberCodeBusy(false); }
+    };
     const checkAvailability = async () => {
       if (!country || !service || availabilityBusy) return;
-      setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null);
+      setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null); setNumberPurchaseResult(null); setNumberPurchaseError('');
       try {
         const params = new URLSearchParams({ country, service, type: 'standard' });
         const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
@@ -269,7 +293,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         <b>✅ Available — {availabilityResult.count} numbers in stock</b>
         <strong>Price: ₦{Number(availabilityResult.price || 0).toLocaleString('en-NG')}</strong>
         <small>Live stock and price confirmed by the number provider.</small>
-        <button type="button" className="lx-panel-primary" disabled>Buy Now</button>
+        <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
+        {numberPurchaseError && <p className="lx-catalogue-error" role="alert">{numberPurchaseError}</p>}
+        {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <strong>{numberPurchaseResult.number}</strong>}<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code && <strong>SMS code: {numberPurchaseResult.code}</strong>}{!numberPurchaseResult.code && <button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>}</div>}
       </section> : <section className="lx-number-result" role="status">
         <b>❌ Not available for {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'this country'} / {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'this service'} right now.</b>
         <small>Try another country or service.</small>
