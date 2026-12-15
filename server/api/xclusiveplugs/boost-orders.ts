@@ -61,6 +61,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         liveStatusChecked: Boolean(supplier),
         amountKobo: Number(row.amountKobo) || 0,
         providerOrderId: row.providerOrderId ?? null,
+        cancelRequested: Boolean(row.details?.cancelRequestedAt),
         createdAt: row.createdAt ?? null,
         updatedAt: row.updatedAt ?? null,
         serviceName: String(row.details?.serviceName ?? 'Boost Socials'),
