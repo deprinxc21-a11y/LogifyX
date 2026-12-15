@@ -3,6 +3,7 @@ const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 const SERVER_ID = '1';
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 const money = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
+const retailPrice = (value: unknown) => { const cost=money(value); const margin=Math.max(0,Math.min(99.99,money(process.env.NUMBERS_MARGIN_PERCENT ?? process.env.NUMBERS_MARKUP_PERCENT ?? 30))); return cost>0 ? Math.ceil(cost/(1-margin/100)) : 0; };
 const failure = (reason: string, message: string, extra: Record<string, unknown> = {}) => ({ available: false, reason, message, servers: [], alternatives: [], ...extra });
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -48,7 +49,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: money(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'This service is not listed for the selected country right now.', {
@@ -72,7 +73,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: money(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
         } catch { /* skip an unavailable alternative; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
@@ -96,7 +97,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: money(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
@@ -110,8 +111,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(200).json(failure('PROVIDER_DOWN', 'The provider returned an invalid live price. Please try again later.'));
       return;
     }
-    const marginPercent = Math.max(0, Math.min(99.99, money(process.env.NUMBERS_MARGIN_PERCENT ?? process.env.NUMBERS_MARKUP_PERCENT ?? 30)));
-    const customerPrice = Math.ceil(providerPrice / (1 - marginPercent / 100));
+    const customerPrice = retailPrice(providerPrice);
     response.status(200).json({
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
