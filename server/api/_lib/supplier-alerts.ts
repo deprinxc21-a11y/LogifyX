@@ -1,4 +1,4 @@
-import { createRecord, getRecord, TABLES, updateRecord } from './appwrite.js';
+import { createRecord, getAdminAlertEmails, getRecord, TABLES, updateRecord } from './appwrite.js';
 
 type Supplier = 'XclusivePlugs' | 'eSIMTrade';
 type AlertContext = { product?:string; orderReference?:string };
@@ -12,7 +12,8 @@ function money(value:number,currency:'NGN'|'USD'){return new Intl.NumberFormat('
 async function sendAlert(supplier:Supplier,balance:number,required:number,currency:'NGN'|'USD',context:AlertContext):Promise<boolean>{
   const apiKey=process.env.RESEND_API_KEY?.trim();
   const from=process.env.RESEND_FROM_EMAIL?.trim();
-  const recipients=['deprinxc21@gmail.com'];
+  const recipients=getAdminAlertEmails();
+  if(!recipients.length) return false;
   if(!apiKey||!from){console.error('[LogifyX supplier alert] RESEND_API_KEY or RESEND_FROM_EMAIL is not configured.');return false;}
   const day=new Date().toISOString().slice(0,10);
   const alertId='swa_'+(supplier==='XclusivePlugs'?'xclusive':'esim')+'_'+day.replace(/-/g,'');
