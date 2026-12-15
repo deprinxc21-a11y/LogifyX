@@ -1405,3 +1405,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .lx-number-purchase>strong{font-size:21px;letter-spacing:.02em}
 .lx-number-purchase>small{color:#526c5c}
 .lx-number-purchase>button{min-height:42px;border:0;border-radius:8px;background:#102746;color:white;font-weight:800;touch-action:manipulation}
+
+
+/* Boost Socials: mobile-safe modal heading and service selection */
+.lx-service-panel{box-sizing:border-box;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding-top:max(28px,env(safe-area-inset-top))!important}
+.lx-service-panel h2{position:relative;margin-top:8px!important;line-height:1.2!important;overflow:visible!important;overflow-wrap:anywhere}
+.lx-panel-backdrop{padding-top:env(safe-area-inset-top)}
+.lx-boost-service-price{display:block;color:#53647a;font-size:12px;line-height:1.5}
+@media(max-width:760px){.lx-service-panel,.lx-service-panel-expanded{max-height:calc(100dvh - env(safe-area-inset-top) - 10px);padding-top:calc(32px + env(safe-area-inset-top))!important}.lx-service-panel h2{font-size:clamp(21px,6vw,28px)!important;line-height:1.25!important}.lx-panel-close{top:calc(12px + env(safe-area-inset-top))!important}}
