@@ -36,9 +36,23 @@ export default async function handler(request: Request, response: ApiResponse) {
     const serviceRows = Array.isArray(servicesPayload?.data) ? servicesPayload.data : [];
     const serviceRow = serviceRows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
     if (!serviceRow) {
+      const alternatives: any[] = [];
+      for (const candidate of countries) {
+        if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
+        try {
+          const list: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)));
+          const rows = Array.isArray(list?.data) ? list.data : [];
+          const match = rows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
+          if (!match) continue;
+          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          if (q.__outOfStock) continue;
+          const d = q?.data ?? q;
+          const stock = Math.max(0, Number(d.available_quantity) || 0);
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: money(d.price) });
+        } catch { /* skip unavailable alternatives; never invent stock */ }
+      }
       response.status(200).json(failure('NO_STOCK', 'This service is not listed for the selected country right now.', {
-        country: countryRow.name, countryId: String(countryRow.id), service,
-        alternatives: serviceRows.slice(0, 3).map((row: any) => ({ id: String(row.service_id), name: String(row.service_name), price: money(row.price) }))
+        country: countryRow.name, countryId: String(countryRow.id), service, alternatives
       }));
       return;
     }
