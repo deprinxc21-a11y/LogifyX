@@ -1,5 +1,8 @@
 import handler from '../../server/api/xclusiveplugs/[action].js';
 import logsPurchase from '../../server/api/xclusiveplugs/logs-purchase.js';
+import logsOrders from '../../server/api/xclusiveplugs/logs-orders.js';
+import boostPurchase from '../../server/api/xclusiveplugs/boost-purchase.js';
+import boostOrders from '../../server/api/xclusiveplugs/boost-orders.js';
 
 type VercelRequest = {
   url?: string;
@@ -37,8 +40,21 @@ export default async function route(incoming: VercelRequest, response: VercelRes
       ...(body !== undefined ? { body } : {}),
     });
 
-    if (url.pathname.replace(/\/+$/, '').endsWith('/logs-purchase')) {
+    const action = url.pathname.replace(/\\/+$/, '').split('/').filter(Boolean).at(-1) || '';
+    if (action === 'logs-purchase') {
       await logsPurchase(request, response);
+      return;
+    }
+    if (action === 'logs-orders') {
+      await logsOrders(request, response);
+      return;
+    }
+    if (action === 'boost-purchase') {
+      await boostPurchase(request, response);
+      return;
+    }
+    if (action === 'boost-orders') {
+      await boostOrders(request, response);
       return;
     }
     await handler(request, response);
