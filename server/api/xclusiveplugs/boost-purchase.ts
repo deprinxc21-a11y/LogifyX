@@ -4,6 +4,7 @@ import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseP
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 const BASE='https://api.xclusiveplugs.com/api/v1';
 const keyPattern=/^[A-Za-z0-9_-]{16,32}$/;
+const BOOST_SERVER_ID=1;
 
 export default async function handler(request:Request,response:ApiResponse){
  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
@@ -45,7 +46,7 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'This boost order is already being processed. Check order history; do not submit it again.'});return;
   }
   dispatched=true;
-  const supplierRequest={service_id:serviceId,link,quantity,idempotency_key:idempotencyKey};
+  const supplierRequest={server_id:BOOST_SERVER_ID,service_id:serviceId,link,quantity,idempotency_key:idempotencyKey};
   console.info('[LogifyX Boost] Supplier request',JSON.stringify({endpoint:BASE+'/boost/orders',method:'POST',payload:supplierRequest,apiKeyLast4:apiKey.slice(-4)}));
   let upstream:Response;
   try{
