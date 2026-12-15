@@ -1,4 +1,5 @@
 {
+  "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
       "source": "/social-logs",
