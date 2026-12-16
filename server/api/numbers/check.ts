@@ -14,10 +14,10 @@ export default async function handler(request:Request,response:ApiResponse){
  // Historical SMS records without a provider are XclusivePlugs orders. Never route an unknown provider to the wrong supplier.
  const provider=String(order.details?.provider||'xclusiveplugs').toLowerCase();
  if(provider!=='xclusiveplugs'){response.status(503).json({error:'This order provider is not enabled for status checks yet. Your order remains safely recorded.'});return;}
- const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number provider is not configured.'});return;}
+ const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'This service is temporarily unavailable. Please try again later.'});return;}
  try{
   const upstream=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(order.providerOrderId)+'/check',{method:'POST',headers:{Accept:'application/json',Authorization:`Bearer ${apiKey}`},cache:'no-store',signal:AbortSignal.timeout(15000)});
-  const payload:any=await upstream.json().catch(()=>null);if(!upstream.ok||!payload||payload.success===false){response.status(502).json({error:payload?.message||'Could not check the SMS code yet.'});return;}
+  const payload:any=await upstream.json().catch(()=>null);if(!upstream.ok||!payload||payload.success===false){response.status(502).json({error:'Could not check the SMS code right now. Please try again shortly.'});return;}
   const result=payload.data??payload;const status=String(result.status||'waiting_for_code');const code=result.code==null?'':String(result.code);
   const prior=order.deliveryCiphertext?decryptLogsDelivery(order.deliveryCiphertext) as any:{};
   const delivery={number:String(result.number||prior?.number||''),code:code||prior?.code||null,providerOrderId:order.providerOrderId};
