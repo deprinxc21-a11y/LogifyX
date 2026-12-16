@@ -97,7 +97,7 @@ async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:s
   }
 
   const data=(payload?.data&&typeof payload.data==='object')?payload.data:(payload&&typeof payload==='object'?payload:{});
-  const providerOrderId=String(data.orderNo??data.orderno??data.providerOrderId??data.esimTranNo??data.orderId??'').slice(0,140);
+  const providerOrderId=String(data.orderNo??data.orderno??data.providerOrderId??data.esimTranNo??data.orderId??'').slice(0,100);
   const delivered=hasDelivery(data);
   const encrypted=encryptDelivery(data);
   const finishedAt=new Date().toISOString();
