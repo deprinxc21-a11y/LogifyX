@@ -104,6 +104,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
   const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Shop Now', destinationUrl:'https://www.logifyx.xyz/', active:true, order:0 });
   const [bannerImageBusy, setBannerImageBusy] = useState(false);
+  const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
   const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
@@ -569,9 +570,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if (!bannerDraft.imageUrl) { setBannerUploadError('Please choose and upload a banner image before saving.'); return; }
     if (!bannerDraft.title.trim()) { setBannerUploadError('Please enter a banner title.'); return; }
     if (!/^https:\/\//i.test(bannerDraft.destinationUrl.trim())) { setBannerUploadError('The link must start with https://'); return; }
-    setBusy(true); try { await api.post('/api/admin/banners',{...bannerDraft,description:'',buttonText:'Shop Now',active:true,order:banners.length}); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Shop Now',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length}); setBannerImagePreview(''); setBannerUploadError(''); setMessage('Banner saved successfully.'); } catch(e){setBannerUploadError(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBusy(false);}
+    if (bannerSaveBusy || bannerImageBusy) return;
+    setBannerSaveBusy(true); try { await api.post('/api/admin/banners',{...bannerDraft,description:'',buttonText:'Shop Now',active:true,order:banners.length}); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Shop Now',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length}); setBannerImagePreview(''); setBannerUploadError(''); setMessage('Banner saved successfully.'); } catch(e){setBannerUploadError(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBannerSaveBusy(false);}
   };
-  const deleteBanner = async (id:string) => { if(!window.confirm('Delete this advertisement banner?')) return; setBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBusy(false);} };
+  const deleteBanner = async (id:string) => { if(bannerSaveBusy||bannerImageBusy||!window.confirm('Delete this advertisement banner?')) return; setBannerSaveBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBannerSaveBusy(false);} };
   const loadSalesInsights = async () => {
     setAiBusy(true); setSalesInsights('');
     try { const result = await api.post('/api/admin/ai/sales-insights', {}); setSalesInsights(result.data.insights ?? 'No insights were returned.'); }
@@ -921,7 +923,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <p>Add a promotional banner to the LogifyX homepage.</p>
         <div className="lx-banner-form">
           <label className="lx-banner-upload" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void uploadBannerImage(e.dataTransfer.files?.[0]);}}>Banner Image
-            <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={bannerImageBusy||busy} onChange={e=>void uploadBannerImage(e.target.files?.[0])}/>
+            <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={bannerImageBusy} onChange={e=>void uploadBannerImage(e.target.files?.[0])}/>
             <span>Choose JPG or PNG · Maximum 5 MB · Drag &amp; drop supported</span>
           </label>
           {(bannerImagePreview||bannerDraft.imageUrl) && <img className="lx-banner-preview" src={bannerImagePreview||bannerDraft.imageUrl} alt="Banner preview"/>}
@@ -932,10 +934,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <input style={styles.input} type="url" value={bannerDraft.destinationUrl} onChange={e=>setBannerDraft(p=>({...p,destinationUrl:e.target.value}))} placeholder="https://www.logifyx.xyz/"/>
           </label>
           {bannerUploadError && <p className="lx-banner-error" role="alert">{bannerUploadError}</p>}
-          <button type="button" style={styles.button} disabled={busy||bannerImageBusy} onClick={()=>void saveBanner()}>{bannerImageBusy?'Uploading...':busy?'Saving...':'Save Banner'}</button>
+          <button type="button" style={styles.button} disabled={bannerSaveBusy||bannerImageBusy} onClick={()=>void saveBanner()}>{bannerImageBusy?'Uploading...':bannerSaveBusy?'Saving...':'Save Banner'}</button>
         </div>
         <h3>Saved Banners</h3>
-        {banners.length ? banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt={item.title}/><b>{item.title}</b><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={busy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>) : <div className="lx-admin-empty">No banners have been saved yet.</div>}
+        {banners.length ? banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt={item.title}/><b>{item.title}</b><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy||bannerImageBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>) : <div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
