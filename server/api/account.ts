@@ -1,11 +1,23 @@
 import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{productId:number;productName:string;fileName:string;storagePath:string}>};
+const equalQuery=(attribute:string,value:string)=>JSON.stringify({method:'equal',attribute,values:[value]});
 export default async function handler(request:Request,response:ApiResponse){
  try{
   const user=await getAuthenticatedUser(request);
-  const records=await listRecords<Order>(TABLES.orders);
-  const orders=records.filter(order=>order.userId===user.$id || (user.emailVerification === true && order.email?.toLowerCase() === user.email?.toLowerCase())).map(order=>({
+  // Fetch the signed-in user's orders in Appwrite, rather than scanning the entire table.
+  const ownOrders=await listRecords<Order>(TABLES.orders,[equalQuery('userId',user.$id)]);
+  // Preserve the legacy verified-email recovery path, also using indexed lookups.
+  const email=user.email?.trim();
+  const legacyOrders:Order[]=[];
+  if(user.emailVerification===true && email){
+   const variants=[...new Set([email,email.toLowerCase()])];
+   const matches=await Promise.all(variants.map(value=>listRecords<Order>(TABLES.orders,[equalQuery('email',value)])));
+   for(const order of matches.flat()){
+    if(order.email?.toLowerCase()===email.toLowerCase() && !ownOrders.some(existing=>existing.id===order.id) && !legacyOrders.some(existing=>existing.id===order.id)) legacyOrders.push(order);
+   }
+  }
+  const orders=[...ownOrders,...legacyOrders].map(order=>({
    id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
    fulfillmentStatus:order.fulfillmentStatus,deliveredAccounts:order.status==='paid'?(order.deliveredAccounts??[]):[],
    deliveredFiles:order.status==='paid'?(order.deliveredFiles??[]).map(file=>({productId:file.productId,productName:file.productName,fileName:file.fileName})):[],
