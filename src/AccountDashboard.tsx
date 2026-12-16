@@ -101,7 +101,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
   const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Explore now', destinationUrl:'', active:true, order:0 });
   const [bannerImageBusy, setBannerImageBusy] = useState(false);
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
