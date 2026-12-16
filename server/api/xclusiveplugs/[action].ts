@@ -42,7 +42,7 @@ export default async function handler(request: Request, response: ApiResponse) {
 
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) {
-    response.status(503).json({ error: 'XclusivePlugs provider is not configured.' });
+    response.status(503).json({ error: 'This service is temporarily unavailable. Please try again later.' });
     return;
   }
 
@@ -87,18 +87,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     if (!upstream.ok || payload?.success === false) {
-      const providerMessage = typeof payload?.message === 'string' ? payload.message
-        : typeof payload?.error === 'string' ? payload.error
-        : 'The supplier rejected this catalogue request.';
-      response.status(502).json({
-        error: providerMessage.slice(0, 240),
-        providerStatus: upstream.status,
-        ...(typeof payload?.code === 'string' ? { providerCode: payload.code } : {}),
-      });
+      response.status(502).json({ error: 'This service is temporarily unavailable. Please try again later.' });
       return;
     }
     response.status(200).json(payload);
   } catch {
-    response.status(502).json({ error: 'Could not reach XclusivePlugs. Please try again.' });
+    response.status(502).json({ error: 'This service is temporarily unavailable. Please try again later.' });
   }
 }
