@@ -47,6 +47,7 @@ export default async function handler(request:Request,response:ApiResponse) {
         const safe:Record<string,unknown>={
           id:row.id,
           status:row.status,
+          supplierOrderStatus:row.supplierOrderStatus??'not_placed',
           amountKobo:Number(row.amountKobo)||0,
           currency:'NGN',
           createdAt:row.createdAt??null,
