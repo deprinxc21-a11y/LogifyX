@@ -1,4 +1,4 @@
-import { ID, Permission, Role, Storage } from 'node-appwrite';
+import { ID, Permission, Role } from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
 import { getStorage, requireAdmin, STORAGE_BUCKET_ID } from '../_lib/appwrite.js';
 
