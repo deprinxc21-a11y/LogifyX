@@ -9,11 +9,13 @@ import { requireAdmin } from '../_lib/appwrite.js';
 const BASE_URL = 'https://surepluglogs.com/api/v1';
 
 function safeProviderError(payload: unknown, status: number) {
-  const code = typeof payload === 'object' && payload !== null && 'error' in payload
-    ? String((payload as { error?: unknown }).error)
-    : typeof payload === 'object' && payload !== null && 'message' in payload
-      ? String((payload as { message?: unknown }).message)
-      : '';
+  const code = typeof payload === 'string'
+    ? payload.trim()
+    : typeof payload === 'object' && payload !== null && 'error' in payload
+      ? String((payload as { error?: unknown }).error)
+      : typeof payload === 'object' && payload !== null && 'message' in payload
+        ? String((payload as { message?: unknown }).message)
+        : '';
   const allowed = new Set(['BAD_KEY', 'NO_NUMBERS', 'NO_BALANCE', 'NO_ACTIVATION']);
   return {
     error: allowed.has(code) ? code : 'PROVIDER_REQUEST_FAILED',
@@ -51,7 +53,9 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
   const action = incoming.pathname.split('/').filter(Boolean).pop() ?? '';
-  const allowedActions = new Set(['balance', 'countries', 'services']);
+  // Admin-only read operations. Purchase/status mutation endpoints are deliberately
+  // excluded until supplier response samples and customer-wallet safeguards are verified.
+  const allowedActions = new Set(['accounts', 'balance', 'countries', 'services']);
   if (!allowedActions.has(action)) {
     response.status(404).json({ error: 'Unknown provider action.' });
     return;
@@ -82,6 +86,12 @@ export default async function handler(request: Request, response: ApiResponse) {
     try {
       payload = JSON.parse(raw);
     } catch {
+      // SurePlugLogs may return documented error tokens as plain text (e.g. BAD_KEY).
+      const token = raw.trim();
+      if (/^(BAD_KEY|NO_NUMBERS|NO_BALANCE|NO_ACTIVATION)$/.test(token)) {
+        response.status(result.ok ? 200 : 400).json(result.ok ? { result: token } : safeProviderError(token, result.status));
+        return;
+      }
       response.status(502).json({ error: 'Provider returned an invalid response.' });
       return;
     }
