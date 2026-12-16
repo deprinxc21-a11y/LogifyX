@@ -116,7 +116,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
       servers: [
-        { id: 'logifyx:1', provider: 'logifyx', name: 'LogifyX Server 1', serverId: 1, available: true, enabled: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null }
+        { id: 'logifyx:1', provider: 'logifyx', name: 'LogifyX Server 1', serverId: 1, available: true, enabled: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null },
+        { id: 'logifyx:2', provider: 'logifyx', name: 'LogifyX Server 2', serverId: 2, available: false, enabled: false, disabled: true, stock: 0, price: null, currency: 'NGN', status: 'unavailable', message: 'Service not available at the moment. Please try again later.' }
       ],
       selectedServerId: 'logifyx:1', count, price: customerPrice, currency: 'NGN',
       alternatives: []
