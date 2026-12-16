@@ -13,7 +13,7 @@ type Inventory = { id: string; productId: number; account: string; notes: string
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
 type WalletTopupRequest = { id: string; userId: string; email?: string; amountKobo: number; transferReference?: string; status: string; createdAt: string; paymentMethod?: string };
 type SupportTicket = { id: string; customerEmail: string; status: string; messages: Array<{ sender: string; body: string; createdAt: string }>; createdAt: string; updatedAt: string };
-type CustomerEsimOrder = { id:string; status:string; amountKobo:number; currency:'NGN'; createdAt:string|null; updatedAt:string|null; planName?:string; destination?:string; data?:string; validity?:string; delivery?:Record<string,unknown>; deliveryUnavailable?:boolean };
+type CustomerEsimOrder = { id:string; status:string; supplierOrderStatus?:string; amountKobo:number; currency:'NGN'; createdAt:string|null; updatedAt:string|null; planName?:string; destination?:string; data?:string; validity?:string; delivery?:Record<string,unknown>; deliveryUnavailable?:boolean };
 const catalog = [
   { id: 1, name: 'Telegram Premium Gift — 3 Months' },
   { id: 2, name: 'Telegram Premium Gift — 6 Months' },
