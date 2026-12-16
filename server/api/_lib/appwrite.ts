@@ -37,7 +37,7 @@ export function getStorage(): Storage {
 }
 
 /** Verify the Appwrite user JWT sent by the browser. Never trust identity in request bodies. */
-export async function getAuthenticatedUser(request: Request) {
+export async function getAuthenticatedUser(request: Request): Promise<{ $id: string; email?: string; emailVerification?: boolean; [key: string]: any }> {
   requireServerConfig();
   const authorization = request.headers.get('authorization') ?? '';
   const match = authorization.match(/^Bearer\s+(.+)$/i);
