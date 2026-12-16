@@ -129,7 +129,11 @@ function rowData(record: Record<string, any>) {
     ...(typeof record.email === 'string' ? { email: record.email.slice(0, 320) } : {}),
     ...(Number.isFinite(record.amount) ? { amount: Math.trunc(record.amount) } : {}),
     ...(Number.isSafeInteger(record.balanceKobo) ? { balanceKobo: record.balanceKobo } : {}),
+    ...(typeof record.kind === 'string' && record.kind.length <= 8 ? { kind: record.kind } : {}),
+    ...(Number.isSafeInteger(record.amountKobo) ? { amountKobo: record.amountKobo } : {}),
+    ...(typeof record.providerOrderId === 'string' ? { providerOrderId: record.providerOrderId.slice(0, 100) } : {}),
     ...(typeof record.createdAt === 'string' ? { createdAt: record.createdAt } : {}),
+    ...(typeof record.updatedAt === 'string' ? { updatedAt: record.updatedAt } : {}),
   };
 }
 
