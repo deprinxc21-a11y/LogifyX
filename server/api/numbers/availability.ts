@@ -9,7 +9,7 @@ const failure = (reason: string, message: string, extra: Record<string, unknown>
 export default async function handler(request: Request, response: ApiResponse) {
   response.setHeader?.('Cache-Control', 'no-store, max-age=0');
   if (request.method !== 'GET') { response.status(405).json(failure('INVALID_REQUEST', 'Method not allowed.')); return; }
-  const url = new URL(request.url, `https://${request.headers.get('host') || 'localhost'}`);
+  const url = new URL(request.url, 'https://logifyx.vercel.app');
   const country = url.searchParams.get('country')?.trim() || '';
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
