@@ -4,6 +4,7 @@ import authRecovery from '../server/api/auth/recovery/[action].js';
 import accountAiSupport from '../server/api/account/ai-support.js';
 import accountDownload from '../server/api/account/download/[...path].js';
 import adminUpload from '../server/api/admin/[upload].js';
+import resendStatus from '../server/api/admin/resend-status.js';
 import adminAccess from '../server/api/admin/access.js';
 import adminBanners from '../server/api/admin/banners.js';
 import banners from '../server/api/banners.js';
@@ -27,6 +28,7 @@ import products from '../server/api/products.js';
 import support from '../server/api/support/tickets.js';
 import walletAction from '../server/api/wallet/[action].js';
 import wallet from '../server/api/wallet/index.js';
+import walletTopup from '../server/api/wallet/topup/[action].js';
 import surepluglogs from '../server/api/surepluglogs/[action].js';
 import xclusivePlugs from '../server/api/xclusiveplugs/[action].js';
 import numbersPurchase from '../server/api/numbers/purchase.js';
@@ -66,8 +68,9 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/account', handler: account },
   { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
-  { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 6, handler: accountDownload },
+  { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 5, handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
+  { match: (p) => p === '/api/admin/resend-status', handler: resendStatus },
   { match: (p) => p === '/api/admin/banners', handler: adminBanners },
   { match: (p) => p === '/api/banners', handler: banners },
   { match: (p) => p === '/api/admin/products', handler: adminProducts },
@@ -107,6 +110,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/xclusiveplugs-orders', handler: xclusiveOrders },
   { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
   { match: (p) => p === '/api/support/tickets', handler: support },
+  { match: (p) => p.startsWith('/api/wallet/topup/'), handler: walletTopup },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
   { match: (p, method) => p === '/api/wallet' && method === 'POST', handler: walletAction },
 ];
