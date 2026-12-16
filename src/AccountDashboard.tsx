@@ -44,6 +44,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [smsCountry, setSmsCountry] = useState('');
   const [smsBusy, setSmsBusy] = useState(false);
   const [smsError, setSmsError] = useState('');
+  const [surePlugDiagnostics, setSurePlugDiagnostics] = useState<Record<string,unknown> | null>(null);
+  const [surePlugBusy, setSurePlugBusy] = useState(false);
+  const [surePlugError, setSurePlugError] = useState('');
   const [smmCategories, setSmmCategories] = useState<any[]>([]);
   const [smmServices, setSmmServices] = useState<any[]>([]);
   const [smmCategory, setSmmCategory] = useState('');
@@ -357,6 +360,22 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) {
       setSmsError(e instanceof Error ? e.message : 'XclusivePlugs SMS catalogue could not be loaded.');
     } finally { setSmsBusy(false); }
+  };
+  const loadSurePlugDiagnostics = async () => {
+    setSurePlugBusy(true); setSurePlugError('');
+    try {
+      const actions = ['accounts', 'balance', 'countries', 'services'];
+      const results = await Promise.all(actions.map(async action => {
+        try {
+          const result = await api.get('/api/surepluglogs/' + action);
+          return [action, { ok: true, data: result.data }] as const;
+        } catch (error) {
+          return [action, { ok: false, error: error instanceof Error ? error.message : 'Request failed.' }] as const;
+        }
+      }));
+      setSurePlugDiagnostics(Object.fromEntries(results));
+      if (results.every(([, result]) => !result.ok)) setSurePlugError('All read-only checks failed. Confirm the provider API key and deployment configuration.');
+    } finally { setSurePlugBusy(false); }
   };
   const loadSmmPanel = async (category = smmCategory) => {
     setSmmBusy(true); setSmmError('');
@@ -961,6 +980,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {admin && tab === 'sms' && <section className="lx-admin-panel">
         <h2>SMS Panel Control</h2><p>XclusivePlugs live SMS catalogue and provider balance. Requests are read-only.</p>
         <div className="lx-admin-notice">Connected provider: XclusivePlugs. Number purchases, OTP polling and cancellations remain disabled until customer payment handling, order persistence, expiry and refund reconciliation are implemented and tested. Catalogue checks do not spend provider funds.</div>
+        <div style={{margin:'14px 0',padding:16,border:'1px solid #dbe4ef',borderRadius:12,background:'#f8fafc'}}>
+          <h3 style={{marginTop:0}}>Server 2 · SurePlugLogs (read-only setup check)</h3>
+          <p style={{fontSize:13,color:'#64748b'}}>Checks account, provider balance, country list and full service catalogue using admin-only requests. These checks do not buy numbers, change activation status or debit customer wallets.</p>
+          <div className="lx-admin-notice">Server 2 remains disabled for customers. Provider response formats and price currency still need confirmation before fulfilment can be enabled.</div>
+          <button type="button" style={{...styles.button,marginTop:12}} disabled={surePlugBusy} onClick={()=>void loadSurePlugDiagnostics()}><RefreshCw size={15}/>{surePlugBusy?' Checking SurePlugLogs…':'Run read-only Server 2 checks'}</button>
+          {surePlugError && <div className="lx-admin-notice" role="alert" style={{marginTop:10}}>{surePlugError}</div>}
+          {surePlugDiagnostics && <div style={{display:'grid',gap:12,marginTop:14}}>
+            {Object.entries(surePlugDiagnostics).map(([name,result])=><details key={name} style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:9,padding:10}}>
+              <summary style={{cursor:'pointer',fontWeight:700,textTransform:'capitalize'}}>{name} · {(result as any)?.ok ? 'response received' : 'request failed'}</summary>
+              <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12,maxHeight:280,overflow:'auto',marginTop:10}}>{JSON.stringify((result as any)?.ok ? (result as any).data : {error:(result as any)?.error},null,2)}</pre>
+            </details>)}
+          </div>}
+        </div>
         <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
           <button style={styles.button} disabled={smsBusy} onClick={()=>void loadSmsPanel(smsCountry)}><RefreshCw size={15}/>{smsBusy?' Loading…':' Refresh SMS data'}</button>
           <span style={{fontSize:13,color:'#64748b'}}>Provider: XclusivePlugs · NGN</span>
