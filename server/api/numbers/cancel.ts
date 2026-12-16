@@ -21,6 +21,9 @@ export default async function handler(request:Request,response:ApiResponse){
     let prior:any={};
     if(order.deliveryCiphertext){try{prior=decryptLogsDelivery(order.deliveryCiphertext) as any;}catch{response.status(409).json({error:'The number order cannot be safely verified for cancellation. Contact support.'});return;}}
     if(prior?.code){response.status(409).json({error:'An SMS code has already been received. This number can no longer be cancelled.'});return;}
+    // Historical SMS records without a provider are XclusivePlugs orders. Fail closed for any unimplemented provider.
+    const provider=String(order.details?.provider||'xclusiveplugs').toLowerCase();
+    if(provider!=='xclusiveplugs'){response.status(503).json({error:'Cancellation is not enabled for this order provider yet. No refund has been issued.'});return;}
     const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();
     if(!apiKey){response.status(503).json({error:'The number cancellation service is temporarily unavailable.'});return;}
     const headers={Accept:'application/json',Authorization:'Bearer '+apiKey};
