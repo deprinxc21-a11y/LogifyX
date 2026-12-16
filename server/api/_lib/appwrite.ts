@@ -109,9 +109,12 @@ function parseRow(row: Record<string, any>): StoredRecord {
       } else break;
     } catch { break; }
   }
-  // Typed Appwrite columns are authoritative; parsed payload fills fields
-  // that were not promoted to columns (for example provider order details).
-  const { payload: _rawPayload, ...columns } = row;
+  // Typed Appwrite columns are authoritative when populated. Null database
+  // columns must not erase values kept only in the JSON payload (for example
+  // longer kind labels and provider-specific order details).
+  const columns = Object.fromEntries(
+    Object.entries(row).filter(([key, value]) => key !== 'payload' && value !== null && value !== undefined),
+  );
   return {
     ...payload,
     ...columns,
