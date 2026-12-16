@@ -115,7 +115,10 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(200).json({
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
-      servers: [{ id: 'xclusiveplugs:1', provider: 'XclusivePlugs', name: 'Standard server', serverId: 1, available: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null }],
+      servers: [
+        { id: 'xclusiveplugs:1', provider: 'xclusiveplugs', name: 'Server 1 · XclusivePlugs', serverId: 1, available: true, enabled: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null },
+        { id: 'surepluglogs:2', provider: 'surepluglogs', name: 'Server 2 · SurePlugLogs', serverId: 2, available: false, enabled: false, disabled: true, status: 'integration_pending', stock: 0, price: null, currency: 'NGN', speed: null, successRate: null, message: 'This server is being integrated and is not available for purchases.' }
+      ],
       selectedServerId: 'xclusiveplugs:1', count, price: customerPrice, currency: 'NGN',
       alternatives: []
     });
