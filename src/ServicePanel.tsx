@@ -415,10 +415,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {availabilityError && <p className="lx-catalogue-error" role="alert">{availabilityError}</p>}
       {availabilityResult && (availabilityResult.available ? <section className="lx-number-result" role="status">
         <b>✅ Available — {availabilityResult.count} numbers in stock</b>
-        {(availabilityResult.servers || []).map((server:any)=><article key={server.id} style={{border:'1px solid #dce5ef',borderRadius:12,padding:13,marginTop:10,background:'#f8fafc'}}>
-          <b>{server.name || server.provider}</b><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong>
-          <small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small>
-          <small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small>
+        {(availabilityResult.servers || []).map((server:any)=><article key={server.id} aria-label={server.name || server.provider} style={{border:'1px solid '+(server.enabled===false?'#d8dee8':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:server.enabled===false?'#f1f3f6':'#f8fafc',opacity:server.enabled===false?0.78:1}}>
+          <b>{server.name || server.provider}</b>
+          {server.enabled===false ? <><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>DISABLED · INTEGRATION IN PROGRESS</strong><small>{server.message || 'This server is not available for purchases yet.'}</small></> : <><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong><small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small><small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small></>}
         </article>)}
         <small>Price is refreshed again securely before checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
