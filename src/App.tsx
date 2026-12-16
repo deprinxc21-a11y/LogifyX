@@ -232,15 +232,8 @@ const categories = [
 const money = (amount: number) => '₦' + amount.toLocaleString('en-NG');
 
 const quickLinks = [
-  { title: 'Buy Numbers', description: 'Get virtual numbers instantly', icon: Smartphone, detail: 'Choose a country and service to request a virtual number for SMS verification.' },
-  { title: 'Boost Socials', description: 'Grow followers and engagement', icon: Instagram, detail: 'Explore social media promotion options for Instagram, TikTok, YouTube and more.' },
-  { title: 'Social Logs', description: 'Explore approved digital services', icon: Shield, detail: 'Browse LogifyX-reviewed digital services and subscriptions.' },
+  { title: 'Social Logs', description: 'Browse available digital services', icon: Shield, detail: 'Browse LogifyX digital services with live catalogue availability.' },
   { title: 'Support', description: 'Get help from our team', icon: LifeBuoy, detail: 'Contact LogifyX support and follow up on a question or order.' },
-  { title: 'Telegram Stars', description: 'Manage Telegram star credits', icon: Star, detail: 'Explore Telegram Stars options and availability.' },
-  { title: 'eSIM', description: 'Activate eSIM instantly', icon: Globe, detail: 'Choose a supported destination and explore available eSIM plans.' },
-  { title: 'Temporary SMS', description: 'Receive temporary SMS codes', icon: Radio, detail: 'Choose a supported country and service to request a temporary SMS number.' },
-  { title: 'Rentals', description: 'Rent virtual services on demand', icon: Clock3, detail: 'Explore longer-term virtual number rental options.' },
-  { title: 'Proxies', description: 'Secure proxies for browsing', icon: Shield, detail: 'Explore proxy locations and connection options.' },
 ];
 
 function App() {
