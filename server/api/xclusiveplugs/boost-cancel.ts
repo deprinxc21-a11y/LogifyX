@@ -75,8 +75,9 @@ export default async function handler(request:Request,response:ApiResponse){
     await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:order.userId,kind:order.kind,status:order.status,amountKobo:Number(order.amountKobo)||0,payload:JSON.stringify(next),createdAt:String(order.createdAt??now),updatedAt:now}});
     response.status(202).json({status,refunded:false,message:'Cancellation request submitted. The supplier has not confirmed cancellation yet; no refund has been issued.'});
   }catch(error){
-    const message=error instanceof Error?error.message:'Cancellation could not be processed.';
+    const message=error instanceof Error?error.message:'';
     const status=Number((error as any)?.status);
-    response.status(status>=400&&status<500?409:message.toLowerCase().includes('authentication')?401:502).json({error:message});
+    const authentication=message.toLowerCase().includes('authentication');
+    response.status(status>=400&&status<500?409:authentication?401:502).json({error:authentication?'Please sign in to continue.':'The cancellation could not be confirmed. Please try again later.'});
   }
 }
