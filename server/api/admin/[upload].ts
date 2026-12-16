@@ -46,8 +46,11 @@ export default async function handler(request: Request, response: ApiResponse) {
     });
     const path = `${STORAGE_BUCKET_ID}:${file.$id}`;
     if (isImage) {
-      const url = getStorage().getFileView({ bucketId: STORAGE_BUCKET_ID, fileId: file.$id });
-      response.status(200).json({ imageUrl: url, path, fileName: file.name });
+      // Appwrite's SDK returns a URL object. Serialize it explicitly so the
+      // browser always receives a plain HTTPS string for the banner image.
+      const imageUrl = String(getStorage().getFileView({ bucketId: STORAGE_BUCKET_ID, fileId: file.$id }));
+      if (!/^https:\/\//i.test(imageUrl)) throw new Error('Appwrite did not return a public HTTPS image URL. Check the storage bucket permissions.');
+      response.status(200).json({ imageUrl, path, fileName: file.name });
     } else {
       response.status(200).json({ path, fileName: fileName || file.name });
     }
