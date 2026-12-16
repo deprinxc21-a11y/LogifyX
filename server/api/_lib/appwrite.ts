@@ -74,7 +74,10 @@ export async function getAuthenticatedUser(request: Request): Promise<{ $id: str
     throw error;
   }
 
-  return user;
+  if (typeof user.$id !== 'string' || !user.$id) {
+    throw new Error('Appwrite returned an invalid user identity.');
+  }
+  return user as { $id: string; email?: string; emailVerification?: boolean; [key: string]: any };
 }
 
 const ADMIN_EMAILS = new Set(['deprinxc21@gmail.com']);
