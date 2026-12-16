@@ -62,11 +62,12 @@ export default async function handler(request: Request, response: ApiResponse) {
 
   if (action === 'services') {
     const country = incoming.searchParams.get('country')?.trim() ?? '';
-    if (!/^[a-zA-Z0-9_-]{1,40}$/.test(country)) {
+    if (country && !/^[a-zA-Z0-9_-]{1,40}$/.test(country)) {
       response.status(400).json({ error: 'A valid country ID is required.' });
       return;
     }
-    upstream.searchParams.set('country', country);
+    // SurePlugLogs documents country as optional; omit it to request the full catalogue.
+    if (country) upstream.searchParams.set('country', country);
   }
 
   try {
