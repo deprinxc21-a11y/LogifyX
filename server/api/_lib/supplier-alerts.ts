@@ -45,7 +45,12 @@ async function sendAlert(supplier:Supplier,balance:number,required:number,curren
   const body=rows.map(([label,value])=>'<tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">'+html(label)+'</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;font-weight:600">'+html(value)+'</td></tr>').join('');
   try{
     const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:recipients,subject,html:'<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#172940"><h2>Supplier wallet insufficient</h2><p>LogifyX blocked a supplier order because the supplier wallet could not cover the required cost.</p><table style="width:100%;border-collapse:collapse">'+body+'</table><p style="margin-top:18px;color:#64748b">No supplier purchase was submitted for this blocked attempt.</p></div>'}),signal:AbortSignal.timeout(10000)});
-    if(!response.ok) throw new Error('Email provider rejected the alert.');
+    if(!response.ok){
+      const providerBody:any=await response.json().catch(()=>null);
+      const providerMessage=String(providerBody?.message||providerBody?.error||'No provider error message returned.').replace(/[\\r\\n\\t]+/g,' ').slice(0,240);
+      const providerName=String(providerBody?.name||'unknown').slice(0,80);
+      throw new Error('Resend HTTP '+response.status+' ('+providerName+'): '+providerMessage);
+    }
     await updateRecord(TABLES.providerOrders,alertId,{status:'email_sent',emailSentAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
     return true;
   }catch(error){
