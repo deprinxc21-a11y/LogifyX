@@ -211,7 +211,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const adminResponse = await api.get('/api/admin/access');
         adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
         setAdmin(adminAllowed);
-        if (isAdminEmail && !adminAllowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
+        if (isAdminEmail && !adminAllowed) {
+          setMessage('Administrator sign-in could not be verified. Please sign in again.');
+          onClose();
+        }
       } catch {
         setAdmin(false);
         if (isAdminEmail) {
