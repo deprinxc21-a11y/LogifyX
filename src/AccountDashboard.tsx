@@ -108,6 +108,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [admin, setAdmin] = useState(isAdminEmail);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [resendStatus, setResendStatus] = useState<any>(null);
+  const [resendBusy, setResendBusy] = useState(false);
   const [productId, setProductId] = useState('1');
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
@@ -590,6 +592,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setCsv(await file.text());
   };
 
+  const checkResendStatus = async () => {
+    setResendBusy(true);
+    setResendStatus(null);
+    try {
+      const result = await api.get('/api/admin/resend-status');
+      setResendStatus(result.data ?? { error: 'No verification result returned.' });
+    } catch (error) {
+      setResendStatus({ error: error instanceof Error ? error.message : 'Resend verification could not be completed.' });
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
   return <div style={styles.shell} className={`lx-customer-dashboard${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}`}>
     <header className="lx-customer-topbar">
       <button className="lx-mobile-brand" onClick={() => setTab(admin ? 'storefront' : 'dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
@@ -617,6 +632,22 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </div>}
       {admin && <div className="lx-dash-stats"><div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>ALL CUSTOMER ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminOrders.length}</strong></div><div style={styles.card}><Send color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>OPEN SUPPORT TICKETS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong></div><div style={styles.card}><Boxes color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>MANAGED PRODUCTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{managedProducts.length}</strong></div></div>}
       {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
+      {admin && <section className="lx-admin-notice" style={{marginBottom:14}}>
+        <div style={{display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'}}>
+          <div><b>Resend email configuration</b><div style={{fontSize:13,marginTop:4}}>Read-only check of API credentials and sender-domain verification. No email will be sent.</div></div>
+          <button type="button" style={styles.button} disabled={resendBusy} onClick={()=>void checkResendStatus()}><RefreshCw size={15}/>{resendBusy?' Checking…':'Check Resend'}</button>
+        </div>
+        {resendStatus && <div role="status" style={{marginTop:12,fontSize:13}}>
+          {resendStatus.error && <div>{resendStatus.error}</div>}
+          {resendStatus.apiKeyPresent !== undefined && <div>API key configured: {resendStatus.apiKeyPresent?'Yes':'No'}</div>}
+          {resendStatus.apiKeyValid !== undefined && <div>API credentials accepted: {resendStatus.apiKeyValid?'Yes':'No'}</div>}
+          {resendStatus.senderFormatValid !== undefined && <div>Sender format: {resendStatus.senderFormatValid?'Valid':'Invalid'}</div>}
+          {resendStatus.senderDomain && <div>Sender domain: {resendStatus.senderDomain}</div>}
+          {resendStatus.senderDomainStatus && <div>Domain status: {resendStatus.senderDomainStatus}</div>}
+          {resendStatus.senderDomainVerified !== undefined && <div>Domain verified: {resendStatus.senderDomainVerified?'Yes':'No'}</div>}
+          {Array.isArray(resendStatus.domains) && <div style={{marginTop:6}}>Resend domains: {resendStatus.domains.map((item:any)=>item.name+' ('+item.status+')').join(', ')||'None returned'}</div>}
+        </div>}
+      </section>}
       {admin && <aside className="lx-admin-shell">
         <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
