@@ -11,6 +11,9 @@ export default async function handler(request:Request,response:ApiResponse){
  const order:any=await getRecord(TABLES.providerOrders,id);
  if(!order||order.userId!==user.$id||order.kind!=='sms'){response.status(404).json({error:'Number order not found.'});return;}
  if(!order.providerOrderId){response.status(202).json({status:'pending_reconciliation',message:'The supplier order ID is not available yet.'});return;}
+ // Historical SMS records without a provider are XclusivePlugs orders. Never route an unknown provider to the wrong supplier.
+ const provider=String(order.details?.provider||'xclusiveplugs').toLowerCase();
+ if(provider!=='xclusiveplugs'){response.status(503).json({error:'This order provider is not enabled for status checks yet. Your order remains safely recorded.'});return;}
  const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number provider is not configured.'});return;}
  try{
   const upstream=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(order.providerOrderId)+'/check',{method:'POST',headers:{Accept:'application/json',Authorization:`Bearer ${apiKey}`},cache:'no-store',signal:AbortSignal.timeout(15000)});
