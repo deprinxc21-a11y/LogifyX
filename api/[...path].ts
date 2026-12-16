@@ -152,8 +152,7 @@ export default async function handler(incoming: VercelRequest, response: any) {
     }
     return await route.handler(request, response);
   } catch (error) {
-    response.status(500).json({
-      error: error instanceof Error ? error.message : 'Internal API error.',
-    });
+    // Keep unexpected server/provider exception details out of customer responses.
+    response.status(500).json({ error: 'Something went wrong. Please try again later.' });
   }
 }
