@@ -224,7 +224,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         status: 'completed',
         productName: String(result?.product_name ?? category?.name ?? 'Social Media Logs'),
         quantity,
-        amountKobo,
+        amountKobo: customerTotalKobo,
         currency: 'NGN',
         createdAt: new Date().toISOString(),
       },
