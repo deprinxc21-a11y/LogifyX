@@ -1,4 +1,4 @@
-import { Account, Client, Storage, TablesDB } from 'node-appwrite';
+import { Client, Storage, TablesDB } from 'node-appwrite';
 
 const endpoint = process.env.APPWRITE_ENDPOINT;
 const projectId = process.env.APPWRITE_PROJECT_ID;
@@ -43,12 +43,38 @@ export async function getAuthenticatedUser(request: Request) {
   const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) throw new Error('Authentication required.');
 
-  const userClient = new Client()
-    .setEndpoint(endpoint!)
-    .setProject(projectId!)
-    .setJWT(match[1]);
+  // Use the native Node fetch implementation for JWT verification.
+  // The Appwrite Node SDK's fetch adapter can conflict with Vercel's
+  // Undici dispatcher ("invalid onError method") in some serverless runs.
+  const response = await fetch(`${endpoint!.replace(/\\/+$/, '')}/account`, {
+    method: 'GET',
+    headers: {
+      accept: 'application/json',
+      'X-Appwrite-Project': projectId!,
+      'X-Appwrite-JWT': match[1],
+    },
+    signal: AbortSignal.timeout(12000),
+  });
 
-  return new Account(userClient).get();
+  const responseText = await response.text();
+  let user: Record<string, any> = {};
+  try {
+    user = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    throw new Error('Appwrite returned an invalid authentication response.');
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      response.status === 401 || response.status === 403
+        ? 'Authentication required.'
+        : 'Appwrite authentication request failed.',
+    ) as Error & { code?: number };
+    error.code = response.status;
+    throw error;
+  }
+
+  return user;
 }
 
 const ADMIN_EMAILS = new Set(['deprinxc21@gmail.com']);
