@@ -35,6 +35,9 @@ import xclusivePlugs from '../server/api/xclusiveplugs/[action].js';
 import numbersPurchase from '../server/api/numbers/purchase.js';
 import numbersAvailability from '../server/api/numbers/availability.js';
 import numbersCheck from '../server/api/numbers/check.js';
+import numbersCancel from '../server/api/numbers/cancel.js';
+import xclusiveBoostQuote from '../server/api/xclusiveplugs/boost-quote.js';
+import xclusiveBoostCancel from '../server/api/xclusiveplugs/boost-cancel.js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
 import xclusiveOrderDetail from '../server/api/xclusiveplugs/order-detail.js';
 import xclusiveLogsOrders from '../server/api/xclusiveplugs/logs-orders.js';
@@ -96,9 +99,12 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/numbers/availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers/purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers/check', handler: numbersCheck },
+  { match: (p, method) => p === '/api/numbers/cancel' && method === 'POST', handler: numbersCancel },
   { match: (p) => p === '/api/numbers-availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers-purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers-check', handler: numbersCheck },
+  { match: (p, method) => p === '/api/xclusiveplugs/boost-quote' && method === 'GET', handler: xclusiveBoostQuote },
+  { match: (p, method) => p === '/api/xclusiveplugs/boost-cancel' && method === 'POST', handler: xclusiveBoostCancel },
   { match: (p, method) => p === '/api/xclusiveplugs/boost-purchase' && method === 'POST', handler: xclusiveBoostPurchase },
   { match: (p, method) => p === '/api/xclusiveplugs/boost-orders' && method === 'GET', handler: xclusiveBoostOrders },
   { match: (p, method) => p === '/api/admin/xclusiveplugs/boost-reconciliation' && method === 'GET', handler: xclusiveBoostReconciliation },
