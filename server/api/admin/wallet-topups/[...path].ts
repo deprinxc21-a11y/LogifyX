@@ -10,7 +10,8 @@ export default async function handler(request: Request, response: ApiResponse) {
   try {
     const admin = await requireAdmin(request);
     if (request.method === 'GET') {
-      const requests = await listRecords<Topup>(TABLES.topups);
+      const pendingQuery = JSON.stringify({ method: 'equal', attribute: 'status', values: ['awaiting_verification'] });
+      const requests = await listRecords<Topup>(TABLES.topups, [pendingQuery]);
       const pending = requests
         .filter(item => item.paymentMethod === 'opay_bank_transfer' && item.status === 'awaiting_verification')
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
