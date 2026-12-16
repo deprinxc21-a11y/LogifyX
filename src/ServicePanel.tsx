@@ -385,7 +385,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok && !payload.reason) throw new Error(payload.message || payload.error || 'Provider request failed.');
-        setAvailabilityResult(payload);
+        const publicServers = Array.isArray(payload?.servers) ? payload.servers.filter((server: any) => server?.enabled !== false && server?.disabled !== true && server?.available !== false).map((server: any, index: number) => ({ ...server, id: String(server.id || 'logifyx:' + (index + 1)), name: 'LogifyX Server ' + (index + 1), provider: 'logifyx' })) : [];
+        setAvailabilityResult({ ...payload, servers: publicServers });
       } catch (error) {
         setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: error instanceof Error ? error.message : 'The number provider is temporarily unavailable.' });
       } finally { setAvailabilityBusy(false); }
@@ -525,11 +526,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         {categories.map(category=><button key={category} type="button" onClick={()=>setLogsCategory(category)} style={{border:'1px solid '+(logsCategory===category?'#b58d47':'#e1e7ef'),background:logsCategory===category?'#102746':'#fff',color:logsCategory===category?'#fff':'#26344a',borderRadius:999,padding:'9px 14px',fontWeight:700,fontSize:12,cursor:'pointer'}}>{category}</button>)}
       </div>
       <div style={{borderRadius:16,padding:16,background:'linear-gradient(120deg,#0b2042,#183b70)',color:'#fff'}}>
-        <span style={{fontSize:10,fontWeight:800,letterSpacing:'.15em',color:'#e7c878'}}>LOGIFYX SUPPLIER CATALOGUE</span>
-        <h3 style={{margin:'7px 0',fontSize:20}}>Browse supplier services</h3>
-        <p style={{margin:0,fontSize:13,lineHeight:1.6,color:'#d8e2f0'}}>Live supplier categories and availability, with prices displayed in Naira.</p>
+        <span style={{fontSize:10,fontWeight:800,letterSpacing:'.15em',color:'#e7c878'}}>LOGIFYX CATALOGUE</span>
+        <h3 style={{margin:'7px 0',fontSize:20}}>Browse available services</h3>
+        <p style={{margin:0,fontSize:13,lineHeight:1.6,color:'#d8e2f0'}}>Available categories and services, with prices displayed in Naira.</p>
       </div>
-      {catalogueLoading&&<div className="lx-catalogue-loading">Loading supplier categories and listings…</div>}
+      {catalogueLoading&&<div className="lx-catalogue-loading">Loading categories and listings…</div>}
       {catalogueError&&<p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>
