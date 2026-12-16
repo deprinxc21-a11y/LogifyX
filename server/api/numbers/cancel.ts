@@ -31,7 +31,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const cancelPayload:any=await cancelResponse.json().catch(()=>null);
     if(!cancelResponse.ok||!cancelPayload||cancelPayload.success===false){
       const code=String(cancelPayload?.code??'').toUpperCase();
-      response.status(cancelResponse.status>=400&&cancelResponse.status<500?409:502).json({error:code==='NUMBER_CODE_ALREADY_RECEIVED'?'An SMS code has already been received; this number cannot be cancelled.':cancelPayload?.message||'The supplier could not accept the cancellation request.'});
+      response.status(cancelResponse.status>=400&&cancelResponse.status<500?409:502).json({error:code==='NUMBER_CODE_ALREADY_RECEIVED'?'An SMS code has already been received; this number cannot be cancelled.':'The cancellation could not be confirmed. Please try again later.'});
       return;
     }
     // Never refund from the cancel-request response alone; confirm the supplier's final status.
