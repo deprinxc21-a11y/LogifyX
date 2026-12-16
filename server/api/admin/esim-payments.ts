@@ -2,7 +2,7 @@ import { createCipheriv, randomBytes } from 'node:crypto';
 import { checkEsimTradeSupplierFunds } from '../_lib/supplier-alerts.js';
 import { getRecord, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
-type Response = { status:(code:number)=>Response; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
+type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 type EsimPayment = StoredRecord & {
   kind?:string; userId?:string; status?:string; paymentStatus?:string; transferReference?:string;
   amountKobo?:number; details?:Record<string,any>; supplierOrderStatus?:string; providerOrderId?:string;
@@ -66,7 +66,7 @@ async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:s
   const now=new Date().toISOString();
   await updateRecord(TABLES.providerOrders,reference,{supplierOrderStatus:'submitting',supplierOrderAttemptedAt:now,supplierOrderAttemptedBy:adminEmail||'admin',updatedAt:now});
   const body=JSON.stringify({slug,qty:1,idempotencyKey:reference});
-  let upstream:Response|globalThis.Response|null=null;
+  let upstream:globalThis.Response|null=null;
   let payload:any=null;
   let lastError:unknown=null;
   // eSIMTrade documents idempotencyKey for safe retries. A retry uses the exact same key.
@@ -115,7 +115,7 @@ async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:s
   return {supplierOrderCreated:true,supplierOrderStatus:delivered?'delivered':'ordered',providerOrderId:providerOrderId||null,deliveryAvailable:delivered};
 }
 
-export default async function handler(request:Request,response:Response) {
+export default async function handler(request:Request,response:ApiResponse) {
   response.setHeader?.('Cache-Control','private, no-store, max-age=0');
   try {
     const admin=await requireAdmin(request);
