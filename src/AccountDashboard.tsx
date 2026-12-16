@@ -920,7 +920,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h2>Homepage Banners</h2>
         <p>Add a promotional banner to the LogifyX homepage.</p>
         <div className="lx-banner-form">
-          <label className="lx-banner-upload">Banner Image
+          <label className="lx-banner-upload" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void uploadBannerImage(e.dataTransfer.files?.[0]);}}>Banner Image
             <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={bannerImageBusy||busy} onChange={e=>void uploadBannerImage(e.target.files?.[0])}/>
             <span>Choose JPG or PNG · Maximum 5 MB · Drag &amp; drop supported</span>
           </label>
