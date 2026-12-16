@@ -1,3 +1,4 @@
+// Single Vercel API function: dispatch all LogifyX endpoints below.
 import healthcheck from '../server/api/_healthcheck.js';
 import account from '../server/api/account.js';
 import authRecovery from '../server/api/auth/recovery/[action].js';
