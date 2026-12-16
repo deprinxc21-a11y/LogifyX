@@ -937,7 +937,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <label>Or paste a public image URL
             <input style={styles.input} type="url" value={bannerDraft.imageUrl} onChange={e=>{setBannerImageFile(null);setBannerImagePreview('');setBannerDraft(p=>({...p,imageUrl:e.target.value.trim()}));setBannerUploadError('');}} placeholder="https://example.com/banner.jpg"/>
           </label>
-          <small style={{color:'#778397'}}>Use a direct public HTTPS image link, or upload a JPG/PNG above. If storage upload is unavailable, the image URL option still works.</small>
+          <small style={{color:'#778397'}}>Use a direct public HTTPS image link, or upload a JPG, PNG or WEBP image. If storage upload is unavailable, the image URL option still works.</small>
           <label>Banner Title
             <input style={styles.input} maxLength={100} value={bannerDraft.title} onChange={e=>setBannerDraft(p=>({...p,title:e.target.value}))} placeholder="Enter banner title"/>
           </label>
