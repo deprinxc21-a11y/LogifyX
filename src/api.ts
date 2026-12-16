@@ -14,7 +14,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw Object.assign(new Error(typeof data.error === 'string' ? data.error : data.message || `Request failed (${response.status})`), { status: response.status, data });
+    throw Object.assign(new Error('This service is temporarily unavailable. Please check back or chat with us on WhatsApp.'), { status: response.status, data });
   }
   return { data } as ApiResponse<T>;
 }
@@ -24,7 +24,7 @@ async function download(path: string): Promise<Blob> {
   const response = await fetch(path, { headers: jwt ? { Authorization: `Bearer ${jwt}` } : {} });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(typeof data.error === 'string' ? data.error : `Download failed (${response.status})`);
+    throw new Error('This service is temporarily unavailable. Please check back or chat with us on WhatsApp.');
   }
   return response.blob();
 }
