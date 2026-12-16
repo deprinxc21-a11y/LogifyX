@@ -162,7 +162,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setWalletBalance(Number(wallet.data?.balanceKobo)||0);
       setWalletTransactions(Array.isArray(wallet.data?.transactions)?wallet.data.transactions:[]);
     }catch(error){
-      setCustomerBoostMessages(current=>({...current,[order.id]:error instanceof Error?error.message:'Cancellation could not be processed.'}));
+      setCustomerBoostMessages(current=>({...current,[order.id]:'This service is temporarily unavailable. Please try again later or contact support.'}));
     }finally{
       setCustomerBoostActions(current=>{const next={...current};delete next[order.id];return next;});
     }
@@ -178,7 +178,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         accountLoaded = true;
       } catch (error) {
         setOrders([]);
-        setMessage(error instanceof Error ? error.message : 'Account history could not be loaded. Please refresh.');
+        setMessage('Account history could not be loaded. Please refresh and try again.');
       }
       try {
         setEsimOrdersBusy(true);
