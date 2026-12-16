@@ -81,7 +81,16 @@ export default async function handler(request: Request, response: ApiResponse) {
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
     });
+    const declaredLength = Number(result.headers.get('content-length') || 0);
+    if (declaredLength > 256 * 1024) {
+      response.status(502).json({ error: 'Provider response exceeded the allowed size.' });
+      return;
+    }
     const raw = await result.text();
+    if (new TextEncoder().encode(raw).byteLength > 256 * 1024) {
+      response.status(502).json({ error: 'Provider response exceeded the allowed size.' });
+      return;
+    }
     let payload: unknown;
     try {
       payload = JSON.parse(raw);
