@@ -21,11 +21,10 @@ export default async function handler(request: Request, response: ApiResponse) {
     if (request.method !== 'GET') { response.status(405).json({ error: 'Method not allowed.' }); return; }
     const user = await getAuthenticatedUser(request);
     const wallet = await ensureWallet(user.$id);
-    const rows = await listRecords<StoredRecord>(TABLES.ledger);
-    const transactions = rows
-      .filter((row: any) => row.userId === user.$id)
-      .sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))
-      ;
+    // userId_idx supports this database-side filter; do not load other customers' ledger rows.
+    const query = JSON.stringify({ method: 'equal', attribute: 'userId', values: [user.$id] });
+    const transactions = (await listRecords<StoredRecord>(TABLES.ledger, [query]))
+      .sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
     const reservedKobo = transactions.filter((row: any) => /reserv/i.test(String(row.entryType || row.description || '')) && !/captured|released|refunded|completed/i.test(String(row.status || ''))).reduce((sum: number, row: any) => sum + Math.abs(Number(row.amountKobo) || 0), 0);
