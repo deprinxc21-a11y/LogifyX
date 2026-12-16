@@ -112,7 +112,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
-  const [admin, setAdmin] = useState(isAdminEmail);
+  const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [resendStatus, setResendStatus] = useState<any>(null);
@@ -213,8 +213,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         setAdmin(adminAllowed);
         if (isAdminEmail && !adminAllowed) setMessage('Administrator email recognised, but the server has not granted administrator access. Admin actions remain locked.');
       } catch {
-        setAdmin(isAdminEmail);
-        if (isAdminEmail) setMessage('Administrator workspace is shown, but the server permission check failed. Admin actions remain protected until server access is verified.');
+        setAdmin(false);
+        if (isAdminEmail) {
+          setMessage('Administrator sign-in could not be verified. Please sign in again.');
+          onClose();
+        }
       }
 
       if (adminAllowed) {
