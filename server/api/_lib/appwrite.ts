@@ -46,7 +46,7 @@ export async function getAuthenticatedUser(request: Request) {
   // Use the native Node fetch implementation for JWT verification.
   // The Appwrite Node SDK's fetch adapter can conflict with Vercel's
   // Undici dispatcher ("invalid onError method") in some serverless runs.
-  const response = await fetch(`${endpoint!.replace(/\\/+$/, '')}/account`, {
+  const response = await fetch(`${endpoint!.replace(/\/+$/, '')}/account`, {
     method: 'GET',
     headers: {
       accept: 'application/json',
