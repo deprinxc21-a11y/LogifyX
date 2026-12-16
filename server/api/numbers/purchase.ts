@@ -9,6 +9,7 @@ export default async function handler(request:Request,response:ApiResponse){
  let user:any;try{user=await getAuthenticatedUser(request);}catch{response.status(401).json({error:'Please sign in before buying a number.'});return;}
  const body:any=await request.json().catch(()=>null);
  const countryId=String(body?.countryId??'');const serviceId=String(body?.serviceId??'');const key=String(body?.idempotencyKey??'');const clientPrice=Number(body?.customerPrice);
+ if(Number(body?.serverId)===2||String(body?.serverId??body?.server??'')==='logifyx:2'){response.status(503).json({error:'Service not available at the moment. Please try again later.'});return;}
  if(!/^\d+$/.test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
  const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number purchasing is not configured.'});return;}
  const headers={Accept:'application/json',Authorization:`Bearer ${apiKey}`};
