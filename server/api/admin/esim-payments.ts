@@ -120,7 +120,7 @@ export default async function handler(request:Request,response:ApiResponse) {
   try {
     const admin=await requireAdmin(request);
     if(request.method==='GET') {
-      const records=await listRecords<EsimPayment>(TABLES.providerOrders);
+      const records=await listRecords<EsimPayment>(TABLES.providerOrders,[JSON.stringify({method:'equal',attribute:'kind',values:['esim']})]);
       const orders=records.filter(row=>row.kind==='esim').sort((a,b)=>String(b.createdAt??'').localeCompare(String(a.createdAt??''))).map(row=>({
         reference:row.id,userId:row.userId,status:row.status,paymentStatus:row.paymentStatus,
         transferReference:row.transferReference,amountKobo:row.amountKobo,details:row.details,
