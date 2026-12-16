@@ -87,7 +87,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(403).json({ error: 'This listing is not eligible for purchase through LogifyX.' });
       return;
     }
-    const price = ngnKobo(category?.price);
+    const supplierUnitPriceKobo = ngnKobo(category?.price);
     const stock = Number(category?.available_quantity);
     if (String(category?.currency ?? 'NGN').toUpperCase() !== 'NGN' ||
         !Number.isSafeInteger(stock) || stock < quantity ||
@@ -95,22 +95,31 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(409).json({ error: 'This product does not have enough available stock.' });
       return;
     }
-    const amountKobo = price * quantity;
-    if (!Number.isSafeInteger(amountKobo)) throw new Error('The requested total is outside the supported range.');
+    // LogifyX Social Logs retail price includes the approved 35% margin.
+    // Round to the nearest whole Naira so the storefront and wallet charge match.
+    const supplierTotalKobo = supplierUnitPriceKobo * quantity;
+    const retailUnitPriceNaira = Math.round((supplierUnitPriceKobo / 100) * 1.35);
+    const retailUnitPriceKobo = ngnKobo(retailUnitPriceNaira);
+    const customerTotalKobo = retailUnitPriceKobo * quantity;
+    if (!Number.isSafeInteger(supplierTotalKobo) || !Number.isSafeInteger(customerTotalKobo)) {
+      throw new Error('The requested total is outside the supported range.');
+    }
 
-    const supplierFunds=await checkXclusiveSupplierFunds(amountKobo,{product:String(category?.name??'Social Logs'),orderReference:idempotencyKey});
+    const supplierFunds=await checkXclusiveSupplierFunds(supplierTotalKobo,{product:String(category?.name??'Social Logs'),orderReference:idempotencyKey});
     if(!supplierFunds.sufficient){response.status(503).json({error:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
 
     const reservation = await reserveProviderOrder({
       id: idempotencyKey,
       userId: user.$id,
       kind: 'logs',
-      amountKobo,
+      amountKobo: customerTotalKobo,
       details: {
         categoryId,
         productName: String(category?.name ?? 'Social Media Logs').slice(0, 180),
         quantity,
-        unitPriceNaira: price / 100,
+        supplierUnitPriceNaira: supplierUnitPriceKobo / 100,
+        unitPriceNaira: retailUnitPriceNaira,
+        profitMarginPercent: 35,
         currency: 'NGN',
       },
     });
@@ -193,10 +202,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       await saveLogsDeliveryCiphertext(idempotencyKey, encryptLogsDelivery(items), providerOrderId || undefined);
     }
     const returnedTotal = Number(result?.total);
-    const supplierTotalKobo = Number.isFinite(returnedTotal) && returnedTotal > 0
+    const confirmedSupplierTotalKobo = Number.isFinite(returnedTotal) && returnedTotal > 0
       ? Math.round(returnedTotal * 100)
       : -1;
-    if (!providerOrderId || !Number.isSafeInteger(supplierTotalKobo) || supplierTotalKobo !== amountKobo ||
+    if (!providerOrderId || !Number.isSafeInteger(confirmedSupplierTotalKobo) || confirmedSupplierTotalKobo !== supplierTotalKobo ||
         String(result?.currency ?? 'NGN').toUpperCase() !== 'NGN' || items.length !== quantity) {
       response.status(202).json({
         orderId: idempotencyKey,
