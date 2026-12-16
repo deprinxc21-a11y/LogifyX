@@ -116,10 +116,9 @@ export default async function handler(request: Request, response: ApiResponse) {
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
       servers: [
-        { id: 'xclusiveplugs:1', provider: 'xclusiveplugs', name: 'Server 1 · XclusivePlugs', serverId: 1, available: true, enabled: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null },
-        { id: 'surepluglogs:2', provider: 'surepluglogs', name: 'Server 2 · SurePlugLogs', serverId: 2, available: false, enabled: false, disabled: true, status: 'integration_pending', stock: 0, price: null, currency: 'NGN', speed: null, successRate: null, message: 'This server is being integrated and is not available for purchases.' }
+        { id: 'logifyx:1', provider: 'logifyx', name: 'LogifyX Server 1', serverId: 1, available: true, enabled: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null }
       ],
-      selectedServerId: 'xclusiveplugs:1', count, price: customerPrice, currency: 'NGN',
+      selectedServerId: 'logifyx:1', count, price: customerPrice, currency: 'NGN',
       alternatives: []
     });
   } catch (error: any) {
@@ -128,6 +127,6 @@ export default async function handler(request: Request, response: ApiResponse) {
     const lowBalance = /insufficient|low.?balance|wallet.*(low|insufficient)|balance.*(low|insufficient)|not enough balance/i.test(message) || ['LOW_BALANCE','INSUFFICIENT_BALANCE'].includes(code);
     response.status(200).json(failure(lowBalance ? 'LOW_BALANCE' : 'PROVIDER_DOWN',
       lowBalance ? 'This service is temporarily unavailable. Please try another server or try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
-      { provider: 'XclusivePlugs', retryable: !lowBalance }));
+      { retryable: !lowBalance }));
   }
 }
