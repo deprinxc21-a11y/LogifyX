@@ -563,7 +563,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const uploadBannerImage = async (file?: File): Promise<string> => {
     if (!file) throw new Error('Please choose a banner image.');
     setBannerUploadError('');
-    if (!['image/jpeg','image/png'].includes(file.type)) { setBannerUploadError('Only JPG and PNG images are accepted.'); throw new Error('Only JPG and PNG images are accepted.'); }
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setBannerUploadError('Only JPG, PNG and WEBP images are accepted.'); throw new Error('Only JPG, PNG and WEBP images are accepted.'); }
     if (file.size > 5*1024*1024) { setBannerUploadError('Image is too large. Maximum file size is 5 MB.'); throw new Error('Image is too large. Maximum file size is 5 MB.'); }
     const preview = URL.createObjectURL(file);
     setBannerImageFile(file);
@@ -578,7 +578,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if (!bannerDraft.title.trim()) { setBannerUploadError('Please enter a banner title.'); return; }
     if (!/^https:\/\//i.test(bannerDraft.destinationUrl.trim())) { setBannerUploadError('The link must start with https://'); return; }
     if (bannerSaveBusy || bannerImageBusy) return;
-    setBannerSaveBusy(true); try { const imageUrl=bannerDraft.imageUrl.trim() || (bannerImageFile ? await uploadBannerImage(bannerImageFile) : ''); if(!/^https:\/\//i.test(imageUrl)) throw new Error('Please choose and upload a valid JPG or PNG image.'); const destinationUrl=bannerDraft.destinationUrl.trim(); const payload={...bannerDraft,imageUrl,destinationUrl,destination_links:[destinationUrl],description:'',buttonText:'Shop Now',active:true,order:banners.length}; console.info('[LogifyX banner] submit fields', {title:payload.title,imageUrlPresent:Boolean(payload.imageUrl),destinationUrl:payload.destinationUrl,destinationLinks:payload.destination_links}); await api.post('/api/admin/banners',payload); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Shop Now',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length}); setBannerImageFile(null); setBannerImagePreview(''); setBannerUploadError(''); setMessage('Banner saved successfully.'); } catch(e){setBannerUploadError(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBannerSaveBusy(false);}
+    setBannerSaveBusy(true); try { const imageUrl=bannerDraft.imageUrl.trim() || (bannerImageFile ? await uploadBannerImage(bannerImageFile) : ''); if(!/^https:\/\//i.test(imageUrl)) throw new Error('Please choose and upload a valid JPG, PNG or WEBP image.'); const destinationUrl=bannerDraft.destinationUrl.trim(); const payload={...bannerDraft,imageUrl,destinationUrl,destination_links:[destinationUrl],description:'',buttonText:'Shop Now',active:true,order:banners.length}; console.info('[LogifyX banner] submit fields', {title:payload.title,imageUrlPresent:Boolean(payload.imageUrl),destinationUrl:payload.destinationUrl,destinationLinks:payload.destination_links}); await api.post('/api/admin/banners',payload); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Shop Now',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length}); setBannerImageFile(null); setBannerImagePreview(''); setBannerUploadError(''); setMessage('Banner saved successfully.'); } catch(e){setBannerUploadError(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBannerSaveBusy(false);}
   };
   const deleteBanner = async (id:string) => { if(bannerSaveBusy||bannerImageBusy||!window.confirm('Delete this advertisement banner?')) return; setBannerSaveBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBannerSaveBusy(false);} };
   const loadSalesInsights = async () => {
@@ -930,8 +930,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <p>Add a promotional banner to the LogifyX homepage.</p>
         <div className="lx-banner-form">
           <label className="lx-banner-upload" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void uploadBannerImage(e.dataTransfer.files?.[0]);}}>Banner Image
-            <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={bannerImageBusy} onChange={e=>{const file=e.target.files?.[0];if(file){setBannerImageFile(file);void uploadBannerImage(file).catch(()=>{});}}}/>
-            <span>Choose JPG or PNG · Maximum 5 MB · Drag &amp; drop supported</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled={bannerImageBusy} onChange={e=>{const file=e.target.files?.[0];if(file){setBannerImageFile(file);void uploadBannerImage(file).catch(()=>{});}}}/>
+            <span>Choose JPG, PNG or WEBP · Maximum 5 MB · Drag &amp; drop supported</span>
           </label>
           {(bannerImagePreview||bannerDraft.imageUrl) && <img className="lx-banner-preview" src={bannerImagePreview||bannerDraft.imageUrl} alt="Banner preview"/>}
           <label>Or paste a public image URL
