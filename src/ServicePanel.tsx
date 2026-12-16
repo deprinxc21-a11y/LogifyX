@@ -447,7 +447,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
         <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price confirmed at Continue'}</strong>
-        <small>{quantityValue.toLocaleString('en-NG')} units · Final retail price is calculated securely by LogifyX and confirmed against the supplier before checkout.</small>
+        <small>{quantityValue.toLocaleString('en-NG')} units · Final retail price is calculated securely by LogifyX and checked again before checkout.</small>
       </section>}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
@@ -464,7 +464,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <small>Amount: ₦{(Number(order.amountKobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</small>
           <small>Reference: {order.id}</small>
           {order.target && <small style={{overflowWrap:'anywhere'}}>Target: {order.target}</small>}
-          {order.providerOrderId && <small>Supplier reference: {order.providerOrderId}</small>}
           {((order.cancelRequested && order.localStatus !== 'refunded') || !/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|failed)$/i.test(String(order.status||''))) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
           {boostOrderMessages[order.id] && <small role="status" style={{color:'#8a5a16'}}>{boostOrderMessages[order.id]}</small>}
         </article>)}
@@ -473,7 +472,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
         <strong>LogifyX total: {boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price needs refreshing'}</strong>
-        <small>This price is calculated on the server using the current supplier rate and LogifyX pricing settings. It is checked again at checkout.</small>
+        <small>This price is calculated securely using current LogifyX pricing settings. It is checked again at checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult || boostQuote?.serviceId!==selectedBoostService.id || boostQuote?.quantity!==quantityValue}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
         {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Reference: {boostPurchaseResult.id || boostPurchaseResult.orderId}</small><small>Your order has been submitted. Check your account order history for updates.</small></div>}
