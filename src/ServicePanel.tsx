@@ -568,6 +568,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
   } else if (title === 'Support' || title === 'Ask Questions') {
     form = <div className="lx-history-gate"><p>Our support team can help with services, payments and orders.</p><button className="lx-panel-primary" onClick={onSupport}>Continue to support <ArrowRight size={16}/></button></div>;
+  } else if (['Website Design', 'Online Store Setup', 'Business Verification'].includes(title)) {
+    form = <div className="lx-history-gate">
+      <p>{detail}</p>
+      <p>Our team will discuss your requirements, confirm availability and provide an approved Naira quotation before you place an order.</p>
+      <button className="lx-panel-primary" onClick={onSupport}>Discuss this service with LogifyX <ArrowRight size={16}/></button>
+    </div>;
   } else {
     form = <div className="lx-history-gate"><p>{detail}</p></div>;
   }
