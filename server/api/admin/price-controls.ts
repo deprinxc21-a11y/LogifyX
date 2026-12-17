@@ -16,7 +16,7 @@ export default async function handler(request: Request, response: Res) {
       const boostMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_boost');
       const rentalsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_rentals');
       const logsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_logs');
-      response.status(200).json({ products: records, numbersMarginPercent: margin?.scope === 'numbers_margin' ? Number(margin.marginPercent) : null, boostMarginPercent: boostMargin?.scope === 'boost_margin' ? Number(boostMargin.marginPercent) : null, rentalsMarginPercent: rentalsMargin?.scope === 'rentals_margin' ? Number(rentalsMargin.marginPercent) : null, logsMarginPercent: logsMargin?.scope === 'logs_margin' ? Number(logsMargin.marginPercent) : null });
+      response.status(200).json({ products: records, numbersMarginPercent: margin?.scope === 'numbers_margin' ? Number(margin.marginPercent) : 35, boostMarginPercent: boostMargin?.scope === 'boost_margin' ? Number(boostMargin.marginPercent) : 35, rentalsMarginPercent: rentalsMargin?.scope === 'rentals_margin' ? Number(rentalsMargin.marginPercent) : null, logsMarginPercent: logsMargin?.scope === 'logs_margin' ? Number(logsMargin.marginPercent) : 35 });
       return;
     }
     const body = await request.json() as Record<string, unknown>;
