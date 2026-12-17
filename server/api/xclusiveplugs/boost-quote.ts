@@ -34,9 +34,9 @@ export default async function handler(request:Request,response:ApiResponse) {
     }
     const supplierCostKobo=Math.round(rate*quantity/1000*100);
     const savedMargin=await getRecord<any>(TABLES.providerOrders,'pc_margin_boost').catch(()=>null);
-    const marginPercent=savedMargin?.scope==='boost_margin'?Number(savedMargin.marginPercent):NaN;
+    const marginPercent=savedMargin?.scope==='boost_margin'?Number(savedMargin.marginPercent):35;
     if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99)throw new Error('Pricing is temporarily unavailable.');
-    const amountKobo=Math.ceil(supplierCostKobo/(1-marginPercent/100));
+    const amountKobo=Math.ceil(supplierCostKobo*(1+marginPercent/100));
     if(!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Pricing is temporarily unavailable.');
     response.status(200).json({serviceId,serviceName:String(service.service_name??''),quantity,amountNaira:amountKobo/100,currency:'NGN'});
   } catch(error) {
