@@ -58,7 +58,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [priceBusy, setPriceBusy] = useState(false);
   const [numbersMarginDraft, setNumbersMarginDraft] = useState('');
   const [esimPricing, setEsimPricing] = useState<any>(null);
-  const [esimMarginDraft, setEsimMarginDraft] = useState('25');
+  const [esimMarginDraft, setEsimMarginDraft] = useState('');
   const [esimRateOverrideDraft, setEsimRateOverrideDraft] = useState('');
   const [esimPricingBusy, setEsimPricingBusy] = useState(false);
   const [revenueOrders, setRevenueOrders] = useState<any[]>([]);
@@ -268,7 +268,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       const r = await api.get('/api/admin/esim-pricing');
       const settings = r.data?.settings ?? null;
       setEsimPricing(settings);
-      setEsimMarginDraft(String(settings?.marginPercent ?? 25));
+      setEsimMarginDraft(settings?.marginPercent == null ? '' : String(settings.marginPercent));
       setEsimRateOverrideDraft(settings?.exchangeRateOverrideNgnPerUsd == null ? '' : String(settings.exchangeRateOverrideNgnPerUsd));
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'eSIM pricing settings could not be loaded.');
@@ -1064,10 +1064,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-notice">Only reviewed, permitted digital services can be approved. Social-media account credentials, account access and login products are not eligible for listing or delivery.</div>
         <div style={{...styles.card,marginTop:16,border:'1px solid #e4eaf1'}}>
           <h3 style={{marginTop:0}}>eSIM pricing configuration</h3>
-          <p>Customer prices will be calculated in Naira using the live USD/NGN reference rate plus your 25% profit margin. Supplier costs and API credentials stay server-side.</p>
+          <p>Customer prices are calculated in Naira using the live USD/NGN reference rate plus the margin you configure here. No default margin is assumed; eSIM customer pricing remains unavailable until a margin is saved.</p>
           <div className="lx-admin-notice">Live rate source: ExchangeRate-API reference feed (mid-market reference, not a guaranteed bank or parallel-market execution quote). You can enter a manual rate below at any time.</div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14,marginTop:14}}>
-            <label>Profit margin (%)<input style={styles.input} type="number" min="0" max="100" step="0.1" value={esimMarginDraft} onChange={e=>setEsimMarginDraft(e.target.value)}/></label>
+            <label>Profit margin (%)<input style={styles.input} type="number" min="0" max="99.99" step="0.01" placeholder="Enter margin" value={esimMarginDraft} onChange={e=>setEsimMarginDraft(e.target.value)}/></label>
             <label>Manual USD/NGN override (optional)<input style={styles.input} type="number" min="0.01" step="0.01" placeholder="Leave blank to use live rate" value={esimRateOverrideDraft} onChange={e=>setEsimRateOverrideDraft(e.target.value)}/></label>
           </div>
           <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',marginTop:12}}>
@@ -1078,7 +1078,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </div>
           {esimPricing?.liveRateError&&<small style={{display:'block',color:'#a33',marginTop:8}}>Live rate unavailable: {esimPricing.liveRateError}. A valid manual override is required before pricing can be calculated.</small>}
           {esimPricing?.exchangeRateUpdatedAt&&<small style={{display:'block',color:'#64748b',marginTop:6}}>Rate timestamp: {esimPricing.exchangeRateUpdatedAt}</small>}
-          <small style={{display:'block',marginTop:8,color:'#64748b'}}>No guessed rate is stored. Leaving the override blank uses the live reference rate; entering a number switches to your manual rate.</small>
+          <small style={{display:'block',marginTop:8,color:'#64748b'}}>No guessed rate or profit margin is stored. Leaving the override blank uses the live reference rate; entering a number switches to your manual rate. Save a margin before customer eSIM pricing can be enabled.</small>
         </div>
         <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Buy Numbers &amp; Temporary SMS profit margin</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the margin as a percentage of the final selling price. The customer price is calculated from the live supplier cost and this setting. No default margin is assumed.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="numbers-margin">Profit margin (%)</label><input id="numbers-margin" type="number" min="0" max="99.99" step="0.01" value={numbersMarginDraft} onChange={e=>setNumbersMarginDraft(e.target.value)} placeholder="Enter margin" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||numbersMarginDraft.trim()===''||!Number.isFinite(Number(numbersMarginDraft))||Number(numbersMarginDraft)<0||Number(numbersMarginDraft)>99.99} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'numbers_margin',marginPercent:Number(numbersMarginDraft)});setMessage('Buy Numbers and Temporary SMS profit margin saved.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Margin could not be saved.');}finally{setPriceBusy(false);}}}>Save margin</button></div>{numbersMarginDraft===''&&<small style={{display:'block',marginTop:8,color:'#a33'}}>Set and save a margin before number prices and purchases can be enabled.</small>}</div>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'16px 0'}}><button type="button" style={styles.button} disabled={priceBusy} onClick={()=>void loadPriceControls()}><RefreshCw size={15}/> Refresh products</button><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{const productName=window.prompt('Product name (eligible digital service only)');if(!productName)return;const supplierName=window.prompt('Supplier name');if(!supplierName)return;const supplierCost=Number(window.prompt('Supplier cost in Naira','0'));if(!Number.isSafeInteger(supplierCost)||supplierCost<0){setMessage('Enter a valid supplier cost.');return;}void api.post('/api/admin/price-controls',{productName,supplierName,supplierCost,sellingPrice:0}).then(()=>loadPriceControls()).catch(e=>setMessage(e instanceof Error?e.message:'Product could not be added.'));}}>+ Add supplier product</button></div>
