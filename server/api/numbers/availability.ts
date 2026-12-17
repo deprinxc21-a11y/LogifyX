@@ -15,7 +15,7 @@ export default async function handler(request: Request, response: ApiResponse) {
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
   const marginRecord = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers').catch(() => null);
-  const marginPercent = marginRecord?.kind === 'numbers_margin' ? Number(marginRecord.marginPercent) : NaN;
+  const marginPercent = marginRecord?.scope === 'numbers_margin' ? Number(marginRecord.marginPercent) : NaN;
   if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) { response.status(200).json(failure('PRICING_NOT_CONFIGURED', 'Number pricing is being configured. Please try again later.')); return; }
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) { response.status(200).json(failure('PROVIDER_DOWN', 'Number provider is not configured. Please try again later.')); return; }
@@ -77,7 +77,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip an unavailable alternative; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
@@ -101,7 +101,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
