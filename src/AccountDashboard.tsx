@@ -32,7 +32,7 @@ const styles = {
   button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
-export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
+export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService, initialSupportMessage = '' }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void; initialSupportMessage?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [esimOrders, setEsimOrders] = useState<CustomerEsimOrder[]>([]);
   const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
@@ -143,6 +143,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [adminSupportTickets, setAdminSupportTickets] = useState<SupportTicket[]>([]);
   const [supportDraft, setSupportDraft] = useState('');
+  useEffect(() => { if (initialSupportMessage) setSupportDraft(initialSupportMessage); }, [initialSupportMessage]);
   const [adminReply, setAdminReply] = useState('');
   const [imageBusy, setImageBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
