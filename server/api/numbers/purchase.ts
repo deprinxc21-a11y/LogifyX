@@ -12,7 +12,7 @@ export default async function handler(request:Request,response:ApiResponse){
  const countryId=String(body?.countryId??'');const serviceId=String(body?.serviceId??'');const key=String(body?.idempotencyKey??'');const clientPrice=Number(body?.customerPrice);
  if(Number(body?.serverId)===2||String(body?.serverId??body?.server??'')==='logifyx:2'){response.status(503).json({error:'Service not available at the moment. Please try again later.'});return;}
  if(!/^\d+$/.test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
- const marginRecord=await getRecord<any>(TABLES.providerOrders,'pc_margin_numbers').catch(()=>null);const marginPercent=marginRecord?.scope==='numbers_margin'?Number(marginRecord.marginPercent):NaN;if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99){response.status(503).json({error:'Number pricing is not configured yet. Please try again later.'});return;}
+ const marginRecord=await getRecord<any>(TABLES.providerOrders,'pc_margin_numbers').catch(()=>null);const marginPercent=marginRecord?.scope==='numbers_margin'?Number(marginRecord.marginPercent):35;if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99){response.status(503).json({error:'Number pricing is not configured yet. Please try again later.'});return;}
  const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number purchasing is not configured.'});return;}
  const headers={Accept:'application/json',Authorization:`Bearer ${apiKey}`};
  let dispatched=false;
@@ -24,7 +24,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const quote=quotePayload.data??quotePayload;
   const price=Number(quote.price);
   if(!Number.isFinite(price)||price<=0||String(quote.currency||'NGN').toUpperCase()!=='NGN'){response.status(502).json({error:'The provider returned an invalid Naira price.'});return;}
-  const customerPrice=Math.ceil(price/(1-marginPercent/100));
+  const customerPrice=Math.ceil(price*(1+marginPercent/100));
   if(!Number.isFinite(clientPrice)||clientPrice!==customerPrice){response.status(409).json({reason:'PRICE_CHANGED',price:customerPrice,currency:'NGN',message:'Price updated. Review the new price and tap Buy Now to continue.'});return;}
   const amountKobo=Math.round(customerPrice*100);
   const supplierFunds=await checkXclusiveSupplierFunds(Math.round(price*100),{product:String(quote.service_name||serviceId),orderReference:key});
