@@ -1569,3 +1569,5 @@ html[data-theme="light"] .lx-customer-dashboard .lx-settings-page{color:#102746!
 .storefront-overview,.storefront-overview>section,.lx-quick-links,.approved-category-grid,.shop-section{position:relative!important;inset:auto!important;float:none!important;clear:both!important;transform:none!important;scroll-margin-top:90px}
 .storefront-overview>section{margin-block-start:0}
 html{scroll-behavior:auto}
+
+@media(max-width:760px){.lx-mobile-bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))!important}.lx-mobile-bottom-nav button{min-width:0!important;font-size:10px!important}.lx-mobile-bottom-nav button svg{width:18px!important;height:18px!important}.lx-mobile-bottom-nav button small{font-size:9px!important}}
