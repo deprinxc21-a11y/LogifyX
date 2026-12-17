@@ -38,9 +38,9 @@ export default async function handler(request:Request,response:ApiResponse){
   }
   const supplierCostKobo=Math.round(rate*quantity/1000*100);
   const savedMargin=await getRecord<any>(TABLES.providerOrders,'pc_margin_boost').catch(()=>null);
-  const marginPercent=savedMargin?.scope==='boost_margin'?Number(savedMargin.marginPercent):NaN;
+  const marginPercent=savedMargin?.scope==='boost_margin'?Number(savedMargin.marginPercent):35;
   if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99){response.status(503).json({error:'Boost Socials pricing is not configured yet. Please try again later.'});return;}
-  const amountKobo=Math.ceil(supplierCostKobo/(1-marginPercent/100));
+  const amountKobo=Math.ceil(supplierCostKobo*(1+marginPercent/100));
   if(!Number.isSafeInteger(supplierCostKobo)||supplierCostKobo<=0||!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Invalid supplier or retail price.');
   const grossProfitKobo=amountKobo-supplierCostKobo;
   const supplierFunds=await checkXclusiveSupplierFunds(supplierCostKobo,{product:String(service.service_name??serviceId),orderReference:idempotencyKey});
