@@ -247,7 +247,7 @@ const quickLinks = [
 ];
 
 function App() {
-  const [products, setProducts] = useState<Product[]>(defaultProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
@@ -313,7 +313,7 @@ function App() {
         const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
         return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
       }));
-    }).catch(() => setProducts(defaultProducts));
+    }).catch(() => setProducts([]));
   }, []);
 
   useEffect(() => {
