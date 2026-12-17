@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut } from './appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Settings as SettingsIcon, Sun, Moon, Monitor } from 'lucide-react';
 import './customer-dashboard-polish.css';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
@@ -32,7 +32,7 @@ const styles = {
   button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
-export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
+export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService, theme = 'dark', onThemeChange }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support' | 'settings'; onOpenService?: (title: string) => void; theme?: 'light' | 'dark' | 'system'; onThemeChange: (theme: 'light' | 'dark' | 'system') => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [esimOrders, setEsimOrders] = useState<CustomerEsimOrder[]>([]);
   const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
@@ -108,7 +108,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'settings'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
@@ -659,6 +659,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/> My Products</button>
           <button className={tab === 'assistant' ? 'active' : ''} onClick={() => setTab('assistant')}><Bot/> Product Assistant</button>
           <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/> Customer Support</button>
+          <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}><SettingsIcon/> Settings</button>
         </nav>
         <div className="lx-shop-safe"><div>🛡️</div><b>Shop Safe.<br/>Shop Smart.</b><p>Your security is<br/>our priority.</p></div>
       </aside>}
@@ -718,6 +719,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {admin && <button onClick={() => setTab('storefront')} className={tab === 'storefront' ? 'active' : ''}>Storefront management</button>}
         {admin && <button onClick={() => setTab('marketing')} className={tab === 'marketing' ? 'active' : ''}><Bot size={15} /> AI marketing</button>}
         {!admin && <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>}
+        {!admin && <button onClick={() => setTab('settings')} className={tab === 'settings' ? 'active' : ''}><SettingsIcon size={15}/> Settings</button>}
         {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
         {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
         {admin && <button onClick={() => setTab('esimPayments')} className={tab === 'esimPayments' ? 'active' : ''}>eSIM payments ({adminEsimPayments.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
@@ -725,6 +727,18 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
         {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
       </div>
+      {!admin && tab === 'settings' && <section className="lx-settings-page">
+        <div className="lx-settings-heading"><span>ACCOUNT PREFERENCES</span><h2>Settings</h2><p>Choose how LogifyX looks on this device.</p></div>
+        <div className="lx-settings-card">
+          <div className="lx-settings-card-copy"><span className="lx-settings-icon"><Sun size={19}/></span><div><h3>Appearance</h3><p>Choose Light, Dark, or follow your device setting.</p></div></div>
+          <div className="lx-settings-options" role="group" aria-label="Appearance preference">
+            <button type="button" className={theme === 'light' ? 'active' : ''} aria-pressed={theme === 'light'} onClick={() => onThemeChange('light')}><Sun size={16}/>Light</button>
+            <button type="button" className={theme === 'dark' ? 'active' : ''} aria-pressed={theme === 'dark'} onClick={() => onThemeChange('dark')}><Moon size={16}/>Dark</button>
+            <button type="button" className={theme === 'system' ? 'active' : ''} aria-pressed={theme === 'system'} onClick={() => onThemeChange('system')}><Monitor size={16}/>System</button>
+          </div>
+          <small>Your choice is saved automatically and applies across the entire LogifyX website.</small>
+        </div>
+      </section>}
       {!admin && tab === 'dashboard' && <>
         <h2 className="lx-customer-section-title">Quick Links</h2>
         <div className="lx-customer-quick-grid">
