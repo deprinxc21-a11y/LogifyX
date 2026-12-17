@@ -14,7 +14,8 @@ export default async function handler(request: Request, response: Res) {
         .map(x => ({ ...x, profit: Math.max(0, Number(x.sellingPrice) - Number(x.supplierCost)) }));
       const margin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers');
       const boostMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_boost');
-      response.status(200).json({ products: records, numbersMarginPercent: margin?.scope === 'numbers_margin' ? Number(margin.marginPercent) : null, boostMarginPercent: boostMargin?.scope === 'boost_margin' ? Number(boostMargin.marginPercent) : null });
+      const rentalsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_rentals');
+      response.status(200).json({ products: records, numbersMarginPercent: margin?.scope === 'numbers_margin' ? Number(margin.marginPercent) : null, boostMarginPercent: boostMargin?.scope === 'boost_margin' ? Number(boostMargin.marginPercent) : null, rentalsMarginPercent: rentalsMargin?.scope === 'rentals_margin' ? Number(rentalsMargin.marginPercent) : null });
       return;
     }
     const body = await request.json() as Record<string, unknown>;
@@ -31,6 +32,22 @@ export default async function handler(request: Request, response: Res) {
       if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) } });
       else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: now, updatedAt: now, payload: JSON.stringify(record) } });
       response.status(200).json({ numbersMarginPercent: marginPercent });
+      return;
+    }
+    if (request.method === 'POST' && body.scope === 'rentals_margin') {
+      const marginPercent = Number(body.marginPercent);
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) {
+        response.status(400).json({ error: 'Enter a profit margin between 0% and 99.99%.' });
+        return;
+      }
+      const id = 'pc_margin_rentals';
+      const now = new Date().toISOString();
+      const existing = await getRecord<any>(TABLES.providerOrders, id);
+      const record = { id, userId: 'admin', kind: 'rent_marg', scope: 'rentals_margin', marginPercent, createdAt: String(existing?.createdAt || now), updatedAt: now };
+      const data = { userId: 'admin', kind: 'rent_marg', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) };
+      if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      response.status(200).json({ rentalsMarginPercent: marginPercent });
       return;
     }
     if (request.method === 'POST' && body.scope === 'boost_margin') {
