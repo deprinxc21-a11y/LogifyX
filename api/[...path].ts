@@ -36,6 +36,7 @@ import numbersPurchase from '../server/api/numbers/purchase.js';
 import numbersAvailability from '../server/api/numbers/availability.js';
 import numbersCheck from '../server/api/numbers/check.js';
 import numbersCancel from '../server/api/numbers/cancel.js';
+import numbersCatalogue from '../server/api/numbers/catalogue.js';
 import xclusiveBoostQuote from '../server/api/xclusiveplugs/boost-quote.js';
 import xclusiveBoostCancel from '../server/api/xclusiveplugs/boost-cancel.js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
@@ -96,6 +97,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p.startsWith('/api/ai/'), handler: ai },
   { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
+  { match: (p) => p === '/api/numbers/catalogue', handler: numbersCatalogue },
   { match: (p) => p === '/api/numbers/availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers/purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers/check', handler: numbersCheck },
