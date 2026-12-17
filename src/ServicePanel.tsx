@@ -26,6 +26,43 @@ const countryFlag = (item: ProviderOption) => {
 const customerServiceError = 'This service is temporarily unavailable. Please chat with us on WhatsApp.';
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
 
+function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onRequireLogin:()=>void }) {
+  const [orders,setOrders] = useState<any[]>([]);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const load = async () => {
+    setBusy(true); setError('');
+    try {
+      const response = await api.get('/api/numbers/orders');
+      setOrders(Array.isArray(response.data.orders) ? response.data.orders : []);
+    } catch {
+      setError('Number history is temporarily unavailable. Please try again.');
+    } finally { setBusy(false); }
+  };
+  useEffect(() => { if (isLoggedIn) void load(); }, [isLoggedIn]);
+  if (!isLoggedIn) return <div className="lx-history-gate"><p>Sign in to view your number orders securely.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
+  return <div style={{display:'grid',gap:12}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
+      <p style={{margin:0}}>Your recent LogifyX number orders.</p>
+      <button type="button" onClick={()=>void load()} disabled={busy} style={{border:'1px solid #d8dee8',borderRadius:9,padding:'8px 12px',background:'#fff',color:'#102746',fontWeight:700}}>{busy?'Refreshing…':'Refresh'}</button>
+    </div>
+    {error&&<p role="alert" style={{color:'#a12626'}}>{error}</p>}
+    {!busy&&!error&&!orders.length&&<p>No number orders yet.</p>}
+    {orders.map(order=><article key={order.id} style={{border:'1px solid #e1e7ef',borderRadius:13,padding:14,background:'#fff'}}>
+      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
+        <strong style={{color:'#102746'}}>{order.service || 'SMS activation'}{order.country ? ' · '+order.country : ''}</strong>
+        <span style={{fontSize:12,fontWeight:800,color:'#8b672c'}}>{String(order.status).replaceAll('_',' ')}</span>
+      </div>
+      {order.number&&<p style={{margin:'9px 0 4px'}}>Number: <strong>{order.number}</strong></p>}
+      {order.code&&<p style={{margin:'4px 0'}}>Verification code: <strong style={{fontSize:18,letterSpacing:'.08em'}}>{order.code}</strong></p>}
+      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',fontSize:12,color:'#68778b',marginTop:8}}>
+        <span>₦{Number(order.priceNaira||0).toLocaleString('en-NG')}</span>
+        <span>{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</span>
+      </div>
+    </article>)}
+  </div>;
+}
+
 export default function ServicePanel({ title, detail, onClose, onRequireLogin, onSupport, isPage = false, isLoggedIn = false, onPurchaseLogs }: Props) {
   const [country, setCountry] = useState('United States');
   const [service, setService] = useState('WhatsApp');
@@ -565,7 +602,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         </article>)}
       </div>}
       {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>₦{selectedLogsProduct.price.toLocaleString('en-NG')}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||selectedLogsProduct.stock<1} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(customerServiceError);}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || selectedLogsProduct.stock < 1) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
-    </div>;  } else if (title === 'Number History' || title === 'Order History' || title === 'Account History') {
+    </div>;  } else if (title === 'Number History') {
+    form = <NumberHistory isLoggedIn={isLoggedIn} onRequireLogin={onRequireLogin}/>;
+  } else if (title === 'Order History' || title === 'Account History') {
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
   } else if (title === 'Support' || title === 'Ask Questions') {
     form = <div className="lx-history-gate"><p>Our support team can help with services, payments and orders.</p><button className="lx-panel-primary" onClick={onSupport}>Continue to support <ArrowRight size={16}/></button></div>;
