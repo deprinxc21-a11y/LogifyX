@@ -22,7 +22,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const prior=order.deliveryCiphertext?decryptLogsDelivery(order.deliveryCiphertext) as any:{};
   const delivery={number:String(result.number||prior?.number||''),code:code||prior?.code||null,providerOrderId:order.providerOrderId};
   const now=new Date().toISOString();
-  const updated={...order,deliveryCiphertext:encryptLogsDelivery(delivery),details:{...(order.details||{}),providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged)},updatedAt:now};
+  const updated={...order,deliveryCiphertext:encryptLogsDelivery(delivery),details:{...(order.details||{}),providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged),timeLeft:Number(result.time_left)||0},updatedAt:now};
   await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:String(order.status),amountKobo:Number(order.amountKobo),payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
   if(code || result.charged===true){await captureProviderReservation(id,order.providerOrderId);}
   if(result.refunded===true){
