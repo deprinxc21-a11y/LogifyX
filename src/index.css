@@ -1485,3 +1485,30 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .approved-category-grid>a b{font-size:9px!important}
   .approved-category-grid>a small{font-size:7px!important}
 }
+
+
+/* Admin tables: preserve readable columns and allow native horizontal swipe on phones. */
+.lx-admin-panel table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.lx-admin-panel table th,
+.lx-admin-panel table td {
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  hyphens: none !important;
+}
+.lx-admin-panel table th { min-width: max-content; }
+.lx-admin-panel table td { min-width: max-content; }
+@media (max-width: 760px) {
+  .lx-admin-panel table { font-size: 12px !important; }
+  .lx-admin-panel table th,
+  .lx-admin-panel table td { padding: 10px 12px !important; }
+}
