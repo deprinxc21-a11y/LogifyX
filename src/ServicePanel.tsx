@@ -7,7 +7,7 @@ type Props = {
   detail: string;
   onClose: () => void;
   onRequireLogin: () => void;
-  onSupport: () => void;
+  onSupport: (serviceType?: string) => void;
   isPage?: boolean;
   isLoggedIn?: boolean;
   onPurchaseLogs?: (product: { id:number; name:string; price:number; category:string }) => Promise<string | void>;
@@ -83,6 +83,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [selectedLogsProduct, setSelectedLogsProduct] = useState<{id:number;name:string;price:number;category:string;stock:number;description:string}|null>(null);
   const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
   const [logsPurchaseMessage, setLogsPurchaseMessage] = useState('');
+  const [selectedCustomServiceType, setSelectedCustomServiceType] = useState('');
 
   const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
   const usesBoostProvider = title === 'Boost Socials';
@@ -569,10 +570,32 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   } else if (title === 'Support' || title === 'Ask Questions') {
     form = <div className="lx-history-gate"><p>Our support team can help with services, payments and orders.</p><button className="lx-panel-primary" onClick={onSupport}>Continue to support <ArrowRight size={16}/></button></div>;
   } else if (['Website Design', 'Online Store Setup', 'Business Verification'].includes(title)) {
-    form = <div className="lx-history-gate">
+    const serviceTypes: Record<string, { group: string; items: string[] }[]> = {
+      'Website Design': [
+        { group: 'Business Websites', items: ['Salon / Barbing Shop website', 'Restaurant / Food vendor website with menu + WhatsApp order', 'Fashion Designer / Boutique website', 'Real Estate / Land seller website', 'Church / Mosque website', 'School website (with admission form)', 'Hotel / Shortlet website with booking form', 'Pharmacy / Hospital website', 'Logistics / Delivery company website', 'Photographer / Videographer portfolio'] },
+        { group: 'Personal / Brand Websites', items: ['Personal Portfolio (for influencer, artist, DJ, model)', 'CV / Resume website', 'Link-in-Bio website (better than Linktree)', 'Wedding website (RSVP + photos)', 'Birthday / Event website'] },
+        { group: 'Landing Pages', items: ['Product launch page (one product, one Buy button)', 'WhatsApp landing page (for vendors to get WhatsApp orders)', 'Course / Class registration page', 'Event ticket page', 'Coming Soon page'] },
+        { group: 'Booking / Form Websites', items: ['Appointment booking (salon, barber, clinic, makeup artist)', 'Consultation booking (lawyer, designer, coach)', 'Application form website (school, job, visa agent)'] },
+      ],
+      'Online Store Setup': [
+        { group: 'Online Stores', items: ['Instagram vendor store (clothes, hair, shoes, skincare)', 'Food / Cake / Snacks store', 'Phone accessories store', 'Perfume / Cosmetics store', 'Supermarket / Grocery mini-store', 'Digital products store (ebooks, courses, templates)'] },
+      ],
+      'Business Verification': [
+        { group: 'Business Verification', items: ['CAC Business Registration Check', 'Business Identity Verification', 'Social Media Verified Badge Assistance', 'Business Profile Verification'] },
+      ],
+    };
+    const groups = serviceTypes[title] || [];
+    form = <div className="lx-history-gate" style={{display:'grid',gap:14}}>
       <p>{detail}</p>
+      <label style={{display:'grid',gap:8,textAlign:'left',fontWeight:800,color:'#102746'}}>
+        Select the type of service you need
+        <select value={selectedCustomServiceType} onChange={event => setSelectedCustomServiceType(event.target.value)} style={{width:'100%',minHeight:48,padding:'12px 14px',border:'1px solid #d8dee8',borderRadius:10,background:'#fff',color:'#102746'}}>
+          <option value="" disabled>Choose a service type</option>
+          {groups.map(group => <optgroup key={group.group} label={group.group}>{group.items.map(item => <option key={item} value={item}>{item}</option>)}</optgroup>)}
+        </select>
+      </label>
       <p>Our team will discuss your requirements, confirm availability and provide an approved Naira quotation before you place an order.</p>
-      <button className="lx-panel-primary" onClick={onSupport}>Discuss this service with LogifyX <ArrowRight size={16}/></button>
+      <button className="lx-panel-primary" disabled={!selectedCustomServiceType} onClick={() => onSupport(selectedCustomServiceType)}>Discuss this service with LogifyX <ArrowRight size={16}/></button>
     </div>;
   } else {
     form = <div className="lx-history-gate"><p>{detail}</p></div>;
