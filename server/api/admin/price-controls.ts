@@ -13,22 +13,22 @@ export default async function handler(request: Request, response: Res) {
         .filter(x => x.kind === 'price_control')
         .map(x => ({ ...x, profit: Math.max(0, Number(x.sellingPrice) - Number(x.supplierCost)) }));
       const margin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers');
-      response.status(200).json({ products: records, numbersMarginPercent: margin?.kind === 'numbers_margin' ? Number(margin.marginPercent) : null });
+      response.status(200).json({ products: records, numbersMarginPercent: margin?.scope === 'numbers_margin' ? Number(margin.marginPercent) : null });
       return;
     }
     const body = await request.json() as Record<string, unknown>;
     if (request.method === 'POST' && body.scope === 'numbers_margin') {
       const marginPercent = Number(body.marginPercent);
-      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 300) {
-        response.status(400).json({ error: 'Enter a profit margin between 0% and 300%.' });
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) {
+        response.status(400).json({ error: 'Enter a profit margin between 0% and 99.99%.' });
         return;
       }
       const id = 'pc_margin_numbers';
       const now = new Date().toISOString();
       const existing = await getRecord<any>(TABLES.providerOrders, id);
-      const record = { id, userId: 'admin', kind: 'numbers_margin', marginPercent, createdAt: String(existing?.createdAt || now), updatedAt: now };
-      if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'numbers_margin', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) } });
-      else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'numbers_margin', status: 'active', amountKobo: 0, createdAt: now, updatedAt: now, payload: JSON.stringify(record) } });
+      const record = { id, userId: 'admin', kind: 'num_marg', scope: 'numbers_margin', marginPercent, createdAt: String(existing?.createdAt || now), updatedAt: now };
+      if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) } });
+      else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: now, updatedAt: now, payload: JSON.stringify(record) } });
       response.status(200).json({ numbersMarginPercent: marginPercent });
       return;
     }
@@ -50,19 +50,19 @@ export default async function handler(request: Request, response: Res) {
     }
     if (request.method === 'PATCH' && body.scope === 'numbers_margin') {
       const marginPercent = Number(body.marginPercent);
-      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 300) {
-        response.status(400).json({ error: 'Enter a profit margin between 0% and 300%.' });
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) {
+        response.status(400).json({ error: 'Enter a profit margin between 0% and 99.99%.' });
         return;
       }
       const id = 'pc_margin_numbers';
       const current = await getRecord<any>(TABLES.providerOrders, id);
-      if (!current || current.kind !== 'numbers_margin') {
+      if (!current || current.scope !== 'numbers_margin') {
         response.status(404).json({ error: 'Save the number profit margin before updating it.' });
         return;
       }
       const now = new Date().toISOString();
       const record = { ...current, marginPercent, updatedAt: now };
-      await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'numbers_margin', status: 'active', amountKobo: 0, createdAt: String(current.createdAt), updatedAt: now, payload: JSON.stringify(record) } });
+      await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: String(current.createdAt), updatedAt: now, payload: JSON.stringify(record) } });
       response.status(200).json({ numbersMarginPercent: marginPercent });
       return;
     }
