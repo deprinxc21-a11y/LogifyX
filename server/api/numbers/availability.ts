@@ -1,9 +1,10 @@
+import { getRecord, TABLES } from '../_lib/appwrite.js';
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 const SERVER_ID = '1';
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 const money = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
-const retailPrice = (value: unknown) => { const cost=money(value); const margin=Math.max(0,Math.min(99.99,money(process.env.NUMBERS_MARGIN_PERCENT ?? process.env.NUMBERS_MARKUP_PERCENT ?? 30))); return cost>0 ? Math.ceil(cost/(1-margin/100)) : 0; };
+const retailPrice = (value: unknown, margin: number) => { const cost=money(value); return cost>0 ? Math.ceil(cost/(1-margin/100)) : 0; };
 const failure = (reason: string, message: string, extra: Record<string, unknown> = {}) => ({ available: false, reason, message, servers: [], alternatives: [], ...extra });
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -13,6 +14,9 @@ export default async function handler(request: Request, response: ApiResponse) {
   const country = url.searchParams.get('country')?.trim() || '';
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
+  const marginRecord = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers').catch(() => null);
+  const marginPercent = marginRecord?.kind === 'numbers_margin' ? Number(marginRecord.marginPercent) : NaN;
+  if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) { response.status(200).json(failure('PRICING_NOT_CONFIGURED', 'Number pricing is being configured. Please try again later.')); return; }
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) { response.status(200).json(failure('PROVIDER_DOWN', 'Number provider is not configured. Please try again later.')); return; }
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` };
@@ -49,7 +53,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'This service is not listed for the selected country right now.', {
@@ -111,7 +115,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(200).json(failure('PROVIDER_DOWN', 'The provider returned an invalid live price. Please try again later.'));
       return;
     }
-    const customerPrice = retailPrice(providerPrice);
+    const customerPrice = retailPrice(providerPrice, marginPercent);
     response.status(200).json({
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
