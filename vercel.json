@@ -24,6 +24,18 @@
     {
       "source": "/social-logs",
       "destination": "/"
+    },
+    {
+      "source": "/website-design",
+      "destination": "/"
+    },
+    {
+      "source": "/online-store",
+      "destination": "/"
+    },
+    {
+      "source": "/business-verification",
+      "destination": "/"
     }
   ]
 }
