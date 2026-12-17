@@ -11,7 +11,7 @@ export default async function handler(request: Request, response: ApiResponse) {
   try {
     const setting = await getRecord<any>(TABLES.providerOrders, 'pc_margin_logs');
     const marginPercent = setting?.scope === 'logs_margin' && Number.isFinite(Number(setting.marginPercent))
-      ? Number(setting.marginPercent) : null;
+      ? Number(setting.marginPercent) : 35;
     response.status(200).json({ marginPercent });
   } catch {
     response.status(503).json({ error: 'Social Logs pricing is temporarily unavailable.' });
