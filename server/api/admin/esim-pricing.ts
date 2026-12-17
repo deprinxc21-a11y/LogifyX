@@ -10,7 +10,7 @@ type Settings = StoredRecord & {
 };
 
 const SETTINGS_ID = 'esim_pricing_settings';
-const DEFAULT_MARGIN = 25;
+const DEFAULT_MARGIN = 35;
 
 async function getLiveUsdNgn(): Promise<{ rate:number; updatedAt:string; source:string }> {
   const response = await fetch('https://open.er-api.com/v6/latest/USD', {
