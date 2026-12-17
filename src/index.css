@@ -1487,25 +1487,25 @@ button:disabled{opacity:.55;cursor:not-allowed}
 }
 
 
-/* Admin tables: preserve readable columns and allow native horizontal swipe on phones. */
+/* Admin tables: keep native table layout; the surrounding overflow wrapper provides swipe scrolling. */
 .lx-admin-panel table {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  overflow: visible;
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: auto;
 }
 .lx-admin-panel table th,
 .lx-admin-panel table td {
   white-space: nowrap !important;
-  word-break: normal !important;
+  word-break: keep-all !important;
   overflow-wrap: normal !important;
   hyphens: none !important;
 }
-.lx-admin-panel table th { min-width: max-content; }
+.lx-admin-panel table th,
 .lx-admin-panel table td { min-width: max-content; }
 @media (max-width: 760px) {
   .lx-admin-panel table { font-size: 12px !important; }
