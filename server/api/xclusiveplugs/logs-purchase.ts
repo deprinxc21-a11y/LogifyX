@@ -1,5 +1,5 @@
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
-import { getAuthenticatedUser } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
 import {
   reserveProviderOrder,
   markProviderPending,
@@ -95,10 +95,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(409).json({ error: 'This product does not have enough available stock.' });
       return;
     }
-    // LogifyX Social Logs retail price includes the approved 35% margin.
-    // Round to the nearest whole Naira so the storefront and wallet charge match.
+    // Use the Admin-saved Social Logs markup; never trust a browser-supplied price.
+    const logsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_logs');
+    if (logsMargin?.scope !== 'logs_margin' || !Number.isFinite(Number(logsMargin.marginPercent)) || Number(logsMargin.marginPercent) < 0 || Number(logsMargin.marginPercent) > 500) {
+      response.status(503).json({ error: 'Social Logs pricing is not configured yet.' });
+      return;
+    }
+    const marginPercent = Number(logsMargin.marginPercent);
     const supplierTotalKobo = supplierUnitPriceKobo * quantity;
-    const retailUnitPriceNaira = Math.round((supplierUnitPriceKobo / 100) * 1.35);
+    const retailUnitPriceNaira = Math.round((supplierUnitPriceKobo / 100) * (1 + marginPercent / 100));
     const retailUnitPriceKobo = ngnKobo(retailUnitPriceNaira);
     const customerTotalKobo = retailUnitPriceKobo * quantity;
     if (!Number.isSafeInteger(supplierTotalKobo) || !Number.isSafeInteger(customerTotalKobo)) {
@@ -119,7 +124,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         quantity,
         supplierUnitPriceNaira: supplierUnitPriceKobo / 100,
         unitPriceNaira: retailUnitPriceNaira,
-        profitMarginPercent: 35,
+        profitMarginPercent: marginPercent,
         currency: 'NGN',
       },
     });
