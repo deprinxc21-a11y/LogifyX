@@ -32,12 +32,12 @@ export default async function handler(request: Request, response: ApiResponse) {
     return payload;
   };
   try {
-    const countriesPayload: any = await getJson('/numbers/countries?server_id=' + SERVER_ID);
+    const countriesPayload: any = await getJson('/numbers/countries');
     const countries = Array.isArray(countriesPayload?.data) ? countriesPayload.data : [];
     const countryRow = countries.find((row: any) => String(row.id) === country || normalize(row.short) === normalize(country) || normalize(row.name) === normalize(country));
     if (!countryRow) { response.status(200).json(failure('NO_STOCK', 'This country is not currently supported by the number provider.', { country, service })); return; }
 
-    const servicesPayload: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)));
+    const servicesPayload: any = await getJson('/numbers/services?country_id=' + encodeURIComponent(String(countryRow.id)));
     const serviceRows = Array.isArray(servicesPayload?.data) ? servicesPayload.data : [];
     const serviceRow = serviceRows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
     if (!serviceRow) {
@@ -49,7 +49,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
