@@ -265,6 +265,7 @@ function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
+  const [initialSupportMessage, setInitialSupportMessage] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authName, setAuthName] = useState('');
@@ -804,7 +805,8 @@ function App() {
             if (accountUser) { setWalletTab(false); setSupportTab(false); setAccountOpen(true); }
             else { setAuthMode('signin'); setAuthOpen(true); }
           }}
-          onSupport={() => {
+          onSupport={(serviceType) => {
+            if (serviceType) setInitialSupportMessage('Hello LogifyX team, I am interested in ' + activeQuickLink.title + ': ' + serviceType + '. Please share the requirements and quotation.');
             setActiveQuickLink(null); setWalletTab(false); setSupportTab(true);
             if (accountUser) setAccountOpen(true);
             else { setAuthMode('signin'); setAuthOpen(true); }
@@ -881,7 +883,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
