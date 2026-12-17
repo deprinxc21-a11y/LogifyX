@@ -203,7 +203,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         .map((p: any) => {
           const parentId = Number(p.parent_category?.id ?? p.parent_category_id ?? p.parent_id);
           const parentName = String(p.parent_category?.name ?? p.parent_category_name ?? p.category?.name ?? 'Services');
-          return { id: Number(p.id), name: String(p.name || 'Supplier service'), price: logsMarginPercent === null ? 0 : Math.round((Number(p.price) || 0) * (1 + Number(configuredMargin) / 100)), category: parentName, stock: Number(p.available_quantity ?? p.stock) || 0, image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined, description: String(p.description || ''), parentId, currency: String(p.currency || 'NGN') };
+          return { id: Number(p.id), name: String(p.name || 'Supplier service'), price: configuredMargin === null || configuredMargin === undefined || !Number.isFinite(Number(configuredMargin)) ? 0 : Math.round((Number(p.price) || 0) * (1 + Number(configuredMargin) / 100)), category: parentName, stock: Number(p.available_quantity ?? p.stock) || 0, image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined, description: String(p.description || ''), parentId, currency: String(p.currency || 'NGN') };
         })
         .filter((p: any) => p.id > 0 && p.price > 0 && (!Number.isFinite(p.parentId) || visibleParentIds.has(p.parentId)) && p.currency.toUpperCase() === 'NGN' && !accountAccessListing.test(p.name + ' ' + p.description)));
     }).catch(error => {
