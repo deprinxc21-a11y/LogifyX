@@ -35,6 +35,7 @@ import xclusivePlugs from '../server/api/xclusiveplugs/[action].js';
 import numbersPurchase from '../server/api/numbers/purchase.js';
 import numbersAvailability from '../server/api/numbers/availability.js';
 import numbersCheck from '../server/api/numbers/check.js';
+import numbersOrders from '../server/api/numbers/orders.js';
 import numbersCancel from '../server/api/numbers/cancel.js';
 import numbersCatalogue from '../server/api/numbers/catalogue.js';
 import logsPricing from '../server/api/logs-pricing.js';
@@ -103,6 +104,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/numbers/availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers/purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers/check', handler: numbersCheck },
+  { match: (p, method) => p === '/api/numbers/orders' && method === 'GET', handler: numbersOrders },
   { match: (p, method) => p === '/api/numbers/cancel' && method === 'POST', handler: numbersCancel },
   { match: (p) => p === '/api/numbers-availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers-purchase', handler: numbersPurchase },
