@@ -17,7 +17,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
   const url = new URL(request.url);
-  const publicCatalogue = ['logs-parent-categories', 'logs-categories', 'logs-category', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services'].includes(url.pathname.split('/').filter(Boolean).at(-1) || '');
+  const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
+  const publicCatalogue = ['logs-parent-categories', 'logs-categories', 'logs-category', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services'].includes(action);
   if (!publicCatalogue) {
     try {
       await requireAdmin(request);
@@ -26,7 +27,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
   }
-  const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
   if (!ALLOWED_ACTIONS.has(action)) {
     response.status(404).json({ error: 'XclusivePlugs action not found.' });
     return;
@@ -35,7 +35,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(400).json({ error: 'A country_id is required.' });
     return;
   }
-  if (action === 'logs-category' && !/^\d+$/.test(url.searchParams.get('id') || '')) {
+  if (action === 'logs-category' && !/^\\d+$/.test(url.searchParams.get('id') || '')) {
     response.status(400).json({ error: 'A valid category id is required.' });
     return;
   }
@@ -57,18 +57,26 @@ export default async function handler(request: Request, response: ApiResponse) {
     'logs-category': '/logs/categories/' + (url.searchParams.get('id') || ''),
   };
   const upstreamUrl = new URL(BASE_URL + paths[action]);
+
+  // XclusivePlugs SMS catalogues are server-specific. Forward the same
+  // LogifyX server selection for both countries and services, defaulting safely
+  // to Server 1; Server 2 remains visible but disabled in the storefront.
+  if (action === 'sms-countries' || action === 'sms-services') {
+    const serverId = url.searchParams.get('server_id') || '1';
+    if (!/^[1-9]\\d{0,3}$/.test(serverId)) {
+      response.status(400).json({ error: 'Invalid SMS server selection.' });
+      return;
+    }
+    upstreamUrl.searchParams.set('server_id', serverId);
+  }
   if (action === 'sms-services') upstreamUrl.searchParams.set('country_id', url.searchParams.get('country_id')!);
   if (action === 'logs-categories') {
     upstreamUrl.searchParams.set('per_page', '100');
     if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
   }
   if (action === 'smm-services') {
-    // The live supplier gateway currently validates server_id even though
-    // the published Boosting API guide omits it. Keep it server-side.
     upstreamUrl.searchParams.set('server_id', url.searchParams.get('server_id') || '1');
-    if (url.searchParams.has('category')) {
-      upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
-    }
+    if (url.searchParams.has('category')) upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
   }
 
   try {
