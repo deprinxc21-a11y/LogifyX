@@ -1,3 +1,4 @@
+import { getRecord, TABLES } from '../_lib/appwrite.js';
 import { getAuthenticatedUser } from '../_lib/appwrite.js';
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
 import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, encryptLogsDelivery } from '../_lib/provider-wallet.js';
@@ -22,7 +23,6 @@ export default async function handler(request:Request,response:ApiResponse){
   const quote=quotePayload.data??quotePayload;
   const price=Number(quote.price);
   if(!Number.isFinite(price)||price<=0||String(quote.currency||'NGN').toUpperCase()!=='NGN'){response.status(502).json({error:'The provider returned an invalid Naira price.'});return;}
-  const marginPercent=Math.max(0,Math.min(99.99,Number(process.env.NUMBERS_MARGIN_PERCENT??process.env.NUMBERS_MARKUP_PERCENT??30)||0));
   const customerPrice=Math.ceil(price/(1-marginPercent/100));
   if(!Number.isFinite(clientPrice)||clientPrice!==customerPrice){response.status(409).json({reason:'PRICE_CHANGED',price:customerPrice,currency:'NGN',message:'Price updated. Review the new price and tap Buy Now to continue.'});return;}
   const amountKobo=Math.round(customerPrice*100);
