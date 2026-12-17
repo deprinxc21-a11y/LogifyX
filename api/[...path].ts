@@ -154,6 +154,11 @@ export default async function handler(incoming: VercelRequest, response: any) {
     });
 
     let path = url.pathname || '/';
+    // Vercel rewrites /api/admin/* through /api/admin-api/* to avoid the platform's
+    // reserved Admin path namespace. Normalize it before matching our own routes.
+    if (path === '/api/admin-api' || path.startsWith('/api/admin-api/')) {
+      path = path.replace(/^\/api\/admin-api(?=\/|$)/, '/api/admin');
+    }
     while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
     const route = routes.find((item) => item.match(path, method));
     if (!route) {
