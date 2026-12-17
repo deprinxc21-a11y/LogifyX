@@ -244,6 +244,26 @@ const quickLinks = [
 ];
 
 function App() {
+  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>(() => {
+    const saved = window.localStorage.getItem('logifyx-appearance');
+    return saved === 'light' || saved === 'system' || saved === 'dark' ? saved : 'dark';
+  });
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => {
+      const resolved = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
+      document.documentElement.dataset.theme = resolved;
+      document.body.dataset.theme = resolved;
+      document.documentElement.style.colorScheme = resolved;
+    };
+    applyTheme();
+    window.localStorage.setItem('logifyx-appearance', theme);
+    if (theme === 'system') {
+      media.addEventListener('change', applyTheme);
+      return () => media.removeEventListener('change', applyTheme);
+    }
+  }, [theme]);
+
   const [products, setProducts] = useState<Product[]>(defaultProducts);
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
@@ -748,6 +768,14 @@ function App() {
 
 
         <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Learn more about LogifyX',detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'Ask our team a question',detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
+      <section className="lx-appearance-section" aria-labelledby="lx-appearance-heading">
+        <div className="lx-appearance-card">
+          <div className="lx-appearance-copy"><span>SETTINGS</span><h2 id="lx-appearance-heading">Appearance</h2><p>Light, Dark or System default</p></div>
+          <div className="lx-appearance-control" role="group" aria-label="Choose appearance">
+            {(['light','dark','system'] as const).map(option => <button key={option} type="button" className={theme === option ? 'active' : ''} aria-pressed={theme === option} onClick={() => setTheme(option)}>{option[0].toUpperCase()+option.slice(1)}</button>)}
+          </div>
+        </div>
+      </section>
       <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
