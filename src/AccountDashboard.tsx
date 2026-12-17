@@ -56,6 +56,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [priceControls, setPriceControls] = useState<any[]>([]);
   const [priceDrafts, setPriceDrafts] = useState<Record<string,string>>({});
   const [priceBusy, setPriceBusy] = useState(false);
+  const [priceError, setPriceError] = useState('');
   const [numbersMarginDraft, setNumbersMarginDraft] = useState('');
   const [rentalsMarginDraft, setRentalsMarginDraft] = useState('');
   const [logsMarginDraft, setLogsMarginDraft] = useState('35');
@@ -174,89 +175,52 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
   const load = async () => {
     setBusy(true);
-    let accountLoaded = false;
     try {
-      try {
-        const accountResponse = await api.get('/api/account');
-        setOrders(accountResponse.data.orders ?? []);
-        accountLoaded = true;
-      } catch (error) {
-        setOrders([]);
-        setMessage('Account history could not be loaded. Please refresh and try again.');
-      }
-      try {
-        setEsimOrdersBusy(true);
-        const esimHistory = await api.get('/api/esimtrade/orders');
-        setEsimOrders(Array.isArray(esimHistory.data?.orders) ? esimHistory.data.orders : []);
-      } catch { setEsimOrders([]); }
-      finally { setEsimOrdersBusy(false); }
-      try { const support = await api.get('/api/support/tickets'); setSupportTickets(support.data.tickets ?? []); } catch { setSupportTickets([]); }
-      try {
-        const catalogueResponse = await api.get('/api/products');
-        setProductCatalog(catalogueResponse.data.products ?? []);
-      } catch { setProductCatalog([]); }
-      try {
-        setLogsOrdersBusy(true);
-        const logsHistory = await api.get('/api/xclusiveplugs/logs-orders');
-        setLogsOrders(Array.isArray(logsHistory.data?.orders) ? logsHistory.data.orders : []);
-      } catch { setLogsOrders([]); }
-      finally { setLogsOrdersBusy(false); }
-      try { const boostHistory=await api.get('/api/xclusiveplugs/boost-orders'); setCustomerBoostOrders(Array.isArray(boostHistory.data?.orders)?boostHistory.data.orders:[]); } catch { setCustomerBoostOrders([]); }
-      try {
-        const walletResponse = await api.get('/api/wallet');
-        setWalletBalance(Number(walletResponse.data.balanceKobo) || 0);
-        setWalletTransactions(walletResponse.data.transactions ?? []);
-      } catch {
-        if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
-      }
-
+      // Verify Admin first; customer history must not delay the owner controls.
       let adminAllowed = false;
       try {
         const adminResponse = await api.get('/api/admin/access');
         adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
         setAdmin(adminAllowed);
-        if (isAdminEmail && !adminAllowed) {
-          setMessage('Administrator sign-in could not be verified. Please sign in again.');
-          onClose();
-        }
+        if (isAdminEmail && !adminAllowed) setMessage('Administrator sign-in could not be verified. Please sign in again.');
       } catch {
         setAdmin(false);
-        if (isAdminEmail) {
-          setMessage('Administrator sign-in could not be verified. Please sign in again.');
-          onClose();
-        }
+        if (isAdminEmail) setMessage('Admin verification is temporarily unavailable. Please refresh in a moment.');
       }
-
+      const customerTasks = await Promise.allSettled([api.get('/api/account'), api.get('/api/esimtrade/orders'), api.get('/api/support/tickets'), api.get('/api/products'), api.get('/api/xclusiveplugs/logs-orders'), api.get('/api/xclusiveplugs/boost-orders'), api.get('/api/wallet')]);
+      const [accountResult, esimResult, supportResult, productsResult, logsResult, boostResult, walletResult] = customerTasks;
+      if (accountResult.status === 'fulfilled') setOrders(accountResult.value.data.orders ?? []); else { setOrders([]); if (!isAdminEmail) setMessage('Account history could not be loaded. Please refresh and try again.'); }
+      if (esimResult.status === 'fulfilled') setEsimOrders(Array.isArray(esimResult.value.data?.orders) ? esimResult.value.data.orders : []); else setEsimOrders([]);
+      setEsimOrdersBusy(false);
+      if (supportResult.status === 'fulfilled') setSupportTickets(supportResult.value.data.tickets ?? []); else setSupportTickets([]);
+      if (productsResult.status === 'fulfilled') setProductCatalog(productsResult.value.data.products ?? []); else setProductCatalog([]);
+      if (logsResult.status === 'fulfilled') setLogsOrders(Array.isArray(logsResult.value.data?.orders) ? logsResult.value.data.orders : []); else setLogsOrders([]);
+      setLogsOrdersBusy(false);
+      if (boostResult.status === 'fulfilled') setCustomerBoostOrders(Array.isArray(boostResult.value.data?.orders) ? boostResult.value.data.orders : []); else setCustomerBoostOrders([]);
+      if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setWalletTransactions(walletResult.value.data.transactions ?? []); } else if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
       if (adminAllowed) {
-        try { setLogsReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/logs-reconciliation'); setLogsReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setLogsSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setLogsReconciliationError(''); } catch { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); } finally { setLogsReconciliationBusy(false); }
-        try { setBoostReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/boost-reconciliation'); setBoostReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setBoostSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setBoostReconciliationError(''); } catch { setBoostReconciliation([]); setBoostReconciliationError('Boost reconciliation queue could not be loaded.'); } finally { setBoostReconciliationBusy(false); }
-        try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
-        try { const esimPaymentResponse = await api.get('/api/admin/esim-payments'); setAdminEsimPayments(Array.isArray(esimPaymentResponse.data.orders) ? esimPaymentResponse.data.orders : []); } catch { setAdminEsimPayments([]); }
-        try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
-        try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
-        try {
-          const productsResponse = await api.get('/api/admin/products');
-          setManagedProducts(productsResponse.data.products ?? []);
-        } catch { setManagedProducts([]); }
-        try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
-        try {
-          const stock = await api.get('/api/admin/inventory');
-          setInventory(stock.data.items ?? []);
-        } catch {
-          setInventory([]);
-          setMessage('Admin access is active, but inventory could not be loaded. Please check owner permissions and refresh.');
-        }
-      } else if (!accountLoaded && !isAdminEmail) {
-        setMessage('We could not load your account. Please refresh and try again.');
+        const tasks = await Promise.allSettled([api.get('/api/admin/xclusiveplugs/logs-reconciliation'), api.get('/api/admin/xclusiveplugs/boost-reconciliation'), api.get('/api/admin/orders'), api.get('/api/admin/esim-payments'), api.get('/api/admin/users'), api.get('/api/admin/wallet-topups'), api.get('/api/admin/products'), api.get('/api/admin/support/tickets'), api.get('/api/admin/inventory')]);
+        const [logsQ, boostQ, ordersQ, esimQ, usersQ, topupsQ, productsQ, supportQ, inventoryQ] = tasks;
+        if (logsQ.status === 'fulfilled') { setLogsReconciliation(Array.isArray(logsQ.value.data?.orders) ? logsQ.value.data.orders : []); setLogsSupplierHistory(Array.isArray(logsQ.value.data?.supplierOrders) ? logsQ.value.data.supplierOrders : []); setLogsReconciliationError(''); } else { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); }
+        setLogsReconciliationBusy(false);
+        if (boostQ.status === 'fulfilled') { setBoostReconciliation(Array.isArray(boostQ.value.data?.orders) ? boostQ.value.data.orders : []); setBoostSupplierHistory(Array.isArray(boostQ.value.data?.supplierOrders) ? boostQ.value.data.supplierOrders : []); setBoostReconciliationError(''); } else { setBoostReconciliation([]); setBoostReconciliationError('Boost reconciliation queue could not be loaded.'); }
+        setBoostReconciliationBusy(false);
+        if (ordersQ.status === 'fulfilled') setAdminOrders(ordersQ.value.data.orders ?? []); else setAdminOrders([]);
+        if (esimQ.status === 'fulfilled') setAdminEsimPayments(Array.isArray(esimQ.value.data.orders) ? esimQ.value.data.orders : []); else setAdminEsimPayments([]);
+        if (usersQ.status === 'fulfilled') setAppwriteUsers(usersQ.value.data.users ?? []); else { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
+        if (topupsQ.status === 'fulfilled') setBankTopups(topupsQ.value.data.requests ?? []); else setBankTopups([]);
+        if (productsQ.status === 'fulfilled') setManagedProducts(productsQ.value.data.products ?? []); else setManagedProducts([]);
+        if (supportQ.status === 'fulfilled') setAdminSupportTickets(supportQ.value.data.tickets ?? []); else setAdminSupportTickets([]);
+        if (inventoryQ.status === 'fulfilled') setInventory(inventoryQ.value.data.items ?? []); else { setInventory([]); setMessage('Admin access is active, but inventory could not be loaded. Check owner permissions and refresh.'); }
       }
     } finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
-
   const loadPriceControls = async () => {
     setPriceBusy(true);
+    setPriceError('');
     try { const r=await api.get('/api/admin/price-controls'); setPriceControls(Array.isArray(r.data.products)?r.data.products:[]); setNumbersMarginDraft(r.data.numbersMarginPercent == null ? '' : String(r.data.numbersMarginPercent)); setBoostMarginDraft(r.data.boostMarginPercent == null ? '' : String(r.data.boostMarginPercent)); setRentalsMarginDraft(r.data.rentalsMarginPercent == null ? '' : String(r.data.rentalsMarginPercent)); setLogsMarginDraft(r.data.logsMarginPercent == null ? '35' : String(r.data.logsMarginPercent)); setPriceDrafts(Object.fromEntries((r.data.products??[]).map((p:any)=>[p.id,String(p.sellingPrice??0)]))); }
-    catch(e){setMessage(e instanceof Error?e.message:'Price controls could not be loaded.');}
+    catch(e){const detail=e instanceof Error?e.message:'Price controls could not be loaded.';setPriceError(detail);setMessage(detail);}
     finally{setPriceBusy(false);}
   };
   const savePriceControl = async (id:string, patch:Record<string,unknown>) => {
@@ -1063,6 +1027,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {admin && tab === 'logsPrice' && <section className="lx-admin-panel">
         <h2>Logs Control · Price Controls</h2>
+        {priceBusy && <div className="lx-admin-notice" role="status">Loading your saved pricing settings…</div>}
+        {priceError && <div className="lx-admin-notice" role="alert">Price controls could not be loaded: {priceError} <button type="button" style={{...styles.button,marginLeft:8}} onClick={()=>void loadPriceControls()}>Try again</button></div>}
         <p>Admin-only retail pricing. Supplier cost is private; customers only receive the approved selling price.</p>
         <div className="lx-admin-notice">Only reviewed, permitted digital services can be approved. Social-media account credentials, account access and login products are not eligible for listing or delivery.</div>
         <div style={{...styles.card,marginTop:16,border:'1px solid #e4eaf1'}}>
