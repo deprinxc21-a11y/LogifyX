@@ -97,11 +97,12 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
     // Use the Admin-saved Social Logs markup; never trust a browser-supplied price.
     const logsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_logs');
-    if (logsMargin?.scope !== 'logs_margin' || !Number.isFinite(Number(logsMargin.marginPercent)) || Number(logsMargin.marginPercent) < 0 || Number(logsMargin.marginPercent) > 500) {
+    // Preserve the previously approved 35% Social Logs markup until Admin saves a replacement.
+    const marginPercent = logsMargin?.scope === 'logs_margin' ? Number(logsMargin.marginPercent) : 35;
+    if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 500) {
       response.status(503).json({ error: 'Social Logs pricing is not configured yet.' });
       return;
     }
-    const marginPercent = Number(logsMargin.marginPercent);
     const supplierTotalKobo = supplierUnitPriceKobo * quantity;
     const retailUnitPriceNaira = Math.round((supplierUnitPriceKobo / 100) * (1 + marginPercent / 100));
     const retailUnitPriceKobo = ngnKobo(retailUnitPriceNaira);
