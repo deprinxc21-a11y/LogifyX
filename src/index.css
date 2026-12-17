@@ -1461,3 +1461,47 @@ html[data-theme="dark"] .announcement{background:#06152a}
 html[data-theme="dark"] .drawer-backdrop .cart-drawer,html[data-theme="dark"] .lx-service-panel,html[data-theme="dark"] .lx-product-panel{background:#102943;color:#edf2f8;border-color:#2b4058}
 html[data-theme="dark"] .cart-row,html[data-theme="dark"] .cart-detail{color:#edf2f8}
 @media(max-width:640px){.lx-appearance-card{align-items:stretch;flex-direction:column;padding:18px}.lx-appearance-control{width:100%}.lx-appearance-control button{min-width:0;flex:1;padding:10px 8px}.lx-appearance-section{padding-bottom:26px}}
+
+
+/* LogifyX complete light appearance: every storefront surface and overlay */
+.lx-theme-switch{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid #d9dfE8;border-radius:999px;background:#e9edf3;flex:0 0 auto;min-height:42px}
+.lx-theme-switch button{border:0;border-radius:999px;background:transparent;color:#34445a;padding:0 19px;min-width:76px;height:34px;font-size:12px;font-weight:800;cursor:pointer}
+.lx-theme-switch button.active{background:#fff;color:#102746;box-shadow:0 2px 7px rgba(16,39,70,.14)}
+@media(max-width:760px){.lx-theme-switch{min-height:36px;padding:3px;gap:2px}.lx-theme-switch button{height:29px;min-width:0;padding:0 11px;font-size:11px}.header-actions{gap:7px!important}}
+html[data-theme="light"],html[data-theme="light"] body,body[data-theme="light"],html[data-theme="light"] .site-shell{background:#f7f8fb!important;color:#172b46!important}
+html[data-theme="light"] .header{background:#fff!important;border-color:#e6eaf0!important;box-shadow:0 3px 18px rgba(16,39,70,.055)!important}
+html[data-theme="light"] .nav a,html[data-theme="light"] .brand{color:#102746!important}
+html[data-theme="light"] .header-search,html[data-theme="light"] .header-actions .bag-button,html[data-theme="light"] .header-account-main{background:#fff!important;color:#102746!important;border-color:#dce2eb!important}
+html[data-theme="light"] .header-search input{background:transparent!important;color:#102746!important}
+html[data-theme="light"] .lx-theme-switch{background:#e9edf3!important;border-color:#d9dfe8!important}
+html[data-theme="light"] .lx-theme-switch button{color:#34445a!important}
+html[data-theme="light"] .lx-theme-switch button.active{background:#fff!important;color:#102746!important}
+html[data-theme="light"] .announcement{background:#102746!important;color:#fff!important}
+html[data-theme="light"] .storefront-overview{background:transparent!important;color:#172b46!important}
+html[data-theme="light"] .storefront-overview h1,html[data-theme="light"] .storefront-overview h2,html[data-theme="light"] .storefront-overview h3,html[data-theme="light"] .storefront-overview h4,html[data-theme="light"] .storefront-quick-heading h2{color:#102746!important}
+html[data-theme="light"] .storefront-overview p,html[data-theme="light"] .storefront-overview small{color:#65748a!important}
+html[data-theme="light"] .storefront-support-card,html[data-theme="light"] .storefront-quick-grid button,html[data-theme="light"] .product-card,html[data-theme="light"] .category-card,html[data-theme="light"] .product-detail-card{background:#fff!important;color:#102746!important;border-color:#e4e8ef!important;box-shadow:0 8px 26px rgba(16,39,70,.055)!important}
+html[data-theme="light"] .storefront-support-card strong,html[data-theme="light"] .storefront-quick-grid b,html[data-theme="light"] .product-card h3,html[data-theme="light"] .product-card strong{color:#102746!important}
+html[data-theme="light"] .storefront-quick-grid small,html[data-theme="light"] .product-card p{color:#68778b!important}
+html[data-theme="light"] .lx-site-footer{background:#102746!important;color:#fff!important}
+html[data-theme="light"] .lx-site-footer p,html[data-theme="light"] .lx-footer-links a,html[data-theme="light"] .lx-footer-bottom{color:#d5deea!important}
+html[data-theme="light"] .drawer-backdrop{background:rgba(11,27,49,.52)!important}
+html[data-theme="light"] .cart-drawer,html[data-theme="light"] .lx-service-panel,html[data-theme="light"] .lx-service-panel-expanded,html[data-theme="light"] .lx-product-panel{background:#fff!important;color:#102746!important;border-color:#e3e8ef!important}
+html[data-theme="light"] .cart-drawer h2,html[data-theme="light"] .cart-drawer b,html[data-theme="light"] .cart-detail,html[data-theme="light"] .lx-service-panel h2,html[data-theme="light"] .lx-product-panel h2{color:#102746!important}
+html[data-theme="light"] .cart-drawer p,html[data-theme="light"] .cart-drawer small,html[data-theme="light"] .lx-service-panel p,html[data-theme="light"] .lx-product-panel p{color:#68778b!important}
+html[data-theme="light"] .cart-row,html[data-theme="light"] .cart-list,html[data-theme="light"] .cart-detail{border-color:#e6eaf0!important}
+html[data-theme="light"] .lx-customer-dashboard{background:#f5f7fa!important;color:#172b46!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-customer-topbar,html[data-theme="light"] .lx-customer-dashboard .lx-dashboard-main,html[data-theme="light"] .lx-customer-dashboard .lx-admin-content{background:#f5f7fa!important;color:#172b46!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-customer-welcome,html[data-theme="light"] .lx-customer-dashboard .lx-customer-stats button,html[data-theme="light"] .lx-customer-dashboard .lx-customer-quick-grid>button,html[data-theme="light"] .lx-customer-dashboard .lx-admin-panel,html[data-theme="light"] .lx-customer-dashboard .lx-admin-home-card,html[data-theme="light"] .lx-customer-dashboard .lx-admin-metric-grid article{background:#fff!important;color:#102746!important;border-color:#e3e8ef!important}
+html[data-theme="light"] .lx-customer-dashboard h1,html[data-theme="light"] .lx-customer-dashboard h2,html[data-theme="light"] .lx-customer-dashboard h3,html[data-theme="light"] .lx-customer-dashboard b,html[data-theme="light"] .lx-customer-dashboard strong{color:#102746!important}
+html[data-theme="light"] .lx-customer-dashboard p,html[data-theme="light"] .lx-customer-dashboard small,html[data-theme="light"] .lx-customer-dashboard label{color:#68778b!important}
+html[data-theme="light"] .lx-customer-dashboard input,html[data-theme="light"] .lx-customer-dashboard select,html[data-theme="light"] .lx-customer-dashboard textarea{background:#fff!important;color:#102746!important;border-color:#dce3ed!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-admin-shell,html[data-theme="light"] .lx-customer-dashboard .lx-admin-mobile-nav{background:#102746!important;color:#fff!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-admin-shell button,html[data-theme="light"] .lx-customer-dashboard .lx-admin-mobile-nav button{color:#fff!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-admin-shell button.active{background:#ffc107!important;color:#102746!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-dashboard-welcome{background:linear-gradient(115deg,#102746,#244a73)!important;color:#fff!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-dashboard-welcome h1,html[data-theme="light"] .lx-customer-dashboard .lx-dashboard-welcome p{color:#fff!important}
+html[data-theme="light"] .lx-customer-dashboard button:not(.lx-admin-shell button){color:inherit}
+html[data-theme="light"] .lx-customer-dashboard .lx-customer-care-dashboard{background:#fff!important;color:#102746!important;border-color:#e3e8ef!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-customer-care-dashboard h2,html[data-theme="light"] .lx-customer-dashboard .lx-customer-care-dashboard b{color:#102746!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-customer-care-dashboard p{color:#68778b!important}
