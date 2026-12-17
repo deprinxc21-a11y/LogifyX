@@ -1,5 +1,5 @@
 import { getAuthenticatedUser, getRecord, getTablesDB, TABLES } from '../_lib/appwrite.js';
-import { captureProviderReservation, decryptLogsDelivery, encryptLogsDelivery, releaseProviderReservation, markProviderFailed } from '../_lib/provider-wallet.js';
+import { captureProviderReservation, decryptLogsDelivery, encryptLogsDelivery, releaseProviderReservation, markProviderFailed, refundCapturedProviderReservation } from '../_lib/provider-wallet.js';
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 const BASE='https://api.xclusiveplugs.com/api/v1';
 export default async function handler(request:Request,response:ApiResponse){
@@ -24,9 +24,13 @@ export default async function handler(request:Request,response:ApiResponse){
   const now=new Date().toISOString();
   const updated={...order,deliveryCiphertext:encryptLogsDelivery(delivery),details:{...(order.details||{}),providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged)},updatedAt:now};
   await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:String(order.status),amountKobo:Number(order.amountKobo),payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
-  if(code){await captureProviderReservation(id,order.providerOrderId);}
-  else if(['expired','cancelled','refunded'].includes(status.toLowerCase())||result.refunded===true){
-   if(order.status==='provider_pending'){await markProviderFailed(id,'Supplier number activation ended without an SMS code; provider confirmed no charge.');await releaseProviderReservation(id,'Supplier confirmed the number expired or was cancelled without an SMS code.');}
+  if(code || result.charged===true){await captureProviderReservation(id,order.providerOrderId);}
+  if(result.refunded===true){
+   const latest:any=await getRecord(TABLES.providerOrders,id);
+   if(latest?.status==='captured') await refundCapturedProviderReservation(id,'Supplier confirmed the SMS activation charge was refunded.');
+  } else if(!code && result.charged===false && ['expired','cancelled','canceled','refunded'].includes(status.toLowerCase())){
+   const latest:any=await getRecord(TABLES.providerOrders,id);
+   if(latest?.status==='provider_pending'){await markProviderFailed(id,'Supplier confirmed SMS activation ended without a charge.');await releaseProviderReservation(id,'Supplier confirmed the SMS activation expired or was cancelled without a charge.');}
   }
   response.status(200).json({orderId:id,status,number:delivery.number,code:delivery.code,charged:Boolean(result.charged),timeLeft:Number(result.time_left)||0,refunded:Boolean(result.refunded)});
  }catch{response.status(502).json({error:'Could not check the SMS code. Please try again.'});}
