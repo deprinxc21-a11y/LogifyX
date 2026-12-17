@@ -1548,3 +1548,24 @@ html,body,#root,.site-shell,.site-shell main,.lx-customer-dashboard,.lx-dashboar
 .lx-ad-slider,.lx-ad-track{overflow:hidden;contain:layout paint}
 .storefront-quick-grid,.storefront-quick-grid button,.product-grid,.category-grid{min-width:0}
 .storefront-overview section{position:relative;clear:both}
+
+
+/* Finish light/dark coverage for the approved homepage sections and reduce watermark contrast. */
+html[data-theme="dark"] .approved-hero{background:radial-gradient(ellipse at 88% 18%,rgba(28,76,164,.75) 0%,transparent 43%),linear-gradient(125deg,#061337 0%,#08245a 56%,#06163c 100%)!important}
+html[data-theme="dark"] .approved-hero:after{opacity:.07!important;background-position:right 54%!important;background-size:min(56%,560px) auto!important}
+html[data-theme="light"] .approved-hero{background:radial-gradient(ellipse at 90% 10%,#e7efff 0%,transparent 46%),linear-gradient(125deg,#fff 0%,#f2f6fc 65%,#eaf0f8 100%)!important;color:#102746!important}
+html[data-theme="light"] .approved-hero:after{opacity:.045!important;background-position:right 54%!important;background-size:min(56%,560px) auto!important}
+html[data-theme="light"] .approved-hero-copy h1,html[data-theme="light"] .approved-hero-copy h2,html[data-theme="light"] .approved-hero-copy p{color:#102746!important}
+html[data-theme="light"] .approved-hero-copy .storefront-kicker{color:#9b783e!important}
+html[data-theme="dark"] .approved-category-grid button,html[data-theme="dark"] .trust-strip,html[data-theme="dark"] .lx-quick-links,html[data-theme="dark"] .lx-quick-card,html[data-theme="dark"] .lx-approved-features,html[data-theme="dark"] .shop-section,html[data-theme="dark"] .approved-newsletter,html[data-theme="dark"] .approved-support-strip{background:#0b203b!important;color:#edf2f8!important;border-color:#2b4058!important}
+html[data-theme="dark"] .approved-section-heading h2,html[data-theme="dark"] .shop-section h2,html[data-theme="dark"] .lx-quick-heading h2{color:#f4f6fa!important}
+html[data-theme="dark"] .approved-category-grid b,html[data-theme="dark"] .lx-quick-card b,html[data-theme="dark"] .shop-section p,html[data-theme="dark"] .lx-quick-card small{color:#d4deeb!important}
+html[data-theme="light"] .approved-category-grid button,html[data-theme="light"] .trust-strip,html[data-theme="light"] .lx-quick-links,html[data-theme="light"] .lx-quick-card,html[data-theme="light"] .lx-approved-features,html[data-theme="light"] .shop-section,html[data-theme="light"] .approved-newsletter,html[data-theme="light"] .approved-support-strip{background:#fff!important;color:#102746!important;border-color:#e4e8ef!important}
+html[data-theme="light"] .approved-section-heading h2,html[data-theme="light"] .shop-section h2,html[data-theme="light"] .lx-quick-heading h2{color:#102746!important}
+html[data-theme="light"] .approved-category-grid b,html[data-theme="light"] .lx-quick-card b,html[data-theme="light"] .shop-section p,html[data-theme="light"] .lx-quick-card small{color:#65748a!important}
+html[data-theme="dark"] .lx-customer-dashboard .lx-settings-page{color:#f4f6fa!important}
+html[data-theme="light"] .lx-customer-dashboard .lx-settings-page{color:#102746!important}
+/* Keep homepage sections in normal document flow while scrolling on touch devices. */
+.storefront-overview,.storefront-overview>section,.lx-quick-links,.approved-category-grid,.shop-section{position:relative!important;inset:auto!important;float:none!important;clear:both!important;transform:none!important;scroll-margin-top:90px}
+.storefront-overview>section{margin-block-start:0}
+html{scroll-behavior:auto}
