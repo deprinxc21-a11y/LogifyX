@@ -45,6 +45,10 @@ export default async function handler(request: Request, response: ApiResponse) {
   try {
     const action = new URL(request.url).pathname.split('/').pop();
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
+    if (action === 'initialize' || action === 'topup' || action === 'topup-initialize' || action === 'verify' || action === 'topup-verify') {
+      response.status(410).json({ error: 'This legacy payment route is disabled. LogifyX wallet funding is handled through the OPay transfer flow.' });
+      return;
+    }
     const user = await getAuthenticatedUser(request);
     const body = await request.json() as Record<string, unknown>;
     const db = getTablesDB();
