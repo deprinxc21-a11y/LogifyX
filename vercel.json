@@ -2,6 +2,10 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
+      "source": "/api/admin/:path*",
+      "destination": "/api/admin-api/:path*"
+    },
+    {
       "source": "/api/numbers/availability",
       "destination": "/api/numbers-availability"
     },
