@@ -62,7 +62,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
 
     const raw = payload?.data ?? payload;
     const sourcePlans = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : raw ? [raw] : [];
-    let marginPercent: number | null = null;
+    let marginPercent: number | null = 35;
     let rate: number | null = null;
     let pricingError = '';
     try {
@@ -81,7 +81,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
       // retailPrice is a suggested retail reference, not LogifyX's acquisition cost.
       const supplierPrice = Number(plan.price);
       const priceNgn = marginPercent !== null && currency === 'USD' && Number.isFinite(supplierPrice) && supplierPrice > 0 && rate
-        ? Math.ceil((supplierPrice * rate) / (1 - marginPercent / 100))
+        ? Math.ceil(supplierPrice * rate * (1 + marginPercent / 100))
         : null;
       return { ...plan, retailPriceNgn: priceNgn, pricingMarginPercent: marginPercent };
     });
@@ -89,7 +89,7 @@ export default async function esimtradePlans(request: Request, response: VercelR
     response.setHeader('Cache-Control', 'private, no-store');
     response.status(200).json({
       plans,
-      pricing: { currency: 'NGN', marginPercent, exchangeRateNgnPerUsd: rate, available: rate !== null && marginPercent !== null, marginConfigured: marginPercent !== null, error: pricingError || (marginPercent === null ? 'Admin must configure the eSIM profit margin before customer pricing is enabled.' : '') },
+      pricing: { currency: 'NGN', marginPercent, exchangeRateNgnPerUsd: rate, available: rate !== null && marginPercent !== null, marginConfigured: marginPercent !== null, error: pricingError || (marginPercent === null ? 'The default eSIM markup is 35%; Admin can adjust it in Price Controls.' : '') },
     });
   } catch {
     response.status(502).json({ error: 'Unable to reach the eSIM provider. Please try again.' });
