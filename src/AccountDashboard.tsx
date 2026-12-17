@@ -1261,6 +1261,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/><small>Orders</small></button>
       <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/><small>Products</small></button>
       <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/><small>Support</small></button>
+      <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}><SettingsIcon/><small>Settings</small></button>
     </nav>}
   </div>;
 }
