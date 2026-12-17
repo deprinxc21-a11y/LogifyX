@@ -425,7 +425,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           {!visibleServices.length && <option disabled value="">No results found</option>}
         </select>
       </div>)}
-      {catalogueLoading && <small className="lx-catalogue-loading">Loading provider catalogue…</small>}
+      {catalogueLoading && <small className="lx-catalogue-loading">Loading LogifyX services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       <button className="lx-panel-primary" type="submit" disabled={availabilityBusy || !country || !service || !serviceOptions.length} style={{position:'relative',zIndex:2,touchAction:'manipulation'}}>
         {availabilityBusy ? 'Checking…' : 'Check availability'} {!availabilityBusy && <ArrowRight size={16}/>}
