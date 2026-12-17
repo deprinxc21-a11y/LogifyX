@@ -40,6 +40,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [numberCodeBusy, setNumberCodeBusy] = useState(false);
   const [numberCancelBusy, setNumberCancelBusy] = useState(false);
   const [numberCancelMessage, setNumberCancelMessage] = useState('');
+  const [numberCopyMessage, setNumberCopyMessage] = useState('');
   const [platform, setPlatform] = useState('Instagram');
   const [action, setAction] = useState('Followers');
   const [target, setTarget] = useState('');
@@ -328,6 +329,16 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const select = (value: string, setter: (v: string) => void, options: string[]) => <select value={value} onChange={e => setter(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select>;
   const unavailable = <div className="lx-provider-status" role="status"><ShieldCheck size={17}/><span><b>Service temporarily unavailable</b><small>This service is temporarily unavailable. Please chat with us on WhatsApp.</small></span></div>;
   const submit = (event: React.FormEvent) => event.preventDefault();
+  const copyActivationNumber = async () => {
+    const value = String(numberPurchaseResult?.number || '').trim();
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setNumberCopyMessage('Number copied.');
+    } catch {
+      setNumberCopyMessage('Select and copy the number manually.');
+    }
+  };
 
   let form: React.ReactNode = null;
   if (usesNumberProvider) {
@@ -424,7 +435,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         <small>Price is refreshed again securely before checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {numberPurchaseError && <p className="lx-catalogue-error" role="alert">{numberPurchaseError}</p>}
-        {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <strong>{numberPurchaseResult.number}</strong>}<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code && <strong>SMS code: {numberPurchaseResult.code}</strong>}{!numberPurchaseResult.code && <><button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>{!/^(completed|cancelled|canceled|expired|refunded|failed|cancel_pending)$/i.test(String(numberPurchaseResult.status||''))&&<button type="button" onClick={()=>void cancelNumberActivation()} disabled={numberCancelBusy} style={{marginTop:7,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'9px 12px'}}>{numberCancelBusy?'Submitting cancellation…':'Cancel number'}</button>}</>}{numberCancelMessage&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberCancelMessage}</small>}</div>}
+        {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <><strong>{numberPurchaseResult.number}</strong><button type="button" onClick={()=>void copyActivationNumber()} style={{marginTop:6}}>{numberCopyMessage || 'Copy number'}</button></> }<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code ? <><strong>SMS code: {numberPurchaseResult.code}</strong><b>Activation complete</b></> : <><b style={{display:'block',marginTop:8}}>Waiting for SMS…</b><small>Your activation is checked automatically. You can also check manually.</small><button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>{!/^(completed|cancelled|canceled|expired|refunded|failed|cancel_pending)$/i.test(String(numberPurchaseResult.status||''))&&<button type="button" onClick={()=>void cancelNumberActivation()} disabled={numberCancelBusy} style={{marginTop:7,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'9px 12px'}}>{numberCancelBusy?'Submitting cancellation…':'Cancel number'}</button>}</>}{numberCancelMessage&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberCancelMessage}</small>}</div>}
       </section> : <section className="lx-number-result" role="status">
         {availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
          availabilityResult.reason === 'LOW_BALANCE' ? <><b>⚠️ This service is temporarily unavailable.</b><small>Please try another server or try again later.</small></> :
