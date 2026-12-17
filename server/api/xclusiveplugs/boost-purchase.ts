@@ -1,4 +1,4 @@
-import { getAuthenticatedUser } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
 import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation } from '../_lib/provider-wallet.js';
 
@@ -37,8 +37,9 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(409).json({error:'The selected service price or quantity limits have changed. Refresh and try again.'});return;
   }
   const supplierCostKobo=Math.round(rate*quantity/1000*100);
-  const marginPercent=Number(process.env.BOOST_MARGIN_PERCENT??process.env.BOOST_MARKUP_PERCENT??30);
-  if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>=100)throw new Error('Invalid Boost margin configuration.');
+  const savedMargin=await getRecord<any>(TABLES.providerOrders,'pc_margin_boost').catch(()=>null);
+  const marginPercent=savedMargin?.scope==='boost_margin'?Number(savedMargin.marginPercent):NaN;
+  if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99){response.status(503).json({error:'Boost Socials pricing is not configured yet. Please try again later.'});return;}
   const amountKobo=Math.ceil(supplierCostKobo/(1-marginPercent/100));
   if(!Number.isSafeInteger(supplierCostKobo)||supplierCostKobo<=0||!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Invalid supplier or retail price.');
   const grossProfitKobo=amountKobo-supplierCostKobo;
