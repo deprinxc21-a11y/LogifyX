@@ -209,11 +209,16 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    Promise.all([
+    Promise.allSettled([
       fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.'); return p; }),
       fetch('/api/logs-pricing', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load pricing.'); return p; })
-    ]).then(async ([parentsPayload, pricingPayload]) => {
+    ]).then(async ([parentsResult, pricingResult]) => {
       if (!active) return;
+      if (parentsResult.status !== 'fulfilled') throw parentsResult.reason;
+      const parentsPayload = parentsResult.value;
+      // A pricing outage must not hide the supplier catalogue. Show listings
+      // without prices and keep purchases disabled until markup is available.
+      const pricingPayload = pricingResult.status === 'fulfilled' ? pricingResult.value : null;
       const configuredMargin = pricingPayload?.marginPercent;
       setLogsMarginPercent(Number.isFinite(Number(configuredMargin)) && configuredMargin !== null ? Number(configuredMargin) : null);
       const rowsFrom = (payload: any): any[] => {
