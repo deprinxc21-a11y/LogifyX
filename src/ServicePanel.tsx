@@ -54,7 +54,7 @@ const describeServiceError = (error: any): string => {
 };
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
 const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter|\\bx\\b/i, Telegram:/telegram/i };
-const boostActionPattern: Record<string,RegExp> = { Followers:/followers?|subscribers?|members?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
+const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
 const describeCatalogueError = (error:any) => { const status=Number(error?.status||0); const code=String(error?.data?.providerCode||error?.data?.code||error?.code||(status?`HTTP_${status}`:'UNKNOWN_ERROR')); const message=String(error?.data?.error||error?.data?.message||error?.message||'Catalogue request failed.'); return `Boost catalogue error${status?` (HTTP ${status})`:''} · ${code}: ${message}`; };
 
 function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onRequireLogin:()=>void }) {
@@ -465,7 +465,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         setNumberPurchaseResult((current:any)=>({...current,...data}));
         setNumberCancelMessage(data.message||'Cancellation status updated.');
       }catch(error){
-        setNumberCancelMessage(customerServiceError);
+        setNumberCancelMessage(describeServiceError(error));
       }finally{setNumberCancelBusy(false);}
     };
     const checkNumberCode = async () => {
