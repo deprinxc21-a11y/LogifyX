@@ -1096,7 +1096,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             const supplierCurrencyMatches = supplierMatch && String(supplierMatch.currency ?? '').toUpperCase() === 'NGN';
             const supplierTotalValue = supplierMatch ? Number(supplierMatch.total) : NaN;
             const supplierTotalKobo = Number.isFinite(supplierTotalValue) ? Math.round(supplierTotalValue * 100) : null;
-            const amountMatches = supplierCurrencyMatches && Number.isSafeInteger(supplierTotalKobo) && supplierTotalKobo === Number(order.amountKobo);
+            const amountMatches = supplierCurrencyMatches && Number.isSafeInteger(supplierTotalKobo) && Number.isSafeInteger(Number(order.supplierExpectedTotalKobo)) && supplierTotalKobo === Number(order.supplierExpectedTotalKobo);
             const quantityMatches = supplierMatch && Number(supplierMatch.quantity) === Number(order.quantity);
             return <article key={order.id} className="lx-credential">
               <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
