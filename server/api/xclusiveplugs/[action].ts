@@ -35,7 +35,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(400).json({ error: 'A country_id is required.' });
     return;
   }
-  if (action === 'logs-category' && !/^\\d+$/.test(url.searchParams.get('id') || '')) {
+  if (action === 'logs-category' && !/^\d+$/.test(url.searchParams.get('id') || '')) {
     response.status(400).json({ error: 'A valid category id is required.' });
     return;
   }
@@ -63,7 +63,7 @@ export default async function handler(request: Request, response: ApiResponse) {
   // to Server 1; Server 2 remains visible but disabled in the storefront.
   if (action === 'sms-countries' || action === 'sms-services') {
     const serverId = url.searchParams.get('server_id') || '1';
-    if (!/^[1-9]\\d{0,3}$/.test(serverId)) {
+    if (!/^[1-9]\d{0,3}$/.test(serverId)) {
       response.status(400).json({ error: 'Invalid SMS server selection.' });
       return;
     }
