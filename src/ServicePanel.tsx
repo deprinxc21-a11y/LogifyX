@@ -586,7 +586,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       </div>
       {catalogueLoading&&<div className="lx-catalogue-loading">Loading categories and listings…</div>}
       {catalogueError&&<p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      {logsMarginPercent===null&&!catalogueLoading&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>Pricing is being configured</b><small>Social Logs will display prices once Admin saves the current markup.</small></span></div>}
+      {logsMarginPercent===null&&!catalogueLoading&&<div className="lx-provider-status" role="status"><ShieldCheck size={18}/><span><b>Social Logs are temporarily unavailable</b><small>We're preparing this service for customers. Please check back soon.</small></span></div>}
       {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
       {logsMarginPercent!==null&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>
         {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',boxShadow:'0 6px 18px rgba(15,35,60,.05)',display:'flex',flexDirection:'column'}}>
