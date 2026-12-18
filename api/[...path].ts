@@ -110,6 +110,8 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   // Flat aliases keep nested XclusivePlugs catalogue routes reachable on Vercel.
   { match: (p) => p === '/api/xclusiveplugs-logs-parent-categories', handler: xclusiveAction('logs-parent-categories') },
   { match: (p) => p === '/api/xclusiveplugs-logs-categories', handler: xclusiveAction('logs-categories') },
+  { match: (p, method) => p === '/api/xclusiveplugs-logs-purchase' && method === 'POST', handler: xclusiveLogsPurchase },
+  { match: (p, method) => p === '/api/xclusiveplugs-logs-orders' && method === 'GET', handler: xclusiveLogsOrders },
   { match: (p) => p === '/api/numbers/availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers/purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers/check', handler: numbersCheck },
