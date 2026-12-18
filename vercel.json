@@ -2,6 +2,14 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
+      "source": "/api/xclusiveplugs/logs-purchase",
+      "destination": "/api/xclusiveplugs-logs-purchase"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-orders",
+      "destination": "/api/xclusiveplugs-logs-orders"
+    },
+    {
       "source": "/api/xclusiveplugs/logs-parent-categories",
       "destination": "/api/xclusiveplugs-logs-parent-categories"
     },
