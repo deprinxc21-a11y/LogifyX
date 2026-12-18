@@ -120,7 +120,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     const supplierFunds=await checkXclusiveSupplierFunds(supplierTotalKobo,{product:String(category?.name??'Social Logs'),orderReference:idempotencyKey});
-    if(!supplierFunds.sufficient){response.status(503).json({error:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
+    if(!supplierFunds.sufficient){response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',error:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
 
     const reservation = await reserveProviderOrder({
       id: idempotencyKey,
@@ -255,10 +255,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const message = error instanceof Error ? error.message : '';
-    const status = message.toLowerCase().includes('insufficient') ? 402 :
+    console.error('[LogifyX Social Logs purchase]', error);
+    const balanceKobo = Number((error as any)?.balanceKobo);
+    const requiredKobo = Number((error as any)?.requiredKobo);
+    const lowBalance = (error as any)?.code === 'LOW_BALANCE' || message.toLowerCase().includes('insufficient');
+    const status = lowBalance ? 402 :
       message.toLowerCase().includes('already associated') || message.toLowerCase().includes('finalized') ? 409 : 500;
     response.status(status).json({
-      error: status === 402 ? 'Your wallet balance is insufficient.' :
+      ...(lowBalance ? { code: 'LOW_BALANCE', reason: 'LOW_BALANCE', balanceKobo, requiredKobo, balanceNaira: balanceKobo / 100, requiredNaira: requiredKobo / 100 } : {}),
+      error: lowBalance ? 'Insufficient wallet balance.' :
         status === 409 ? 'This purchase reference has already been used. Check your order history.' :
         'Social Logs purchase could not be completed.',
     });
