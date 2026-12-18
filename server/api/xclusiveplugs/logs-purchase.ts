@@ -183,7 +183,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     // (including idempotency conflicts) remain held for reconciliation.
     const supplierErrorCode = String(payload?.code ?? payload?.error?.code ?? '').toUpperCase();
     const definitiveNoPurchase = upstream.status >= 400 && upstream.status < 500 &&
-      ['INSUFFICIENT_BALANCE', 'VALIDATION_FAILED', 'CATEGORY_NOT_FOUND', 'CATEGORY_UNAVAILABLE', 'INSUFFICIENT_STOCK'].includes(supplierErrorCode);
+      ['INSUFFICIENT_BALANCE', 'VALIDATION_FAILED', 'LOG_CATEGORY_NOT_FOUND', 'OUT_OF_STOCK', 'CATEGORY_NOT_FOUND', 'CATEGORY_UNAVAILABLE', 'INSUFFICIENT_STOCK'].includes(supplierErrorCode);
     if (definitiveNoPurchase) {
       await markProviderFailed(idempotencyKey, 'Supplier explicitly rejected the order before purchase.');
       await releaseProviderReservation(idempotencyKey, 'Supplier returned a documented pre-purchase rejection.');
