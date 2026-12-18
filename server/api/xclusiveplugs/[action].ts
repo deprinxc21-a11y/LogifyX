@@ -96,11 +96,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     if (!upstream.ok || payload?.success === false) {
-      response.status(502).json({ error: 'This service is temporarily unavailable. Please try again later.' });
+      const providerCode=String(payload?.code||payload?.error_code||'UPSTREAM_REJECTED').slice(0,80);
+      console.error('[LogifyX Boost catalogue upstream rejected]',{action,httpStatus:upstream.status,providerCode,providerMessage:String(payload?.message||payload?.error||'').slice(0,240)});
+      response.status(502).json({code:'BOOST_CATALOGUE_UPSTREAM_ERROR',providerCode,providerStatus:upstream.status,error:`Boost catalogue request failed at supplier (HTTP ${upstream.status}, ${providerCode}).`});
       return;
     }
     response.status(200).json(payload);
-  } catch {
-    response.status(502).json({ error: 'This service is temporarily unavailable. Please try again later.' });
+  } catch (error) {
+    console.error('[LogifyX Boost catalogue network failure]',{action,errorName:error instanceof Error?error.name:'UnknownError',message:(error instanceof Error?error.message:'Unknown error').slice(0,240)});
+    response.status(502).json({code:'BOOST_CATALOGUE_NETWORK_ERROR',error:'The Boost catalogue could not reach the supplier. Please try again shortly.'});
   }
 }
