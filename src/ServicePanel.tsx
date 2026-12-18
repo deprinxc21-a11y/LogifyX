@@ -24,6 +24,16 @@ const countryFlag = (item: ProviderOption) => {
   return '🌐';
 };
 const customerServiceError = 'The request could not be completed. Please try again.';
+async function fetchServiceJson(path: string): Promise<any> {
+  const response = await fetch(path, { cache: 'no-store', headers: { Accept: 'application/json' } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.success === false) {
+    const code = String(data?.code || data?.reason || `HTTP_${response.status}`);
+    const message = String(data?.error || data?.message || `Request failed (${code}).`);
+    throw Object.assign(new Error(message), { status: response.status, data, code, path });
+  }
+  return data;
+}
 const describeServiceError = (error: any): string => {
   const data = error?.data || {};
   const status = Number(error?.status || 0);
@@ -176,12 +186,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetch('/api/xclusiveplugs/sms-countries?server_id=1', { cache: 'no-store' })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(customerServiceError);
-        return data as Record<string, string>;
-      })
+    fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1')
+      .then(data => data as Record<string, string>)
       .then(data => {
         if (!active) return;
         const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
@@ -190,7 +196,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         if (options.length) setCountry(current => options.some(item => item.id === current) ? current : (options.find(item => /united states/i.test(item.name)) || options[0]).id);
         if (!options.length) setCatalogueError(customerServiceError);
       })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
+      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
   }, [usesNumberProvider]);
@@ -201,12 +207,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     setCatalogueLoading(true);
     setCatalogueError('');
     setProviderServices([]);
-    fetch('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country), { cache: 'no-store' })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(customerServiceError);
-        return data as Record<string, string>;
-      })
+    fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country))
+      .then(data => data as Record<string, string>)
       .then(data => {
         if (!active) return;
         const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
@@ -215,7 +217,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         if (options.length) setService(current => options.some(item => item.id === current) ? current : (options.find(item => /livescore/i.test(item.name)) || options.find(item => /whatsapp/i.test(item.name)) || options[0]).id);
         if (!options.length) setCatalogueError(customerServiceError);
       })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
+      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
   }, [country, providerCountries, usesNumberProvider]);
@@ -309,17 +311,16 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetch('/api/xclusiveplugs/smm-categories', { cache: 'no-store' })
-      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boost categories.'); return payload; })
+    fetchServiceJson('/api/xclusiveplugs/smm-categories')
       .then(payload => {
         if (!active) return;
         const rows = Array.isArray(payload?.data) ? payload.data : [];
         const categories = rows.map((row: any) => String(row.name ?? row.category ?? '')).filter(Boolean);
         setBoostCategories(categories);
-        setBoostCategory(current => categories.includes(current) ? current : categories[0] || '');
+        setBoostCategory(current => categories.includes(current) ? current : '');
         if (!categories.length) setCatalogueError(customerServiceError);
       })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
+      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
   }, [usesBoostProvider]);
@@ -328,8 +329,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     if (!usesBoostProvider || !boostCategory) return;
     let active = true;
     setCatalogueLoading(true);
-    fetch('/api/xclusiveplugs/smm-services?category=' + encodeURIComponent(boostCategory), { cache: 'no-store' })
-      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boosting services.'); return payload; })
+    fetchServiceJson('/api/xclusiveplugs/smm-services?category=' + encodeURIComponent(boostCategory))
       .then(payload => {
         if (!active) return;
         const rows = Array.isArray(payload?.data) ? payload.data : [];
@@ -340,7 +340,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         if (!options.length) setCatalogueError(customerServiceError);
         else setCatalogueError('');
       })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
+      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
   }, [boostCategory, usesBoostProvider]);
@@ -358,7 +358,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const { data } = await api.get('/api/xclusiveplugs/boost-orders');
         if (active) setBoostOrders(Array.isArray(data?.orders) ? data.orders : []);
       } catch (error) {
-        if (active && showLoading) setBoostOrdersError(customerServiceError);
+        if (active && showLoading) setBoostOrdersError(describeServiceError(error));
       } finally {
         busy = false;
         if (active && showLoading) setBoostOrdersLoading(false);
@@ -379,7 +379,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       const refreshed = await api.get('/api/xclusiveplugs/boost-orders');
       setBoostOrders(Array.isArray(refreshed.data?.orders)?refreshed.data.orders:[]);
     } catch(error) {
-      setBoostOrderMessages(current => ({...current,[order.id]:customerServiceError}));
+      setBoostOrderMessages(current => ({...current,[order.id]:describeServiceError(error)}));
     } finally {
       setBoostOrderActions(current => {const next={...current};delete next[order.id];return next;});
     }
@@ -521,7 +521,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const selectedBoostService = boostServices.find(item => item.id === service);
     const quantityValue = Number(quantity);
     const quantityValid = Number.isInteger(quantityValue) && quantityValue > 0 && (!selectedBoostService?.min || quantityValue >= selectedBoostService.min) && (!selectedBoostService?.max || quantityValue <= selectedBoostService.max);
-    form = <form className="lx-service-form" onSubmit={async event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostQuoteBusy(true); setBoostQuote(null); setCatalogueError(''); setBoostPurchaseError(''); try { const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue))); setBoostQuote({serviceId:selectedBoostService.id,quantity:quantityValue,amountNaira:Number(data.amountNaira)}); setBoostContinueReady(true); } catch (error) { setBoostContinueReady(false); setCatalogueError(customerServiceError); } finally { setBoostQuoteBusy(false); } }}>
+    form = <form className="lx-service-form" onSubmit={async event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostQuoteBusy(true); setBoostQuote(null); setCatalogueError(''); setBoostPurchaseError(''); try { const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue))); setBoostQuote({serviceId:selectedBoostService.id,quantity:quantityValue,amountNaira:Number(data.amountNaira)}); setBoostContinueReady(true); } catch (error) { setBoostContinueReady(false); setCatalogueError(describeServiceError(error)); } finally { setBoostQuoteBusy(false); } }}>
       {field('Platform', select(platform, setPlatform, platforms))}
       {field('Promotion type', select(action, setAction, ['Followers', 'Likes', 'Views', 'Comments', 'Shares', 'Subscribers']))}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
