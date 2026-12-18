@@ -329,11 +329,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     if (!usesBoostProvider || !boostCategory) return;
     let active = true;
     setCatalogueLoading(true);
-    fetchServiceJson('/api/xclusiveplugs/smm-services?category=' + encodeURIComponent(boostCategory))
+    fetchServiceJson('/api/xclusiveplugs/smm-services')
       .then(payload => {
         if (!active) return;
         const rows = Array.isArray(payload?.data) ? payload.data : [];
-        const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id ?? ''), name: String(row.service_name ?? row.name ?? ''), ratePerThousand: Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min: Number(row.min ?? row.min_quantity), max: Number(row.max ?? row.max_quantity) })).filter((row: ProviderOption) => row.id && row.name);
+        const options = rows.filter((row: any) => String(row.category ?? '').trim() === boostCategory).map((row: any) => ({ id: String(row.service_id ?? row.id ?? ''), name: String(row.service_name ?? row.name ?? ''), ratePerThousand: Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min: Number(row.min ?? row.min_quantity), max: Number(row.max ?? row.max_quantity) })).filter((row: ProviderOption) => row.id && row.name);
         setBoostServices(options);
         setService(current => options.some(item => item.id === current) ? current : (options.length === 1 ? options[0].id : ''));
         setBoostContinueReady(false);
