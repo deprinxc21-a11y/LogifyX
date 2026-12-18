@@ -53,7 +53,7 @@ const describeServiceError = (error: any): string => {
   return raw || `Request failed (${code}). Please try again.`;
 };
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
-const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter|\\bx\\b/i, Telegram:/telegram/i };
+const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter/i, Telegram:/telegram/i };
 const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
 const describeCatalogueError = (error:any) => { const status=Number(error?.status||0); const code=String(error?.data?.providerCode||error?.data?.code||error?.code||(status?`HTTP_${status}`:'UNKNOWN_ERROR')); const message=String(error?.data?.error||error?.data?.message||error?.message||'Catalogue request failed.'); return `Boost catalogue error${status?` (HTTP ${status})`:''} · ${code}: ${message}`; };
 
@@ -509,7 +509,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         </select>
       </div>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading LogifyX services…</small>}
-      {catalogueError && <p className="lx-catalogue-error" role="status" style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word',maxWidth:'100%',lineHeight:1.5}}>{catalogueError}</p>}
+      {catalogueError && <p className="lx-catalogue-error" role="status" style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word',maxWidth:'100%',minWidth:0,display:'block',lineHeight:1.5}}>{catalogueError}</p>}
       <button className="lx-panel-primary" type="submit" disabled={availabilityBusy || !country || !service || !serviceOptions.length} style={{position:'relative',zIndex:2,touchAction:'manipulation'}}>
         {availabilityBusy ? 'Checking…' : 'Check availability'} {!availabilityBusy && <ArrowRight size={16}/>}
       </button>
