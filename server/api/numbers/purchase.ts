@@ -60,7 +60,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const ciphertext=encryptLogsDelivery({number:phone,code:null,providerOrderId:orderId});
   const {getRecord,getTablesDB,TABLES}=await import('../_lib/appwrite.js');
   const current=await getRecord(TABLES.providerOrders,key);
-  if(current){const next={...current,providerOrderId:orderId,deliveryCiphertext:ciphertext,details:{...(current.details||{}),providerStatus:String(order.status||'waiting_for_code')},updatedAt:new Date().toISOString()};await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:key,data:{userId:user.$id,kind:'sms',status:'provider_pending',amountKobo,payload:JSON.stringify(next),createdAt:String(current.createdAt||new Date().toISOString()),updatedAt:next.updatedAt}});}
+  if(current){const next={...current,providerOrderId:orderId,deliveryCiphertext:ciphertext,details:{...(current.details||{}),providerStatus:String(order.status||'waiting_for_code')},updatedAt:new Date().toISOString()};await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:key,data:{userId:user.$id,kind:'sms',status:'provider_pending',amountKobo,providerOrderId:orderId,payload:JSON.stringify(next),createdAt:String(current.createdAt||new Date().toISOString()),updatedAt:next.updatedAt}});}
   response.status(201).json({order:{id:key,providerOrderId:orderId,status:String(order.status||'waiting_for_code'),number:phone,country:String(order.country_name||quote.country_name||''),service:String(order.service_name||quote.service_name||''),priceNaira:customerPrice,currency:'NGN',timeLeft:Number(order.time_left)||0}});
  }catch(error){
   console.error('[LogifyX number purchase]', error);
