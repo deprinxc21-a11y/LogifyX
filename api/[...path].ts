@@ -66,7 +66,7 @@ type VercelRequest = {
 const xclusiveAction = (action: string): Handler => async (request, response) => {
   const url = new URL(request.url);
   url.pathname = '/api/xclusiveplugs/' + action;
-  return xclusivePlugs(new Request(url, request), response);
+  return xclusivePlugs(new Request(url, { method: request.method, headers: request.headers }), response);
 };
 
 const routes: Array<{ match: (path: string, method: string) => boolean; handler: Handler }> = [
