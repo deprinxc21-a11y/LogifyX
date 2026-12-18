@@ -47,7 +47,7 @@ const describeServiceError = (error: any): string => {
     return 'Insufficient wallet balance. Please top up your wallet and try again.';
   }
   if (/OUT_OF_STOCK|NO_STOCK|STOCK_EMPTY/i.test(code) || /out of stock|sold out|no stock/i.test(raw)) return 'Out of stock. Please refresh the catalogue.';
-  if (/SUPPLIER_INSUFFICIENT_FUNDS/i.test(code)) return 'Provider wallet is low (SUPPLIER_INSUFFICIENT_FUNDS). Your LogifyX wallet was not charged. Please try again later.';
+  if (/SUPPLIER_INSUFFICIENT_FUNDS/i.test(code)) return 'This service is temporarily unavailable. Your LogifyX wallet has not been charged. Please try again shortly.';
   if (status === 502 || status === 503 || status === 504 || /PROVIDER_DOWN|UPSTREAM/i.test(code)) return `Provider is temporarily unavailable (${code}). Please try again in a few minutes.${raw && !/temporarily unavailable/i.test(raw) ? ' ' + raw : ''}`;
   if (status >= 500) return `LogifyX server error (${code}). Please try again. ${raw}`.trim();
   return raw || `Request failed (${code}). Please try again.`;
