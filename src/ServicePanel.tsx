@@ -23,7 +23,25 @@ const countryFlag = (item: ProviderOption) => {
   if (code && code.length === 2) return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
   return '🌐';
 };
-const customerServiceError = 'This service is temporarily unavailable. Please chat with us on WhatsApp.';
+const customerServiceError = 'The request could not be completed. Please try again.';
+const describeServiceError = (error: any): string => {
+  const data = error?.data || {};
+  const status = Number(error?.status || 0);
+  const code = String(data.code || data.reason || error?.code || (status ? `HTTP_${status}` : 'UNKNOWN_ERROR'));
+  const raw = String(data.error || data.message || error?.message || '');
+  if (status === 401 || /authentication|required.*sign.?in|unauthori[sz]ed/i.test(raw)) return 'Please login to continue.';
+  if (/LOW_BALANCE|INSUFFICIENT_BALANCE/i.test(code) || /insufficient.*wallet|wallet.*insufficient/i.test(raw)) {
+    const have = Number(data.balanceNaira ?? data.availableNaira ?? (Number(data.balanceKobo) / 100));
+    const need = Number(data.requiredNaira ?? data.amountNaira ?? (Number(data.requiredKobo) / 100));
+    if (Number.isFinite(have) && Number.isFinite(need) && need > 0) return `Insufficient wallet balance: You have ₦${have.toLocaleString('en-NG')}, you need ₦${need.toLocaleString('en-NG')}. Please top up your wallet.`;
+    return 'Insufficient wallet balance. Please top up your wallet and try again.';
+  }
+  if (/OUT_OF_STOCK|NO_STOCK|STOCK_EMPTY/i.test(code) || /out of stock|sold out|no stock/i.test(raw)) return 'Out of stock. Please refresh the catalogue.';
+  if (/SUPPLIER_INSUFFICIENT_FUNDS/i.test(code)) return 'Provider wallet is low (SUPPLIER_INSUFFICIENT_FUNDS). Your LogifyX wallet was not charged. Please try again later.';
+  if (status === 502 || status === 503 || status === 504 || /PROVIDER_DOWN|UPSTREAM/i.test(code)) return `Provider is temporarily unavailable (${code}). Please try again in a few minutes.${raw && !/temporarily unavailable/i.test(raw) ? ' ' + raw : ''}`;
+  if (status >= 500) return `LogifyX server error (${code}). Please try again. ${raw}`.trim();
+  return raw || `Request failed (${code}). Please try again.`;
+};
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
 
 function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onRequireLogin:()=>void }) {
@@ -35,8 +53,8 @@ function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onR
     try {
       const response = await api.get('/api/numbers/orders');
       setOrders(Array.isArray(response.data.orders) ? response.data.orders : []);
-    } catch {
-      setError('Number history is temporarily unavailable. Please try again.');
+    } catch (error) {
+      setError(describeServiceError(error));
     } finally { setBusy(false); }
   };
   useEffect(() => { if (isLoggedIn) void load(); }, [isLoggedIn]);
@@ -376,7 +394,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       const { data } = await api.post('/api/xclusiveplugs/boost-purchase', { serviceId: selected.id, link, quantity: count, idempotencyKey });
       setBoostPurchaseResult(data.order || data);
     } catch (error) {
-      setBoostPurchaseError(customerServiceError);
+      setBoostPurchaseError(describeServiceError(error));
     } finally { setBoostPurchaseBusy(false); }
   };
 
@@ -418,7 +436,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           setNumberPurchaseError('Price updated to ₦' + Number(data.price).toLocaleString('en-NG') + ' — review the new price and tap Buy Now to continue.');
         } else if (data.reason === 'LOW_BALANCE') {
           setAvailabilityResult((current:any) => ({ ...current, available: false, reason: 'LOW_BALANCE', message: data.message }));
-          setNumberPurchaseError(customerServiceError);
+          setNumberPurchaseError(describeServiceError(error));
         } else setNumberPurchaseError(customerServiceError);
       }
       finally { setNumberPurchaseBusy(false); }
@@ -441,7 +459,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       try {
         const { data } = await api.post('/api/numbers/check', { orderId: numberPurchaseResult.id });
         setNumberPurchaseResult((current:any) => ({ ...current, ...data }));
-      } catch (error) { setNumberPurchaseError(customerServiceError); }
+      } catch (error) { setNumberPurchaseError(describeServiceError(error)); }
       finally { setNumberCodeBusy(false); }
     };
     const checkAvailability = async () => {
@@ -455,7 +473,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const providerServers = Array.isArray(payload?.servers) ? payload.servers.filter((server: any) => server?.serverId === 2 || server?.id === 'logifyx:2' || (server?.enabled !== false && server?.disabled !== true && server?.available !== false)).map((server: any) => { const isServerTwo = server?.serverId === 2 || server?.id === 'logifyx:2'; return { ...server, id: isServerTwo ? 'logifyx:2' : 'logifyx:1', serverId: isServerTwo ? 2 : 1, name: isServerTwo ? 'LogifyX Server 2' : 'LogifyX Server 1', provider: 'logifyx', enabled: !isServerTwo, available: !isServerTwo }; }) : []; const publicServers = [...providerServers.filter((server: any) => server.serverId !== 2), { ...(providerServers.find((server: any) => server.serverId === 2) || {}), id: 'logifyx:2', serverId: 2, name: 'LogifyX Server 2', provider: 'logifyx', enabled: false, available: false }];
         setAvailabilityResult({ ...payload, servers: publicServers });
       } catch (error) {
-        setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: customerServiceError });
+        setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: describeServiceError(error) });
       } finally { setAvailabilityBusy(false); }
     };
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
@@ -565,11 +583,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Data</span><b>{item.data}</b></div>
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Validity</span><b>{item.validity}</b></div>
           <div style={{marginTop:4,padding:10,borderRadius:9,background:'#fff7e8',color:'#75551e',fontSize:14,lineHeight:1.5}}><b>{item.priceNgn && Number.isFinite(item.priceNgn) ? '₦'+Math.round(item.priceNgn).toLocaleString('en-NG') : 'Naira price temporarily unavailable'}</b>{item.priceNgn ? <><br/><small>Includes LogifyX retail margin.</small></> : <><br/><small>Pricing will appear when a valid live USD/NGN rate is available.</small></>}</div>
-          <button type="button" disabled={esimCheckoutBusy || item.priceNgn == null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}setEsimCheckoutBusy(true);setEsimCheckoutError('');setEsimCheckout(null);try{const {data:payload}=await api.post('/api/esimtrade/payment-intent',{slug:item.slug});setEsimCheckout({reference:payload.reference,amount:Number(payload.amount),bank:payload.bank});setEsimTransferReference('');setEsimTransferSubmitted(false);}catch(error){setEsimCheckoutError(customerServiceError);}finally{setEsimCheckoutBusy(false);}}} style={{minHeight:42,border:0,borderRadius:9,background:item.priceNgn!=null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:800,cursor:item.priceNgn!=null?'pointer':'not-allowed'}}>{esimCheckoutBusy?'Preparing OPay details…':!isLoggedIn?'Sign in to buy':'Continue with OPay'}</button>
+          <button type="button" disabled={esimCheckoutBusy || item.priceNgn == null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}setEsimCheckoutBusy(true);setEsimCheckoutError('');setEsimCheckout(null);try{const {data:payload}=await api.post('/api/esimtrade/payment-intent',{slug:item.slug});setEsimCheckout({reference:payload.reference,amount:Number(payload.amount),bank:payload.bank});setEsimTransferReference('');setEsimTransferSubmitted(false);}catch(error){setEsimCheckoutError(describeServiceError(error));}finally{setEsimCheckoutBusy(false);}}} style={{minHeight:42,border:0,borderRadius:9,background:item.priceNgn!=null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:800,cursor:item.priceNgn!=null?'pointer':'not-allowed'}}>{esimCheckoutBusy?'Preparing OPay details…':!isLoggedIn?'Sign in to buy':'Continue with OPay'}</button>
         </article>)}
       </div>}
       {esimCheckoutError&&<p className="lx-catalogue-error" role="alert">{esimCheckoutError}</p>}
-      {esimCheckout&&<section style={{border:'1px solid #e7c878',borderRadius:14,padding:16,background:'#fffaf0',display:'grid',gap:9}}><b style={{color:'#102746'}}>OPay transfer details</b><strong style={{fontSize:26,color:'#102746'}}>₦{esimCheckout.amount.toLocaleString('en-NG')}</strong><span>Bank: {esimCheckout.bank.bankName}</span><span>Account name: {esimCheckout.bank.accountName}</span><span>Account number: {esimCheckout.bank.accountNumber}</span><span>Payment reference: <b>{esimCheckout.reference}</b></span><small style={{color:'#74551f',lineHeight:1.5}}>Transfer the exact amount. Your eSIM is not ordered until LogifyX independently verifies the payment.</small>{esimTransferSubmitted?<p role='status' style={{margin:0,color:'#176b43',fontWeight:800}}>Transfer reference submitted. Awaiting payment verification.</p>:<form onSubmit={async event=>{event.preventDefault();setEsimTransferBusy(true);setEsimCheckoutError('');try{const {data}=await api.post('/api/esimtrade/submit-transfer',{reference:esimCheckout.reference,transferReference:esimTransferReference});setEsimTransferSubmitted(true);setEsimCheckoutError(data.message||'Transfer reference submitted for verification.');}catch(error){setEsimCheckoutError(customerServiceError);}finally{setEsimTransferBusy(false);}}} style={{display:'grid',gap:8}}><label style={{fontSize:13,fontWeight:700,color:'#102746'}}>OPay transfer reference<input required minLength={4} maxLength={100} value={esimTransferReference} onChange={event=>setEsimTransferReference(event.target.value)} placeholder='Enter the reference on your receipt' style={{display:'block',width:'100%',marginTop:6,padding:12,border:'1px solid #d8dee8',borderRadius:8}}/></label><button type='submit' disabled={esimTransferBusy||!esimTransferReference.trim()} style={{minHeight:42,border:0,borderRadius:9,background:'#102746',color:'#fff',fontWeight:800}}>{esimTransferBusy?'Submitting…':'I have made the transfer'}</button></form>}</section>}
+      {esimCheckout&&<section style={{border:'1px solid #e7c878',borderRadius:14,padding:16,background:'#fffaf0',display:'grid',gap:9}}><b style={{color:'#102746'}}>OPay transfer details</b><strong style={{fontSize:26,color:'#102746'}}>₦{esimCheckout.amount.toLocaleString('en-NG')}</strong><span>Bank: {esimCheckout.bank.bankName}</span><span>Account name: {esimCheckout.bank.accountName}</span><span>Account number: {esimCheckout.bank.accountNumber}</span><span>Payment reference: <b>{esimCheckout.reference}</b></span><small style={{color:'#74551f',lineHeight:1.5}}>Transfer the exact amount. Your eSIM is not ordered until LogifyX independently verifies the payment.</small>{esimTransferSubmitted?<p role='status' style={{margin:0,color:'#176b43',fontWeight:800}}>Transfer reference submitted. Awaiting payment verification.</p>:<form onSubmit={async event=>{event.preventDefault();setEsimTransferBusy(true);setEsimCheckoutError('');try{const {data}=await api.post('/api/esimtrade/submit-transfer',{reference:esimCheckout.reference,transferReference:esimTransferReference});setEsimTransferSubmitted(true);setEsimCheckoutError(data.message||'Transfer reference submitted for verification.');}catch(error){setEsimCheckoutError(describeServiceError(error));}finally{setEsimTransferBusy(false);}}} style={{display:'grid',gap:8}}><label style={{fontSize:13,fontWeight:700,color:'#102746'}}>OPay transfer reference<input required minLength={4} maxLength={100} value={esimTransferReference} onChange={event=>setEsimTransferReference(event.target.value)} placeholder='Enter the reference on your receipt' style={{display:'block',width:'100%',marginTop:6,padding:12,border:'1px solid #d8dee8',borderRadius:8}}/></label><button type='submit' disabled={esimTransferBusy||!esimTransferReference.trim()} style={{minHeight:42,border:0,borderRadius:9,background:'#102746',color:'#fff',fontWeight:800}}>{esimTransferBusy?'Submitting…':'I have made the transfer'}</button></form>}</section>}
     </div>;
   } else if (title === 'Rentals') {
     form = <form className="lx-service-form" onSubmit={submit}>
@@ -614,7 +632,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           </div>
         </article>)}
       </div>
-      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{logsMarginPercent===null?'Price being finalized':'₦'+selectedLogsProduct.price.toLocaleString('en-NG')}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||selectedLogsProduct.stock<1||logsMarginPercent===null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(customerServiceError);}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || selectedLogsProduct.stock < 1) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':logsMarginPercent===null?'Pricing being finalized':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
+      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{logsMarginPercent===null?'Price being finalized':'₦'+selectedLogsProduct.price.toLocaleString('en-NG')}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||selectedLogsProduct.stock<1||logsMarginPercent===null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(describeServiceError(error));}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || selectedLogsProduct.stock < 1) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':logsMarginPercent===null?'Pricing being finalized':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
     </div>;  } else if (title === 'Number History') {
     form = <NumberHistory isLoggedIn={isLoggedIn} onRequireLogin={onRequireLogin}/>;
   } else if (title === 'Order History' || title === 'Account History') {
