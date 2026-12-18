@@ -63,6 +63,14 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
 
+  // Validate the delivery-encryption secret before reserving funds or dispatching
+  // to the supplier. Otherwise a successful supplier purchase could become
+  // unrecoverable if credentials cannot be encrypted for customer delivery.
+  if (!/^[a-f0-9]{64}$/i.test(process.env.LOGS_DELIVERY_ENCRYPTION_KEY?.trim() ?? '')) {
+    response.status(503).json({ error: 'Secure Social Logs delivery is not configured yet. No wallet funds were reserved.' });
+    return;
+  }
+
   let supplierAttemptStarted = false;
   try {
     // Always re-read live supplier price and stock; never trust browser prices.
