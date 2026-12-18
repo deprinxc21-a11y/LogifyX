@@ -90,7 +90,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
     const category = unwrap(categoryPayload);
     // Enforce the same product-level restriction server-side; category labels alone are not used.
-    const accountAccessListing = /\b(?:accounts?|passwords?|credentials?|cookies?|sessions?|tokens?|inboxes?|mail access|email access|mail password|2fa|otp code|full access|uid\s*\|\s*pass)\b|\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,40}\b(?:logins?|access|credentials?)\b|\b(?:activated|dating)\b.{0,30}\b(?:facebook|instagram|tiktok|twitter|x)\b/i;
+    const accountAccessListing = /\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,60}\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b|\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b.{0,60}\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b/i;
     if (accountAccessListing.test(String(category?.name ?? '') + ' ' + String(category?.description ?? ''))) {
       response.status(403).json({ error: 'This listing is not eligible for purchase through LogifyX.' });
       return;
