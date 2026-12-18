@@ -27,7 +27,7 @@ export default async function handler(request:Request,response:ApiResponse) {
       }));
     const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();
     if(!apiKey){response.status(503).json({error:'XclusivePlugs provider is not configured.'});return;}
-    const upstream=await fetch('https://www.xclusiveplugs.com/api/v1/logs/orders',{method:'GET',headers:{Accept:'application/json',Authorization:'Bearer '+apiKey},cache:'no-store',signal:AbortSignal.timeout(15000)});
+    const upstream=await fetch('https://api.xclusiveplugs.com/api/v1/logs/orders',{method:'GET',headers:{Accept:'application/json',Authorization:'Bearer '+apiKey},cache:'no-store',signal:AbortSignal.timeout(15000)});
     let supplierPayload:any;
     try { supplierPayload=await upstream.json(); } catch { response.status(502).json({error:'Supplier order history returned an invalid response.'});return; }
     if(!upstream.ok || supplierPayload?.success===false){response.status(502).json({error:'Supplier order history could not be loaded. Local pending orders are not changed.'});return;}
