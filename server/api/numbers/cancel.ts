@@ -49,7 +49,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const {getTablesDB}=await import('../_lib/appwrite.js');
     const now=new Date().toISOString();
     const updated={...order,details:{...(order.details??{}),providerStatus:status,refunded:Boolean(result.refunded),cancelRequestedAt:now},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId}),updatedAt:now};
-    await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
+    await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,providerOrderId:String(order.providerOrderId),payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
     if(confirmedNoCode){
       await markProviderFailed(id,'Supplier confirmed number cancellation or expiry without an SMS code.');
       await releaseProviderReservation(id,'Supplier confirmed number cancellation without an SMS code; customer wallet reservation returned.');
