@@ -130,8 +130,9 @@ export default async function handler(request: Request, response: ApiResponse) {
     const message = String(error?.message || '');
     const code = String(error?.code || '').toUpperCase();
     const lowBalance = /insufficient|low.?balance|wallet.*(low|insufficient)|balance.*(low|insufficient)|not enough balance/i.test(message) || ['LOW_BALANCE','INSUFFICIENT_BALANCE'].includes(code);
-    response.status(200).json(failure(lowBalance ? 'LOW_BALANCE' : 'PROVIDER_DOWN',
-      lowBalance ? 'This service is temporarily unavailable. Please try another server or try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
-      { retryable: !lowBalance }));
+    console.error('[LogifyX number availability]', { message, code, status: Number(error?.status)||0 });
+    response.status(lowBalance ? 200 : 502).json(failure(lowBalance ? 'LOW_BALANCE' : (code || 'PROVIDER_DOWN'),
+      lowBalance ? 'The provider wallet cannot cover this request. Please try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
+      { retryable: !lowBalance, providerStatus: Number(error?.status)||null, providerCode: code || null }));
   }
 }
