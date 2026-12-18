@@ -63,6 +63,12 @@ type VercelRequest = {
   body?: unknown;
 };
 
+const xclusiveAction = (action: string): Handler => async (request, response) => {
+  const url = new URL(request.url);
+  url.pathname = '/api/xclusiveplugs/' + action;
+  return xclusivePlugs(new Request(url, request), response);
+};
+
 const routes: Array<{ match: (path: string, method: string) => boolean; handler: Handler }> = [
   { match: (p) => p === '/api/_healthcheck', handler: healthcheck },
   { match: (p) => p === '/api/products', handler: products },
@@ -101,6 +107,9 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
   { match: (p) => p === '/api/numbers/catalogue', handler: numbersCatalogue },
   { match: (p) => p === '/api/logs-pricing', handler: logsPricing },
+  // Flat aliases keep nested XclusivePlugs catalogue routes reachable on Vercel.
+  { match: (p) => p === '/api/xclusiveplugs-logs-parent-categories', handler: xclusiveAction('logs-parent-categories') },
+  { match: (p) => p === '/api/xclusiveplugs-logs-categories', handler: xclusiveAction('logs-categories') },
   { match: (p) => p === '/api/numbers/availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers/purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers/check', handler: numbersCheck },
