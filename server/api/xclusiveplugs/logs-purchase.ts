@@ -11,7 +11,7 @@ import {
 } from '../_lib/provider-wallet.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
-const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 
 function unwrap(value: any) {
   return value?.data && typeof value.data === 'object' ? value.data : value;
