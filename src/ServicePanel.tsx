@@ -53,6 +53,9 @@ const describeServiceError = (error: any): string => {
   return raw || `Request failed (${code}). Please try again.`;
 };
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
+const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter|\\bx\\b/i, Telegram:/telegram/i };
+const boostActionPattern: Record<string,RegExp> = { Followers:/followers?|subscribers?|members?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
+const describeCatalogueError = (error:any) => { const status=Number(error?.status||0); const code=String(error?.data?.providerCode||error?.data?.code||error?.code||(status?`HTTP_${status}`:'UNKNOWN_ERROR')); const message=String(error?.data?.error||error?.data?.message||error?.message||'Catalogue request failed.'); return `Boost catalogue error${status?` (HTTP ${status})`:''} · ${code}: ${message}`; };
 
 function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onRequireLogin:()=>void }) {
   const [orders,setOrders] = useState<any[]>([]);
@@ -126,6 +129,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [providerCountries, setProviderCountries] = useState<ProviderOption[]>([]);
   const [providerServices, setProviderServices] = useState<ProviderOption[]>([]);
   const [boostCategories, setBoostCategories] = useState<string[]>([]);
+  const [availableBoostCategories, setAvailableBoostCategories] = useState<string[]>([]);
+  const [boostCatalogueRows, setBoostCatalogueRows] = useState<any[]>([]);
   const [boostServices, setBoostServices] = useState<ProviderOption[]>([]);
   const [boostContinueReady, setBoostContinueReady] = useState(false);
   const [boostPurchaseBusy, setBoostPurchaseBusy] = useState(false);
@@ -311,39 +316,49 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetchServiceJson('/api/xclusiveplugs/smm-categories')
-      .then(payload => {
-        if (!active) return;
-        const rows = Array.isArray(payload?.data) ? payload.data : [];
-        const categories = rows.map((row: any) => String(row.name ?? row.category ?? '')).filter(Boolean);
-        setBoostCategories(categories);
-        setBoostCategory(current => categories.includes(current) ? current : '');
-        if (!categories.length) setCatalogueError('The provider returned no Boost Socials categories. Please try again later.');
-      })
-      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
-      .finally(() => { if (active) setCatalogueLoading(false); });
-    return () => { active = false; };
-  }, [usesBoostProvider]);
-
-  useEffect(() => {
-    if (!usesBoostProvider || !boostCategory) return;
-    let active = true;
-    setCatalogueLoading(true);
+    setBoostCatalogueRows([]);
+    setBoostServices([]);
     fetchServiceJson('/api/xclusiveplugs/smm-services')
       .then(payload => {
         if (!active) return;
         const rows = Array.isArray(payload?.data) ? payload.data : [];
-        const options = rows.filter((row: any) => String(row.category ?? '').trim() === boostCategory).map((row: any) => ({ id: String(row.service_id ?? row.id ?? ''), name: String(row.service_name ?? row.name ?? ''), ratePerThousand: Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min: Number(row.min ?? row.min_quantity), max: Number(row.max ?? row.max_quantity) })).filter((row: ProviderOption) => row.id && row.name);
-        setBoostServices(options);
-        setService(current => options.some(item => item.id === current) ? current : (options.length === 1 ? options[0].id : ''));
-        setBoostContinueReady(false);
-        if (!options.length) setCatalogueError('No Boost Socials services are listed in this category. Choose another category or try again later.');
-        else setCatalogueError('');
+        if (!rows.length) throw new Error('The supplier returned an empty Boost Socials catalogue.');
+        setBoostCatalogueRows(rows);
+        const categories = [...new Set(rows.map((row:any)=>String(row.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+        setBoostCategories(categories);
       })
-      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
+      .catch(error => { if (active) setCatalogueError(describeCatalogueError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
-  }, [boostCategory, usesBoostProvider]);
+  }, [usesBoostProvider]);
+
+  // Categories must match both the selected social platform and promotion type.
+  useEffect(() => {
+    if (!usesBoostProvider || !boostCatalogueRows.length) return;
+    const platformPattern = boostPlatformPattern[platform] || new RegExp(platform,'i');
+    const actionPattern = boostActionPattern[action] || new RegExp(action,'i');
+    const matching = boostCategories.filter(category => platformPattern.test(category) && actionPattern.test(category));
+    setAvailableBoostCategories(matching);
+    setBoostServices([]);
+    setService('');
+    setBoostQuote(null);
+    setBoostContinueReady(false);
+    setBoostCategory(current => matching.includes(current) ? current : (matching[0] || ''));
+    if (!matching.length) setCatalogueError(`No ${platform} ${action.toLowerCase()} categories are currently available.`);
+    else setCatalogueError('');
+  }, [platform, action, boostCatalogueRows, boostCategories, usesBoostProvider]);
+
+  useEffect(() => {
+    if (!usesBoostProvider || !boostCategory || !boostCatalogueRows.length) return;
+    const options = boostCatalogueRows.filter((row:any) => String(row.category ?? '').trim() === boostCategory)
+      .map((row:any) => ({ id:String(row.service_id ?? row.id ?? ''), name:String(row.service_name ?? row.name ?? ''), ratePerThousand:Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min:Number(row.min ?? row.min_quantity), max:Number(row.max ?? row.max_quantity) }))
+      .filter((row:ProviderOption) => row.id && row.name);
+    setBoostServices(options);
+    setService(options.length === 1 ? options[0].id : '');
+    setBoostContinueReady(false);
+    if (!options.length) setCatalogueError('No Boost Socials services are listed in this category. Choose another category or try again later.');
+    else setCatalogueError('');
+  }, [boostCategory, boostCatalogueRows, usesBoostProvider]);
 
   useEffect(() => {
     if (!usesBoostProvider || !isLoggedIn) return;
@@ -494,7 +509,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         </select>
       </div>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading LogifyX services…</small>}
-      {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
+      {catalogueError && <p className="lx-catalogue-error" role="status" style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word',maxWidth:'100%',lineHeight:1.5}}>{catalogueError}</p>}
       <button className="lx-panel-primary" type="submit" disabled={availabilityBusy || !country || !service || !serviceOptions.length} style={{position:'relative',zIndex:2,touchAction:'manipulation'}}>
         {availabilityBusy ? 'Checking…' : 'Check availability'} {!availabilityBusy && <ArrowRight size={16}/>}
       </button>
@@ -522,11 +537,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const quantityValue = Number(quantity);
     const quantityValid = Number.isInteger(quantityValue) && quantityValue > 0 && (!selectedBoostService?.min || quantityValue >= selectedBoostService.min) && (!selectedBoostService?.max || quantityValue <= selectedBoostService.max);
     form = <form className="lx-service-form" onSubmit={async event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostQuoteBusy(true); setBoostQuote(null); setCatalogueError(''); setBoostPurchaseError(''); try { const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue))); setBoostQuote({serviceId:selectedBoostService.id,quantity:quantityValue,amountNaira:Number(data.amountNaira)}); setBoostContinueReady(true); } catch (error) { setBoostContinueReady(false); setCatalogueError(describeServiceError(error)); } finally { setBoostQuoteBusy(false); } }}>
-      {field('Platform', select(platform, setPlatform, platforms))}
-      {field('Promotion type', select(action, setAction, ['Followers', 'Likes', 'Views', 'Comments', 'Shares', 'Subscribers']))}
+      {field('Platform', <select value={platform} onChange={e=>setPlatform(e.target.value)}>{platforms.map(item=><option key={item} value={item}>{item}</option>)}</select>)}
+      {field('Promotion type', <select value={action} onChange={e=>setAction(e.target.value)}>{['Followers','Likes','Views','Comments','Shares','Subscribers'].map(item=><option key={item} value={item}>{item}</option>)}</select>)}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
-      {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
-      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : customerServiceError}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
+      {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{availableBoostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
+      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'No matching service available'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
       {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
@@ -548,7 +563,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <small>Amount: ₦{(Number(order.amountKobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</small>
           <small>Reference: {order.id}</small>
           {order.target && <small style={{overflowWrap:'anywhere'}}>Target: {order.target}</small>}
-          {((order.cancelRequested && order.localStatus !== 'refunded') || !/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|failed)$/i.test(String(order.status||''))) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
+          {((order.cancelRequested && order.localStatus !== 'refunded') || !/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|released|failed)$/i.test(String(order.status||''))) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
           {boostOrderMessages[order.id] && <small role="status" style={{color:'#8a5a16'}}>{boostOrderMessages[order.id]}</small>}
         </article>)}
       </section>}
