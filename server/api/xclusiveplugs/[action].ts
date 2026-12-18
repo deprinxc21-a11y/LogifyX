@@ -75,8 +75,9 @@ export default async function handler(request: Request, response: ApiResponse) {
     if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
   }
   if (action === 'smm-services') {
+    // The supplier returns an empty list when filtering this endpoint by category name.
+    // Fetch the live catalogue and let the storefront filter the returned category field.
     upstreamUrl.searchParams.set('server_id', url.searchParams.get('server_id') || '1');
-    if (url.searchParams.has('category')) upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
   }
 
   try {
