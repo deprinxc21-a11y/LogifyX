@@ -194,7 +194,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const options = rows.map((row: any) => ({ id: String(row.country_id ?? row.id), name: String(row.country_name ?? row.name ?? row.country ?? ''), image: row.image || row.flag || undefined })).filter((row: ProviderOption) => row.id && row.name);
         setProviderCountries(options);
         if (options.length) setCountry(current => options.some(item => item.id === current) ? current : (options.find(item => /united states/i.test(item.name)) || options[0]).id);
-        if (!options.length) setCatalogueError(customerServiceError);
+        if (!options.length) setCatalogueError('The number provider returned no supported countries. Please try again later.');
       })
       .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
@@ -215,7 +215,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id), name: String(row.service_name ?? row.name ?? ''), image: row.image || row.logo || undefined, price: Number(row.price), available: Number(row.available_quantity) })).filter((row: ProviderOption) => row.id && row.name);
         setProviderServices(options);
         if (options.length) setService(current => options.some(item => item.id === current) ? current : (options.find(item => /livescore/i.test(item.name)) || options.find(item => /whatsapp/i.test(item.name)) || options[0]).id);
-        if (!options.length) setCatalogueError(customerServiceError);
+        if (!options.length) setCatalogueError('No SMS services are currently listed for this country. Choose another country or try again later.');
       })
       .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
@@ -318,7 +318,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const categories = rows.map((row: any) => String(row.name ?? row.category ?? '')).filter(Boolean);
         setBoostCategories(categories);
         setBoostCategory(current => categories.includes(current) ? current : '');
-        if (!categories.length) setCatalogueError(customerServiceError);
+        if (!categories.length) setCatalogueError('The provider returned no Boost Socials categories. Please try again later.');
       })
       .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
@@ -337,7 +337,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         setBoostServices(options);
         setService(current => options.some(item => item.id === current) ? current : (options.length === 1 ? options[0].id : ''));
         setBoostContinueReady(false);
-        if (!options.length) setCatalogueError(customerServiceError);
+        if (!options.length) setCatalogueError('No Boost Socials services are listed in this category. Choose another category or try again later.');
         else setCatalogueError('');
       })
       .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
