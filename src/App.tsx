@@ -794,6 +794,7 @@ function App() {
 
       {activeQuickLink && (
         <ServicePanel
+          key={activeQuickLink.title}
           isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
           isLoggedIn={Boolean(accountUser)}
           onPurchaseLogs={purchaseSocialLog}
@@ -883,7 +884,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
