@@ -588,16 +588,16 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {catalogueError&&<p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       {logsMarginPercent===null&&!catalogueLoading&&<div className="lx-provider-status" role="status"><ShieldCheck size={18}/><span><b>Social Logs are temporarily unavailable</b><small>We're preparing this service for customers. Please check back soon.</small></span></div>}
       {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
-      {logsMarginPercent!==null&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>
+      {<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>
         {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',boxShadow:'0 6px 18px rgba(15,35,60,.05)',display:'flex',flexDirection:'column'}}>
           {product.image&&<img src={product.image} alt="" loading="lazy" style={{width:'100%',height:110,objectFit:'cover',borderRadius:9,marginBottom:10}}/>}
           <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
           <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1}}>{product.name}</h4>
-          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>₦{product.price.toLocaleString('en-NG')}</strong>
+          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{logsMarginPercent===null?'Price being finalized':'₦'+product.price.toLocaleString('en-NG')}</strong>
           <small style={{color:'#68778b',marginBottom:12}}>Availability: {product.stock}</small>
           <div style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
             <button type="button" onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:'1px solid #102746',borderRadius:9,background:'#fff',color:'#102746',fontWeight:800,cursor:'pointer'}}>View product</button>
-            <button type="button" disabled={product.stock<1} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.stock>0?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.stock>0?'pointer':'not-allowed'}}>Purchase with wallet</button>
+            <button type="button" disabled={product.stock<1||logsMarginPercent===null} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.stock>0&&logsMarginPercent!==null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.stock>0&&logsMarginPercent!==null?'pointer':'not-allowed'}}>{logsMarginPercent===null?'Purchases unavailable':'Purchase with wallet'}</button>
           </div>
         </article>)}
       </div>}
