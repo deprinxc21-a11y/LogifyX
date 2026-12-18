@@ -233,13 +233,21 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
       // XclusivePlugs caps each category-list response at 100. Fetch each parent separately
       // so a busy global catalogue cannot hide products beyond its first 100 entries.
-      const productPayloads = await Promise.all(visibleParents.map(async parent => {
+      const productResults = await Promise.allSettled(visibleParents.map(async parent => {
         const response = await fetch('/api/xclusiveplugs/logs-categories?parent_category_id=' + encodeURIComponent(String(parent.id)), { cache: 'no-store' });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Could not load supplier products.');
         return payload;
       }));
-      const rows = productPayloads.flatMap(rowsFrom);
+      const successfulProducts = productResults.filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled');
+      if (successfulProducts.length === 0 && visibleParents.length > 0) {
+        const failed = productResults.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+        throw failed?.reason || new Error('Could not load supplier products.');
+      }
+      const rows = successfulProducts.flatMap(result => rowsFrom(result.value));
+      if (productResults.some(result => result.status === 'rejected') && active) {
+        setCatalogueError('Some supplier categories could not be loaded. Available listings are still shown.');
+      }
       // Exclude direct sales of social-media account access without hiding unrelated products by generic words.
       const accountAccessListing = /\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,60}\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b|\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b.{0,60}\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b/i;
       setLogsProducts(rows
