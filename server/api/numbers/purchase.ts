@@ -28,7 +28,7 @@ export default async function handler(request:Request,response:ApiResponse){
   if(!Number.isFinite(clientPrice)||clientPrice!==customerPrice){response.status(409).json({reason:'PRICE_CHANGED',price:customerPrice,currency:'NGN',message:'Price updated. Review the new price and tap Buy Now to continue.'});return;}
   const amountKobo=Math.round(customerPrice*100);
   const supplierFunds=await checkXclusiveSupplierFunds(Math.round(price*100),{product:String(quote.service_name||serviceId),orderReference:key});
-  if(!supplierFunds.sufficient){response.status(503).json({reason:'SUPPLIER_INSUFFICIENT_FUNDS',message:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
+  if(!supplierFunds.sufficient){response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',message:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
   await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{provider:'xclusiveplugs',countryId,serviceId,serverId:1,serviceName:String(quote.service_name||''),countryName:String(quote.country_name||''),priceNaira:customerPrice,providerPriceNaira:price,marginPercent}});
   const claimed=await markProviderPending(key);
   if(!claimed){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'This number order is already processing. Check your number history; do not submit it again.'});return;}
@@ -63,6 +63,9 @@ export default async function handler(request:Request,response:ApiResponse){
   if(current){const next={...current,providerOrderId:orderId,deliveryCiphertext:ciphertext,details:{...(current.details||{}),providerStatus:String(order.status||'waiting_for_code')},updatedAt:new Date().toISOString()};await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:key,data:{userId:user.$id,kind:'sms',status:'provider_pending',amountKobo,payload:JSON.stringify(next),createdAt:String(current.createdAt||new Date().toISOString()),updatedAt:next.updatedAt}});}
   response.status(201).json({order:{id:key,providerOrderId:orderId,status:String(order.status||'waiting_for_code'),number:phone,country:String(order.country_name||quote.country_name||''),service:String(order.service_name||quote.service_name||''),priceNaira:customerPrice,currency:'NGN',timeLeft:Number(order.time_left)||0}});
  }catch(error){
-  response.status(500).json({error:dispatched?'The supplier outcome is being reconciled. Do not retry this number order.':'Could not prepare number checkout. Please try again.'});
+  console.error('[LogifyX number purchase]', error);
+  const detail:any=error||{};
+  if(!dispatched && (detail.code==='LOW_BALANCE' || /insufficient wallet/i.test(String(detail.message||'')))){response.status(402).json({code:'LOW_BALANCE',reason:'LOW_BALANCE',error:'Insufficient wallet balance.',balanceKobo:Number(detail.balanceKobo)||0,requiredKobo:Number(detail.requiredKobo)||0,balanceNaira:(Number(detail.balanceKobo)||0)/100,requiredNaira:(Number(detail.requiredKobo)||0)/100});return;}
+  response.status(dispatched?202:500).json({code:dispatched?'PENDING_RECONCILIATION':'NUMBER_PURCHASE_FAILED',error:dispatched?'The supplier outcome is being reconciled. Do not retry this number order.':(detail.message||'Could not prepare number checkout.')});
  }
 }
