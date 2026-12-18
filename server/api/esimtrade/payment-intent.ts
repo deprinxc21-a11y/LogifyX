@@ -76,7 +76,7 @@ export default async function handler(request:Request,response:ApiResponse) {
       response.status(409).json({error:'A valid supplier price is not available for this package.'}); return;
     }
     const margin= saved?.kind==='esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent))
-      ? Math.min(99.99,Math.max(0,Number(saved.marginPercent))) : 25;
+      ? Math.min(99.99,Math.max(0,Number(saved.marginPercent))) : 35;
     const supplierFunds=await checkEsimTradeSupplierFunds(supplierPrice,{product:String(plan.name??plan.packageName??slug),orderReference:'eSIM payment intent'});
     if(!supplierFunds.sufficient){response.status(503).json({error:'The eSIM supplier wallet cannot cover this package. Please try again later.'});return;}
     const rate=await getRate(saved?.kind==='esim_pricing_settings'?saved:null);
