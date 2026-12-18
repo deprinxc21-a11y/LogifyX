@@ -48,6 +48,7 @@ const describeServiceError = (error: any): string => {
   }
   if (/OUT_OF_STOCK|NO_STOCK|STOCK_EMPTY/i.test(code) || /out of stock|sold out|no stock/i.test(raw)) return 'Out of stock. Please refresh the catalogue.';
   if (/SUPPLIER_INSUFFICIENT_FUNDS/i.test(code)) return 'This service is temporarily unavailable. Your LogifyX wallet has not been charged. Please try again shortly.';
+  if (/SMS_CHECK_UPSTREAM_ERROR|SMS_CHECK_FAILED|SMS_CANCEL_UPSTREAM_ERROR|SMS_CANCEL_FAILED/i.test(code)) { const providerCode=String(data.providerCode||code); const providerStatus=Number(data.providerStatus||status); return `${raw || 'SMS request failed.'} (Supplier: ${providerCode}${providerStatus?`, HTTP ${providerStatus}`:''})`; }
   if (status === 502 || status === 503 || status === 504 || /PROVIDER_DOWN|UPSTREAM/i.test(code)) return 'This service is temporarily unavailable. Please try again shortly.';
   if (status >= 500) return 'We could not complete this request right now. Please try again shortly.';
   return raw || `Request failed (${code}). Please try again.`;
