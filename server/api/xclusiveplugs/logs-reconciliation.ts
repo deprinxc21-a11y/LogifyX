@@ -20,6 +20,7 @@ export default async function handler(request:Request,response:ApiResponse) {
         id:row.id,userId:row.userId,status:row.status,amountKobo:Number(row.amountKobo)||0,
         productName:String(row.details?.productName??'Social Media Logs'),
         categoryId:Number(row.details?.categoryId)||null,quantity:Number(row.details?.quantity)||0,
+        supplierExpectedTotalKobo:Number.isFinite(Number(row.details?.supplierUnitPriceNaira)) && Number(row.details?.supplierUnitPriceNaira)>0 && Number.isSafeInteger(Number(row.details?.quantity)) && Number(row.details?.quantity)>0 ? Math.round(Number(row.details?.supplierUnitPriceNaira)*100)*Number(row.details?.quantity) : null,
         providerOrderId:row.providerOrderId??null,createdAt:row.createdAt??null,updatedAt:row.updatedAt??null,
         hasEncryptedDelivery:typeof (row as any).deliveryCiphertext==='string',
         failureReason:typeof (row as any).failureReason==='string'?(row as any).failureReason:null,
