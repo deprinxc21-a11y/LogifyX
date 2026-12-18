@@ -2,6 +2,54 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
+      "source": "/api/xclusiveplugs/boost-orders",
+      "destination": "/api/xclusiveplugs-boost-orders"
+    },
+    {
+      "source": "/api/xclusiveplugs/boost-purchase",
+      "destination": "/api/xclusiveplugs-boost-purchase"
+    },
+    {
+      "source": "/api/xclusiveplugs/boost-cancel",
+      "destination": "/api/xclusiveplugs-boost-cancel"
+    },
+    {
+      "source": "/api/xclusiveplugs/boost-quote",
+      "destination": "/api/xclusiveplugs-boost-quote"
+    },
+    {
+      "source": "/api/xclusiveplugs/smm-services",
+      "destination": "/api/xclusiveplugs-smm-services"
+    },
+    {
+      "source": "/api/xclusiveplugs/smm-categories",
+      "destination": "/api/xclusiveplugs-smm-categories"
+    },
+    {
+      "source": "/api/xclusiveplugs/sms-services",
+      "destination": "/api/xclusiveplugs-sms-services"
+    },
+    {
+      "source": "/api/xclusiveplugs/sms-countries",
+      "destination": "/api/xclusiveplugs-sms-countries"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-purchase",
+      "destination": "/api/xclusiveplugs-logs-purchase"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-orders",
+      "destination": "/api/xclusiveplugs-logs-orders"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-parent-categories",
+      "destination": "/api/xclusiveplugs-logs-parent-categories"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-categories",
+      "destination": "/api/xclusiveplugs-logs-categories"
+    },
+    {
       "source": "/api/numbers/availability",
       "destination": "/api/numbers-availability"
     },
@@ -23,6 +71,18 @@
     },
     {
       "source": "/social-logs",
+      "destination": "/"
+    },
+    {
+      "source": "/website-design",
+      "destination": "/"
+    },
+    {
+      "source": "/online-store",
+      "destination": "/"
+    },
+    {
+      "source": "/business-verification",
       "destination": "/"
     }
   ]

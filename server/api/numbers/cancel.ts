@@ -28,15 +28,16 @@ export default async function handler(request:Request,response:ApiResponse){
     if(!apiKey){response.status(503).json({error:'The number cancellation service is temporarily unavailable.'});return;}
     const headers={Accept:'application/json',Authorization:'Bearer '+apiKey};
     const cancelResponse=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(String(order.providerOrderId))+'/cancel',{method:'POST',headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
-    const cancelPayload:any=await cancelResponse.json().catch(()=>null);
+    const cancelRaw=await cancelResponse.text();let cancelPayload:any=null;try{cancelPayload=JSON.parse(cancelRaw);}catch{}
     if(!cancelResponse.ok||!cancelPayload||cancelPayload.success===false){
       const code=String(cancelPayload?.code??'').toUpperCase();
-      response.status(cancelResponse.status>=400&&cancelResponse.status<500?409:502).json({error:code==='NUMBER_CODE_ALREADY_RECEIVED'?'An SMS code has already been received; this number cannot be cancelled.':'The cancellation could not be confirmed. Please try again later.'});
+      console.error('[LogifyX SMS cancel upstream rejected]',{localOrderId:id,providerOrderId:order.providerOrderId,httpStatus:cancelResponse.status,providerCode:code||'INVALID_PROVIDER_RESPONSE',providerMessage:String(cancelPayload?.message||cancelPayload?.error||'Non-JSON/empty response').slice(0,240)});
+      response.status(cancelResponse.status>=400&&cancelResponse.status<500?409:502).json({code:'SMS_CANCEL_UPSTREAM_ERROR',providerCode:code||'INVALID_PROVIDER_RESPONSE',providerStatus:cancelResponse.status,error:code==='NUMBER_CODE_ALREADY_RECEIVED'?'An SMS code has already been received; this number cannot be cancelled.':`Number cancellation failed at the supplier (HTTP ${cancelResponse.status}, ${code||'INVALID_PROVIDER_RESPONSE'}). Please try again later.`});
       return;
     }
     // Never refund from the cancel-request response alone; confirm the supplier's final status.
     const checkResponse=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(String(order.providerOrderId))+'/check',{method:'POST',headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
-    const checkPayload:any=await checkResponse.json().catch(()=>null);
+    const checkRaw=await checkResponse.text();let checkPayload:any=null;try{checkPayload=JSON.parse(checkRaw);}catch{}
     if(!checkResponse.ok||!checkPayload||checkPayload.success===false){
       response.status(202).json({status:'cancel_pending',refunded:false,message:'Cancellation was submitted. The supplier has not yet confirmed the final status; your wallet reservation remains held safely.'});
       return;
@@ -48,7 +49,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const {getTablesDB}=await import('../_lib/appwrite.js');
     const now=new Date().toISOString();
     const updated={...order,details:{...(order.details??{}),providerStatus:status,refunded:Boolean(result.refunded),cancelRequestedAt:now},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId}),updatedAt:now};
-    await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
+    await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,providerOrderId:String(order.providerOrderId),payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
     if(confirmedNoCode){
       await markProviderFailed(id,'Supplier confirmed number cancellation or expiry without an SMS code.');
       await releaseProviderReservation(id,'Supplier confirmed number cancellation without an SMS code; customer wallet reservation returned.');
@@ -58,6 +59,7 @@ export default async function handler(request:Request,response:ApiResponse){
     response.status(202).json({status:status||'cancel_pending',refunded:false,message:'The supplier has not confirmed cancellation yet. Your wallet amount remains reserved; no refund has been issued.'});
   }catch(error){
     const message=error instanceof Error?error.message:'Number cancellation could not be processed.';
+    console.error('[LogifyX SMS cancellation exception]',{errorName:error instanceof Error?error.name:'UnknownError',message:message.slice(0,240)});
     const auth=message.toLowerCase().includes('authentication');
     response.status(auth?401:500).json({error:auth?'Please sign in to continue.':'Number cancellation could not be completed safely. Contact support if the issue continues.'});
   }

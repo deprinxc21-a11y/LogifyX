@@ -7,7 +7,7 @@ type Props = {
   detail: string;
   onClose: () => void;
   onRequireLogin: () => void;
-  onSupport: () => void;
+  onSupport: (serviceType?: string) => void;
   isPage?: boolean;
   isLoggedIn?: boolean;
   onPurchaseLogs?: (product: { id:number; name:string; price:number; category:string }) => Promise<string | void>;
@@ -23,8 +23,77 @@ const countryFlag = (item: ProviderOption) => {
   if (code && code.length === 2) return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
   return '🌐';
 };
-const customerServiceError = 'This service is temporarily unavailable. Please check back or chat with us on WhatsApp.';
+const customerServiceError = 'The request could not be completed. Please try again.';
+async function fetchServiceJson(path: string): Promise<any> {
+  const response = await fetch(path, { cache: 'no-store', headers: { Accept: 'application/json' } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.success === false) {
+    const code = String(data?.code || data?.reason || `HTTP_${response.status}`);
+    const message = String(data?.error || data?.message || `Request failed (${code}).`);
+    throw Object.assign(new Error(message), { status: response.status, data, code, path });
+  }
+  return data;
+}
+const describeServiceError = (error: any): string => {
+  const data = error?.data || {};
+  const status = Number(error?.status || 0);
+  const code = String(data.code || data.reason || error?.code || (status ? `HTTP_${status}` : 'UNKNOWN_ERROR'));
+  const raw = String(data.error || data.message || error?.message || '');
+  if (status === 401 || /authentication|required.*sign.?in|unauthori[sz]ed/i.test(raw)) return 'Please login to continue.';
+  if (/LOW_BALANCE|INSUFFICIENT_BALANCE/i.test(code) || /insufficient.*wallet|wallet.*insufficient/i.test(raw)) {
+    const have = Number(data.balanceNaira ?? data.availableNaira ?? (Number(data.balanceKobo) / 100));
+    const need = Number(data.requiredNaira ?? data.amountNaira ?? (Number(data.requiredKobo) / 100));
+    if (Number.isFinite(have) && Number.isFinite(need) && need > 0) return `Insufficient wallet balance: You have ₦${have.toLocaleString('en-NG')}, you need ₦${need.toLocaleString('en-NG')}. Please top up your wallet.`;
+    return 'Insufficient wallet balance. Please top up your wallet and try again.';
+  }
+  if (/OUT_OF_STOCK|NO_STOCK|STOCK_EMPTY/i.test(code) || /out of stock|sold out|no stock/i.test(raw)) return 'Out of stock. Please refresh the catalogue.';
+  if (/SUPPLIER_INSUFFICIENT_FUNDS/i.test(code)) return 'This service is temporarily unavailable. Your LogifyX wallet has not been charged. Please try again shortly.';
+  if (/SMS_CHECK_UPSTREAM_ERROR|SMS_CHECK_FAILED|SMS_CANCEL_UPSTREAM_ERROR|SMS_CANCEL_FAILED/i.test(code)) { const providerCode=String(data.providerCode||code); const providerStatus=Number(data.providerStatus||status); return `${raw || 'SMS request failed.'} (Supplier: ${providerCode}${providerStatus?`, HTTP ${providerStatus}`:''})`; }
+  if (status === 502 || status === 503 || status === 504 || /PROVIDER_DOWN|UPSTREAM/i.test(code)) return 'This service is temporarily unavailable. Please try again shortly.';
+  if (status >= 500) return 'We could not complete this request right now. Please try again shortly.';
+  return raw || `Request failed (${code}). Please try again.`;
+};
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
+const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter/i, Telegram:/telegram/i };
+const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
+const describeCatalogueError = (error:any) => { const status=Number(error?.status||0); const code=String(error?.data?.providerCode||error?.data?.code||error?.code||(status?`HTTP_${status}`:'UNKNOWN_ERROR')); const message=String(error?.data?.error||error?.data?.message||error?.message||'Catalogue request failed.'); return `Boost catalogue error${status?` (HTTP ${status})`:''} · ${code}: ${message}`; };
+
+function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onRequireLogin:()=>void }) {
+  const [orders,setOrders] = useState<any[]>([]);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const load = async () => {
+    setBusy(true); setError('');
+    try {
+      const response = await api.get('/api/numbers/orders');
+      setOrders(Array.isArray(response.data.orders) ? response.data.orders : []);
+    } catch (error) {
+      setError(describeServiceError(error));
+    } finally { setBusy(false); }
+  };
+  useEffect(() => { if (isLoggedIn) void load(); }, [isLoggedIn]);
+  if (!isLoggedIn) return <div className="lx-history-gate"><p>Sign in to view your number orders securely.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
+  return <div style={{display:'grid',gap:12}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
+      <p style={{margin:0}}>Your recent LogifyX number orders.</p>
+      <button type="button" onClick={()=>void load()} disabled={busy} style={{border:'1px solid #d8dee8',borderRadius:9,padding:'8px 12px',background:'#fff',color:'#102746',fontWeight:700}}>{busy?'Refreshing…':'Refresh'}</button>
+    </div>
+    {error&&<p role="alert" style={{color:'#a12626'}}>{error}</p>}
+    {!busy&&!error&&!orders.length&&<p>No number orders yet.</p>}
+    {orders.map(order=><article key={order.id} style={{border:'1px solid #e1e7ef',borderRadius:13,padding:14,background:'#fff'}}>
+      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
+        <strong style={{color:'#102746'}}>{order.service || 'SMS activation'}{order.country ? ' · '+order.country : ''}</strong>
+        <span style={{fontSize:12,fontWeight:800,color:'#8b672c'}}>{String(order.status).replaceAll('_',' ')}</span>
+      </div>
+      {order.number&&<p style={{margin:'9px 0 4px'}}>Number: <strong>{order.number}</strong></p>}
+      {order.code&&<p style={{margin:'4px 0'}}>Verification code: <strong style={{fontSize:18,letterSpacing:'.08em'}}>{order.code}</strong></p>}
+      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',fontSize:12,color:'#68778b',marginTop:8}}>
+        <span>₦{Number(order.priceNaira||0).toLocaleString('en-NG')}</span>
+        <span>{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</span>
+      </div>
+    </article>)}
+  </div>;
+}
 
 export default function ServicePanel({ title, detail, onClose, onRequireLogin, onSupport, isPage = false, isLoggedIn = false, onPurchaseLogs }: Props) {
   const [country, setCountry] = useState('United States');
@@ -40,6 +109,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [numberCodeBusy, setNumberCodeBusy] = useState(false);
   const [numberCancelBusy, setNumberCancelBusy] = useState(false);
   const [numberCancelMessage, setNumberCancelMessage] = useState('');
+  const [numberCopyMessage, setNumberCopyMessage] = useState('');
   const [platform, setPlatform] = useState('Instagram');
   const [action, setAction] = useState('Followers');
   const [target, setTarget] = useState('');
@@ -60,6 +130,8 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [providerCountries, setProviderCountries] = useState<ProviderOption[]>([]);
   const [providerServices, setProviderServices] = useState<ProviderOption[]>([]);
   const [boostCategories, setBoostCategories] = useState<string[]>([]);
+  const [availableBoostCategories, setAvailableBoostCategories] = useState<string[]>([]);
+  const [boostCatalogueRows, setBoostCatalogueRows] = useState<any[]>([]);
   const [boostServices, setBoostServices] = useState<ProviderOption[]>([]);
   const [boostContinueReady, setBoostContinueReady] = useState(false);
   const [boostPurchaseBusy, setBoostPurchaseBusy] = useState(false);
@@ -78,9 +150,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [logsProducts, setLogsProducts] = useState<Array<{id:number;name:string;price:number;category:string;stock:number;image?:string;description:string}>>([]);
   const [logsCategories, setLogsCategories] = useState<Array<{id:number;name:string;count:number}>>([]);
   const [logsCategory, setLogsCategory] = useState('All services');
+  const [logsMarginPercent, setLogsMarginPercent] = useState<number | null>(null);
   const [selectedLogsProduct, setSelectedLogsProduct] = useState<{id:number;name:string;price:number;category:string;stock:number;description:string}|null>(null);
   const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
   const [logsPurchaseMessage, setLogsPurchaseMessage] = useState('');
+  const [selectedCustomServiceType, setSelectedCustomServiceType] = useState('');
 
   const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
   const usesBoostProvider = title === 'Boost Socials';
@@ -118,21 +192,17 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetch('/api/xclusiveplugs/sms-countries?server_id=1', { cache: 'no-store' })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(customerServiceError);
-        return data as Record<string, string>;
-      })
+    fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1')
+      .then(data => data as Record<string, string>)
       .then(data => {
         if (!active) return;
         const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
         const options = rows.map((row: any) => ({ id: String(row.country_id ?? row.id), name: String(row.country_name ?? row.name ?? row.country ?? ''), image: row.image || row.flag || undefined })).filter((row: ProviderOption) => row.id && row.name);
         setProviderCountries(options);
         if (options.length) setCountry(current => options.some(item => item.id === current) ? current : (options.find(item => /united states/i.test(item.name)) || options[0]).id);
-        if (!options.length) setCatalogueError('The provider returned no supported countries.');
+        if (!options.length) setCatalogueError('The number provider returned no supported countries. Please try again later.');
       })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
+      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
   }, [usesNumberProvider]);
@@ -143,21 +213,17 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     setCatalogueLoading(true);
     setCatalogueError('');
     setProviderServices([]);
-    fetch('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country), { cache: 'no-store' })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(customerServiceError);
-        return data as Record<string, string>;
-      })
+    fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country))
+      .then(data => data as Record<string, string>)
       .then(data => {
         if (!active) return;
         const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
         const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id), name: String(row.service_name ?? row.name ?? ''), image: row.image || row.logo || undefined, price: Number(row.price), available: Number(row.available_quantity) })).filter((row: ProviderOption) => row.id && row.name);
         setProviderServices(options);
         if (options.length) setService(current => options.some(item => item.id === current) ? current : (options.find(item => /livescore/i.test(item.name)) || options.find(item => /whatsapp/i.test(item.name)) || options[0]).id);
-        if (!options.length) setCatalogueError('No services are currently listed for this country.');
+        if (!options.length) setCatalogueError('No SMS services are currently listed for this country. Choose another country or try again later.');
       })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
+      .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
   }, [country, providerCountries, usesNumberProvider]);
@@ -169,10 +235,18 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    Promise.all([
-      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.'); return p; })
-    ]).then(async ([parentsPayload]) => {
+    Promise.allSettled([
+      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.'); return p; }),
+      fetch('/api/logs-pricing', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load pricing.'); return p; })
+    ]).then(async ([parentsResult, pricingResult]) => {
       if (!active) return;
+      if (parentsResult.status !== 'fulfilled') throw parentsResult.reason;
+      const parentsPayload = parentsResult.value;
+      // A pricing outage must not hide the supplier catalogue. Show listings
+      // without prices and keep purchases disabled until markup is available.
+      const pricingPayload = pricingResult.status === 'fulfilled' ? pricingResult.value : null;
+      const configuredMargin = pricingPayload?.marginPercent;
+      setLogsMarginPercent(Number.isFinite(Number(configuredMargin)) && configuredMargin !== null ? Number(configuredMargin) : null);
       const rowsFrom = (payload: any): any[] => {
         if (Array.isArray(payload)) return payload;
         const candidates = [payload?.data, payload?.data?.data, payload?.data?.categories, payload?.data?.products, payload?.categories, payload?.products];
@@ -185,22 +259,30 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
       // XclusivePlugs caps each category-list response at 100. Fetch each parent separately
       // so a busy global catalogue cannot hide products beyond its first 100 entries.
-      const productPayloads = await Promise.all(visibleParents.map(async parent => {
+      const productResults = await Promise.allSettled(visibleParents.map(async parent => {
         const response = await fetch('/api/xclusiveplugs/logs-categories?parent_category_id=' + encodeURIComponent(String(parent.id)), { cache: 'no-store' });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Could not load supplier products.');
         return payload;
       }));
-      const rows = productPayloads.flatMap(rowsFrom);
+      const successfulProducts = productResults.filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled');
+      if (successfulProducts.length === 0 && visibleParents.length > 0) {
+        const failed = productResults.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+        throw failed?.reason || new Error('Could not load supplier products.');
+      }
+      const rows = successfulProducts.flatMap(result => rowsFrom(result.value));
+      if (productResults.some(result => result.status === 'rejected') && active) {
+        setCatalogueError('Some supplier categories could not be loaded. Available listings are still shown.');
+      }
       // Exclude direct sales of social-media account access without hiding unrelated products by generic words.
       const accountAccessListing = /\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,60}\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b|\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b.{0,60}\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b/i;
       setLogsProducts(rows
         .map((p: any) => {
           const parentId = Number(p.parent_category?.id ?? p.parent_category_id ?? p.parent_id);
           const parentName = String(p.parent_category?.name ?? p.parent_category_name ?? p.category?.name ?? 'Services');
-          return { id: Number(p.id), name: String(p.name || 'Supplier service'), price: Math.round((Number(p.price) || 0) * 1.35), category: parentName, stock: Number(p.available_quantity ?? p.stock) || 0, image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined, description: String(p.description || ''), parentId, currency: String(p.currency || 'NGN') };
+          return { id: Number(p.id), name: String(p.name || 'Supplier service'), supplierPrice: Number(p.price) || 0, price: configuredMargin === null || configuredMargin === undefined || !Number.isFinite(Number(configuredMargin)) ? 0 : Math.round((Number(p.price) || 0) * (1 + Number(configuredMargin) / 100)), category: parentName, stock: Number(p.available_quantity ?? p.stock) || 0, image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined, description: String(p.description || ''), parentId, currency: String(p.currency || 'NGN') };
         })
-        .filter((p: any) => p.id > 0 && p.price > 0 && (!Number.isFinite(p.parentId) || visibleParentIds.has(p.parentId)) && p.currency.toUpperCase() === 'NGN' && !accountAccessListing.test(p.name + ' ' + p.description)));
+        .filter((p: any) => p.id > 0 && p.supplierPrice > 0 && (!Number.isFinite(p.parentId) || visibleParentIds.has(p.parentId)) && p.currency.toUpperCase() === 'NGN' && !accountAccessListing.test(p.name + ' ' + p.description + ' ' + p.category)));
     }).catch(error => {
       if (active) setCatalogueError(customerServiceError);
     }).finally(() => { if (active) setCatalogueLoading(false); });
@@ -224,7 +306,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           const currency = String(row.currencyCode ?? row.currency ?? '').toUpperCase();
           return { id:String(row.packageCode ?? row.slug ?? row.id ?? index), name:String(row.name ?? row.packageName ?? 'eSIM data plan'), destination:location, locationCode:String(row.locationCode ?? ''), data:String(volume).trim() ? (/^[0-9.]+$/.test(String(volume)) ? String(volume) + ' GB' : String(volume)) : 'Data allowance not specified', validity:String(durationValue).trim() ? String(durationValue) + ' ' + String(durationUnit) : 'Validity not specified', price:Number(row.retailPrice ?? row.price), priceNgn:row.retailPriceNgn == null ? null : Number(row.retailPriceNgn), currency, slug:String(row.slug ?? ''), packageCode:String(row.packageCode ?? '') } as EsimPlan;
         }).filter((item: EsimPlan) => item.id && item.name && item.destination && Number.isFinite(item.price));
-        setEsimPlans(normalized); if (!normalized.length) setEsimError('The provider returned no usable eSIM plans.');
+        setEsimPlans(normalized); if (!normalized.length) setEsimError(customerServiceError);
       })
       .catch(error => { if (active) setEsimError(customerServiceError); })
       .finally(() => { if (active) setEsimLoading(false); });
@@ -235,41 +317,49 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetch('/api/xclusiveplugs/smm-categories', { cache: 'no-store' })
-      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boost categories.'); return payload; })
+    setBoostCatalogueRows([]);
+    setBoostServices([]);
+    fetchServiceJson('/api/xclusiveplugs/smm-services')
       .then(payload => {
         if (!active) return;
         const rows = Array.isArray(payload?.data) ? payload.data : [];
-        const categories = rows.map((row: any) => String(row.name ?? row.category ?? '')).filter(Boolean);
+        if (!rows.length) throw new Error('The supplier returned an empty Boost Socials catalogue.');
+        setBoostCatalogueRows(rows);
+        const categories = [...new Set(rows.map((row:any)=>String(row.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
         setBoostCategories(categories);
-        setBoostCategory(current => categories.includes(current) ? current : categories[0] || '');
-        if (!categories.length) setCatalogueError('No boosting categories are currently available.');
       })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
+      .catch(error => { if (active) setCatalogueError(describeCatalogueError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
   }, [usesBoostProvider]);
 
+  // Categories must match both the selected social platform and promotion type.
   useEffect(() => {
-    if (!usesBoostProvider || !boostCategory) return;
-    let active = true;
-    setCatalogueLoading(true);
-    fetch('/api/xclusiveplugs/smm-services?category=' + encodeURIComponent(boostCategory), { cache: 'no-store' })
-      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || 'Could not load boosting services.'); return payload; })
-      .then(payload => {
-        if (!active) return;
-        const rows = Array.isArray(payload?.data) ? payload.data : [];
-        const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id ?? ''), name: String(row.service_name ?? row.name ?? ''), ratePerThousand: Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min: Number(row.min ?? row.min_quantity), max: Number(row.max ?? row.max_quantity) })).filter((row: ProviderOption) => row.id && row.name);
-        setBoostServices(options);
-        setService(current => options.some(item => item.id === current) ? current : (options.length === 1 ? options[0].id : ''));
-        setBoostContinueReady(false);
-        if (!options.length) setCatalogueError('No service available for this category right now, please try another category.');
-        else setCatalogueError('');
-      })
-      .catch(error => { if (active) setCatalogueError(customerServiceError); })
-      .finally(() => { if (active) setCatalogueLoading(false); });
-    return () => { active = false; };
-  }, [boostCategory, usesBoostProvider]);
+    if (!usesBoostProvider || !boostCatalogueRows.length) return;
+    const platformPattern = boostPlatformPattern[platform] || new RegExp(platform,'i');
+    const actionPattern = boostActionPattern[action] || new RegExp(action,'i');
+    const matching = boostCategories.filter(category => platformPattern.test(category) && actionPattern.test(category));
+    setAvailableBoostCategories(matching);
+    setBoostServices([]);
+    setService('');
+    setBoostQuote(null);
+    setBoostContinueReady(false);
+    setBoostCategory(current => matching.includes(current) ? current : (matching[0] || ''));
+    if (!matching.length) setCatalogueError(`No ${platform} ${action.toLowerCase()} categories are currently available.`);
+    else setCatalogueError('');
+  }, [platform, action, boostCatalogueRows, boostCategories, usesBoostProvider]);
+
+  useEffect(() => {
+    if (!usesBoostProvider || !boostCategory || !boostCatalogueRows.length) return;
+    const options = boostCatalogueRows.filter((row:any) => String(row.category ?? '').trim() === boostCategory)
+      .map((row:any) => ({ id:String(row.service_id ?? row.id ?? ''), name:String(row.service_name ?? row.name ?? ''), ratePerThousand:Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min:Number(row.min ?? row.min_quantity), max:Number(row.max ?? row.max_quantity) }))
+      .filter((row:ProviderOption) => row.id && row.name);
+    setBoostServices(options);
+    setService(options.length === 1 ? options[0].id : '');
+    setBoostContinueReady(false);
+    if (!options.length) setCatalogueError('No Boost Socials services are listed in this category. Choose another category or try again later.');
+    else setCatalogueError('');
+  }, [boostCategory, boostCatalogueRows, usesBoostProvider]);
 
   useEffect(() => {
     if (!usesBoostProvider || !isLoggedIn) return;
@@ -284,7 +374,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const { data } = await api.get('/api/xclusiveplugs/boost-orders');
         if (active) setBoostOrders(Array.isArray(data?.orders) ? data.orders : []);
       } catch (error) {
-        if (active && showLoading) setBoostOrdersError(customerServiceError);
+        if (active && showLoading) setBoostOrdersError(describeServiceError(error));
       } finally {
         busy = false;
         if (active && showLoading) setBoostOrdersLoading(false);
@@ -305,7 +395,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       const refreshed = await api.get('/api/xclusiveplugs/boost-orders');
       setBoostOrders(Array.isArray(refreshed.data?.orders)?refreshed.data.orders:[]);
     } catch(error) {
-      setBoostOrderMessages(current => ({...current,[order.id]:customerServiceError}));
+      setBoostOrderMessages(current => ({...current,[order.id]:describeServiceError(error)}));
     } finally {
       setBoostOrderActions(current => {const next={...current};delete next[order.id];return next;});
     }
@@ -320,14 +410,24 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       const { data } = await api.post('/api/xclusiveplugs/boost-purchase', { serviceId: selected.id, link, quantity: count, idempotencyKey });
       setBoostPurchaseResult(data.order || data);
     } catch (error) {
-      setBoostPurchaseError(customerServiceError);
+      setBoostPurchaseError(describeServiceError(error));
     } finally { setBoostPurchaseBusy(false); }
   };
 
   const field = (label: string, child: React.ReactNode) => <label className="lx-service-field"><span>{label}</span>{child}</label>;
   const select = (value: string, setter: (v: string) => void, options: string[]) => <select value={value} onChange={e => setter(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select>;
-  const unavailable = <div className="lx-provider-status" role="status"><ShieldCheck size={17}/><span><b>Service temporarily unavailable</b><small>This service is temporarily unavailable. Please check back or chat with us on WhatsApp.</small></span></div>;
+  const unavailable = <div className="lx-provider-status" role="status"><ShieldCheck size={17}/><span><b>Service temporarily unavailable</b><small>This service is temporarily unavailable. Please chat with us on WhatsApp.</small></span></div>;
   const submit = (event: React.FormEvent) => event.preventDefault();
+  const copyActivationNumber = async () => {
+    const value = String(numberPurchaseResult?.number || '').trim();
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setNumberCopyMessage('Number copied.');
+    } catch {
+      setNumberCopyMessage('Select and copy the number manually.');
+    }
+  };
 
   let form: React.ReactNode = null;
   if (usesNumberProvider) {
@@ -352,7 +452,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           setNumberPurchaseError('Price updated to ₦' + Number(data.price).toLocaleString('en-NG') + ' — review the new price and tap Buy Now to continue.');
         } else if (data.reason === 'LOW_BALANCE') {
           setAvailabilityResult((current:any) => ({ ...current, available: false, reason: 'LOW_BALANCE', message: data.message }));
-          setNumberPurchaseError(data.message || 'This service is temporarily unavailable. Please try another server or try again later.');
+          setNumberPurchaseError(describeServiceError(error));
         } else setNumberPurchaseError(customerServiceError);
       }
       finally { setNumberPurchaseBusy(false); }
@@ -366,7 +466,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         setNumberPurchaseResult((current:any)=>({...current,...data}));
         setNumberCancelMessage(data.message||'Cancellation status updated.');
       }catch(error){
-        setNumberCancelMessage(customerServiceError);
+        setNumberCancelMessage(describeServiceError(error));
       }finally{setNumberCancelBusy(false);}
     };
     const checkNumberCode = async () => {
@@ -375,7 +475,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       try {
         const { data } = await api.post('/api/numbers/check', { orderId: numberPurchaseResult.id });
         setNumberPurchaseResult((current:any) => ({ ...current, ...data }));
-      } catch (error) { setNumberPurchaseError(customerServiceError); }
+      } catch (error) { setNumberPurchaseError(describeServiceError(error)); }
       finally { setNumberCodeBusy(false); }
     };
     const checkAvailability = async () => {
@@ -385,11 +485,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const params = new URLSearchParams({ country, service });
         const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok && !payload.reason) throw new Error(payload.message || payload.error || 'Provider request failed.');
-        const publicServers = Array.isArray(payload?.servers) ? payload.servers.filter((server: any) => server?.serverId === 2 || server?.id === 'logifyx:2' || (server?.enabled !== false && server?.disabled !== true && server?.available !== false)).map((server: any, index: number) => { const isServerTwo = server?.serverId === 2 || server?.id === 'logifyx:2'; return { ...server, id: isServerTwo ? 'logifyx:2' : 'logifyx:1', serverId: isServerTwo ? 2 : 1, name: isServerTwo ? 'LogifyX Server 2' : 'LogifyX Server 1', provider: 'logifyx', enabled: !isServerTwo, available: !isServerTwo, message: isServerTwo ? 'Service not available at the moment. Please try again later.' : undefined }; }) : [];
+        if (!response.ok && !payload.reason) throw Object.assign(new Error(payload.message || payload.error || 'Provider request failed.'), { status: response.status, data: payload, code: payload.code || payload.reason || `HTTP_${response.status}` });
+        const providerServers = Array.isArray(payload?.servers) ? payload.servers.filter((server: any) => server?.serverId === 2 || server?.id === 'logifyx:2' || (server?.enabled !== false && server?.disabled !== true && server?.available !== false)).map((server: any) => { const isServerTwo = server?.serverId === 2 || server?.id === 'logifyx:2'; return { ...server, id: isServerTwo ? 'logifyx:2' : 'logifyx:1', serverId: isServerTwo ? 2 : 1, name: isServerTwo ? 'LogifyX Server 2' : 'LogifyX Server 1', provider: 'logifyx', enabled: !isServerTwo, available: !isServerTwo }; }) : []; const publicServers = [...providerServers.filter((server: any) => server.serverId !== 2), { ...(providerServers.find((server: any) => server.serverId === 2) || {}), id: 'logifyx:2', serverId: 2, name: 'LogifyX Server 2', provider: 'logifyx', enabled: false, available: false }];
         setAvailabilityResult({ ...payload, servers: publicServers });
       } catch (error) {
-        setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: customerServiceError });
+        setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: describeServiceError(error) });
       } finally { setAvailabilityBusy(false); }
     };
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
@@ -409,26 +509,27 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           {!visibleServices.length && <option disabled value="">No results found</option>}
         </select>
       </div>)}
-      {catalogueLoading && <small className="lx-catalogue-loading">Loading provider catalogue…</small>}
-      {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
+      {catalogueLoading && <small className="lx-catalogue-loading">Loading LogifyX services…</small>}
+      {catalogueError && <p className="lx-catalogue-error" role="status" style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word',maxWidth:'100%',minWidth:0,display:'block',lineHeight:1.5}}>{catalogueError}</p>}
       <button className="lx-panel-primary" type="submit" disabled={availabilityBusy || !country || !service || !serviceOptions.length} style={{position:'relative',zIndex:2,touchAction:'manipulation'}}>
         {availabilityBusy ? 'Checking…' : 'Check availability'} {!availabilityBusy && <ArrowRight size={16}/>}
       </button>
       {availabilityError && <p className="lx-catalogue-error" role="alert">{availabilityError}</p>}
       {availabilityResult && (availabilityResult.available ? <section className="lx-number-result" role="status">
         <b>✅ Available — {availabilityResult.count} numbers in stock</b>
-        {(availabilityResult.servers || []).map((server:any)=>{const unavailableServer = server.serverId === 2 || server.id === 'logifyx:2'; return <button key={server.id} type="button" aria-label={server.name} onClick={()=>{if(unavailableServer)setNumberPurchaseError('Service not available at the moment. Please try again later.');}} aria-disabled={unavailableServer} style={{display:'block',textAlign:'left',width:'100%',border:'1px solid '+(unavailableServer?'#d8dee8':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:unavailableServer?'#f1f3f6':'#f8fafc',opacity:unavailableServer?0.9:1,cursor:unavailableServer?'pointer':'default',color:'inherit'}}>
+        {(availabilityResult.servers || []).map((server:any)=>{const unavailableServer = server.serverId === 2 || server.id === 'logifyx:2'; return <button key={server.id} type="button" aria-label={server.name} disabled={unavailableServer} style={{display:'block',textAlign:'left',width:'100%',border:'1px solid '+(unavailableServer?'#d8dee8':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:unavailableServer?'#f1f3f6':'#f8fafc',opacity:unavailableServer?0.9:1,cursor:unavailableServer?'not-allowed':'default',color:'inherit'}}>
           <b>{unavailableServer ? 'LogifyX Server 2' : 'LogifyX Server 1'}</b>
-          {unavailableServer ? <><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Unavailable</strong><small>Tap to view availability message.</small></> : <><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong><small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small><small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small></>}
+          {unavailableServer ? <><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon · Disabled</strong><small>This server will be enabled after full testing.</small></> : <><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong><small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small><small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small></>}
         </button>;})}
         <small>Price is refreshed again securely before checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {numberPurchaseError && <p className="lx-catalogue-error" role="alert">{numberPurchaseError}</p>}
-        {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <strong>{numberPurchaseResult.number}</strong>}<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code && <strong>SMS code: {numberPurchaseResult.code}</strong>}{!numberPurchaseResult.code && <><button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>{!/^(completed|cancelled|canceled|expired|refunded|failed|cancel_pending)$/i.test(String(numberPurchaseResult.status||''))&&<button type="button" onClick={()=>void cancelNumberActivation()} disabled={numberCancelBusy} style={{marginTop:7,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'9px 12px'}}>{numberCancelBusy?'Submitting cancellation…':'Cancel number'}</button>}</>}{numberCancelMessage&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberCancelMessage}</small>}</div>}
+        {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <><strong>{numberPurchaseResult.number}</strong><button type="button" onClick={()=>void copyActivationNumber()} style={{marginTop:6}}>{numberCopyMessage || 'Copy number'}</button></> }<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code ? <><strong>SMS code: {numberPurchaseResult.code}</strong><b>Activation complete</b></> : <><b style={{display:'block',marginTop:8}}>Waiting for SMS…</b><small>Your activation is checked automatically. You can also check manually.</small><button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>{!/^(completed|cancelled|canceled|expired|refunded|failed|cancel_pending)$/i.test(String(numberPurchaseResult.status||''))&&<button type="button" onClick={()=>void cancelNumberActivation()} disabled={numberCancelBusy} style={{marginTop:7,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'9px 12px'}}>{numberCancelBusy?'Submitting cancellation…':'Cancel number'}</button>}</>}{numberCancelMessage&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberCancelMessage}</small>}</div>}
       </section> : <section className="lx-number-result" role="status">
         {availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
          availabilityResult.reason === 'LOW_BALANCE' ? <><b>⚠️ This service is temporarily unavailable.</b><small>Please try another server or try again later.</small></> :
-         <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Provider temporarily unavailable'}</b><small>{availabilityResult.message || 'The number provider is temporarily unavailable. Please try again shortly.'}</small></>}
+         <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Service temporarily unavailable'}</b><small>{availabilityResult.message || customerServiceError}{availabilityResult.reason ? ` (Code: ${availabilityResult.reason})` : ''}</small></>}
+        <div style={{display:'block',textAlign:'left',width:'100%',border:'1px solid #d8dee8',borderRadius:12,padding:13,marginTop:10,background:'#f1f3f6',color:'inherit',opacity:.9}}><b>LogifyX Server 2</b><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon · Disabled</strong><small>This server will be enabled after full testing.</small></div>
         {!!availabilityResult.alternatives?.length && <div style={{display:'grid',gap:8,marginTop:10}}><b>Suggested countries with stock</b>{availabilityResult.alternatives.slice(0,3).map((item:any)=><button type="button" key={item.id} onClick={()=>{setCountry(item.id);setAvailabilityResult(null);}} style={{textAlign:'left',padding:10,borderRadius:9,border:'1px solid #dce5ef',background:'#fff'}}>🌍 {item.name} · {item.stock} in stock {item.price ? '· ₦'+Number(item.price).toLocaleString('en-NG') : ''}</button>)}</div>}
       </section>)}
     </form>;
@@ -436,17 +537,17 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const selectedBoostService = boostServices.find(item => item.id === service);
     const quantityValue = Number(quantity);
     const quantityValid = Number.isInteger(quantityValue) && quantityValue > 0 && (!selectedBoostService?.min || quantityValue >= selectedBoostService.min) && (!selectedBoostService?.max || quantityValue <= selectedBoostService.max);
-    form = <form className="lx-service-form" onSubmit={async event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostQuoteBusy(true); setBoostQuote(null); setCatalogueError(''); setBoostPurchaseError(''); try { const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue))); setBoostQuote({serviceId:selectedBoostService.id,quantity:quantityValue,amountNaira:Number(data.amountNaira)}); setBoostContinueReady(true); } catch (error) { setBoostContinueReady(false); setCatalogueError(customerServiceError); } finally { setBoostQuoteBusy(false); } }}>
-      {field('Platform', select(platform, setPlatform, platforms))}
-      {field('Promotion type', select(action, setAction, ['Followers', 'Likes', 'Views', 'Comments', 'Shares', 'Subscribers']))}
+    form = <form className="lx-service-form" onSubmit={async event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostQuoteBusy(true); setBoostQuote(null); setCatalogueError(''); setBoostPurchaseError(''); try { const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue))); setBoostQuote({serviceId:selectedBoostService.id,quantity:quantityValue,amountNaira:Number(data.amountNaira)}); setBoostContinueReady(true); } catch (error) { setBoostContinueReady(false); setCatalogueError(describeServiceError(error)); } finally { setBoostQuoteBusy(false); } }}>
+      {field('Platform', <select value={platform} onChange={e=>setPlatform(e.target.value)}>{platforms.map(item=><option key={item} value={item}>{item}</option>)}</select>)}
+      {field('Promotion type', <select value={action} onChange={e=>setAction(e.target.value)}>{['Followers','Likes','Views','Comments','Shares','Subscribers'].map(item=><option key={item} value={item}>{item}</option>)}</select>)}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
-      {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{boostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
-      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'This service is temporarily unavailable'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
+      {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{availableBoostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
+      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : boostServices.length ? 'Select an available service' : 'No matching service available'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
       {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
         <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price confirmed at Continue'}</strong>
-        <small>{quantityValue.toLocaleString('en-NG')} units · Final retail price is calculated securely by LogifyX and confirmed against the supplier before checkout.</small>
+        <small>{quantityValue.toLocaleString('en-NG')} units · Final retail price is calculated securely by LogifyX and checked again before checkout.</small>
       </section>}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
@@ -463,8 +564,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <small>Amount: ₦{(Number(order.amountKobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</small>
           <small>Reference: {order.id}</small>
           {order.target && <small style={{overflowWrap:'anywhere'}}>Target: {order.target}</small>}
-          {order.providerOrderId && <small>Supplier reference: {order.providerOrderId}</small>}
-          {((order.cancelRequested && order.localStatus !== 'refunded') || !/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|failed)$/i.test(String(order.status||''))) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
+          {(!/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|released|failed)$/i.test(String(order.status||'')) && !/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|released|failed)$/i.test(String(order.localStatus||''))) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
           {boostOrderMessages[order.id] && <small role="status" style={{color:'#8a5a16'}}>{boostOrderMessages[order.id]}</small>}
         </article>)}
       </section>}
@@ -472,7 +572,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
         <strong>LogifyX total: {boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price needs refreshing'}</strong>
-        <small>This price is calculated on the server using the current supplier rate and LogifyX pricing settings. It is checked again at checkout.</small>
+        <small>This price is calculated securely using current LogifyX pricing settings. It is checked again at checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult || boostQuote?.serviceId!==selectedBoostService.id || boostQuote?.quantity!==quantityValue}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
         {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Reference: {boostPurchaseResult.id || boostPurchaseResult.orderId}</small><small>Your order has been submitted. Check your account order history for updates.</small></div>}
@@ -499,11 +599,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Data</span><b>{item.data}</b></div>
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Validity</span><b>{item.validity}</b></div>
           <div style={{marginTop:4,padding:10,borderRadius:9,background:'#fff7e8',color:'#75551e',fontSize:14,lineHeight:1.5}}><b>{item.priceNgn && Number.isFinite(item.priceNgn) ? '₦'+Math.round(item.priceNgn).toLocaleString('en-NG') : 'Naira price temporarily unavailable'}</b>{item.priceNgn ? <><br/><small>Includes LogifyX retail margin.</small></> : <><br/><small>Pricing will appear when a valid live USD/NGN rate is available.</small></>}</div>
-          <button type="button" disabled={esimCheckoutBusy || item.priceNgn == null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}setEsimCheckoutBusy(true);setEsimCheckoutError('');setEsimCheckout(null);try{const {data:payload}=await api.post('/api/esimtrade/payment-intent',{slug:item.slug});setEsimCheckout({reference:payload.reference,amount:Number(payload.amount),bank:payload.bank});setEsimTransferReference('');setEsimTransferSubmitted(false);}catch(error){setEsimCheckoutError(customerServiceError);}finally{setEsimCheckoutBusy(false);}}} style={{minHeight:42,border:0,borderRadius:9,background:item.priceNgn!=null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:800,cursor:item.priceNgn!=null?'pointer':'not-allowed'}}>{esimCheckoutBusy?'Preparing OPay details…':!isLoggedIn?'Sign in to buy':'Continue with OPay'}</button>
+          <button type="button" disabled={esimCheckoutBusy || item.priceNgn == null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}setEsimCheckoutBusy(true);setEsimCheckoutError('');setEsimCheckout(null);try{const {data:payload}=await api.post('/api/esimtrade/payment-intent',{slug:item.slug});setEsimCheckout({reference:payload.reference,amount:Number(payload.amount),bank:payload.bank});setEsimTransferReference('');setEsimTransferSubmitted(false);}catch(error){setEsimCheckoutError(describeServiceError(error));}finally{setEsimCheckoutBusy(false);}}} style={{minHeight:42,border:0,borderRadius:9,background:item.priceNgn!=null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:800,cursor:item.priceNgn!=null?'pointer':'not-allowed'}}>{esimCheckoutBusy?'Preparing OPay details…':!isLoggedIn?'Sign in to buy':'Continue with OPay'}</button>
         </article>)}
       </div>}
       {esimCheckoutError&&<p className="lx-catalogue-error" role="alert">{esimCheckoutError}</p>}
-      {esimCheckout&&<section style={{border:'1px solid #e7c878',borderRadius:14,padding:16,background:'#fffaf0',display:'grid',gap:9}}><b style={{color:'#102746'}}>OPay transfer details</b><strong style={{fontSize:26,color:'#102746'}}>₦{esimCheckout.amount.toLocaleString('en-NG')}</strong><span>Bank: {esimCheckout.bank.bankName}</span><span>Account name: {esimCheckout.bank.accountName}</span><span>Account number: {esimCheckout.bank.accountNumber}</span><span>Payment reference: <b>{esimCheckout.reference}</b></span><small style={{color:'#74551f',lineHeight:1.5}}>Transfer the exact amount. Your eSIM is not ordered until LogifyX independently verifies the payment.</small>{esimTransferSubmitted?<p role='status' style={{margin:0,color:'#176b43',fontWeight:800}}>Transfer reference submitted. Awaiting payment verification.</p>:<form onSubmit={async event=>{event.preventDefault();setEsimTransferBusy(true);setEsimCheckoutError('');try{const {data}=await api.post('/api/esimtrade/submit-transfer',{reference:esimCheckout.reference,transferReference:esimTransferReference});setEsimTransferSubmitted(true);setEsimCheckoutError(data.message||'Transfer reference submitted for verification.');}catch(error){setEsimCheckoutError(customerServiceError);}finally{setEsimTransferBusy(false);}}} style={{display:'grid',gap:8}}><label style={{fontSize:13,fontWeight:700,color:'#102746'}}>OPay transfer reference<input required minLength={4} maxLength={100} value={esimTransferReference} onChange={event=>setEsimTransferReference(event.target.value)} placeholder='Enter the reference on your receipt' style={{display:'block',width:'100%',marginTop:6,padding:12,border:'1px solid #d8dee8',borderRadius:8}}/></label><button type='submit' disabled={esimTransferBusy||!esimTransferReference.trim()} style={{minHeight:42,border:0,borderRadius:9,background:'#102746',color:'#fff',fontWeight:800}}>{esimTransferBusy?'Submitting…':'I have made the transfer'}</button></form>}</section>}
+      {esimCheckout&&<section style={{border:'1px solid #e7c878',borderRadius:14,padding:16,background:'#fffaf0',display:'grid',gap:9}}><b style={{color:'#102746'}}>OPay transfer details</b><strong style={{fontSize:26,color:'#102746'}}>₦{esimCheckout.amount.toLocaleString('en-NG')}</strong><span>Bank: {esimCheckout.bank.bankName}</span><span>Account name: {esimCheckout.bank.accountName}</span><span>Account number: {esimCheckout.bank.accountNumber}</span><span>Payment reference: <b>{esimCheckout.reference}</b></span><small style={{color:'#74551f',lineHeight:1.5}}>Transfer the exact amount. Your eSIM is not ordered until LogifyX independently verifies the payment.</small>{esimTransferSubmitted?<p role='status' style={{margin:0,color:'#176b43',fontWeight:800}}>Transfer reference submitted. Awaiting payment verification.</p>:<form onSubmit={async event=>{event.preventDefault();setEsimTransferBusy(true);setEsimCheckoutError('');try{const {data}=await api.post('/api/esimtrade/submit-transfer',{reference:esimCheckout.reference,transferReference:esimTransferReference});setEsimTransferSubmitted(true);setEsimCheckoutError(data.message||'Transfer reference submitted for verification.');}catch(error){setEsimCheckoutError(describeServiceError(error));}finally{setEsimTransferBusy(false);}}} style={{display:'grid',gap:8}}><label style={{fontSize:13,fontWeight:700,color:'#102746'}}>OPay transfer reference<input required minLength={4} maxLength={100} value={esimTransferReference} onChange={event=>setEsimTransferReference(event.target.value)} placeholder='Enter the reference on your receipt' style={{display:'block',width:'100%',marginTop:6,padding:12,border:'1px solid #d8dee8',borderRadius:8}}/></label><button type='submit' disabled={esimTransferBusy||!esimTransferReference.trim()} style={{minHeight:42,border:0,borderRadius:9,background:'#102746',color:'#fff',fontWeight:800}}>{esimTransferBusy?'Submitting…':'I have made the transfer'}</button></form>}</section>}
     </div>;
   } else if (title === 'Rentals') {
     form = <form className="lx-service-form" onSubmit={submit}>
@@ -533,25 +633,56 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       </div>
       {catalogueLoading&&<div className="lx-catalogue-loading">Loading categories and listings…</div>}
       {catalogueError&&<p className="lx-catalogue-error" role="status">{catalogueError}</p>}
+      {logsMarginPercent===null&&!catalogueLoading&&logsProducts.length>0&&<div className="lx-provider-status" role="status"><ShieldCheck size={18}/><span><b>Catalogue available</b><small>Browse the supplied Social Logs products below. Prices and purchases will be enabled when pricing is configured.</small></span></div>}
       {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>
         {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',boxShadow:'0 6px 18px rgba(15,35,60,.05)',display:'flex',flexDirection:'column'}}>
           {product.image&&<img src={product.image} alt="" loading="lazy" style={{width:'100%',height:110,objectFit:'cover',borderRadius:9,marginBottom:10}}/>}
           <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
           <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1}}>{product.name}</h4>
-          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>₦{product.price.toLocaleString('en-NG')}</strong>
+          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{logsMarginPercent===null?'Price being finalized':'₦'+product.price.toLocaleString('en-NG')}</strong>
           <small style={{color:'#68778b',marginBottom:12}}>Availability: {product.stock}</small>
           <div style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
             <button type="button" onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:'1px solid #102746',borderRadius:9,background:'#fff',color:'#102746',fontWeight:800,cursor:'pointer'}}>View product</button>
-            <button type="button" disabled={product.stock<1} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.stock>0?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.stock>0?'pointer':'not-allowed'}}>Purchase with wallet</button>
+            <button type="button" disabled={product.stock<1||logsMarginPercent===null} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.stock>0&&logsMarginPercent!==null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.stock>0&&logsMarginPercent!==null?'pointer':'not-allowed'}}>{logsMarginPercent===null?'Purchases unavailable':'Purchase with wallet'}</button>
           </div>
         </article>)}
       </div>
-      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>₦{selectedLogsProduct.price.toLocaleString('en-NG')}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||selectedLogsProduct.stock<1} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(customerServiceError);}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || selectedLogsProduct.stock < 1) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
-    </div>;  } else if (title === 'Number History' || title === 'Order History' || title === 'Account History') {
+      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{logsMarginPercent===null?'Price being finalized':'₦'+selectedLogsProduct.price.toLocaleString('en-NG')}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||selectedLogsProduct.stock<1||logsMarginPercent===null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(describeServiceError(error));}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || selectedLogsProduct.stock < 1) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':logsMarginPercent===null?'Pricing being finalized':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
+    </div>;  } else if (title === 'Number History') {
+    form = <NumberHistory isLoggedIn={isLoggedIn} onRequireLogin={onRequireLogin}/>;
+  } else if (title === 'Order History' || title === 'Account History') {
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
   } else if (title === 'Support' || title === 'Ask Questions') {
     form = <div className="lx-history-gate"><p>Our support team can help with services, payments and orders.</p><button className="lx-panel-primary" onClick={onSupport}>Continue to support <ArrowRight size={16}/></button></div>;
+  } else if (['Website Design', 'Online Store Setup', 'Business Verification'].includes(title)) {
+    const serviceTypes: Record<string, { group: string; items: string[] }[]> = {
+      'Website Design': [
+        { group: 'Business Websites', items: ['Salon / Barbing Shop website', 'Restaurant / Food vendor website with menu + WhatsApp order', 'Fashion Designer / Boutique website', 'Real Estate / Land seller website', 'Church / Mosque website', 'School website (with admission form)', 'Hotel / Shortlet website with booking form', 'Pharmacy / Hospital website', 'Logistics / Delivery company website', 'Photographer / Videographer portfolio'] },
+        { group: 'Personal / Brand Websites', items: ['Personal Portfolio (for influencer, artist, DJ, model)', 'CV / Resume website', 'Link-in-Bio website (better than Linktree)', 'Wedding website (RSVP + photos)', 'Birthday / Event website'] },
+        { group: 'Landing Pages', items: ['Product launch page (one product, one Buy button)', 'WhatsApp landing page (for vendors to get WhatsApp orders)', 'Course / Class registration page', 'Event ticket page', 'Coming Soon page'] },
+        { group: 'Booking / Form Websites', items: ['Appointment booking (salon, barber, clinic, makeup artist)', 'Consultation booking (lawyer, designer, coach)', 'Application form website (school, job, visa agent)'] },
+      ],
+      'Online Store Setup': [
+        { group: 'Online Stores', items: ['Instagram vendor store (clothes, hair, shoes, skincare)', 'Food / Cake / Snacks store', 'Phone accessories store', 'Perfume / Cosmetics store', 'Supermarket / Grocery mini-store', 'Digital products store (ebooks, courses, templates)'] },
+      ],
+      'Business Verification': [
+        { group: 'Business Verification', items: ['CAC Business Registration Check', 'Business Identity Verification', 'Social Media Verified Badge Assistance', 'Business Profile Verification'] },
+      ],
+    };
+    const groups = serviceTypes[title] || [];
+    form = <div className="lx-history-gate" style={{display:'grid',gap:14}}>
+      <p>{detail}</p>
+      <label style={{display:'grid',gap:8,textAlign:'left',fontWeight:800,color:'#102746'}}>
+        Select the type of service you need
+        <select value={selectedCustomServiceType} onChange={event => setSelectedCustomServiceType(event.target.value)} style={{width:'100%',minHeight:48,padding:'12px 14px',border:'1px solid #d8dee8',borderRadius:10,background:'#fff',color:'#102746'}}>
+          <option value="" disabled>Choose a service type</option>
+          {groups.map(group => <optgroup key={group.group} label={group.group}>{group.items.map(item => <option key={item} value={item}>{item}</option>)}</optgroup>)}
+        </select>
+      </label>
+      <p>Our team will discuss your requirements, confirm availability and provide an approved Naira quotation before you place an order.</p>
+      <button className="lx-panel-primary" disabled={!selectedCustomServiceType} onClick={() => onSupport(selectedCustomServiceType)}>Discuss this service with LogifyX <ArrowRight size={16}/></button>
+    </div>;
   } else {
     form = <div className="lx-history-gate"><p>{detail}</p></div>;
   }

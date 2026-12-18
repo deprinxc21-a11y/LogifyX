@@ -32,7 +32,7 @@ const styles = {
   button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
   input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
-export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void }) {
+export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService, initialSupportMessage = '' }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void; initialSupportMessage?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [esimOrders, setEsimOrders] = useState<CustomerEsimOrder[]>([]);
   const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
@@ -56,8 +56,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [priceControls, setPriceControls] = useState<any[]>([]);
   const [priceDrafts, setPriceDrafts] = useState<Record<string,string>>({});
   const [priceBusy, setPriceBusy] = useState(false);
+  const [priceError, setPriceError] = useState('');
+  const [numbersMarginDraft, setNumbersMarginDraft] = useState('');
+  const [rentalsMarginDraft, setRentalsMarginDraft] = useState('');
+  const [logsMarginDraft, setLogsMarginDraft] = useState('35');
   const [esimPricing, setEsimPricing] = useState<any>(null);
-  const [esimMarginDraft, setEsimMarginDraft] = useState('25');
+  const [esimMarginDraft, setEsimMarginDraft] = useState('');
   const [esimRateOverrideDraft, setEsimRateOverrideDraft] = useState('');
   const [esimPricingBusy, setEsimPricingBusy] = useState(false);
   const [revenueOrders, setRevenueOrders] = useState<any[]>([]);
@@ -140,6 +144,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [adminSupportTickets, setAdminSupportTickets] = useState<SupportTicket[]>([]);
   const [supportDraft, setSupportDraft] = useState('');
+  useEffect(() => { if (initialSupportMessage) setSupportDraft(initialSupportMessage); }, [initialSupportMessage]);
   const [adminReply, setAdminReply] = useState('');
   const [imageBusy, setImageBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
@@ -170,89 +175,52 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
   const load = async () => {
     setBusy(true);
-    let accountLoaded = false;
     try {
-      try {
-        const accountResponse = await api.get('/api/account');
-        setOrders(accountResponse.data.orders ?? []);
-        accountLoaded = true;
-      } catch (error) {
-        setOrders([]);
-        setMessage('Account history could not be loaded. Please refresh and try again.');
-      }
-      try {
-        setEsimOrdersBusy(true);
-        const esimHistory = await api.get('/api/esimtrade/orders');
-        setEsimOrders(Array.isArray(esimHistory.data?.orders) ? esimHistory.data.orders : []);
-      } catch { setEsimOrders([]); }
-      finally { setEsimOrdersBusy(false); }
-      try { const support = await api.get('/api/support/tickets'); setSupportTickets(support.data.tickets ?? []); } catch { setSupportTickets([]); }
-      try {
-        const catalogueResponse = await api.get('/api/products');
-        setProductCatalog(catalogueResponse.data.products ?? []);
-      } catch { setProductCatalog([]); }
-      try {
-        setLogsOrdersBusy(true);
-        const logsHistory = await api.get('/api/xclusiveplugs/logs-orders');
-        setLogsOrders(Array.isArray(logsHistory.data?.orders) ? logsHistory.data.orders : []);
-      } catch { setLogsOrders([]); }
-      finally { setLogsOrdersBusy(false); }
-      try { const boostHistory=await api.get('/api/xclusiveplugs/boost-orders'); setCustomerBoostOrders(Array.isArray(boostHistory.data?.orders)?boostHistory.data.orders:[]); } catch { setCustomerBoostOrders([]); }
-      try {
-        const walletResponse = await api.get('/api/wallet');
-        setWalletBalance(Number(walletResponse.data.balanceKobo) || 0);
-        setWalletTransactions(walletResponse.data.transactions ?? []);
-      } catch {
-        if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
-      }
-
+      // Verify Admin first; customer history must not delay the owner controls.
       let adminAllowed = false;
       try {
         const adminResponse = await api.get('/api/admin/access');
         adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
         setAdmin(adminAllowed);
-        if (isAdminEmail && !adminAllowed) {
-          setMessage('Administrator sign-in could not be verified. Please sign in again.');
-          onClose();
-        }
+        if (isAdminEmail && !adminAllowed) setMessage('Administrator sign-in could not be verified. Please sign in again.');
       } catch {
         setAdmin(false);
-        if (isAdminEmail) {
-          setMessage('Administrator sign-in could not be verified. Please sign in again.');
-          onClose();
-        }
+        if (isAdminEmail) setMessage('Admin verification is temporarily unavailable. Please refresh in a moment.');
       }
-
+      const customerTasks = await Promise.allSettled([api.get('/api/account'), api.get('/api/esimtrade/orders'), api.get('/api/support/tickets'), api.get('/api/products'), api.get('/api/xclusiveplugs/logs-orders'), api.get('/api/xclusiveplugs/boost-orders'), api.get('/api/wallet')]);
+      const [accountResult, esimResult, supportResult, productsResult, logsResult, boostResult, walletResult] = customerTasks;
+      if (accountResult.status === 'fulfilled') setOrders(accountResult.value.data.orders ?? []); else { setOrders([]); if (!isAdminEmail) setMessage('Account history could not be loaded. Please refresh and try again.'); }
+      if (esimResult.status === 'fulfilled') setEsimOrders(Array.isArray(esimResult.value.data?.orders) ? esimResult.value.data.orders : []); else setEsimOrders([]);
+      setEsimOrdersBusy(false);
+      if (supportResult.status === 'fulfilled') setSupportTickets(supportResult.value.data.tickets ?? []); else setSupportTickets([]);
+      if (productsResult.status === 'fulfilled') setProductCatalog(productsResult.value.data.products ?? []); else setProductCatalog([]);
+      if (logsResult.status === 'fulfilled') setLogsOrders(Array.isArray(logsResult.value.data?.orders) ? logsResult.value.data.orders : []); else setLogsOrders([]);
+      setLogsOrdersBusy(false);
+      if (boostResult.status === 'fulfilled') setCustomerBoostOrders(Array.isArray(boostResult.value.data?.orders) ? boostResult.value.data.orders : []); else setCustomerBoostOrders([]);
+      if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setWalletTransactions(walletResult.value.data.transactions ?? []); } else if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
       if (adminAllowed) {
-        try { setLogsReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/logs-reconciliation'); setLogsReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setLogsSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setLogsReconciliationError(''); } catch { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); } finally { setLogsReconciliationBusy(false); }
-        try { setBoostReconciliationBusy(true); const queue = await api.get('/api/admin/xclusiveplugs/boost-reconciliation'); setBoostReconciliation(Array.isArray(queue.data?.orders) ? queue.data.orders : []); setBoostSupplierHistory(Array.isArray(queue.data?.supplierOrders) ? queue.data.supplierOrders : []); setBoostReconciliationError(''); } catch { setBoostReconciliation([]); setBoostReconciliationError('Boost reconciliation queue could not be loaded.'); } finally { setBoostReconciliationBusy(false); }
-        try { const orderResponse = await api.get('/api/admin/orders'); setAdminOrders(orderResponse.data.orders ?? []); } catch { setAdminOrders([]); }
-        try { const esimPaymentResponse = await api.get('/api/admin/esim-payments'); setAdminEsimPayments(Array.isArray(esimPaymentResponse.data.orders) ? esimPaymentResponse.data.orders : []); } catch { setAdminEsimPayments([]); }
-        try { const usersResponse = await api.get('/api/admin/users'); setAppwriteUsers(usersResponse.data.users ?? []); } catch { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
-        try { const walletRequests = await api.get('/api/admin/wallet-topups'); setBankTopups(walletRequests.data.requests ?? []); } catch { setBankTopups([]); }
-        try {
-          const productsResponse = await api.get('/api/admin/products');
-          setManagedProducts(productsResponse.data.products ?? []);
-        } catch { setManagedProducts([]); }
-        try { const support = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(support.data.tickets ?? []); } catch { setAdminSupportTickets([]); }
-        try {
-          const stock = await api.get('/api/admin/inventory');
-          setInventory(stock.data.items ?? []);
-        } catch {
-          setInventory([]);
-          setMessage('Admin access is active, but inventory could not be loaded. Please check owner permissions and refresh.');
-        }
-      } else if (!accountLoaded && !isAdminEmail) {
-        setMessage('We could not load your account. Please refresh and try again.');
+        const tasks = await Promise.allSettled([api.get('/api/admin/xclusiveplugs/logs-reconciliation'), api.get('/api/admin/xclusiveplugs/boost-reconciliation'), api.get('/api/admin/orders'), api.get('/api/admin/esim-payments'), api.get('/api/admin/users'), api.get('/api/admin/wallet-topups'), api.get('/api/admin/products'), api.get('/api/admin/support/tickets'), api.get('/api/admin/inventory')]);
+        const [logsQ, boostQ, ordersQ, esimQ, usersQ, topupsQ, productsQ, supportQ, inventoryQ] = tasks;
+        if (logsQ.status === 'fulfilled') { setLogsReconciliation(Array.isArray(logsQ.value.data?.orders) ? logsQ.value.data.orders : []); setLogsSupplierHistory(Array.isArray(logsQ.value.data?.supplierOrders) ? logsQ.value.data.supplierOrders : []); setLogsReconciliationError(''); } else { setLogsReconciliation([]); setLogsReconciliationError('The reconciliation queue could not be loaded.'); }
+        setLogsReconciliationBusy(false);
+        if (boostQ.status === 'fulfilled') { setBoostReconciliation(Array.isArray(boostQ.value.data?.orders) ? boostQ.value.data.orders : []); setBoostSupplierHistory(Array.isArray(boostQ.value.data?.supplierOrders) ? boostQ.value.data.supplierOrders : []); setBoostReconciliationError(''); } else { setBoostReconciliation([]); setBoostReconciliationError('Boost reconciliation queue could not be loaded.'); }
+        setBoostReconciliationBusy(false);
+        if (ordersQ.status === 'fulfilled') setAdminOrders(ordersQ.value.data.orders ?? []); else setAdminOrders([]);
+        if (esimQ.status === 'fulfilled') setAdminEsimPayments(Array.isArray(esimQ.value.data.orders) ? esimQ.value.data.orders : []); else setAdminEsimPayments([]);
+        if (usersQ.status === 'fulfilled') setAppwriteUsers(usersQ.value.data.users ?? []); else { setAppwriteUsers([]); setMessage('Admin access is active, but the Appwrite user directory could not be loaded. Check the API key users.read scope.'); }
+        if (topupsQ.status === 'fulfilled') setBankTopups(topupsQ.value.data.requests ?? []); else setBankTopups([]);
+        if (productsQ.status === 'fulfilled') setManagedProducts(productsQ.value.data.products ?? []); else setManagedProducts([]);
+        if (supportQ.status === 'fulfilled') setAdminSupportTickets(supportQ.value.data.tickets ?? []); else setAdminSupportTickets([]);
+        if (inventoryQ.status === 'fulfilled') setInventory(inventoryQ.value.data.items ?? []); else { setInventory([]); setMessage('Admin access is active, but inventory could not be loaded. Check owner permissions and refresh.'); }
       }
     } finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
-
   const loadPriceControls = async () => {
     setPriceBusy(true);
-    try { const r=await api.get('/api/admin/price-controls'); setPriceControls(Array.isArray(r.data.products)?r.data.products:[]); setPriceDrafts(Object.fromEntries((r.data.products??[]).map((p:any)=>[p.id,String(p.sellingPrice??0)]))); }
-    catch(e){setMessage(e instanceof Error?e.message:'Price controls could not be loaded.');}
+    setPriceError('');
+    try { const r=await api.get('/api/admin/price-controls'); setPriceControls(Array.isArray(r.data.products)?r.data.products:[]); setNumbersMarginDraft(r.data.numbersMarginPercent == null ? '' : String(r.data.numbersMarginPercent)); setBoostMarginDraft(r.data.boostMarginPercent == null ? '' : String(r.data.boostMarginPercent)); setRentalsMarginDraft(r.data.rentalsMarginPercent == null ? '' : String(r.data.rentalsMarginPercent)); setLogsMarginDraft(r.data.logsMarginPercent == null ? '35' : String(r.data.logsMarginPercent)); setPriceDrafts(Object.fromEntries((r.data.products??[]).map((p:any)=>[p.id,String(p.sellingPrice??0)]))); }
+    catch(e){const detail=e instanceof Error?e.message:'Price controls could not be loaded.';setPriceError(detail);setMessage(detail);}
     finally{setPriceBusy(false);}
   };
   const savePriceControl = async (id:string, patch:Record<string,unknown>) => {
@@ -267,7 +235,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       const r = await api.get('/api/admin/esim-pricing');
       const settings = r.data?.settings ?? null;
       setEsimPricing(settings);
-      setEsimMarginDraft(String(settings?.marginPercent ?? 25));
+      setEsimMarginDraft(settings?.marginPercent == null ? '' : String(settings.marginPercent));
       setEsimRateOverrideDraft(settings?.exchangeRateOverrideNgnPerUsd == null ? '' : String(settings.exchangeRateOverrideNgnPerUsd));
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'eSIM pricing settings could not be loaded.');
@@ -563,7 +531,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const uploadBannerImage = async (file?: File): Promise<string> => {
     if (!file) throw new Error('Please choose a banner image.');
     setBannerUploadError('');
-    if (!['image/jpeg','image/png'].includes(file.type)) { setBannerUploadError('Only JPG and PNG images are accepted.'); throw new Error('Only JPG and PNG images are accepted.'); }
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setBannerUploadError('Only JPG, PNG and WEBP images are accepted.'); throw new Error('Only JPG, PNG and WEBP images are accepted.'); }
     if (file.size > 5*1024*1024) { setBannerUploadError('Image is too large. Maximum file size is 5 MB.'); throw new Error('Image is too large. Maximum file size is 5 MB.'); }
     const preview = URL.createObjectURL(file);
     setBannerImageFile(file);
@@ -578,7 +546,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if (!bannerDraft.title.trim()) { setBannerUploadError('Please enter a banner title.'); return; }
     if (!/^https:\/\//i.test(bannerDraft.destinationUrl.trim())) { setBannerUploadError('The link must start with https://'); return; }
     if (bannerSaveBusy || bannerImageBusy) return;
-    setBannerSaveBusy(true); try { const imageUrl=bannerDraft.imageUrl.trim() || (bannerImageFile ? await uploadBannerImage(bannerImageFile) : ''); if(!/^https:\/\//i.test(imageUrl)) throw new Error('Please choose and upload a valid JPG or PNG image.'); const destinationUrl=bannerDraft.destinationUrl.trim(); const payload={...bannerDraft,imageUrl,destinationUrl,destination_links:[destinationUrl],description:'',buttonText:'Shop Now',active:true,order:banners.length}; console.info('[LogifyX banner] submit fields', {title:payload.title,imageUrlPresent:Boolean(payload.imageUrl),destinationUrl:payload.destinationUrl,destinationLinks:payload.destination_links}); await api.post('/api/admin/banners',payload); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Shop Now',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length}); setBannerImageFile(null); setBannerImagePreview(''); setBannerUploadError(''); setMessage('Banner saved successfully.'); } catch(e){setBannerUploadError(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBannerSaveBusy(false);}
+    setBannerSaveBusy(true); try { const imageUrl=bannerDraft.imageUrl.trim() || (bannerImageFile ? await uploadBannerImage(bannerImageFile) : ''); if(!/^https:\/\//i.test(imageUrl)) throw new Error('Please choose and upload a valid JPG, PNG or WEBP image.'); const destinationUrl=bannerDraft.destinationUrl.trim(); const payload={...bannerDraft,imageUrl,destinationUrl,destination_links:[destinationUrl],description:'',buttonText:'Shop Now',active:true,order:banners.length}; console.info('[LogifyX banner] submit fields', {title:payload.title,imageUrlPresent:Boolean(payload.imageUrl),destinationUrl:payload.destinationUrl,destinationLinks:payload.destination_links}); await api.post('/api/admin/banners',payload); const result=await api.get('/api/admin/banners'); setBanners(result.data.banners ?? []); setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Shop Now',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length}); setBannerImageFile(null); setBannerImagePreview(''); setBannerUploadError(''); setMessage('Banner saved successfully.'); } catch(e){setBannerUploadError(e instanceof Error?e.message:'Banner could not be saved.');} finally{setBannerSaveBusy(false);}
   };
   const deleteBanner = async (id:string) => { if(bannerSaveBusy||bannerImageBusy||!window.confirm('Delete this advertisement banner?')) return; setBannerSaveBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBannerSaveBusy(false);} };
   const loadSalesInsights = async () => {
@@ -930,14 +898,14 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <p>Add a promotional banner to the LogifyX homepage.</p>
         <div className="lx-banner-form">
           <label className="lx-banner-upload" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void uploadBannerImage(e.dataTransfer.files?.[0]);}}>Banner Image
-            <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={bannerImageBusy} onChange={e=>{const file=e.target.files?.[0];if(file){setBannerImageFile(file);void uploadBannerImage(file).catch(()=>{});}}}/>
-            <span>Choose JPG or PNG · Maximum 5 MB · Drag &amp; drop supported</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled={bannerImageBusy} onChange={e=>{const file=e.target.files?.[0];if(file){setBannerImageFile(file);void uploadBannerImage(file).catch(()=>{});}}}/>
+            <span>Choose JPG, PNG or WEBP · Maximum 5 MB · Drag &amp; drop supported</span>
           </label>
           {(bannerImagePreview||bannerDraft.imageUrl) && <img className="lx-banner-preview" src={bannerImagePreview||bannerDraft.imageUrl} alt="Banner preview"/>}
           <label>Or paste a public image URL
             <input style={styles.input} type="url" value={bannerDraft.imageUrl} onChange={e=>{setBannerImageFile(null);setBannerImagePreview('');setBannerDraft(p=>({...p,imageUrl:e.target.value.trim()}));setBannerUploadError('');}} placeholder="https://example.com/banner.jpg"/>
           </label>
-          <small style={{color:'#778397'}}>Use a direct public HTTPS image link, or upload a JPG/PNG above. If storage upload is unavailable, the image URL option still works.</small>
+          <small style={{color:'#778397'}}>Use a direct public HTTPS image link, or upload a JPG, PNG or WEBP image. If storage upload is unavailable, the image URL option still works.</small>
           <label>Banner Title
             <input style={styles.input} maxLength={100} value={bannerDraft.title} onChange={e=>setBannerDraft(p=>({...p,title:e.target.value}))} placeholder="Enter banner title"/>
           </label>
@@ -1059,14 +1027,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {admin && tab === 'logsPrice' && <section className="lx-admin-panel">
         <h2>Logs Control · Price Controls</h2>
+        {priceBusy && <div className="lx-admin-notice" role="status">Loading your saved pricing settings…</div>}
+        {priceError && <div className="lx-admin-notice" role="alert">Price controls could not be loaded: {priceError} <button type="button" style={{...styles.button,marginLeft:8}} onClick={()=>void loadPriceControls()}>Try again</button></div>}
         <p>Admin-only retail pricing. Supplier cost is private; customers only receive the approved selling price.</p>
         <div className="lx-admin-notice">Only reviewed, permitted digital services can be approved. Social-media account credentials, account access and login products are not eligible for listing or delivery.</div>
         <div style={{...styles.card,marginTop:16,border:'1px solid #e4eaf1'}}>
           <h3 style={{marginTop:0}}>eSIM pricing configuration</h3>
-          <p>Customer prices will be calculated in Naira using the live USD/NGN reference rate plus your 25% profit margin. Supplier costs and API credentials stay server-side.</p>
+          <p>Customer prices are calculated in Naira using the live USD/NGN reference rate plus the margin you configure here. No default margin is assumed; eSIM customer pricing remains unavailable until a margin is saved.</p>
           <div className="lx-admin-notice">Live rate source: ExchangeRate-API reference feed (mid-market reference, not a guaranteed bank or parallel-market execution quote). You can enter a manual rate below at any time.</div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14,marginTop:14}}>
-            <label>Profit margin (%)<input style={styles.input} type="number" min="0" max="100" step="0.1" value={esimMarginDraft} onChange={e=>setEsimMarginDraft(e.target.value)}/></label>
+            <label>Profit margin (%)<input style={styles.input} type="number" min="0" max="99.99" step="0.01" placeholder="Enter margin" value={esimMarginDraft} onChange={e=>setEsimMarginDraft(e.target.value)}/></label>
             <label>Manual USD/NGN override (optional)<input style={styles.input} type="number" min="0.01" step="0.01" placeholder="Leave blank to use live rate" value={esimRateOverrideDraft} onChange={e=>setEsimRateOverrideDraft(e.target.value)}/></label>
           </div>
           <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',marginTop:12}}>
@@ -1077,8 +1047,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </div>
           {esimPricing?.liveRateError&&<small style={{display:'block',color:'#a33',marginTop:8}}>Live rate unavailable: {esimPricing.liveRateError}. A valid manual override is required before pricing can be calculated.</small>}
           {esimPricing?.exchangeRateUpdatedAt&&<small style={{display:'block',color:'#64748b',marginTop:6}}>Rate timestamp: {esimPricing.exchangeRateUpdatedAt}</small>}
-          <small style={{display:'block',marginTop:8,color:'#64748b'}}>No guessed rate is stored. Leaving the override blank uses the live reference rate; entering a number switches to your manual rate.</small>
+          <small style={{display:'block',marginTop:8,color:'#64748b'}}>No guessed rate or profit margin is stored. Leaving the override blank uses the live reference rate; entering a number switches to your manual rate. Save a margin before customer eSIM pricing can be enabled.</small>
         </div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Buy Numbers &amp; Temporary SMS profit margin</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the margin as a percentage of the final selling price. The customer price is calculated from the live supplier cost and this setting. No default margin is assumed.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="numbers-margin">Profit margin (%)</label><input id="numbers-margin" type="number" min="0" max="99.99" step="0.01" value={numbersMarginDraft} onChange={e=>setNumbersMarginDraft(e.target.value)} placeholder="Enter margin" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||numbersMarginDraft.trim()===''||!Number.isFinite(Number(numbersMarginDraft))||Number(numbersMarginDraft)<0||Number(numbersMarginDraft)>99.99} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'numbers_margin',marginPercent:Number(numbersMarginDraft)});setMessage('Buy Numbers and Temporary SMS profit margin saved.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Margin could not be saved.');}finally{setPriceBusy(false);}}}>Save margin</button></div>{numbersMarginDraft===''&&<small style={{display:'block',marginTop:8,color:'#a33'}}>Set and save a margin before number prices and purchases can be enabled.</small>}</div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Boost Socials profit margin</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the profit margin applied to live supplier cost for Boost Socials. No default margin is assumed.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="boost-margin">Profit margin (%)</label><input id="boost-margin" type="number" min="0" max="99.99" step="0.01" value={boostMarginDraft} onChange={e=>setBoostMarginDraft(e.target.value)} placeholder="Enter margin" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||boostMarginDraft.trim()===''||!Number.isFinite(Number(boostMarginDraft))||Number(boostMarginDraft)<0||Number(boostMarginDraft)>99.99} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'boost_margin',marginPercent:Number(boostMarginDraft)});setMessage('Boost Socials profit margin saved.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Margin could not be saved.');}finally{setPriceBusy(false);}}}>Save margin</button></div>{boostMarginDraft===''&&<small style={{display:'block',marginTop:8,color:'#a33'}}>Set and save a margin before Boost Socials prices and purchases can be enabled.</small>}</div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Social Logs profit markup</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the markup added to verified supplier cost. The existing approved 35% setting is prefilled; change it here whenever needed. Customer prices and wallet charges use the saved setting.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="logs-margin">Markup (%)</label><input id="logs-margin" type="number" min="0" max="500" step="0.01" value={logsMarginDraft} onChange={e=>setLogsMarginDraft(e.target.value)} placeholder="Enter markup" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||logsMarginDraft.trim()===''||!Number.isFinite(Number(logsMarginDraft))||Number(logsMarginDraft)<0||Number(logsMarginDraft)>500} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'logs_margin',marginPercent:Number(logsMarginDraft)});setMessage('Social Logs profit markup saved.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Markup could not be saved.');}finally{setPriceBusy(false);}}}>Save markup</button></div></div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Rentals profit margin</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the margin to apply to verified rental supplier costs once a rental provider and fulfilment workflow are connected. Saving this setting does not enable customer rentals.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="rentals-margin">Profit margin (%)</label><input id="rentals-margin" type="number" min="0" max="99.99" step="0.01" value={rentalsMarginDraft} onChange={e=>setRentalsMarginDraft(e.target.value)} placeholder="Enter margin" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||rentalsMarginDraft.trim()===''||!Number.isFinite(Number(rentalsMarginDraft))||Number(rentalsMarginDraft)<0||Number(rentalsMarginDraft)>99.99} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'rentals_margin',marginPercent:Number(rentalsMarginDraft)});setMessage('Rentals profit margin saved. Customer rentals remain disabled until fulfilment is verified.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Margin could not be saved.');}finally{setPriceBusy(false);}}}>Save margin</button></div>{rentalsMarginDraft===''&&<small style={{display:'block',marginTop:8,color:'#a33'}}>No default margin is assumed. Configure this before rental pricing is enabled.</small>}</div>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'16px 0'}}><button type="button" style={styles.button} disabled={priceBusy} onClick={()=>void loadPriceControls()}><RefreshCw size={15}/> Refresh products</button><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{const productName=window.prompt('Product name (eligible digital service only)');if(!productName)return;const supplierName=window.prompt('Supplier name');if(!supplierName)return;const supplierCost=Number(window.prompt('Supplier cost in Naira','0'));if(!Number.isSafeInteger(supplierCost)||supplierCost<0){setMessage('Enter a valid supplier cost.');return;}void api.post('/api/admin/price-controls',{productName,supplierName,supplierCost,sellingPrice:0}).then(()=>loadPriceControls()).catch(e=>setMessage(e instanceof Error?e.message:'Product could not be added.'));}}>+ Add supplier product</button></div>
         <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Product Name','Supplier','Supplier Cost (Admin Only)','LogifyX Selling Price','Profit','Status','Availability','Action'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>
         {priceControls.map((p:any)=>{const draft=Number(priceDrafts[p.id]??p.sellingPrice??0);const invalid=draft<Number(p.supplierCost);return <tr key={p.id}><td style={{padding:10,borderBottom:'1px solid #edf0f4'}}>{p.productName}</td><td>{p.supplierName}</td><td>{naira(Number(p.supplierCost)*100)}</td><td><input aria-label={'Selling price for '+p.productName} type="number" min="0" value={priceDrafts[p.id]??p.sellingPrice??0} onChange={e=>setPriceDrafts(v=>({...v,[p.id]:e.target.value}))} style={{...styles.input,width:130,margin:0}}/>{invalid&&<small style={{display:'block',color:'#b42318',maxWidth:180}}>Selling price cannot be less than supplier cost</small>}</td><td style={{color:invalid?'#b42318':'#16804a',fontWeight:800}}>{naira(Math.max(0,draft-Number(p.supplierCost))*100)}</td><td>{String(p.status).toUpperCase()}{p.hidden?' · HIDDEN':''}</td><td><select value={p.availability} onChange={e=>void savePriceControl(p.id,{availability:e.target.value})}><option value="in_stock">In Stock</option><option value="out_of_stock">Out of Stock</option></select></td><td><div style={{display:'flex',gap:5,flexWrap:'wrap'}}><button type="button" disabled={priceBusy||invalid||draft<=0} style={{...styles.button,padding:'7px 9px',fontSize:11}} onClick={()=>void savePriceControl(p.id,{sellingPrice:draft,status:'approved',hidden:false})}>{p.status==='approved'?'Save & Approve':'Approve'}</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void savePriceControl(p.id,{status:'rejected',hidden:true})}>Reject</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#64748b'}} onClick={()=>void savePriceControl(p.id,{hidden:!p.hidden})}>{p.hidden?'Show':'Hide'}</button></div></td></tr>})}
@@ -1122,7 +1096,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             const supplierCurrencyMatches = supplierMatch && String(supplierMatch.currency ?? '').toUpperCase() === 'NGN';
             const supplierTotalValue = supplierMatch ? Number(supplierMatch.total) : NaN;
             const supplierTotalKobo = Number.isFinite(supplierTotalValue) ? Math.round(supplierTotalValue * 100) : null;
-            const amountMatches = supplierCurrencyMatches && Number.isSafeInteger(supplierTotalKobo) && supplierTotalKobo === Number(order.amountKobo);
+            const amountMatches = supplierCurrencyMatches && Number.isSafeInteger(supplierTotalKobo) && Number.isSafeInteger(Number(order.supplierExpectedTotalKobo)) && supplierTotalKobo === Number(order.supplierExpectedTotalKobo);
             const quantityMatches = supplierMatch && Number(supplierMatch.quantity) === Number(order.quantity);
             return <article key={order.id} className="lx-credential">
               <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
@@ -1202,7 +1176,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <button disabled={busy} style={styles.button} onClick={async()=>{if(!window.confirm('Have you independently confirmed this exact payment in OPay? This only marks payment confirmed; it does not order the eSIM.'))return;setBusy(true);try{await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'confirm_payment'});setMessage('eSIM payment confirmed. Supplier order has not been placed.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not confirm eSIM payment.');}finally{setBusy(false);}}}>Confirm payment</button>
             <button disabled={busy} style={{...styles.button,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={async()=>{if(!window.confirm('Reject this eSIM payment submission?'))return;setBusy(true);try{await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'reject_payment'});setMessage('eSIM payment submission rejected.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not reject eSIM payment.');}finally{setBusy(false);}}}>Reject</button>
           </div>}
-          {order.paymentStatus==='confirmed_manually'&&<small style={{color:'#16804a',fontWeight:700}}>PAYMENT CONFIRMED · SUPPLIER ORDER NOT PLACED</small>}
+          {order.paymentStatus==='confirmed_manually'&&<div style={{display:'grid',gap:8,marginTop:10}}>
+            <small style={{color:'#16804a',fontWeight:700}}>PAYMENT CONFIRMED · SUPPLIER STATUS: {String(order.supplierOrderStatus||'not_placed').replaceAll('_',' ').toUpperCase()}</small>
+            {!['ordered','delivered','submitting'].includes(String(order.supplierOrderStatus||'not_placed'))&&<button disabled={busy} style={styles.button} onClick={async()=>{if(!window.confirm('Payment was confirmed. Place this eSIM order with eSIMTrade now? This will spend supplier wallet funds.'))return;setBusy(true);try{const result=await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'place_supplier_order'});setMessage(result.data?.supplierOrderCreated?'Supplier order submitted. Refresh to check delivery status.':'Supplier order status updated.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not place the eSIM supplier order. Check the order status before retrying.');}finally{setBusy(false);}}}>Place eSIM supplier order</button>}
+          </div>}
         </div>) : <p style={{color:'#778397'}}>No eSIM payment requests have been created yet.</p>}
       </section>}
       {tab === 'walletReviews' && admin && <section style={styles.card}>

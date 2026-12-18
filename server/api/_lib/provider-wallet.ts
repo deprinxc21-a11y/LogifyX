@@ -79,7 +79,7 @@ export async function reserveProviderOrder(input: {
 }): Promise<ProviderOrder> {
   const id = safeId(input.id);
   if (!Number.isSafeInteger(input.amountKobo) || input.amountKobo <= 0) throw new Error('Invalid reservation amount.');
-  await ensureCustomerWallet(input.userId);
+  const wallet = await ensureCustomerWallet(input.userId);
   const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
   if (existing) {
     const existingDetails = JSON.stringify(existing.details ?? {});
@@ -92,6 +92,10 @@ export async function reserveProviderOrder(input: {
       throw new Error('This provider order reference has already been finalized.');
     }
     return existing;
+  }
+  const availableKobo = Math.max(0, Number(wallet.balanceKobo) || 0);
+  if (availableKobo < input.amountKobo) {
+    throw Object.assign(new Error('Insufficient wallet balance.'), { code: 'LOW_BALANCE', balanceKobo: availableKobo, requiredKobo: input.amountKobo });
   }
 
   const now = new Date().toISOString();

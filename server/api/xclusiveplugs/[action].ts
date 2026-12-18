@@ -17,7 +17,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
   const url = new URL(request.url);
-  const publicCatalogue = ['logs-parent-categories', 'logs-categories', 'logs-category', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services'].includes(url.pathname.split('/').filter(Boolean).at(-1) || '');
+  const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
+  const publicCatalogue = ['logs-parent-categories', 'logs-categories', 'logs-category', 'sms-countries', 'sms-services', 'smm-categories', 'smm-services'].includes(action);
   if (!publicCatalogue) {
     try {
       await requireAdmin(request);
@@ -26,7 +27,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
   }
-  const action = url.pathname.split('/').filter(Boolean).at(-1) || '';
   if (!ALLOWED_ACTIONS.has(action)) {
     response.status(404).json({ error: 'XclusivePlugs action not found.' });
     return;
@@ -57,18 +57,27 @@ export default async function handler(request: Request, response: ApiResponse) {
     'logs-category': '/logs/categories/' + (url.searchParams.get('id') || ''),
   };
   const upstreamUrl = new URL(BASE_URL + paths[action]);
+
+  // XclusivePlugs SMS catalogues are server-specific. Forward the same
+  // LogifyX server selection for both countries and services, defaulting safely
+  // to Server 1; Server 2 remains visible but disabled in the storefront.
+  if (action === 'sms-countries' || action === 'sms-services') {
+    const serverId = url.searchParams.get('server_id') || '1';
+    if (!/^[1-9]\d{0,3}$/.test(serverId)) {
+      response.status(400).json({ error: 'Invalid SMS server selection.' });
+      return;
+    }
+    if (serverId !== '1') upstreamUrl.searchParams.set('server_id', serverId);
+  }
   if (action === 'sms-services') upstreamUrl.searchParams.set('country_id', url.searchParams.get('country_id')!);
   if (action === 'logs-categories') {
     upstreamUrl.searchParams.set('per_page', '100');
     if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
   }
   if (action === 'smm-services') {
-    // The live supplier gateway currently validates server_id even though
-    // the published Boosting API guide omits it. Keep it server-side.
+    // The supplier returns an empty list when filtering this endpoint by category name.
+    // Fetch the live catalogue and let the storefront filter the returned category field.
     upstreamUrl.searchParams.set('server_id', url.searchParams.get('server_id') || '1');
-    if (url.searchParams.has('category')) {
-      upstreamUrl.searchParams.set('category', url.searchParams.get('category')!);
-    }
   }
 
   try {
@@ -87,11 +96,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     if (!upstream.ok || payload?.success === false) {
-      response.status(502).json({ error: 'This service is temporarily unavailable. Please try again later.' });
+      const providerCode=String(payload?.code||payload?.error_code||'UPSTREAM_REJECTED').slice(0,80);
+      console.error('[LogifyX Boost catalogue upstream rejected]',{action,httpStatus:upstream.status,providerCode,providerMessage:String(payload?.message||payload?.error||'').slice(0,240)});
+      response.status(502).json({code:'BOOST_CATALOGUE_UPSTREAM_ERROR',providerCode,providerStatus:upstream.status,error:`Boost catalogue request failed at supplier (HTTP ${upstream.status}, ${providerCode}).`});
       return;
     }
     response.status(200).json(payload);
-  } catch {
-    response.status(502).json({ error: 'This service is temporarily unavailable. Please try again later.' });
+  } catch (error) {
+    console.error('[LogifyX Boost catalogue network failure]',{action,errorName:error instanceof Error?error.name:'UnknownError',message:(error instanceof Error?error.message:'Unknown error').slice(0,240)});
+    response.status(502).json({code:'BOOST_CATALOGUE_NETWORK_ERROR',error:'The Boost catalogue could not reach the supplier. Please try again shortly.'});
   }
 }

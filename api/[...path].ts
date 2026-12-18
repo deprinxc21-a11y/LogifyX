@@ -35,7 +35,10 @@ import xclusivePlugs from '../server/api/xclusiveplugs/[action].js';
 import numbersPurchase from '../server/api/numbers/purchase.js';
 import numbersAvailability from '../server/api/numbers/availability.js';
 import numbersCheck from '../server/api/numbers/check.js';
+import numbersOrders from '../server/api/numbers/orders.js';
 import numbersCancel from '../server/api/numbers/cancel.js';
+import numbersCatalogue from '../server/api/numbers/catalogue.js';
+import logsPricing from '../server/api/logs-pricing.js';
 import xclusiveBoostQuote from '../server/api/xclusiveplugs/boost-quote.js';
 import xclusiveBoostCancel from '../server/api/xclusiveplugs/boost-cancel.js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
@@ -58,6 +61,12 @@ type VercelRequest = {
   method?: string;
   headers?: Record<string, string | string[] | undefined>;
   body?: unknown;
+};
+
+const xclusiveAction = (action: string): Handler => async (request, response) => {
+  const url = new URL(request.url);
+  url.pathname = '/api/xclusiveplugs/' + action;
+  return xclusivePlugs(new Request(url, { method: request.method, headers: request.headers }), response);
 };
 
 const routes: Array<{ match: (path: string, method: string) => boolean; handler: Handler }> = [
@@ -96,9 +105,25 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p.startsWith('/api/ai/'), handler: ai },
   { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
+  { match: (p) => p === '/api/numbers/catalogue', handler: numbersCatalogue },
+  { match: (p) => p === '/api/logs-pricing', handler: logsPricing },
+  // Flat aliases keep nested XclusivePlugs catalogue routes reachable on Vercel.
+  { match: (p) => p === '/api/xclusiveplugs-sms-countries', handler: xclusiveAction('sms-countries') },
+  { match: (p) => p === '/api/xclusiveplugs-sms-services', handler: xclusiveAction('sms-services') },
+  { match: (p) => p === '/api/xclusiveplugs-smm-categories', handler: xclusiveAction('smm-categories') },
+  { match: (p) => p === '/api/xclusiveplugs-smm-services', handler: xclusiveAction('smm-services') },
+  { match: (p, method) => p === '/api/xclusiveplugs-boost-quote' && method === 'GET', handler: xclusiveBoostQuote },
+  { match: (p, method) => p === '/api/xclusiveplugs-boost-cancel' && method === 'POST', handler: xclusiveBoostCancel },
+  { match: (p, method) => p === '/api/xclusiveplugs-boost-purchase' && method === 'POST', handler: xclusiveBoostPurchase },
+  { match: (p, method) => p === '/api/xclusiveplugs-boost-orders' && method === 'GET', handler: xclusiveBoostOrders },
+  { match: (p) => p === '/api/xclusiveplugs-logs-parent-categories', handler: xclusiveAction('logs-parent-categories') },
+  { match: (p) => p === '/api/xclusiveplugs-logs-categories', handler: xclusiveAction('logs-categories') },
+  { match: (p, method) => p === '/api/xclusiveplugs-logs-purchase' && method === 'POST', handler: xclusiveLogsPurchase },
+  { match: (p, method) => p === '/api/xclusiveplugs-logs-orders' && method === 'GET', handler: xclusiveLogsOrders },
   { match: (p) => p === '/api/numbers/availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers/purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers/check', handler: numbersCheck },
+  { match: (p, method) => p === '/api/numbers/orders' && method === 'GET', handler: numbersOrders },
   { match: (p, method) => p === '/api/numbers/cancel' && method === 'POST', handler: numbersCancel },
   { match: (p) => p === '/api/numbers-availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers-purchase', handler: numbersPurchase },
@@ -150,6 +175,11 @@ export default async function handler(incoming: VercelRequest, response: any) {
     });
 
     let path = url.pathname || '/';
+    // Vercel rewrites /api/admin/* through /api/admin-api/* to avoid the platform's
+    // reserved Admin path namespace. Normalize it before matching our own routes.
+    if (path === '/api/admin-api' || path.startsWith('/api/admin-api/')) {
+      path = path.replace(/^\/api\/admin-api(?=\/|$)/, '/api/admin');
+    }
     while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
     const route = routes.find((item) => item.match(path, method));
     if (!route) {

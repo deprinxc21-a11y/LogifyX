@@ -241,10 +241,13 @@ const quickLinks = [
   { title: 'Temporary SMS', description: 'Receive temporary SMS codes', icon: Radio, detail: 'Choose a supported country and service to request a temporary SMS number.' },
   { title: 'Rentals', description: 'Rent virtual services on demand', icon: Clock3, detail: 'Explore longer-term virtual number rental options.' },
   { title: 'Proxies', description: 'Secure proxies for browsing', icon: Shield, detail: 'Explore proxy locations and connection options.' },
+  { title: 'Website Design', description: 'Custom Websites • Landing Pages', icon: Globe, detail: 'Explore LogifyX website design services for business websites and landing pages. Contact our team to discuss your project, requirements and quotation.' },
+  { title: 'Online Store Setup', description: 'E-commerce • WhatsApp Store', icon: ShoppingBag, detail: 'Explore LogifyX online store setup for e-commerce and WhatsApp storefronts. Contact our team to discuss your products, store requirements and quotation.' },
+  { title: 'Business Verification', description: 'Verified Badge • CAC Check', icon: BadgeCheck, detail: 'Explore LogifyX business verification assistance, verified badge guidance and CAC checks. Contact our team to discuss eligibility and requirements.' },
 ];
 
 function App() {
-  const [products, setProducts] = useState<Product[]>(defaultProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
@@ -262,6 +265,7 @@ function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
+  const [initialSupportMessage, setInitialSupportMessage] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authName, setAuthName] = useState('');
@@ -281,9 +285,20 @@ function App() {
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
 
   useEffect(() => {
-    const syncRoute = () => setSocialLogsPage(window.location.pathname === '/social-logs');
+    const routeTitles: Record<string, string> = {
+      '/social-logs': 'Social Logs',
+      '/website-design': 'Website Design',
+      '/online-store': 'Online Store Setup',
+      '/business-verification': 'Business Verification',
+    };
+    const syncRoute = () => {
+      setSocialLogsPage(window.location.pathname === '/social-logs');
+      const title = routeTitles[window.location.pathname];
+      if (title) setActiveQuickLink(quickLinks.find(item => item.title === title) ?? null);
+      else setActiveQuickLink(null);
+    };
     window.addEventListener('popstate', syncRoute);
-    if (window.location.pathname === '/social-logs') setActiveQuickLink(quickLinks.find(item => item.title === 'Social Logs') ?? null);
+    syncRoute();
     return () => window.removeEventListener('popstate', syncRoute);
   }, []);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -298,7 +313,7 @@ function App() {
         const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
         return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
       }));
-    }).catch(() => setProducts(defaultProducts));
+    }).catch(() => setProducts([]));
   }, []);
 
   useEffect(() => {
@@ -558,12 +573,11 @@ function App() {
             }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
           </section>
           
-          <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
+          <div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
-            <button onClick={() => {setCategory("Creative tools");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Creative Tools</b><small>Canva Pro · CapCut Pro</small></button>
-            <button onClick={() => {setCategory("Productivity");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Code2/></span><b>Productivity</b><small>Microsoft 365</small></button>
-            <button onClick={() => {setCategory("Streaming");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Headphones/></span><b>Streaming</b><small>Spotify · YouTube</small></button>
-            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Premium Gifts</b><small>Telegram Premium</small></button>
+            <a href="/website-design" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/website-design'); setActiveQuickLink(quickLinks.find(item => item.title === 'Website Design')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-creative"><Globe/></span><b>Website Design</b><small>Custom Websites • Landing Pages</small></a>
+            <a href="/online-store" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/online-store'); setActiveQuickLink(quickLinks.find(item => item.title === 'Online Store Setup')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-productivity"><ShoppingBag/></span><b>Online Store Setup</b><small>E-commerce • WhatsApp Store</small></a>
+            <a href="/business-verification" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/business-verification'); setActiveQuickLink(quickLinks.find(item => item.title === 'Business Verification')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-streaming"><BadgeCheck/></span><b>Business Verification</b><small>Verified Badge • CAC Check</small></a>
           </div>       </section>
         <section className="trust-strip lx-approved-features" id="benefits">
           <div>
@@ -780,6 +794,7 @@ function App() {
 
       {activeQuickLink && (
         <ServicePanel
+          key={activeQuickLink.title}
           isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
           isLoggedIn={Boolean(accountUser)}
           onPurchaseLogs={purchaseSocialLog}
@@ -791,7 +806,8 @@ function App() {
             if (accountUser) { setWalletTab(false); setSupportTab(false); setAccountOpen(true); }
             else { setAuthMode('signin'); setAuthOpen(true); }
           }}
-          onSupport={() => {
+          onSupport={(serviceType) => {
+            if (serviceType) setInitialSupportMessage('Hello LogifyX team, I am interested in ' + activeQuickLink.title + ': ' + serviceType + '. Please share the requirements and quotation.');
             setActiveQuickLink(null); setWalletTab(false); setSupportTab(true);
             if (accountUser) setAccountOpen(true);
             else { setAuthMode('signin'); setAuthOpen(true); }
@@ -868,7 +884,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
