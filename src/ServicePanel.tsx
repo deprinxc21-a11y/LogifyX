@@ -274,7 +274,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           const parentName = String(p.parent_category?.name ?? p.parent_category_name ?? p.category?.name ?? 'Services');
           return { id: Number(p.id), name: String(p.name || 'Supplier service'), supplierPrice: Number(p.price) || 0, price: configuredMargin === null || configuredMargin === undefined || !Number.isFinite(Number(configuredMargin)) ? 0 : Math.round((Number(p.price) || 0) * (1 + Number(configuredMargin) / 100)), category: parentName, stock: Number(p.available_quantity ?? p.stock) || 0, image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined, description: String(p.description || ''), parentId, currency: String(p.currency || 'NGN') };
         })
-        .filter((p: any) => p.id > 0 && p.supplierPrice > 0 && (!Number.isFinite(p.parentId) || visibleParentIds.has(p.parentId)) && p.currency.toUpperCase() === 'NGN' && !accountAccessListing.test(p.name + ' ' + p.description)));
+        .filter((p: any) => p.id > 0 && p.supplierPrice > 0 && (!Number.isFinite(p.parentId) || visibleParentIds.has(p.parentId)) && p.currency.toUpperCase() === 'NGN' && !accountAccessListing.test(p.name + ' ' + p.description + ' ' + p.category)));
     }).catch(error => {
       if (active) setCatalogueError(customerServiceError);
     }).finally(() => { if (active) setCatalogueLoading(false); });
