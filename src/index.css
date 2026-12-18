@@ -1512,3 +1512,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .lx-admin-panel table th,
   .lx-admin-panel table td { padding: 10px 12px !important; }
 }
+
+/* Keep provider errors fully readable inside narrow service panels. */
+.lx-catalogue-error { display:block; width:100%; min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; word-break:break-word; line-height:1.5; }
