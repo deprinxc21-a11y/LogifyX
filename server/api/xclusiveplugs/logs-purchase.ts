@@ -120,7 +120,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     const supplierFunds=await checkXclusiveSupplierFunds(supplierTotalKobo,{product:String(category?.name??'Social Logs'),orderReference:idempotencyKey});
-    if(!supplierFunds.sufficient){response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',error:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
+    if(!supplierFunds.sufficient){response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',error:'This service is temporarily unavailable. Your LogifyX wallet has not been charged. Please try again shortly.'});return;}
 
     const reservation = await reserveProviderOrder({
       id: idempotencyKey,
