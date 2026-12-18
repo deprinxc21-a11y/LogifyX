@@ -32,7 +32,7 @@ export default async function handler(request:Request,response:ApiResponse){
     if(!cancelResponse.ok||!cancelPayload||cancelPayload.success===false){
       const code=String(cancelPayload?.code??'').toUpperCase();
       console.error('[LogifyX SMS cancel upstream rejected]',{localOrderId:id,providerOrderId:order.providerOrderId,httpStatus:cancelResponse.status,providerCode:code||'INVALID_PROVIDER_RESPONSE',providerMessage:String(cancelPayload?.message||cancelPayload?.error||'Non-JSON/empty response').slice(0,240)});
-      response.status(cancelResponse.status>=400&&cancelResponse.status<500?409:502).json({code:code||'SMS_CANCEL_UPSTREAM_ERROR',error:code==='NUMBER_CODE_ALREADY_RECEIVED'?'An SMS code has already been received; this number cannot be cancelled.':`Number cancellation failed at the supplier (HTTP ${cancelResponse.status}, ${code||'INVALID_PROVIDER_RESPONSE'}). Please try again later.`});
+      response.status(cancelResponse.status>=400&&cancelResponse.status<500?409:502).json({code:'SMS_CANCEL_UPSTREAM_ERROR',providerCode:code||'INVALID_PROVIDER_RESPONSE',providerStatus:cancelResponse.status,error:code==='NUMBER_CODE_ALREADY_RECEIVED'?'An SMS code has already been received; this number cannot be cancelled.':`Number cancellation failed at the supplier (HTTP ${cancelResponse.status}, ${code||'INVALID_PROVIDER_RESPONSE'}). Please try again later.`});
       return;
     }
     // Never refund from the cancel-request response alone; confirm the supplier's final status.
@@ -59,6 +59,7 @@ export default async function handler(request:Request,response:ApiResponse){
     response.status(202).json({status:status||'cancel_pending',refunded:false,message:'The supplier has not confirmed cancellation yet. Your wallet amount remains reserved; no refund has been issued.'});
   }catch(error){
     const message=error instanceof Error?error.message:'Number cancellation could not be processed.';
+    console.error('[LogifyX SMS cancellation exception]',{errorName:error instanceof Error?error.name:'UnknownError',message:message.slice(0,240)});
     const auth=message.toLowerCase().includes('authentication');
     response.status(auth?401:500).json({error:auth?'Please sign in to continue.':'Number cancellation could not be completed safely. Contact support if the issue continues.'});
   }
