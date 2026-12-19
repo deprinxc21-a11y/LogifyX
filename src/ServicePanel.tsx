@@ -84,7 +84,7 @@ function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onR
     {!busy&&!error&&!orders.length&&<p>No number orders yet.</p>}
     {orders.map(order=>{
       const status=String(order.status||'').toLowerCase();
-      const canCancel=!!order.number&&!order.code&&!/^(completed|complete|success|successful|cancelled|canceled|expired|refunded|released|failed|cancel_pending)$/i.test(status);
+      const canCancel=!!order.number&&!order.code&&String(order.paymentStatus||'').toLowerCase()==='provider_pending'&&!/^(completed|complete|success|successful|cancelled|canceled|expired|refunded|released|failed|cancel_pending)$/i.test(status);
       return <article key={order.id} style={{border:'1px solid #e1e7ef',borderRadius:13,padding:14,background:'#fff'}}>
         <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
           <strong style={{color:'#102746'}}>{order.service || 'SMS activation'}{order.country ? ' · '+order.country : ''}</strong>
