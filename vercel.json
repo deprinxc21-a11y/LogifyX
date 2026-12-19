@@ -62,6 +62,14 @@
       "destination": "/api/numbers-check"
     },
     {
+      "source": "/api/numbers/orders",
+      "destination": "/api/numbers-orders"
+    },
+    {
+      "source": "/api/numbers/cancel",
+      "destination": "/api/numbers-cancel"
+    },
+    {
       "source": "/api/admin/xclusiveplugs/boost-reconciliation",
       "destination": "/api/admin/boost-reconciliation"
     },
