@@ -103,6 +103,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [availabilityResult, setAvailabilityResult] = useState<any>(null);
   const [availabilityError, setAvailabilityError] = useState('');
+  const [selectedNumberServerId, setSelectedNumberServerId] = useState<string>('');
   const [numberPurchaseBusy, setNumberPurchaseBusy] = useState(false);
   const [numberPurchaseResult, setNumberPurchaseResult] = useState<any>(null);
   const [numberPurchaseError, setNumberPurchaseError] = useState('');
@@ -439,17 +440,18 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const visibleServices = serviceOptions.filter(item => item.name.toLowerCase().includes(serviceSearch.trim().toLowerCase()));
     const buyNumber = async () => {
       if (!isLoggedIn) { onRequireLogin(); return; }
-      if (!availabilityResult?.available || numberPurchaseBusy) return;
+      if (!availabilityResult?.available || !selectedNumberServerId || numberPurchaseBusy) return;
       setNumberPurchaseBusy(true); setNumberPurchaseError('');
       try {
         const idempotencyKey = crypto.randomUUID().replace(/-/g, '');
-        const { data } = await api.post('/api/numbers/purchase', { countryId: availabilityResult.countryId || country, serviceId: availabilityResult.serviceId || service, customerPrice: availabilityResult.price, idempotencyKey });
+        const { data } = await api.post('/api/numbers/purchase', { countryId: availabilityResult.countryId || country, serviceId: availabilityResult.serviceId || service, serverId: 1, customerPrice: availabilityResult.price, idempotencyKey });
         setNumberPurchaseResult(data.order || data);
       } catch (error: any) {
         const data = error?.data || {};
         if (data.reason === 'PRICE_CHANGED' && Number(data.price) > 0) {
-          setAvailabilityResult((current:any) => ({ ...current, available: true, reason: null, price: Number(data.price), servers: (current?.servers || []).map((server:any) => ({ ...server, price: Number(data.price) })) }));
-          setNumberPurchaseError('Price updated to ₦' + Number(data.price).toLocaleString('en-NG') + ' — review the new price and tap Buy Now to continue.');
+          setAvailabilityResult(null);
+          setSelectedNumberServerId('');
+          setNumberPurchaseError('The supplier price changed before checkout. No purchase was made. Check availability again to see the current final price.');
         } else if (data.reason === 'LOW_BALANCE') {
           setAvailabilityResult((current:any) => ({ ...current, available: false, reason: 'LOW_BALANCE', message: data.message }));
           setNumberPurchaseError(describeServiceError(error));
@@ -480,7 +482,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     };
     const checkAvailability = async () => {
       if (!country || !service || availabilityBusy) return;
-      setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null); setNumberPurchaseResult(null); setNumberPurchaseError('');
+      setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null); setSelectedNumberServerId(''); setNumberPurchaseResult(null); setNumberPurchaseError('');
       try {
         const params = new URLSearchParams({ country, service });
         const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
@@ -488,14 +490,16 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         if (!response.ok && !payload.reason) throw Object.assign(new Error(payload.message || payload.error || 'Provider request failed.'), { status: response.status, data: payload, code: payload.code || payload.reason || `HTTP_${response.status}` });
         const providerServers = Array.isArray(payload?.servers) ? payload.servers.filter((server: any) => server?.serverId === 2 || server?.id === 'logifyx:2' || (server?.enabled !== false && server?.disabled !== true && server?.available !== false)).map((server: any) => { const isServerTwo = server?.serverId === 2 || server?.id === 'logifyx:2'; return { ...server, id: isServerTwo ? 'logifyx:2' : 'logifyx:1', serverId: isServerTwo ? 2 : 1, name: isServerTwo ? 'LogifyX Server 2' : 'LogifyX Server 1', provider: 'logifyx', enabled: !isServerTwo, available: !isServerTwo }; }) : []; const publicServers = [...providerServers.filter((server: any) => server.serverId !== 2), { ...(providerServers.find((server: any) => server.serverId === 2) || {}), id: 'logifyx:2', serverId: 2, name: 'LogifyX Server 2', provider: 'logifyx', enabled: false, available: false }];
         setAvailabilityResult({ ...payload, servers: publicServers });
+        setSelectedNumberServerId('');
       } catch (error) {
         setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: describeServiceError(error) });
       } finally { setAvailabilityBusy(false); }
     };
+    const clearAvailability = () => { setAvailabilityResult(null); setSelectedNumberServerId(''); setAvailabilityError(''); setNumberPurchaseError(''); setNumberPurchaseResult(null); };
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
       {field('Country', <div className="lx-search-select">
         <input type="search" value={countrySearch} onChange={e => setCountrySearch(e.target.value)} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
-        <select value={country} onChange={e => { setCountry(e.target.value); setAvailabilityResult(null); }} disabled={!countryOptions.length} size={Math.min(6, Math.max(2, visibleCountries.length + 1))}>
+        <select value={country} onChange={e => { setCountry(e.target.value); clearAvailability(); }} disabled={!countryOptions.length} size={Math.min(6, Math.max(2, visibleCountries.length + 1))}>
           {popularCountries.map(name => countryOptions.find(item => item.name.toLowerCase() === name.toLowerCase())).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {countryFlag(item!)} {item!.name}</option>)}
           {visibleCountries.filter(item => !popularCountries.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           {!visibleCountries.length && <option disabled value="">No results found</option>}
@@ -503,9 +507,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       </div>)}
       {field('Service', <div className="lx-search-select">
         <input type="search" value={serviceSearch} onChange={e => setServiceSearch(e.target.value)} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
-        <select value={service} onChange={e => { setService(e.target.value); setAvailabilityResult(null); }} disabled={!serviceOptions.length} size={Math.min(6, Math.max(2, visibleServices.length + 1))}>
-          {popularServices.map(name => serviceOptions.find(item => item.name.toLowerCase() === name.toLowerCase() || (name === 'Gmail' && /google/i.test(item.name)))).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {serviceIcon(item!.name)} {item!.name}{Number.isFinite(item!.price) ? ' · ₦'+item!.price!.toLocaleString('en-NG') : ''}</option>)}
-          {visibleServices.filter(item => !popularServices.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{serviceIcon(item.name)} {item.name}{Number.isFinite(item.price) ? ' · ₦'+item.price!.toLocaleString('en-NG') : ''}</option>)}
+        <select value={service} onChange={e => { setService(e.target.value); clearAvailability(); }} disabled={!serviceOptions.length} size={Math.min(6, Math.max(2, visibleServices.length + 1))}>
+          {popularServices.map(name => serviceOptions.find(item => item.name.toLowerCase() === name.toLowerCase() || (name === 'Gmail' && /google/i.test(item.name)))).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {serviceIcon(item!.name)} {item!.name}</option>)}
+          {visibleServices.filter(item => !popularServices.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{serviceIcon(item.name)} {item.name}</option>)}
           {!visibleServices.length && <option disabled value="">No results found</option>}
         </select>
       </div>)}
@@ -517,12 +521,20 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {availabilityError && <p className="lx-catalogue-error" role="alert">{availabilityError}</p>}
       {availabilityResult && (availabilityResult.available ? <section className="lx-number-result" role="status">
         <b>✅ Available — {availabilityResult.count} numbers in stock</b>
-        {(availabilityResult.servers || []).map((server:any)=>{const unavailableServer = server.serverId === 2 || server.id === 'logifyx:2'; return <button key={server.id} type="button" aria-label={server.name} disabled={unavailableServer} style={{display:'block',textAlign:'left',width:'100%',border:'1px solid '+(unavailableServer?'#d8dee8':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:unavailableServer?'#f1f3f6':'#f8fafc',opacity:unavailableServer?0.9:1,cursor:unavailableServer?'not-allowed':'default',color:'inherit'}}>
-          <b>{unavailableServer ? 'LogifyX Server 2' : 'LogifyX Server 1'}</b>
-          {unavailableServer ? <><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon · Disabled</strong><small>This server will be enabled after full testing.</small></> : <><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong><small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small><small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small></>}
-        </button>;})}
-        <small>Price is refreshed again securely before checkout.</small>
-        <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
+        {(availabilityResult.servers || []).filter((server:any) => server.available !== false && server.enabled !== false && server.disabled !== true).map((server:any) => {
+          const serverId = String(server.id || 'logifyx:1');
+          const isSelected = selectedNumberServerId === serverId;
+          const finalPrice = Number(server.price ?? availabilityResult.price ?? 0);
+          return <button key={serverId} type="button" aria-pressed={isSelected} onClick={() => setSelectedNumberServerId(serverId)} style={{display:'block',textAlign:'left',width:'100%',border:'2px solid '+(isSelected?'#b88a35':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:isSelected?'#fffaf0':'#f8fafc',cursor:'pointer',color:'inherit'}}>
+            <span style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}><b>{server.name || 'LogifyX Server 1'}</b><strong style={{fontSize:12,color:isSelected?'#8a641e':'#64748b'}}>{isSelected?'✓ SELECTED':'TAP TO SELECT'}</strong></span>
+            <strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{finalPrice.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
+            <small>In stock ({server.stock ?? availabilityResult.count} available) · Delivery: {server.speed || 'Instant'}</small>
+            <small style={{display:'block',marginTop:4}}>Final LogifyX customer price for this availability check.</small>
+          </button>;
+        })}
+        <small>{selectedNumberServerId ? 'Selected server and displayed price will be used for checkout. If the supplier quote expires or changes, the purchase will stop and ask you to check again.' : 'Select an available server to continue.'}</small>
+        <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy || !selectedNumberServerId}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
+        <button type="button" onClick={clearAvailability} disabled={numberPurchaseBusy} style={{width:'100%',marginTop:8,border:'1px solid #d8dee8',borderRadius:9,padding:'11px 14px',background:'#fff',color:'#102746',fontWeight:700}}>Cancel / Back</button>
         {numberPurchaseError && <p className="lx-catalogue-error" role="alert">{numberPurchaseError}</p>}
         {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <><strong>{numberPurchaseResult.number}</strong><button type="button" onClick={()=>void copyActivationNumber()} style={{marginTop:6}}>{numberCopyMessage || 'Copy number'}</button></> }<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code ? <><strong>SMS code: {numberPurchaseResult.code}</strong><b>Activation complete</b></> : <><b style={{display:'block',marginTop:8}}>Waiting for SMS…</b><small>Your activation is checked automatically. You can also check manually.</small><button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>{!/^(completed|cancelled|canceled|expired|refunded|failed|cancel_pending)$/i.test(String(numberPurchaseResult.status||''))&&<button type="button" onClick={()=>void cancelNumberActivation()} disabled={numberCancelBusy} style={{marginTop:7,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'9px 12px'}}>{numberCancelBusy?'Submitting cancellation…':'Cancel number'}</button>}</>}{numberCancelMessage&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberCancelMessage}</small>}</div>}
       </section> : <section className="lx-number-result" role="status">
