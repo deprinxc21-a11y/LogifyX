@@ -541,8 +541,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         {availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
          availabilityResult.reason === 'LOW_BALANCE' ? <><b>⚠️ This service is temporarily unavailable.</b><small>Please try another server or try again later.</small></> :
          <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Service temporarily unavailable'}</b><small>{availabilityResult.message || customerServiceError}{availabilityResult.reason ? ` (Code: ${availabilityResult.reason})` : ''}</small></>}
-        <div style={{display:'block',textAlign:'left',width:'100%',border:'1px solid #d8dee8',borderRadius:12,padding:13,marginTop:10,background:'#f1f3f6',color:'inherit',opacity:.9}}><b>LogifyX Server 2</b><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon · Disabled</strong><small>This server will be enabled after full testing.</small></div>
+        
         {!!availabilityResult.alternatives?.length && <div style={{display:'grid',gap:8,marginTop:10}}><b>Suggested countries with stock</b>{availabilityResult.alternatives.slice(0,3).map((item:any)=><button type="button" key={item.id} onClick={()=>{setCountry(item.id);setAvailabilityResult(null);}} style={{textAlign:'left',padding:10,borderRadius:9,border:'1px solid #dce5ef',background:'#fff'}}>🌍 {item.name} · {item.stock} in stock {item.price ? '· ₦'+Number(item.price).toLocaleString('en-NG') : ''}</button>)}</div>}
+        <button type="button" onClick={clearAvailability} style={{width:'100%',marginTop:10,border:'1px solid #d8dee8',borderRadius:9,padding:'11px 14px',background:'#fff',color:'#102746',fontWeight:700}}>Back to country and service</button>
       </section>)}
     </form>;
   } else if (title === 'Boost Socials') {
