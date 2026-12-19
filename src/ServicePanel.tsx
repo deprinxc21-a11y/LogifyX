@@ -280,10 +280,19 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       setLogsCategories(namedParents.map((p: any) => ({ id: Number(p.id) || 0, name: String(p.name), count: Number(p.available_categories_count) || 0 })));
       // Fetch each parent separately because the supplier paginates category results.
       const productResults = await Promise.allSettled(queryableParents.map(async parent => {
-        const response = await fetch('/api/xclusiveplugs/logs-categories?parent_category_id=' + encodeURIComponent(String(parent.id)), { cache: 'no-store' });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || 'Could not load supplier products.');
-        return payload;
+        const fetchPage = async (page: number) => {
+          const response = await fetch('/api/xclusiveplugs/logs-categories?parent_category_id=' + encodeURIComponent(String(parent.id)) + '&page=' + page, { cache: 'no-store' });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || 'Could not load supplier products.');
+          return payload;
+        };
+        const firstPage = await fetchPage(1);
+        const pageCount = Math.min(100, Math.max(1, Number(firstPage?.meta?.last_page ?? firstPage?.pagination?.last_page ?? 1) || 1));
+        if (pageCount === 1) return firstPage;
+        const laterPages = await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) => fetchPage(index + 2)));
+        const firstRows = rowsFrom(firstPage);
+        const laterRows = laterPages.flatMap(payload => rowsFrom(payload));
+        return { ...firstPage, data: [...firstRows, ...laterRows] };
       }));
       const successfulProducts = productResults.filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled');
       if (successfulProducts.length === 0 && queryableParents.length > 0) {
