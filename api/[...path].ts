@@ -128,6 +128,9 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/numbers-availability', handler: numbersAvailability },
   { match: (p) => p === '/api/numbers-purchase', handler: numbersPurchase },
   { match: (p) => p === '/api/numbers-check', handler: numbersCheck },
+  // Flat aliases avoid Vercel's nested-path routing gap for SMS order history/actions.
+  { match: (p, method) => p === '/api/numbers-orders' && method === 'GET', handler: numbersOrders },
+  { match: (p, method) => p === '/api/numbers-cancel' && method === 'POST', handler: numbersCancel },
   { match: (p, method) => p === '/api/xclusiveplugs/boost-quote' && method === 'GET', handler: xclusiveBoostQuote },
   { match: (p, method) => p === '/api/xclusiveplugs/boost-cancel' && method === 'POST', handler: xclusiveBoostCancel },
   { match: (p, method) => p === '/api/xclusiveplugs/boost-purchase' && method === 'POST', handler: xclusiveBoostPurchase },
