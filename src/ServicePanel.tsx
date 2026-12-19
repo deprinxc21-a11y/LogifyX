@@ -62,6 +62,8 @@ function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onR
   const [orders,setOrders] = useState<any[]>([]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
+  const [cancelBusyId,setCancelBusyId] = useState('');
+  const [cancelMessages,setCancelMessages] = useState<Record<string,string>>({});
   const load = async () => {
     setBusy(true); setError('');
     try {
@@ -80,18 +82,37 @@ function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onR
     </div>
     {error&&<p role="alert" style={{color:'#a12626'}}>{error}</p>}
     {!busy&&!error&&!orders.length&&<p>No number orders yet.</p>}
-    {orders.map(order=><article key={order.id} style={{border:'1px solid #e1e7ef',borderRadius:13,padding:14,background:'#fff'}}>
-      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
-        <strong style={{color:'#102746'}}>{order.service || 'SMS activation'}{order.country ? ' · '+order.country : ''}</strong>
-        <span style={{fontSize:12,fontWeight:800,color:'#8b672c'}}>{String(order.status).replaceAll('_',' ')}</span>
-      </div>
-      {order.number&&<p style={{margin:'9px 0 4px'}}>Number: <strong>{order.number}</strong></p>}
-      {order.code&&<p style={{margin:'4px 0'}}>Verification code: <strong style={{fontSize:18,letterSpacing:'.08em'}}>{order.code}</strong></p>}
-      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',fontSize:12,color:'#68778b',marginTop:8}}>
-        <span>₦{Number(order.priceNaira||0).toLocaleString('en-NG')}</span>
-        <span>{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</span>
-      </div>
-    </article>)}
+    {orders.map(order=>{
+      const status=String(order.status||'').toLowerCase();
+      const canCancel=!!order.number&&!order.code&&!/^(completed|complete|success|successful|cancelled|canceled|expired|refunded|released|failed|cancel_pending)$/i.test(status);
+      return <article key={order.id} style={{border:'1px solid #e1e7ef',borderRadius:13,padding:14,background:'#fff'}}>
+        <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
+          <strong style={{color:'#102746'}}>{order.service || 'SMS activation'}{order.country ? ' · '+order.country : ''}</strong>
+          <span style={{fontSize:12,fontWeight:800,color:'#8b672c'}}>{status.replaceAll('_',' ')}</span>
+        </div>
+        {order.number&&<p style={{margin:'9px 0 4px'}}>Number: <strong>{order.number}</strong></p>}
+        {order.code&&<p style={{margin:'4px 0'}}>Verification code: <strong style={{fontSize:18,letterSpacing:'.08em'}}>{order.code}</strong></p>}
+        <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',fontSize:12,color:'#68778b',marginTop:8}}>
+          <span>₦{Number(order.priceNaira||0).toLocaleString('en-NG')}</span>
+          <span>{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</span>
+        </div>
+        {canCancel&&<button type="button" onClick={async()=>{
+          if(cancelBusyId)return;
+          if(!window.confirm('Cancel this number activation? The supplier must confirm cancellation before the reserved amount is returned to your LogifyX wallet.'))return;
+          setCancelBusyId(order.id);setCancelMessages(current=>({...current,[order.id]:''}));
+          try{
+            const {data}=await api.post('/api/numbers/cancel',{orderId:order.id});
+            setCancelMessages(current=>({...current,[order.id]:data.message||'Cancellation status updated.'}));
+            await load();
+          }catch(error){
+            setCancelMessages(current=>({...current,[order.id]:describeServiceError(error)}));
+          }finally{setCancelBusyId('');}
+        }} disabled={cancelBusyId===order.id} style={{marginTop:10,minHeight:38,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'8px 12px',cursor:'pointer'}}>
+          {cancelBusyId===order.id?'Submitting cancellation…':'Cancel number'}
+        </button>}
+        {cancelMessages[order.id]&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{cancelMessages[order.id]}</small>}
+      </article>;
+    })}
   </div>;
 }
 
