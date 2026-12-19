@@ -168,11 +168,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [boostCategory, setBoostCategory] = useState('');
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
-  const [logsProducts, setLogsProducts] = useState<Array<{id:number;name:string;price:number;category:string;stock:number;image?:string;description:string}>>([]);
+  const [logsProducts, setLogsProducts] = useState<Array<{id:number;name:string;price:number;category:string;stock:number;image?:string;description:string;purchasable:boolean;currency:string}>>([]);
   const [logsCategories, setLogsCategories] = useState<Array<{id:number;name:string;count:number}>>([]);
   const [logsCategory, setLogsCategory] = useState('All services');
   const [logsMarginPercent, setLogsMarginPercent] = useState<number | null>(null);
-  const [selectedLogsProduct, setSelectedLogsProduct] = useState<{id:number;name:string;price:number;category:string;stock:number;description:string}|null>(null);
+  const [selectedLogsProduct, setSelectedLogsProduct] = useState<{id:number;name:string;price:number;category:string;stock:number;description:string;purchasable:boolean;currency:string}|null>(null);
   const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
   const [logsPurchaseMessage, setLogsPurchaseMessage] = useState('');
   const [selectedCustomServiceType, setSelectedCustomServiceType] = useState('');
@@ -274,20 +274,19 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         return candidates.find(Array.isArray) || [];
       };
       const parents = rowsFrom(parentsPayload);
-      // Keep supplier categories intact; eligibility is checked on each listing, not on category labels.
-      const visibleParents = parents.filter((p: any) => Number(p.id) > 0 && String(p.name || '').trim());
-      const visibleParentIds = new Set(visibleParents.map((p: any) => Number(p.id)));
-      setLogsCategories(visibleParents.map((p: any) => ({ id: Number(p.id), name: String(p.name), count: Number(p.available_categories_count) || 0 })));
-      // XclusivePlugs caps each category-list response at 100. Fetch each parent separately
-      // so a busy global catalogue cannot hide products beyond its first 100 entries.
-      const productResults = await Promise.allSettled(visibleParents.map(async parent => {
+      // Preserve every named supplier category; query all categories with usable IDs.
+      const namedParents = parents.filter((p: any) => String(p.name || '').trim());
+      const queryableParents = namedParents.filter((p: any) => Number(p.id) > 0);
+      setLogsCategories(namedParents.map((p: any) => ({ id: Number(p.id) || 0, name: String(p.name), count: Number(p.available_categories_count) || 0 })));
+      // Fetch each parent separately because the supplier paginates category results.
+      const productResults = await Promise.allSettled(queryableParents.map(async parent => {
         const response = await fetch('/api/xclusiveplugs/logs-categories?parent_category_id=' + encodeURIComponent(String(parent.id)), { cache: 'no-store' });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Could not load supplier products.');
         return payload;
       }));
       const successfulProducts = productResults.filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled');
-      if (successfulProducts.length === 0 && visibleParents.length > 0) {
+      if (successfulProducts.length === 0 && queryableParents.length > 0) {
         const failed = productResults.find((result): result is PromiseRejectedResult => result.status === 'rejected');
         throw failed?.reason || new Error('Could not load supplier products.');
       }
@@ -295,15 +294,30 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       if (productResults.some(result => result.status === 'rejected') && active) {
         setCatalogueError('Some supplier categories could not be loaded. Available listings are still shown.');
       }
-      // Exclude direct sales of social-media account access without hiding unrelated products by generic words.
-      const accountAccessListing = /\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,60}\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b|\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b.{0,60}\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b/i;
-      setLogsProducts(rows
-        .map((p: any) => {
-          const parentId = Number(p.parent_category?.id ?? p.parent_category_id ?? p.parent_id);
-          const parentName = String(p.parent_category?.name ?? p.parent_category_name ?? p.category?.name ?? 'Services');
-          return { id: Number(p.id), name: String(p.name || 'Supplier service'), supplierPrice: Number(p.price) || 0, price: configuredMargin === null || configuredMargin === undefined || !Number.isFinite(Number(configuredMargin)) ? 0 : Math.round((Number(p.price) || 0) * (1 + Number(configuredMargin) / 100)), category: parentName, stock: Number(p.available_quantity ?? p.stock) || 0, image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined, description: String(p.description || ''), parentId, currency: String(p.currency || 'NGN') };
-        })
-        .filter((p: any) => p.id > 0 && p.supplierPrice > 0 && (!Number.isFinite(p.parentId) || visibleParentIds.has(p.parentId)) && p.currency.toUpperCase() === 'NGN' && !accountAccessListing.test(p.name + ' ' + p.description + ' ' + p.category)));
+      // No keyword, platform, category, currency or stock filtering: preserve every
+      // supplier row. Invalid price/stock/ID data makes a row display-only, not invisible.
+      setLogsProducts(rows.map((p: any) => {
+        const parentId = Number(p.parent_category?.id ?? p.parent_category_id ?? p.parent_id);
+        const parentName = String(p.parent_category?.name ?? p.parent_category_name ?? p.category?.name ?? namedParents.find((parent: any) => Number(parent.id) === parentId)?.name ?? 'Services');
+        const supplierPrice = Number(p.price);
+        const currency = String(p.currency || 'NGN').toUpperCase();
+        const validPrice = Number.isFinite(supplierPrice) && supplierPrice > 0 && currency === 'NGN';
+        const validMargin = configuredMargin !== null && configuredMargin !== undefined && Number.isFinite(Number(configuredMargin));
+        const stockValue = Number(p.available_quantity ?? p.stock);
+        return {
+          id: Number(p.id) || 0,
+          name: String(p.name || 'Supplier service'),
+          supplierPrice: Number.isFinite(supplierPrice) ? supplierPrice : 0,
+          price: validPrice && validMargin ? Math.round(supplierPrice * (1 + Number(configuredMargin) / 100)) : 0,
+          category: parentName,
+          stock: Number.isFinite(stockValue) ? stockValue : 0,
+          image: typeof (p.image ?? p.image_url) === 'string' ? String(p.image ?? p.image_url) : undefined,
+          description: String(p.description || ''),
+          parentId,
+          currency,
+          purchasable: Number(p.id) > 0 && validPrice && validMargin && Number.isFinite(stockValue) && stockValue > 0
+        };
+      }));
     }).catch(error => {
       if (active) setCatalogueError(customerServiceError);
     }).finally(() => { if (active) setCatalogueLoading(false); });
@@ -661,15 +675,15 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           {product.image&&<img src={product.image} alt="" loading="lazy" style={{width:'100%',height:110,objectFit:'cover',borderRadius:9,marginBottom:10}}/>}
           <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
           <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1}}>{product.name}</h4>
-          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{logsMarginPercent===null?'Price being finalized':'₦'+product.price.toLocaleString('en-NG')}</strong>
+          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{product.price>0?'₦'+product.price.toLocaleString('en-NG'):'Price unavailable'}</strong>
           <small style={{color:'#68778b',marginBottom:12}}>Availability: {product.stock}</small>
           <div style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
             <button type="button" onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:'1px solid #102746',borderRadius:9,background:'#fff',color:'#102746',fontWeight:800,cursor:'pointer'}}>View product</button>
-            <button type="button" disabled={product.stock<1||logsMarginPercent===null} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.stock>0&&logsMarginPercent!==null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.stock>0&&logsMarginPercent!==null?'pointer':'not-allowed'}}>{logsMarginPercent===null?'Purchases unavailable':'Purchase with wallet'}</button>
+            <button type="button" disabled={!product.purchasable} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.purchasable?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.purchasable?'pointer':'not-allowed'}}>{product.purchasable?'Purchase with wallet':'Unavailable for purchase'}</button>
           </div>
         </article>)}
       </div>
-      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{logsMarginPercent===null?'Price being finalized':'₦'+selectedLogsProduct.price.toLocaleString('en-NG')}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||selectedLogsProduct.stock<1||logsMarginPercent===null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(describeServiceError(error));}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || selectedLogsProduct.stock < 1) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':logsMarginPercent===null?'Pricing being finalized':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
+      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{selectedLogsProduct.price>0?'₦'+selectedLogsProduct.price.toLocaleString('en-NG'):'Price unavailable'}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||!selectedLogsProduct.purchasable} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(describeServiceError(error));}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || !selectedLogsProduct.purchasable) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':!selectedLogsProduct.purchasable?'Unavailable for purchase':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
     </div>;  } else if (title === 'Number History') {
     form = <NumberHistory isLoggedIn={isLoggedIn} onRequireLogin={onRequireLogin}/>;
   } else if (title === 'Order History' || title === 'Account History') {
