@@ -73,7 +73,7 @@ export default async function handler(request: Request, response: ApiResponse) {
   if (action === 'logs-categories') {
     upstreamUrl.searchParams.set('per_page', '100');
     const page = url.searchParams.get('page') || '1';
-    if (!/^[1-9]\\d{0,5}$/.test(page)) {
+    if (!/^[1-9]\d{0,5}$/.test(page)) {
       response.status(400).json({ error: 'Invalid catalogue page.' });
       return;
     }
