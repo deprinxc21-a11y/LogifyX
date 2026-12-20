@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, Music2, UserRound, Shield, Camera, Send, ChevronRight } from 'lucide-react';
+import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, UserRound, Shield, ShieldCheck, LockKeyhole, ChevronRight } from 'lucide-react';
 import { api } from './api';
 
 type Props = {
@@ -55,43 +55,51 @@ const describeServiceError = (error: any): string => {
   return raw || `Request failed (${code}). Please try again.`;
 };
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
-const socialProductIcon = (name: string, category: string) => {
-  // Match against both the supplier product title and its parent category.
-  // Supplier names vary, so use word-boundary aliases as well as full brand names.
-  const value = (name + ' ' + category).normalize('NFKD').toLowerCase().replace(/[\\u0300-\\u036f]/g, ' ');
-  const base = { size: 25, strokeWidth: 2.2 };
-  const badge = (label: string, color: string, size = 25) =>
-    <b aria-hidden="true" style={{fontFamily:'Arial,sans-serif',fontSize:size,fontWeight:900,color,lineHeight:1,letterSpacing:'-.06em'}}>{label}</b>;
-  if (/instagram|insta\\b/.test(value)) return <Camera {...base} color="#C13584" />;
-  if (/facebook|\\bfb\\b/.test(value)) return badge('f','#1877F2',30);
-  if (/tiktok|tik tok/.test(value)) return <Music2 {...base} color="#111" />;
-  if (/telegram/.test(value)) return <Send {...base} color="#229ED9" />;
-  if (/youtube|\\byt\\b/.test(value)) return <span style={{display:'grid',placeItems:'center',width:32,height:23,borderRadius:7,background:'#FF0033',color:'#fff',fontSize:15,fontWeight:900}}>▶</span>;
-  if (/whatsapp|whats app/.test(value)) return <MessageCircle {...base} color="#25D366" />;
-  if (/twitter|\\bx\\b/.test(value)) return badge('𝕏','#111',25);
-  if (/snapchat|snap\\b/.test(value)) return badge('👻','#F4C400',25);
-  if (/discord/.test(value)) return badge('◕','#5865F2',28);
-  if (/reddit/.test(value)) return badge('r/','#FF4500',25);
-  if (/pinterest|pin\\b/.test(value)) return badge('P','#E60023',27);
-  if (/linkedin/.test(value)) return badge('in','#0A66C2',22);
-  if (/threads/.test(value)) return badge('@','#111',27);
-  if (/twitch/.test(value)) return badge('T','#9146FF',27);
-  if (/spotify/.test(value)) return badge('≋','#1DB954',30);
-  if (/google|gmail|\\bg\\s*mail\\b/.test(value)) return badge('G','#4285F4',27);
-  if (/microsoft|outlook|hotmail/.test(value)) return badge('M','#2563EB',25);
-  if (/netflix/.test(value)) return badge('N','#E50914',29);
-  if (/canva/.test(value)) return badge('C','#00C4CC',27);
-  if (/capcut/.test(value)) return badge('剪','#111',25);
-  if (/roblox/.test(value)) return badge('R','#111',27);
-  if (/steam/.test(value)) return badge('S','#171A21',27);
-  if (/apple|icloud/.test(value)) return badge('●','#111',25);
-  if (/chatgpt|openai/.test(value)) return badge('◎','#10A37F',29);
-  if (/vpn|proxy/.test(value)) return <Shield {...base} color="#2563EB" />;
-  if (/gaming|game account/.test(value)) return badge('Ｇ','#475569',25);
-  // Do not show a misleading platform logo for an unrecognised supplier item.
-  // Use a neutral category initial instead of the old random-looking grid icon.
-  const label = (category.trim() || name.trim()).split(/[\\s|:/_-]+/).filter(Boolean)[0] || 'S';
-  return badge(label.slice(0,1).toUpperCase(),'#64748b',25);
+type SocialBrand = { slug:string; color:string; label:string };
+const socialBrand = (name:string, category:string):SocialBrand|null => {
+  const value=(name+' '+category).normalize('NFKD').toLowerCase().replace(/[\\u0300-\\u036f]/g,' ');
+  const brands:[RegExp,string,string,string][]=[
+    [/instagram|insta\\b/,'instagram','E4405F','IG'],
+    [/facebook|\\bfb\\b/,'facebook','1877F2','f'],
+    [/tiktok|tik tok/,'tiktok','000000','♪'],
+    [/telegram/,'telegram','229ED9','TG'],
+    [/youtube|\\byt\\b/,'youtube','FF0000','▶'],
+    [/whatsapp|whats app/,'whatsapp','25D366','WA'],
+    [/twitter|\\bx\\b/,'x','000000','X'],
+    [/snapchat|snap\\b/,'snapchat','FFFC00','S'],
+    [/discord/,'discord','5865F2','D'],
+    [/reddit/,'reddit','FF4500','r'],
+    [/pinterest|pin\\b/,'pinterest','E60023','P'],
+    [/linkedin/,'linkedin','0A66C2','in'],
+    [/threads/,'threads','000000','@'],
+    [/twitch/,'twitch','9146FF','T'],
+    [/spotify/,'spotify','1DB954','S'],
+    [/google|gmail/,'google','4285F4','G'],
+    [/microsoft|outlook|hotmail/,'microsoft','5E5E5E','M'],
+    [/netflix/,'netflix','E50914','N'],
+    [/canva/,'canva','00C4CC','C'],
+    [/capcut/,'capcut','111111','C'],
+    [/roblox/,'roblox','111111','R'],
+    [/steam/,'steam','171A21','S'],
+    [/apple|icloud/,'apple','000000','A'],
+    [/chatgpt|openai/,'openai','10A37F','AI']
+  ];
+  const match=brands.find(([pattern])=>pattern.test(value));
+  return match?{slug:match[1],color:'#'+match[2],label:match[3]}:null;
+};
+const socialLogo = (brand:SocialBrand, size=32) => (
+  <span style={{position:'relative',display:'grid',placeItems:'center',width:size,height:size,flex:'0 0 auto'}}>
+    <b aria-hidden="true" style={{position:'absolute',fontFamily:'Arial,sans-serif',fontSize:size*.55,fontWeight:900,color:brand.color,lineHeight:1}}>{brand.label}</b>
+    <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.slug==='snapchat'?'000000':brand.color.slice(1)}`} alt="" loading="lazy" style={{position:'relative',width:'100%',height:'100%',objectFit:'contain'}} onError={event=>{event.currentTarget.style.display='none';}}/>
+  </span>
+);
+const socialProductIcon = (name:string, category:string) => {
+  const brand=socialBrand(name,category);
+  if(brand) return socialLogo(brand,34);
+  if(/vpn|proxy/i.test(name+' '+category)) return <ShieldCheck size={28} color="#1877F2" strokeWidth={2.4}/>;
+  if(/text|message|sms/i.test(name+' '+category)) return <MessageCircle size={28} color="#1877F2" strokeWidth={2.4}/>;
+  const label=(category.trim()||name.trim()).split(/[\\s|:/_-]+/).filter(Boolean)[0]||'S';
+  return <b aria-hidden="true" style={{fontFamily:'Arial,sans-serif',fontSize:23,fontWeight:900,color:'#64748b'}}>{label.slice(0,1).toUpperCase()}</b>;
 };
 const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter/i, Telegram:/telegram/i };
 const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
@@ -723,19 +731,18 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const visibleProducts = logsProducts.filter(product => (logsCategory === 'All services' || product.category === logsCategory) && (!logsSearch.trim() || matchesSearch(product.name) || matchesSearch(product.category)));
     const categoryIcon = (category:string, active:boolean) => {
       const name=category.toUpperCase();
-      const color=active?'#fff':'#263445';
-      const common={size:19,strokeWidth:2.1,color};
-      if(category==='All services') return <Grid2X2 {...common}/>;
-      if(name.includes('TEXT')||name.includes('MESSAG')) return <MessageCircle {...common}/>;
-      if(name.includes('TIKTOK')&&!name.includes('ACCOUNT')) return <Music2 {...common}/>;
-      if(name.includes('ACCOUNT')&&!name.includes('FACEBOOK')&&!name.includes('INSTAGRAM')&&!name.includes('TELEGRAM')) return <UserRound {...common}/>;
-      if(name.includes('VPN')) return <Shield {...common}/>;
-      if(name.includes('FACEBOOK')) return <b style={{fontSize:22,fontFamily:'Arial,sans-serif',fontWeight:900,color:active?'#fff':'#1877F2'}}>f</b>;
-      if(name.includes('INSTAGRAM')) return <Camera {...common}/>;
-      if(name.includes('TELEGRAM')) return <Send {...common}/>;
-      if(name.includes('YOUTUBE')) return <span style={{fontSize:16,color:active?'#fff':'#e62117'}}>▶</span>;
-      if(name.includes('WHATSAPP')) return <MessageCircle {...common}/>;
-      return <Grid2X2 {...common}/>;
+      const neutral=active?'#fff':'#263445';
+      if(category==='All services') return <Grid2X2 size={22} color={neutral} strokeWidth={2.4}/>;
+      if(name.includes('TEXT')||name.includes('MESSAG')) return <MessageCircle size={25} color={active?'#fff':'#1877F2'} strokeWidth={2.5}/>;
+      if(name.includes('TIKTOK')&&name.includes('ACCOUNT')) return <UserRound size={27} color={neutral} fill={active?'none':'#252525'} strokeWidth={2}/>;
+      if(name.includes('TIKTOK')) return socialLogo({slug:'tiktok',color:'#111111',label:'♪'},32);
+      if(name.includes('VPN')) return <span style={{display:'grid',placeItems:'center',position:'relative',color:active?'#fff':'#1877F2'}}><Shield size={32} fill={active?'none':'#1877F2'} strokeWidth={2.2}/><LockKeyhole size={14} color={active?'#fff':'#fff'} style={{position:'absolute'}}/></span>;
+      if(name.includes('FACEBOOK')) return socialLogo({slug:'facebook',color:'#1877F2',label:'f'},32);
+      if(name.includes('INSTAGRAM')) return socialLogo({slug:'instagram',color:'#E4405F',label:'IG'},32);
+      if(name.includes('TELEGRAM')) return socialLogo({slug:'telegram',color:'#229ED9',label:'TG'},32);
+      if(name.includes('YOUTUBE')) return socialLogo({slug:'youtube',color:'#FF0000',label:'▶'},32);
+      if(name.includes('WHATSAPP')) return socialLogo({slug:'whatsapp',color:'#25D366',label:'WA'},32);
+      return <Grid2X2 size={22} color={neutral}/>;
     };
     form = <div style={{display:'grid',gap:12,background:'#F2F2F2',padding:12,borderRadius:18,minWidth:0,width:'100%',boxSizing:'border-box'}}>
       <div style={{display:'flex',alignItems:'center',gap:9,minWidth:0}}>
