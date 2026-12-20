@@ -680,7 +680,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }
   };
 
-  return <div style={styles.shell} className={`lx-customer-dashboard${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}`}>
+  return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}`}>
     <header className="lx-customer-topbar">
       <button className="lx-mobile-brand" onClick={() => setTab(admin ? 'storefront' : 'dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
       <div className="lx-customer-top-actions"><span className="lx-customer-email"><span className="lx-customer-avatar">👤</span>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
