@@ -55,6 +55,20 @@ const describeServiceError = (error: any): string => {
   return raw || `Request failed (${code}). Please try again.`;
 };
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
+const socialProductIcon = (name: string, category: string) => {
+  const value = (name + ' ' + category).toLowerCase();
+  const base = { size: 25, strokeWidth: 2.2 };
+  if (/instagram/.test(value)) return <Camera {...base} color="#C13584" />;
+  if (/facebook/.test(value)) return <b style={{fontFamily:'Arial,sans-serif',fontSize:30,fontWeight:900,color:'#1877F2',lineHeight:1}}>f</b>;
+  if (/tiktok/.test(value)) return <Music2 {...base} color="#111" />;
+  if (/telegram/.test(value)) return <Send {...base} color="#229ED9" />;
+  if (/youtube/.test(value)) return <span style={{display:'grid',placeItems:'center',width:32,height:23,borderRadius:7,background:'#FF0033',color:'#fff',fontSize:15,fontWeight:900}}>▶</span>;
+  if (/whatsapp/.test(value)) return <MessageCircle {...base} color="#25D366" />;
+  if (/twitter|(^|\\W)x(\\W|$)/.test(value)) return <b style={{fontSize:25,fontWeight:900,color:'#111',lineHeight:1}}>𝕏</b>;
+  if (/google|gmail/.test(value)) return <b style={{fontSize:26,fontWeight:900,color:'#4285F4',lineHeight:1}}>G</b>;
+  if (/vpn|proxy/.test(value)) return <Shield {...base} color="#2563EB" />;
+  return <Grid2X2 {...base} color="#64748b" />;
+};
 const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter/i, Telegram:/telegram/i };
 const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
 const describeCatalogueError = (error:any) => { const status=Number(error?.status||0); const raw=String(error?.data?.error||error?.data?.message||error?.message||''); if(status===502||status===503||status===504||/UPSTREAM|PROVIDER_DOWN|NETWORK/i.test(String(error?.code||error?.data?.code||''))) return 'The supplier catalogue is temporarily unavailable. Please try again shortly.'; if(status>=500) return 'We could not load this catalogue right now. Please try again shortly.'; return raw || 'Could not load the supplier catalogue. Please try again.'; };
@@ -724,7 +738,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {!catalogueLoading&&!catalogueError&&logsProducts.length>0&&<div style={{display:'grid',gap:10,marginTop:5}}>
         <h3 style={{margin:'5px 0 0',fontSize:16,color:'#111'}}>{logsCategory==='All services'?'Available listings':logsCategory}</h3>
         {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',display:'flex',flexDirection:'column',minWidth:0}}>
-          {product.image&&<img src={product.image} alt="" loading="lazy" style={{width:'100%',height:110,objectFit:'cover',borderRadius:9,marginBottom:10}}/>}
+          <div aria-hidden="true" style={{width:48,height:48,borderRadius:13,background:'#f1f3f6',display:'grid',placeItems:'center',marginBottom:10}}>{socialProductIcon(product.name,product.category)}</div>
           <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
           <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1,overflowWrap:'anywhere'}}>{product.name}</h4>
           <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{product.price>0?'₦'+product.price.toLocaleString('en-NG'):'Price unavailable'}</strong>
