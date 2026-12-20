@@ -734,9 +734,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           ['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS Panel Control'],['smm','📣','SMM Panel Control'],['logs','📋','Logs Control'],
           ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['banners','🖼️','Advertisement Banners'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support'],['logsPrice','↳','Price Controls'],['revenue','💰','Revenue'],['finance','🏦','Finance and Treasury']
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
-        <button className={tab==='logsPrice'?'active':''} onClick={()=>setTab('logsPrice')} style={{paddingLeft:34,fontSize:13}}>↳ Price Controls</button>
-        <button className={tab==='revenue'?'active':''} onClick={()=>setTab('revenue')}><span>💰</span>Revenue</button>
-        <button className={tab==='finance'?'active':''} onClick={()=>setTab('finance')}><span>🏦</span>Finance &amp; Treasury</button>
         <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
