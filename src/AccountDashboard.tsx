@@ -732,7 +732,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
           ['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS Panel Control'],['smm','📣','SMM Panel Control'],['logs','📋','Logs Control'],
-          ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['banners','🖼️','Advertisement Banners'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support']
+          ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['banners','🖼️','Advertisement Banners'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support'],['logsPrice','↳','Price Controls'],['revenue','💰','Revenue'],['finance','🏦','Finance and Treasury']
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key as typeof tab)}><span>{icon}</span>{title}</button>)}
         <button className={tab==='logsPrice'?'active':''} onClick={()=>setTab('logsPrice')} style={{paddingLeft:34,fontSize:13}}>↳ Price Controls</button>
         <button className={tab==='revenue'?'active':''} onClick={()=>setTab('revenue')}><span>💰</span>Revenue</button>
