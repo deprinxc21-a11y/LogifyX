@@ -390,3 +390,23 @@
 .lx-ad-dots{position:absolute;z-index:2;bottom:13px;left:50%;transform:translateX(-50%);display:flex;gap:7px}
 .lx-ad-dots button{width:8px;height:8px;padding:0;border:0;border-radius:20px;background:#ffffff88;cursor:pointer}.lx-ad-dots button.active{width:23px;background:#FFC107}
 @media(max-width:650px){.lx-ad-slider{margin:18px 0 24px;border-radius:13px}.lx-ad-slide{height:205px}.lx-ad-copy{width:78%;padding:22px 20px}.lx-ad-copy h2{font-size:23px}.lx-ad-copy p{font-size:11px;margin-bottom:12px}.lx-ad-copy>b{padding:9px 12px}.lx-ad-arrow{width:30px;height:30px;font-size:22px}.lx-ad-arrow.prev{left:7px}.lx-ad-arrow.next{right:7px}}
+
+
+/* OFFICIAL LOGIFYX PALETTE — account/admin dashboard */
+.lx-customer-dashboard{background:#FFFFFF!important;color:#333333!important}
+.lx-customer-dashboard .lx-customer-topbar,.lx-customer-dashboard .lx-admin-shell{background:#0A1931!important;color:#FFFFFF!important}
+.lx-customer-dashboard .lx-admin-shell :is(a,button,span,small,p,strong){color:#FFFFFF!important}
+.lx-customer-dashboard .lx-admin-shell :is(button[aria-current="page"],button.active){background:#FFC107!important;color:#0A1931!important}
+.lx-customer-dashboard .lx-dashboard-main,.lx-customer-dashboard .lx-admin-content{background:#FFFFFF!important;color:#333333!important}
+.lx-customer-dashboard .lx-dashboard-main :is(h1,h2,h3,h4){color:#0A1931!important}
+.lx-customer-dashboard .lx-dashboard-main :is(p,label,td){color:#333333!important}
+.lx-customer-dashboard .lx-dashboard-main :is(small,.muted,.text-muted){color:#6C757D!important}
+.lx-customer-dashboard .lx-admin-panel,.lx-customer-dashboard .lx-admin-home-card,.lx-customer-dashboard .lx-admin-metric-grid article{background:#F8F9FA!important;color:#333333!important}
+.lx-customer-dashboard .lx-admin-panel :is(h1,h2,h3,h4,strong){color:#0A1931!important}
+.lx-customer-dashboard .lx-admin-panel button,.lx-customer-dashboard .lx-dashboard-main button{font-weight:700!important}
+.lx-customer-dashboard .lx-dashboard-main button:not(.secondary):not([data-variant="secondary"]){background:#FFC107;color:#0A1931}
+.lx-customer-dashboard .lx-dashboard-main button:hover{background:#E6A800;color:#0A1931}
+.lx-customer-dashboard .lx-admin-sidebar-toggle{background:#FFFFFF!important;color:#0A1931!important}
+.lx-customer-dashboard .lx-admin-shell :is(a,button):hover{color:#FFC107!important}
+.lx-banner-upload{background:#F8F9FA!important;color:#0A1931!important;border-color:#FFC107!important}
+.lx-banner-upload span{color:#6C757D!important}
