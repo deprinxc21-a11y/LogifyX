@@ -99,13 +99,18 @@ const socialLogo = (brand:SocialBrand, size=32) => {
     <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.slug==='snapchat'?'000000':brand.color.slice(1)}`} alt="" loading="lazy" style={{position:'relative',width:'100%',height:'100%',objectFit:'contain',filter:brand.slug==='tiktok'?'drop-shadow(-2px -1px #25F4EE) drop-shadow(2px 1px #FE2C55)':'none'}} onError={event=>{event.currentTarget.style.display='none';}}/>
   </span>;
 };
-const socialProductIcon = (name:string, category:string) => {
+const socialProductIcon = (name:string, category:string, image?:string) => {
+  const customImage=String(image||'').trim();
+  if(customImage && /^(https?:\\/\\/|data:image\\/)/i.test(customImage)) {
+    return <img src={customImage} alt="" loading="lazy" referrerPolicy="no-referrer" style={{width:38,height:38,objectFit:'contain',borderRadius:8}} onError={event=>{event.currentTarget.style.display='none';}}/>;
+  }
+  const value=(String(category||'')+' '+String(name||'')).toLowerCase();
   const brand=socialBrand(name,category);
-  if(brand) return socialLogo(brand,34);
-  if(/vpn|proxy/i.test(name+' '+category)) return <ShieldCheck size={28} color="#1877F2" strokeWidth={2.4}/>;
-  if(/text|message|sms/i.test(name+' '+category)) return <MessageCircle size={28} color="#1877F2" strokeWidth={2.4}/>;
-  const label=(category.trim()||name.trim()).split(/[\\s|:/_-]+/).filter(Boolean)[0]||'S';
-  return <b aria-hidden="true" style={{fontFamily:'Arial,sans-serif',fontSize:23,fontWeight:900,color:'#64748b'}}>{label.slice(0,1).toUpperCase()}</b>;
+  if(brand?.slug==='facebook' || /facebook|\\bfb\\b/.test(value)) return <span style={{display:'grid',placeItems:'center',width:38,height:38,borderRadius:'50%',background:'#1877F2',color:'#fff',fontFamily:'Arial,sans-serif',fontSize:32,fontWeight:900,lineHeight:1,paddingTop:3,boxSizing:'border-box'}}>f</span>;
+  if(brand) return socialLogo(brand,38);
+  if(/vpn|proxy/i.test(value)) return <ShieldCheck size={30} color="#1877F2" strokeWidth={2.4}/>;
+  if(/text|message|sms/i.test(value)) return <MessageCircle size={30} color="#1877F2" strokeWidth={2.4}/>;
+  return <Globe size={30} color="#64748b" strokeWidth={2.2}/>;
 };
 const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter/i, Telegram:/telegram/i };
 const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
@@ -788,7 +793,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {!catalogueLoading&&!catalogueError&&logsProducts.length>0&&<div style={{display:'grid',gap:10,marginTop:5}}>
         <h3 style={{margin:'5px 0 0',fontSize:16,color:'#111'}}>{logsCategory==='All services'?'Available listings':logsCategory}</h3>
         {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',display:'flex',flexDirection:'column',minWidth:0}}>
-          <div aria-hidden="true" style={{width:48,height:48,borderRadius:13,background:'#f1f3f6',display:'grid',placeItems:'center',marginBottom:10}}>{socialProductIcon(product.name,product.category)}</div>
+          <div aria-hidden="true" style={{width:48,height:48,borderRadius:13,background:'#f1f3f6',display:'grid',placeItems:'center',marginBottom:10}}>{socialProductIcon(product.name,product.category,product.image)}</div>
           <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
           <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1,overflowWrap:'anywhere'}}>{product.name}</h4>
           <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{product.price>0?'₦'+product.price.toLocaleString('en-NG'):'Price unavailable'}</strong>
