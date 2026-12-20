@@ -528,22 +528,40 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally { setAiBusy(false); }
   };
   useEffect(() => { if (admin && tab === 'banners') api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
-  const uploadBannerImage = async (file?: File) => {
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setBannerUploadError('Choose a JPG, PNG or WEBP image under 5 MB.');
+  const uploadBannerImage = async (selectedFile?: File) => {
+    if (!selectedFile) return;
+    if (selectedFile.size > 15 * 1024 * 1024 || !selectedFile.type.startsWith('image/')) {
+      setBannerUploadError('Choose an image under 15 MB.');
       return;
     }
     setBannerImageBusy(true);
     setBannerUploadError('');
     try {
+      // Convert iPhone HEIC/HEIF and other device photo formats to JPEG where supported.
+      let file = selectedFile;
+      let contentType = selectedFile.type.toLowerCase();
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
+        const bitmap = await createImageBitmap(selectedFile);
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Image conversion is not supported in this browser.');
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not convert this photo.')), 'image/jpeg', 0.88));
+        file = new File([blob], selectedFile.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+        contentType = 'image/jpeg';
+      }
+      if (file.size > 5 * 1024 * 1024) throw new Error('The image is over 5 MB after conversion. Choose a smaller photo.');
       const base64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-        reader.onerror = () => reject(new Error('Could not read the selected image.'));
+        reader.onerror = () => reject(new Error('Could not read the selected image. Please try again.'));
         reader.readAsDataURL(file);
       });
-      const result = await api.post('/api/admin/product-image', { fileName: file.name, contentType: file.type, base64 });
+      const result = await api.post('/api/admin/product-image', { fileName: file.name, contentType, base64 });
       const imageUrl = String(result.data?.imageUrl ?? '');
       if (!/^https:\/\//i.test(imageUrl)) throw new Error('The upload completed without returning a public image URL.');
       setBannerDraft(current => ({ ...current, imageUrl }));
@@ -555,9 +573,14 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setBannerImageBusy(false);
     }
   };
+  const normalizeBannerImageUrl = (value: string) => {
+    const input = value.trim();
+    const driveId = input.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([a-zA-Z0-9_-]+)/)?.[1];
+    return driveId ? 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(driveId) : input;
+  };
   const saveBanner = async () => {
     const title = bannerDraft.title.trim();
-    const imageUrl = bannerDraft.imageUrl.trim();
+    const imageUrl = normalizeBannerImageUrl(bannerDraft.imageUrl);
     const destinationUrl = bannerDraft.destinationUrl.trim();
     if (!title) { setBannerUploadError('Please enter a banner title.'); return; }
     if (!/^https:\/\//i.test(imageUrl)) { setBannerUploadError('Upload an image or paste a public HTTPS image URL.'); return; }
@@ -942,12 +965,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {tab === 'banners' && admin && <section className="lx-admin-panel lx-banner-manager">
         <h2>Homepage Banners</h2>
-        <p>Upload an image from your phone or computer, or paste a public HTTPS image URL. JPG, PNG or WEBP · maximum 5 MB.</p>
+        <p>Choose an image from your phone or computer, or paste a public image link. JPG, PNG, WEBP and supported phone photos · maximum 15 MB before conversion.</p>
         <div className="lx-banner-form">
-          <label>Public Image URL
-            <input style={styles.input} type="url" value={bannerDraft.imageUrl} onChange={e=>{setBannerDraft(p=>({...p,imageUrl:e.target.value}));setBannerUploadError('');}} placeholder="https://images.example.com/banner.jpg"/>
+          <label>Upload from this device
+            <input style={styles.input} type="file" accept="image/*" disabled={bannerImageBusy || bannerSaveBusy} onChange={e=>{const file=e.currentTarget.files?.[0]; if(file) void uploadBannerImage(file); e.currentTarget.value='';}}/>
           </label>
-          {(bannerImagePreview || bannerDraft.imageUrl) && <img className="lx-banner-preview" src={bannerImagePreview || bannerDraft.imageUrl} alt="Banner preview" onError={()=>setBannerUploadError('The image URL could not be previewed. Check that it is a public direct image URL.')}/>}
+          {bannerImageBusy && <p role="status">Uploading and preparing your image…</p>}
+          <label>Public Image URL
+            <input style={styles.input} type="url" value={bannerDraft.imageUrl} onChange={e=>{const imageUrl=normalizeBannerImageUrl(e.target.value);setBannerDraft(p=>({...p,imageUrl}));setBannerImagePreview('');setBannerUploadError('');}} placeholder="Paste a Google Drive sharing link or direct image URL"/>
+          </label>
+          {(bannerImagePreview || bannerDraft.imageUrl) && <img className="lx-banner-preview" src={bannerImagePreview || normalizeBannerImageUrl(bannerDraft.imageUrl)} alt="Banner preview" onError={()=>setBannerUploadError('The image link cannot be displayed. For Google Drive, set General access to “Anyone with the link” and ensure the file is an image.')}/>}
           <label>Banner Title
             <input style={styles.input} maxLength={100} value={bannerDraft.title} onChange={e=>setBannerDraft(p=>({...p,title:e.target.value}))} placeholder="Enter banner title"/>
           </label>
