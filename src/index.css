@@ -1732,3 +1732,89 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
   .approved-hero:after { display:none!important; }
   .approved-hero-copy { position:relative!important; z-index:2!important; }
 }
+
+
+/* Admin dashboard isolation: keep the legacy admin shell separate from
+   customer-dashboard mobile rules and storefront styling. */
+.lx-admin-dashboard .lx-dashboard-main:has(> .lx-admin-shell) {
+  display: grid !important;
+  grid-template-columns: 260px minmax(0, 1fr) !important;
+  align-items: start !important;
+  gap: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+.lx-admin-dashboard .lx-admin-shell {
+  display: flex !important;
+  flex: 0 0 260px !important;
+  width: 260px !important;
+  min-width: 260px !important;
+  max-width: 260px !important;
+  min-height: calc(100vh - 72px) !important;
+  box-sizing: border-box !important;
+}
+.lx-admin-dashboard .lx-admin-content {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  padding: 24px !important;
+}
+.lx-admin-dashboard .lx-banner-row {
+  display: grid !important;
+  grid-template-columns: 120px minmax(200px, 1fr) auto !important;
+  align-items: center !important;
+  gap: 14px !important;
+  min-width: 0 !important;
+}
+.lx-admin-dashboard .lx-banner-row img {
+  width: 120px !important;
+  height: 80px !important;
+  object-fit: cover !important;
+}
+.lx-admin-dashboard .lx-banner-row b {
+  display: block !important;
+  min-width: 200px !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+  letter-spacing: normal !important;
+  line-height: 1.4 !important;
+}
+.lx-admin-dashboard .lx-banner-row button {
+  width: auto !important;
+  min-width: max-content !important;
+  white-space: nowrap !important;
+}
+@media (max-width: 760px) {
+  .lx-admin-dashboard .lx-customer-dashboard-layout {
+    display: block !important;
+  }
+  .lx-admin-dashboard .lx-dashboard-main:has(> .lx-admin-shell) {
+    display: grid !important;
+    grid-template-columns: 260px minmax(0, 1fr) !important;
+    overflow-x: auto !important;
+  }
+  .lx-admin-dashboard .lx-admin-content {
+    min-width: 520px !important;
+    padding: 16px !important;
+  }
+  .lx-admin-dashboard .lx-admin-shell {
+    position: sticky !important;
+    left: 0 !important;
+    top: 0 !important;
+    min-height: calc(100vh - 62px) !important;
+  }
+  .lx-admin-dashboard .lx-banner-row {
+    grid-template-columns: 88px minmax(200px, 1fr) auto !important;
+    gap: 10px !important;
+  }
+  .lx-admin-dashboard .lx-banner-row img {
+    width: 88px !important;
+    height: 64px !important;
+  }
+}
