@@ -792,3 +792,103 @@
   .lx-customer-dashboard.lx-admin-dashboard .lx-banner-row b {min-width:0!important}
   .lx-customer-dashboard.lx-admin-dashboard .lx-banner-row button {grid-column:1/-1;justify-self:start}
 }
+
+/* Admin mockup contract: one left rail, exact palette, no motion or secondary navigation. */
+.lx-customer-dashboard.lx-admin-dashboard {
+  background:#FFFFFF!important;color:#333333!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-customer-topbar {
+  margin-left:260px!important;width:calc(100% - 260px)!important;
+  box-sizing:border-box!important;background:#FFFFFF!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-customer-dashboard-layout {
+  display:block!important;max-width:none!important;width:100%!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-main {
+  display:block!important;margin:0 0 0 260px!important;
+  width:calc(100% - 260px)!important;max-width:none!important;
+  min-width:0!important;padding:0!important;overflow-x:hidden!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell {
+  position:fixed!important;left:0!important;top:0!important;bottom:0!important;
+  width:260px!important;min-width:260px!important;max-width:260px!important;
+  height:100vh!important;min-height:100vh!important;box-sizing:border-box!important;
+  display:flex!important;flex-direction:column!important;overflow-y:auto!important;
+  z-index:100!important;background:#0A1931!important;color:#FFFFFF!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {
+  width:100%!important;max-width:none!important;min-width:0!important;
+  margin:0!important;padding:26px 30px 44px!important;box-sizing:border-box!important;
+  background:#FFFFFF!important;color:#333333!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-brand {color:#FFC107!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-nav-label {color:#E8EAF0!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell button {
+  background:transparent!important;color:#FFFFFF!important;
+  border:0!important;border-radius:5px!important;box-shadow:none!important;
+  transition:none!important;animation:none!important;transform:none!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell button.active {
+  background:#FFC107!important;color:#0A1931!important;font-weight:800!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell button:not(.active):hover {
+  background:transparent!important;color:#FFFFFF!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content h1,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content h2,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content h3 {color:#0A1931!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content p {color:#333333!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-panel,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-home,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-dash-stats>div {
+  background:#FFFFFF!important;color:#333333!important;border:1px solid #E8EAF0!important;
+  border-radius:12px!important;box-shadow:0 4px 16px rgba(10,25,49,.05)!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content button {
+  transition:none!important;animation:none!important;transform:none!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content input,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content select,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content textarea {
+  background:#FFFFFF!important;color:#333333!important;border:1px solid #D9E0E9!important;
+  border-radius:7px!important;max-width:100%;box-sizing:border-box;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-toggle {display:none!important}
+@media(max-width:760px) {
+  .lx-customer-dashboard.lx-admin-dashboard .lx-customer-topbar {
+    margin-left:0!important;width:100%!important;padding-left:58px!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-main {
+    margin:0!important;width:100%!important;padding:0!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell {
+    display:none!important;left:0!important;top:0!important;bottom:0!important;
+    width:min(82vw,300px)!important;min-width:0!important;max-width:300px!important;
+    height:100dvh!important;min-height:100dvh!important;z-index:200!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard.lx-admin-sidebar-open .lx-admin-shell {
+    display:flex!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {
+    padding:16px 12px 30px!important;width:100%!important;min-width:0!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-toggle {
+    display:flex!important;position:fixed!important;top:11px!important;left:10px!important;
+    z-index:220!important;width:40px!important;height:40px!important;padding:0!important;
+    align-items:center!important;justify-content:center!important;
+    background:#FFC107!important;color:#0A1931!important;border:0!important;
+    border-radius:7px!important;font-size:0!important;box-shadow:none!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome {
+    padding:20px 14px 20px 54px!important;display:block!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-toggle svg {width:21px;height:21px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .lx-customer-dashboard.lx-admin-dashboard *,
+  .lx-customer-dashboard.lx-admin-dashboard *::before,
+  .lx-customer-dashboard.lx-admin-dashboard *::after {
+    animation:none!important;transition:none!important;scroll-behavior:auto!important;
+  }
+}
