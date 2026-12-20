@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, UserRound, Shield, ShieldCheck, LockKeyhole, Camera, Send, ChevronRight } from 'lucide-react';
+import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, UserRound, Shield, LockKeyhole, Camera, Send, ChevronRight } from 'lucide-react';
 import { api } from './api';
 
 type Props = {
