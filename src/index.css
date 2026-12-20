@@ -1818,3 +1818,34 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
     height: 64px !important;
   }
 }
+
+
+/* Catalogue card layout containment — scoped to the product catalogue only. */
+.shop-section .product-grid {
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))!important;
+  width:100%!important; min-width:0!important; max-width:100%!important;
+  overflow:visible!important; align-items:stretch!important;
+}
+.shop-section .product-grid > *,
+.shop-section .product-card {
+  box-sizing:border-box!important; min-width:0!important; max-width:100%!important;
+  width:100%!important; position:relative!important; transform:none!important;
+}
+.shop-section .product-card { overflow:hidden!important; }
+.shop-section .product-info,
+.shop-section .product-info h3,
+.shop-section .product-bottom { min-width:0!important; max-width:100%!important; }
+.shop-section .product-info h3 { overflow-wrap:anywhere!important; word-break:normal!important; }
+@media(max-width:650px) {
+  .shop-section { width:100%!important; max-width:100%!important; min-width:0!important; overflow-x:hidden!important; }
+  .shop-section .product-grid {
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:12px!important; width:100%!important; padding-inline:0!important;
+  }
+  .shop-section .product-grid > *,
+  .shop-section .product-card {
+    width:100%!important; min-width:0!important; max-width:100%!important;
+    margin:0!important; transform:none!important;
+  }
+}
