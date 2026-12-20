@@ -622,21 +622,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {catalogueError && <div className="lx-catalogue-error" role="status" style={{display:'grid',gap:8}}><span>{catalogueError}</span><button type="button" onClick={()=>{setCatalogueError('');setCatalogueRetry(value=>value+1);}} style={{justifySelf:'start',border:'1px solid #cbd5e1',borderRadius:8,background:'#fff',color:'#102746',padding:'8px 12px',fontWeight:800}}>Retry catalogue</button></div>}
       {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name}</small>}
       <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || boostQuoteBusy || !selectedBoostService || !quantityValid}>{boostQuoteBusy?'Confirming price…':'Continue'} {!boostQuoteBusy&&<ArrowRight size={16}/>}</button>
-      {isLoggedIn && <section className="lx-number-result" aria-label="Your Boost Socials orders" style={{marginTop:14}}>
-        <b>Your Boost Socials orders</b>
-        {boostOrdersLoading && <small>Loading your order history…</small>}
-        {boostOrdersError && <small className="lx-catalogue-error" role="alert">{boostOrdersError}</small>}
-        {!boostOrdersLoading && !boostOrdersError && boostOrders.length === 0 && <small>No Boost Socials orders yet.</small>}
-        {boostOrders.map(order => <article key={order.id} style={{borderTop:'1px solid #dce5ef',paddingTop:10,marginTop:10,display:'grid',gap:4}}>
-          <b>{order.serviceName} · {order.quantity}</b>
-          <small>Status: {String(order.status).replace(/_/g,' ')}</small>
-          <small>Amount: ₦{(Number(order.amountKobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</small>
-          <small>Reference: {order.id}</small>
-          {order.target && <small style={{overflowWrap:'anywhere'}}>Target: {order.target}</small>}
-          {(!/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|released|failed)$/i.test(String(order.status||'')) && !/^(completed|complete|delivered|success|successful|cancelled|canceled|refunded|released|failed)$/i.test(String(order.localStatus||''))) && <button type="button" onClick={()=>void manageBoostCancellation(order)} disabled={!!boostOrderActions[order.id]} style={{marginTop:5,minHeight:36,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,cursor:'pointer'}}>{boostOrderActions[order.id]?(boostOrderActions[order.id]==='check'?'Checking…':'Submitting…'):order.cancelRequested?'Check cancellation':'Cancel order'}</button>}
-          {boostOrderMessages[order.id] && <small role="status" style={{color:'#8a5a16'}}>{boostOrderMessages[order.id]}</small>}
-        </article>)}
-      </section>}
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
         <b>Order summary</b>
         <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
