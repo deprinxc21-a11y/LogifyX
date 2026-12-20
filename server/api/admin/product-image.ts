@@ -13,9 +13,9 @@ export default async function handler(request: Request, response: ApiResponse) {
     const contentType = typeof body.contentType === 'string' ? body.contentType.toLowerCase() : '';
     const base64 = typeof body.base64 === 'string' ? body.base64 : '';
     const maxBytes = 5 * 1024 * 1024;
-    const allowed = new Set(['image/jpeg', 'image/png']);
+    const allowed = new Set(['image/jpeg', 'image/png', 'image/webp']);
     if (!allowed.has(contentType) || !base64 || base64.length > Math.ceil(maxBytes * 4 / 3) + 8 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
-      response.status(400).json({ error: 'Choose a JPG or PNG image under 5 MB.' }); return;
+      response.status(400).json({ error: 'Choose a JPG, PNG or WEBP image under 5 MB.' }); return;
     }
     const buffer = Buffer.from(base64, 'base64');
     if (!buffer.length || buffer.length > maxBytes || buffer.toString('base64').replace(/=+$/, '') !== base64.replace(/=+$/, '')) {
