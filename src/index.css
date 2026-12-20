@@ -1713,3 +1713,22 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
   .hero-app { width:48px!important;height:48px!important;font-size:32px!important;border-radius:12px!important; }
   .hero-deal-seal { transform:scale(.78)!important; }
 }
+
+
+/* Approved hero background: faded LogifyX logo behind the welcome copy.
+   Keep the navy overlay and leave Quick Links untouched. */
+@media (max-width: 650px) {
+  .approved-hero { isolation:isolate!important; }
+  .approved-hero:before {
+    display:block!important; content:""!important; position:absolute!important;
+    inset:0!important; top:0!important; right:0!important;
+    width:100%!important; height:100%!important; border:0!important;
+    border-radius:0!important; opacity:.12!important; z-index:0!important;
+    background-image:url("/logifyx-logo.svg")!important;
+    background-repeat:no-repeat!important; background-position:center 48%!important;
+    background-size:min(88vw,440px) auto!important;
+    pointer-events:none!important;
+  }
+  .approved-hero:after { display:none!important; }
+  .approved-hero-copy { position:relative!important; z-index:2!important; }
+}
