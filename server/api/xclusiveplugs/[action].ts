@@ -123,7 +123,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         payload.data = payload.data.map((row: any) => {
           const supplierRate = Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000);
           const valid = Number.isFinite(supplierRate) && supplierRate > 0 && String(row.currency || 'NGN').toUpperCase() === 'NGN';
-          return { ...row, customer_rate_per_1000: valid ? Number((supplierRate * (1 + marginPercent / 100)).toFixed(2)) : null, customer_currency: 'NGN' };
+          return { ...row, customer_rate_per_1000: valid ? Number((supplierRate * (1 + marginPercent / 100)).toFixed(2)) : null, customer_margin_percent: marginPercent, customer_currency: 'NGN' };
         });
       }
     }
