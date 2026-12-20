@@ -1,8 +1,4 @@
-import { ID } from 'node-appwrite';
-import { InputFile } from 'node-appwrite/file';
-import { getStorage, requireAdmin } from '../_lib/appwrite.js';
-
-const BANNER_BUCKET_ID = 'logifyx_banners';
+import { STORAGE_BUCKET_ID, requireAdmin } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
@@ -23,24 +19,38 @@ export default async function handler(request: Request, response: ApiResponse) {
     if (!buffer.length || buffer.length > maxBytes || buffer.toString('base64').replace(/=+$/, '') !== base64.replace(/=+$/, '')) {
       response.status(400).json({ error: 'The uploaded image is invalid or exceeds the 5 MB limit.' }); return;
     }
+    if (!process.env.APPWRITE_ENDPOINT || !process.env.APPWRITE_PROJECT_ID || !process.env.APPWRITE_API_KEY) {
+      throw new Error('Appwrite server configuration is incomplete.');
+    }
+    const endpoint = process.env.APPWRITE_ENDPOINT.replace(/\/+$/, '');
+    const projectId = process.env.APPWRITE_PROJECT_ID;
+    const fileId = crypto.randomUUID();
     const safeName = (fileName || 'homepage-banner').replace(/[^a-zA-Z0-9._-]/g, '_');
-    const storage = getStorage();
-    const file = await storage.createFile({
-      bucketId: BANNER_BUCKET_ID,
-      fileId: ID.unique(),
-      file: InputFile.fromBuffer(buffer, safeName),
+    const form = new FormData();
+    form.append('fileId', fileId);
+    form.append('file', new Blob([buffer], { type: contentType }), safeName);
+    const url = new URL(endpoint + '/storage/buckets/' + encodeURIComponent(STORAGE_BUCKET_ID) + '/files');
+    url.searchParams.append('permissions[]', 'read("any")');
+    const upload = await fetch(url, {
+      method: 'POST',
+      headers: { 'X-Appwrite-Project': projectId, 'X-Appwrite-Key': process.env.APPWRITE_API_KEY, accept: 'application/json' },
+      body: form,
+      signal: AbortSignal.timeout(25000),
     });
-    // This bucket has File Security OFF and bucket-level READ(any), so the
-    // deterministic Appwrite view endpoint is public. Do not stringify the
-    // server SDK getFileView response: in the Node SDK it is a binary response,
-    // not a browser URL.
-    const endpoint = String(process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\/+$/, '');
-    const projectId = String(process.env.APPWRITE_PROJECT_ID || '').trim();
-    const imageUrl = endpoint + '/storage/buckets/' + encodeURIComponent(BANNER_BUCKET_ID) + '/files/' + encodeURIComponent(file.$id) + '/view' + (projectId ? '?project=' + encodeURIComponent(projectId) : '');
-    console.info('[LogifyX banner upload] Appwrite file created', { bucketId: BANNER_BUCKET_ID, fileId: file.$id, imageUrl });
-    response.status(200).json({ imageUrl, image_url: imageUrl, url: imageUrl, fileId: file.$id, bucketId: BANNER_BUCKET_ID, path: BANNER_BUCKET_ID + ':' + file.$id, fileName: file.name });
+    const responseText = await upload.text();
+    let result: Record<string, any> = {};
+    try { result = responseText ? JSON.parse(responseText) : {}; } catch { /* handled below */ }
+    if (!upload.ok) {
+      const detail = typeof result.message === 'string' ? result.message : 'Appwrite rejected the image upload (HTTP ' + upload.status + ').';
+      console.error('[LogifyX banner upload] Appwrite REST upload failed', { status: upload.status, detail });
+      response.status(upload.status >= 400 && upload.status < 500 ? 400 : 502).json({ error: detail });
+      return;
+    }
+    const imageUrl = endpoint + '/storage/buckets/' + encodeURIComponent(STORAGE_BUCKET_ID) + '/files/' + encodeURIComponent(String(result.$id || fileId)) + '/view?project=' + encodeURIComponent(projectId);
+    response.status(200).json({ imageUrl, fileId: result.$id || fileId, bucketId: STORAGE_BUCKET_ID, fileName: result.name || safeName });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The banner image upload could not be completed.';
+    console.error('[LogifyX banner upload] request failed', error);
     const status = /Administrator/.test(message) ? 403 : /Authentication/.test(message) ? 401 : 500;
     response.status(status).json({ error: message });
   }
