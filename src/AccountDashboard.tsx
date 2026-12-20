@@ -116,7 +116,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [showBalance, setShowBalance] = useState(true);
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 768px)').matches);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
-  const [admin, setAdmin] = useState(isAdminEmail);
+  const [admin, setAdmin] = useState(false);
+  const [adminAccessChecked, setAdminAccessChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [resendStatus, setResendStatus] = useState<any>(null);
@@ -182,9 +183,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const adminResponse = await api.get('/api/admin/access');
         adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
         setAdmin(adminAllowed);
+        setAdminAccessChecked(true);
         if (isAdminEmail && !adminAllowed) setMessage('Administrator sign-in could not be verified. Please sign in again.');
       } catch {
         setAdmin(false);
+        setAdminAccessChecked(true);
         if (isAdminEmail) setMessage('Admin verification is temporarily unavailable. Please refresh in a moment.');
       }
       const customerTasks = await Promise.allSettled([api.get('/api/account'), api.get('/api/esimtrade/orders'), api.get('/api/support/tickets'), api.get('/api/products'), api.get('/api/xclusiveplugs/logs-orders'), api.get('/api/xclusiveplugs/boost-orders'), api.get('/api/wallet')]);
@@ -679,6 +682,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setResendBusy(false);
     }
   };
+
+  if (!adminAccessChecked) return <div style={{ ...styles.shell, display: 'grid', placeItems: 'center', padding: 24 }} role="status" aria-live="polite">Loading your secure LogifyX dashboard…</div>;
 
   return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
     <header className="lx-customer-topbar">
