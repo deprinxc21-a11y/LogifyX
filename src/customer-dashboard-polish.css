@@ -530,3 +530,49 @@
     max-width:none !important;
   }
 }
+
+
+/* Mobile admin navigation: content remains full width; the menu is an explicit overlay. */
+@media (max-width: 768px) {
+  .lx-admin-dashboard,
+  .lx-admin-dashboard .lx-customer-dashboard-layout,
+  .lx-admin-dashboard .lx-dashboard-main,
+  .lx-admin-dashboard .lx-admin-content {
+    width:100%!important; max-width:100%!important; min-width:0!important;
+    margin-left:0!important; margin-right:0!important;
+  }
+  .lx-admin-dashboard .lx-customer-topbar {
+    width:100%!important; max-width:100%!important; margin-left:0!important;
+    position:relative!important; z-index:30!important;
+  }
+  .lx-admin-dashboard .lx-dashboard-main {
+    padding:14px 12px 32px!important; overflow-x:hidden!important;
+  }
+  .lx-admin-dashboard .lx-admin-shell { display:none!important; }
+  .lx-admin-dashboard.lx-admin-sidebar-open .lx-admin-shell {
+    display:flex!important; position:fixed!important; left:0!important; top:0!important;
+    bottom:0!important; width:min(82vw,300px)!important; height:100dvh!important;
+    max-height:100dvh!important; overflow-y:auto!important; overflow-x:hidden!important;
+    z-index:1000!important; padding:18px 12px!important;
+    box-shadow:12px 0 35px rgba(0,0,0,.28)!important;
+  }
+  .lx-admin-dashboard.lx-admin-sidebar-open:after {
+    content:""; position:fixed; inset:0; z-index:999;
+    background:rgba(7,18,38,.52); pointer-events:none;
+  }
+  .lx-admin-dashboard .lx-dashboard-welcome {
+    display:flex!important; flex-wrap:wrap!important; align-items:flex-start!important;
+    gap:12px!important; min-width:0!important;
+  }
+  .lx-admin-dashboard .lx-admin-sidebar-toggle {
+    display:inline-flex!important; flex:0 0 auto!important;
+    width:42px!important; height:42px!important; padding:0!important;
+    font-size:0!important; align-items:center!important; justify-content:center!important;
+  }
+  .lx-admin-dashboard .lx-admin-content { box-sizing:border-box!important; }
+  .lx-admin-dashboard .lx-admin-panel,
+  .lx-admin-dashboard .lx-admin-home-card,
+  .lx-admin-dashboard .lx-admin-home-heading,
+  .lx-admin-dashboard .lx-admin-grid,
+  .lx-admin-dashboard .lx-admin-metric-grid { min-width:0!important; max-width:100%!important; }
+}
