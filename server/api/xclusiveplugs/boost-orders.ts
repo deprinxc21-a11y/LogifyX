@@ -17,7 +17,7 @@ async function getLiveStatus(providerOrderId: string, headers: Record<string, st
     if (!payload || payload.success === false) return null;
     const order = payload.data ?? payload;
     const status = typeof order.status === 'string' ? order.status : null;
-    return status ? { status, progress: Number.isFinite(Number(order.progress)) ? Number(order.progress) : null } : null;
+    return status ? { status, progress: Number.isFinite(Number(order.progress)) ? Number(order.progress) : null, cancel: order.cancel === true } : null;
   } catch {
     return null;
   }
@@ -42,7 +42,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     const headers = apiKey ? { Accept: 'application/json', Authorization: 'Bearer ' + apiKey } : null;
     // Refresh only active orders; completed history remains served from the local record.
     const active = selected.filter(row => row.providerOrderId && !/^(completed|cancelled|canceled|failed|refunded)$/i.test(String(row.status || '')));
-    const live = new Map<string, { status: string; progress: number | null }>();
+    const live = new Map<string, { status: string; progress: number | null; cancel: boolean }>();
     if (headers) {
       for (let i = 0; i < active.length; i += 5) {
         const batch = active.slice(i, i + 5);
@@ -59,6 +59,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         supplierStatus: supplier?.status ?? null,
         progress: supplier?.progress ?? null,
         liveStatusChecked: Boolean(supplier),
+        cancelEligible: Boolean(supplier && supplier.cancel && /^(pending|queued|awaiting)$/i.test(supplier.status) && (supplier.progress === null || supplier.progress <= 0)),
         amountKobo: Number(row.amountKobo) || 0,
         providerOrderId: row.providerOrderId ?? null,
         cancelRequested: Boolean(row.details?.cancelRequestedAt),
