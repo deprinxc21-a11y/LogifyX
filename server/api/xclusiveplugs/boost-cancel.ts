@@ -52,7 +52,14 @@ export default async function handler(request:Request,response:ApiResponse){
       supplier=await supplierRequest('/boost/orders/'+encodeURIComponent(order.providerOrderId)+'/check','POST',apiKey);
     }else{
       const current=await supplierRequest('/boost/orders/'+encodeURIComponent(order.providerOrderId),'GET',apiKey);
-      if(current.cancel!==true){response.status(409).json({error:'The supplier does not currently allow cancellation for this order.'});return;}
+      const currentStatus=normalizedStatus(current.status);
+      const progress=Number(current.progress);
+      const stillPending=/^(pending|queued|awaiting)$/.test(currentStatus);
+      const deliveryNotStarted=!Number.isFinite(progress)||progress<=0;
+      if(current.cancel!==true||!stillPending||!deliveryNotStarted){
+        response.status(409).json({error:'This order can only be cancelled before the supplier starts delivery.'});
+        return;
+      }
       supplier=await supplierRequest('/boost/orders/'+encodeURIComponent(order.providerOrderId)+'/cancel','POST',apiKey);
     }
 
