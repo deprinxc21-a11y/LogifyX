@@ -56,7 +56,7 @@ const describeServiceError = (error: any): string => {
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
 const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter/i, Telegram:/telegram/i };
 const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
-const describeCatalogueError = (error:any) => { const status=Number(error?.status||0); const code=String(error?.data?.providerCode||error?.data?.code||error?.code||(status?`HTTP_${status}`:'UNKNOWN_ERROR')); const message=String(error?.data?.error||error?.data?.message||error?.message||'Catalogue request failed.'); return `Boost catalogue error${status?` (HTTP ${status})`:''} · ${code}: ${message}`; };
+const describeCatalogueError = (error:any) => { const status=Number(error?.status||0); const raw=String(error?.data?.error||error?.data?.message||error?.message||''); if(status===502||status===503||status===504||/UPSTREAM|PROVIDER_DOWN|NETWORK/i.test(String(error?.code||error?.data?.code||''))) return 'The supplier catalogue is temporarily unavailable. Please try again shortly.'; if(status>=500) return 'We could not load this catalogue right now. Please try again shortly.'; return raw || 'Could not load the supplier catalogue. Please try again.'; };
 
 function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onRequireLogin:()=>void }) {
   const [orders,setOrders] = useState<any[]>([]);
@@ -120,7 +120,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [country, setCountry] = useState('United States');
   const [service, setService] = useState('WhatsApp');
   const [countrySearch, setCountrySearch] = useState('');
+  const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
   const [serviceSearch, setServiceSearch] = useState('');
+  const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [availabilityResult, setAvailabilityResult] = useState<any>(null);
    const [selectedNumberServerId, setSelectedNumberServerId] = useState('logifyx:1');
@@ -564,18 +566,18 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     };
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
       {field('Country', <div className="lx-search-select">
-        <input type="search" value={countrySearch} onChange={e => setCountrySearch(e.target.value)} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
-        <select value={country} onChange={e => { setCountry(e.target.value); setAvailabilityResult(null); }} disabled={!countryOptions.length}>
-          {visibleCountries.map(item => <option key={item.id} value={item.id}>{popularCountries.some(name => name.toLowerCase() === item.name.toLowerCase()) ? '★ ' : ''}{countryFlag(item)} {item.name}</option>)}
-          {!visibleCountries.length && <option disabled value="">No results found</option>}
-        </select>
+        <input type="search" role="combobox" aria-expanded={countryDropdownOpen} aria-controls="lx-country-options" value={countrySearch || countryOptions.find(item=>item.id===country)?.name || ''} onFocus={()=>{setCountrySearch('');setCountryDropdownOpen(true);}} onChange={e=>{setCountrySearch(e.target.value);setCountryDropdownOpen(true);}} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
+        {countryDropdownOpen && <div id="lx-country-options" className="lx-search-options" role="listbox">
+          {visibleCountries.map(item=><button type="button" role="option" aria-selected={country===item.id} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>{setCountry(item.id);setCountrySearch('');setCountryDropdownOpen(false);setAvailabilityResult(null);}}>{popularCountries.some(name=>name.toLowerCase()===item.name.toLowerCase())?'★ ':''}{countryFlag(item)} {item.name}</button>)}
+          {!visibleCountries.length&&<small>No matching countries.</small>}
+        </div>}
       </div>)}
       {field('Service', <div className="lx-search-select">
-        <input type="search" value={serviceSearch} onChange={e => setServiceSearch(e.target.value)} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
-        <select value={service} onChange={e => { setService(e.target.value); setAvailabilityResult(null); }} disabled={!serviceOptions.length}>
-          {visibleServices.map(item => <option key={item.id} value={item.id}>{popularServices.some(name => name.toLowerCase() === item.name.toLowerCase() || (name === 'Gmail' && /google/i.test(item.name))) ? '★ ' : ''}{serviceIcon(item.name)} {item.name} — {item.price && item.price>0 ? '₦'+Number(item.price).toLocaleString('en-NG') : 'Price unavailable'}</option>)}
-          {!visibleServices.length && <option disabled value="">No results found</option>}
-        </select>
+        <input type="search" role="combobox" aria-expanded={serviceDropdownOpen} aria-controls="lx-service-options" value={serviceSearch || serviceOptions.find(item=>item.id===service)?.name || ''} onFocus={()=>{setServiceSearch('');setServiceDropdownOpen(true);}} onChange={e=>{setServiceSearch(e.target.value);setServiceDropdownOpen(true);}} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
+        {serviceDropdownOpen && <div id="lx-service-options" className="lx-search-options" role="listbox">
+          {visibleServices.map(item=><button type="button" role="option" aria-selected={service===item.id} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>{setService(item.id);setServiceSearch('');setServiceDropdownOpen(false);setAvailabilityResult(null);}}><span>{popularServices.some(name=>name.toLowerCase()===item.name.toLowerCase()||(name==='Gmail'&&/google/i.test(item.name)))?'★ ':''}{serviceIcon(item.name)} {item.name}</span><strong>{item.price&&item.price>0?'₦'+Number(item.price).toLocaleString('en-NG'):'Price unavailable'}</strong></button>)}
+          {!visibleServices.length&&<small>No matching services.</small>}
+        </div>}
       </div>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading LogifyX services…</small>}
       {catalogueError && <div className="lx-catalogue-error" role="status" style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word',maxWidth:'100%',minWidth:0,display:'grid',gap:8,lineHeight:1.5}}><span>{catalogueError}</span><button type="button" onClick={()=>{setCatalogueError('');setCatalogueRetry(value=>value+1);}} style={{justifySelf:'start',border:'1px solid #cbd5e1',borderRadius:8,background:'#fff',color:'#102746',padding:'8px 12px',fontWeight:800}}>Retry</button></div>}
@@ -596,9 +598,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       </section> : <section className="lx-number-result" role="status">
         {availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
          availabilityResult.reason === 'LOW_BALANCE' ? <><b>⚠️ This service is temporarily unavailable.</b><small>Please try another server or try again later.</small></> :
-         <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Service temporarily unavailable'}</b><small>{availabilityResult.message || customerServiceError}{availabilityResult.reason ? ` (Code: ${availabilityResult.reason})` : ''}</small></>}
+         <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Service temporarily unavailable'}</b><small>{availabilityResult.message || customerServiceError}</small></>}
         <div style={{display:'block',textAlign:'left',width:'100%',border:'1px solid #d8dee8',borderRadius:12,padding:13,marginTop:10,background:'#f1f3f6',color:'inherit',opacity:.9}}><b>LogifyX Server 2</b><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon</strong></div>
         {!!availabilityResult.alternatives?.length && <div style={{display:'grid',gap:8,marginTop:10}}><b>Suggested countries with stock</b>{availabilityResult.alternatives.slice(0,3).map((item:any)=><button type="button" key={item.id} onClick={()=>{setCountry(item.id);setAvailabilityResult(null);}} style={{textAlign:'left',padding:10,borderRadius:9,border:'1px solid #dce5ef',background:'#fff'}}>🌍 {item.name} · {item.stock} in stock {item.price ? '· ₦'+Number(item.price).toLocaleString('en-NG') : ''}</button>)}</div>}
+         <button type="button" onClick={()=>void checkAvailability()} disabled={availabilityBusy} style={{justifySelf:'start',border:'1px solid #cbd5e1',borderRadius:8,background:'#fff',color:'#102746',padding:'8px 12px',fontWeight:800}}>Retry</button>
       </section>)}
     </form>;
   } else if (title === 'Boost Socials') {
