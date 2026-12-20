@@ -101,7 +101,7 @@ const socialLogo = (brand:SocialBrand, size=32) => {
 };
 const socialProductIcon = (name:string, category:string, image?:string) => {
   const customImage=String(image||'').trim();
-  if(customImage && /^(https?:\\/\\/|data:image\\/)/i.test(customImage)) {
+  if(customImage && (customImage.toLowerCase().startsWith('https://') || customImage.toLowerCase().startsWith('http://') || customImage.toLowerCase().startsWith('data:image/'))) {
     return <img src={customImage} alt="" loading="lazy" referrerPolicy="no-referrer" style={{width:38,height:38,objectFit:'contain',borderRadius:8}} onError={event=>{event.currentTarget.style.display='none';}}/>;
   }
   const value=(String(category||'')+' '+String(name||'')).toLowerCase();
