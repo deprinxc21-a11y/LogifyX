@@ -29,9 +29,17 @@ export default async function handler(request: Request, response: ApiResponse) {
       file: InputFile.fromBuffer(buffer, safeName),
       permissions: [Permission.read(Role.any())],
     });
-    const imageUrl = String(storage.getFileView({ bucketId: STORAGE_BUCKET_ID, fileId: file.$id }));
-    if (!/^https:\/\//i.test(imageUrl)) throw new Error('Appwrite Storage did not return a public HTTPS file URL.');
-    response.status(200).json({ imageUrl, image_url: imageUrl, url: imageUrl, path: `${STORAGE_BUCKET_ID}:${file.$id}`, fileName: file.name });
+    // The shared bucket also contains private digital downloads, so keep bucket-level
+    // permissions private and grant public READ only to this uploaded banner file.
+    const sdkView = String(storage.getFileView({ bucketId: STORAGE_BUCKET_ID, fileId: file.$id }) ?? '').trim();
+    const endpoint = String(process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\/+$/, '');
+    const projectId = String(process.env.APPWRITE_PROJECT_ID || '').trim();
+    const publicView = new URL('/storage/buckets/' + encodeURIComponent(STORAGE_BUCKET_ID) + '/files/' + encodeURIComponent(file.$id) + '/view', endpoint);
+    if (projectId) publicView.searchParams.set('project', projectId);
+    const imageUrl = sdkView.startsWith('https://') ? sdkView : publicView.toString();
+    console.info('[LogifyX banner upload] Appwrite file created', { bucketId: STORAGE_BUCKET_ID, fileId: file.$id, sdkView, imageUrl });
+    if (!imageUrl.startsWith('https://')) throw new Error('Appwrite image URL could not be generated. Check APPWRITE_ENDPOINT and APPWRITE_PROJECT_ID.');
+    response.status(200).json({ imageUrl, image_url: imageUrl, url: imageUrl, fileId: file.$id, bucketId: STORAGE_BUCKET_ID, path: STORAGE_BUCKET_ID + ':' + file.$id, fileName: file.name });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The banner image upload could not be completed.';
     const status = /Administrator/.test(message) ? 403 : /Authentication/.test(message) ? 401 : 500;
