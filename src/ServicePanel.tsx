@@ -13,7 +13,7 @@ type Props = {
   onPurchaseLogs?: (product: { id:number; name:string; price:number; category:string }) => Promise<string | void>;
 };
 
-type ProviderOption = { id: string; name: string; price?: number; available?: number; image?: string; ratePerThousand?: number; min?: number; max?: number };
+type ProviderOption = { id: string; name: string; price?: number; available?: number; image?: string; ratePerThousand?: number; marginPercent?: number; min?: number; max?: number };
 type EsimPlan = { id:string; name:string; destination:string; locationCode:string; data:string; validity:string; price:number; priceNgn:number|null; currency:string; slug:string; packageCode:string };
 const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
@@ -24,6 +24,7 @@ const countryFlag = (item: ProviderOption) => {
   return '🌐';
 };
 const customerServiceError = 'The request could not be completed. Please try again.';
+const boostRetailTotal = (service: ProviderOption, quantity: number) => { const rate=Number(service.ratePerThousand||0); const margin=Number(service.marginPercent??35); const supplierCostKobo=Math.round(rate*quantity/1000*100); return Math.ceil(supplierCostKobo*(1+margin/100))/100; };
 async function fetchServiceJson(path: string): Promise<any> {
   const response = await fetch(path, { cache: 'no-store', headers: { Accept: 'application/json' } });
   const data = await response.json().catch(() => ({}));
@@ -424,7 +425,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   useEffect(() => {
     if (!usesBoostProvider || !boostCategory || !boostCatalogueRows.length) return;
     const options = boostCatalogueRows.filter((row:any) => String(row.category ?? '').trim() === boostCategory)
-      .map((row:any) => ({ id:String(row.service_id ?? row.id ?? ''), name:String(row.service_name ?? row.name ?? ''), ratePerThousand:Number(row.customer_rate_per_1000 ?? row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min:Number(row.min ?? row.min_quantity), max:Number(row.max ?? row.max_quantity) }))
+      .map((row:any) => ({ id:String(row.service_id ?? row.id ?? ''), name:String(row.service_name ?? row.name ?? ''), ratePerThousand:Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), marginPercent:Number(row.customer_margin_percent ?? 35), min:Number(row.min ?? row.min_quantity), max:Number(row.max ?? row.max_quantity) }))
       .filter((row:ProviderOption) => row.id && row.name);
     setBoostServices(options);
     setService(options.length === 1 ? options[0].id : '');
@@ -610,11 +611,11 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Promotion type', <select value={action} onChange={e=>setAction(e.target.value)}>{['Followers','Likes','Views','Comments','Shares','Subscribers'].map(item=><option key={item} value={item}>{item}</option>)}</select>)}
       {field('Public post or profile link', <input value={target} onChange={e => setTarget(e.target.value)} placeholder="https://..." />)}
       {field('Boost category', <select value={boostCategory} onChange={e => { setBoostCategory(e.target.value); setBoostServices([]); setService(''); setBoostContinueReady(false); setCatalogueError(''); }}>{availableBoostCategories.map(item => <option key={item} value={item}>{item}</option>)}</select>)}
-      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : catalogueError ? 'Service list unavailable — retry' : boostServices.length ? 'Select an available service' : 'No services in this category'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · ₦{Number(item.ratePerThousand||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})} per 1,000 · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
+      {field('Available service', <select value={service} onChange={e => { setService(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); setCatalogueError(''); }} disabled={catalogueLoading || !boostServices.length}><option value="">{catalogueLoading ? 'Loading services…' : catalogueError ? 'Service list unavailable — retry' : boostServices.length ? 'Select an available service' : 'No services in this category'}</option>{boostServices.map(item => <option key={item.id} value={item.id}>{item.name} · ₦{(Number(item.ratePerThousand||0)*(1+Number(item.marginPercent??35)/100)).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})} per 1,000 · min {item.min || 1} · max {item.max || '—'}</option>)}</select>)}
       {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
-        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):boostQuoteBusy ? 'Calculating price…' : '₦'+((Number(selectedBoostService.ratePerThousand||0)*quantityValue)/1000).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
+        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):boostQuoteBusy ? 'Calculating price…' : '₦'+boostRetailTotal(selectedBoostService,quantityValue).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
         <small>{quantityValue.toLocaleString('en-NG')} units = {boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'₦'+((Number(selectedBoostService.ratePerThousand||0)*quantityValue)/1000).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})} — Total to pay</small>
       </section>}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
