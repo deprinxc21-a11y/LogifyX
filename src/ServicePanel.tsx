@@ -180,6 +180,9 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
 
   const usesNumberProvider = title === 'Buy Numbers' || title === 'Temporary SMS';
   const usesBoostProvider = title === 'Boost Socials';
+  const selectedBoostService = boostServices.find(item => item.id === service);
+  const quantityValue = Number(quantity);
+  const quantityValid = Number.isInteger(quantityValue) && quantityValue > 0 && (!selectedBoostService?.min || quantityValue >= selectedBoostService.min) && (!selectedBoostService?.max || quantityValue <= selectedBoostService.max);
 
 
   // Keep an active SMS activation refreshed while the customer waits for an OTP.
@@ -598,9 +601,6 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       </section>)}
     </form>;
   } else if (title === 'Boost Socials') {
-    const selectedBoostService = boostServices.find(item => item.id === service);
-    const quantityValue = Number(quantity);
-    const quantityValid = Number.isInteger(quantityValue) && quantityValue > 0 && (!selectedBoostService?.min || quantityValue >= selectedBoostService.min) && (!selectedBoostService?.max || quantityValue <= selectedBoostService.max);
     form = <form className="lx-service-form" onSubmit={async event => { event.preventDefault(); if (!selectedBoostService || !target.trim() || !quantityValid) { setCatalogueError('Select an available service, enter a valid public link and choose a quantity within the service limits.'); return; } setBoostQuoteBusy(true); setBoostQuote(null); setCatalogueError(''); setBoostPurchaseError(''); try { const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue))); setBoostQuote({serviceId:selectedBoostService.id,quantity:quantityValue,amountNaira:Number(data.amountNaira)}); setBoostContinueReady(true); } catch (error) { setBoostContinueReady(false); setCatalogueError(describeServiceError(error)); } finally { setBoostQuoteBusy(false); } }}>
       {field('Platform', <select value={platform} onChange={e=>setPlatform(e.target.value)}>{platforms.map(item=><option key={item} value={item}>{item}</option>)}</select>)}
       {field('Promotion type', <select value={action} onChange={e=>setAction(e.target.value)}>{['Followers','Likes','Views','Comments','Shares','Subscribers'].map(item=><option key={item} value={item}>{item}</option>)}</select>)}
@@ -611,7 +611,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
         <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):boostQuoteBusy ? 'Calculating price…' : 'Price unavailable — retrying'}</strong>
-        <small>{quantityValue.toLocaleString('en-NG')} units · Total for ${quantityValue.toLocaleString('en-NG')} units. Price is confirmed again before purchase.</small>
+        <small>{quantityValue.toLocaleString('en-NG')} units · {quantityValue.toLocaleString('en-NG')} units · Price is confirmed again before purchase.</small>
       </section>}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
