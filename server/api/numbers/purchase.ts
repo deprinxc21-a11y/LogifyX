@@ -17,7 +17,7 @@ export default async function handler(request:Request,response:ApiResponse){
  const headers={Accept:'application/json',Authorization:`Bearer ${apiKey}`};
  let dispatched=false;
  try{
-  const quoteResponse=await fetch(BASE+'/numbers/quote?country_id='+encodeURIComponent(countryId)+'&service_id='+encodeURIComponent(serviceId),{headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const quoteResponse=await fetch(BASE+'/numbers/quote?server_id=1&country_id='+encodeURIComponent(countryId)+'&service_id='+encodeURIComponent(serviceId),{headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
   const quotePayload:any=await quoteResponse.json().catch(()=>null);
   if(quoteResponse.status===409||quotePayload?.code==='NUMBER_OUT_OF_STOCK'){response.status(409).json({error:'This number is no longer available. Please check availability again.'});return;}
   if(!quoteResponse.ok||!quotePayload||quotePayload.success===false){response.status(502).json({error:'Could not confirm the live number price. Please try again shortly.'});return;}
