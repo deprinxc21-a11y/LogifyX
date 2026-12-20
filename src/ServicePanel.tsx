@@ -577,7 +577,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         <input type="search" role="combobox" aria-expanded={serviceDropdownOpen} aria-controls="lx-service-options" value={serviceSearch || serviceOptions.find(item=>item.id===service)?.name || ''} onFocus={()=>{setServiceSearch('');setServiceDropdownOpen(true);}} onChange={e=>{setServiceSearch(e.target.value);setServiceDropdownOpen(true);}} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
         {serviceDropdownOpen && <div id="lx-service-options" className="lx-search-options" role="listbox">
           {visibleServices.map(item=><button type="button" role="option" aria-selected={service===item.id} key={item.id} disabled={!Number.isFinite(item.price)||Number(item.price)<=0} onMouseDown={event=>event.preventDefault()} onClick={()=>{setService(item.id);setServiceSearch('');setServiceDropdownOpen(false);setAvailabilityResult(null);}}><span>{popularServices.some(name=>name.toLowerCase()===item.name.toLowerCase()||(name==='Gmail'&&/google/i.test(item.name)))?'★ ':''}{serviceIcon(item.name)} {item.name}</span><strong>{item.price&&item.price>0?'₦'+Number(item.price).toLocaleString('en-NG'):'Price unavailable'}</strong></button>)}
-          {!visibleServices.length&&<small>No matching services.</small>}
+          {!catalogueLoading && !catalogueError && !visibleServices.length&&<small>No matching services.</small>}
         </div>}
       </div>)}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading LogifyX services…</small>}
