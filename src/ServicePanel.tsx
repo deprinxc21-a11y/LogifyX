@@ -56,18 +56,42 @@ const describeServiceError = (error: any): string => {
 };
 const serviceIcon = (name: string) => /whatsapp/i.test(name) ? '🟢' : /telegram/i.test(name) ? '✈️' : /gmail|google/i.test(name) ? '✉️' : /facebook/i.test(name) ? '📘' : /livescore/i.test(name) ? '⚽' : '🔹';
 const socialProductIcon = (name: string, category: string) => {
-  const value = (name + ' ' + category).toLowerCase();
+  // Match against both the supplier product title and its parent category.
+  // Supplier names vary, so use word-boundary aliases as well as full brand names.
+  const value = (name + ' ' + category).normalize('NFKD').toLowerCase().replace(/[\\u0300-\\u036f]/g, ' ');
   const base = { size: 25, strokeWidth: 2.2 };
-  if (/instagram/.test(value)) return <Camera {...base} color="#C13584" />;
-  if (/facebook/.test(value)) return <b style={{fontFamily:'Arial,sans-serif',fontSize:30,fontWeight:900,color:'#1877F2',lineHeight:1}}>f</b>;
-  if (/tiktok/.test(value)) return <Music2 {...base} color="#111" />;
+  const badge = (label: string, color: string, size = 25) =>
+    <b aria-hidden="true" style={{fontFamily:'Arial,sans-serif',fontSize:size,fontWeight:900,color,lineHeight:1,letterSpacing:'-.06em'}}>{label}</b>;
+  if (/instagram|insta\\b/.test(value)) return <Camera {...base} color="#C13584" />;
+  if (/facebook|\\bfb\\b/.test(value)) return badge('f','#1877F2',30);
+  if (/tiktok|tik tok/.test(value)) return <Music2 {...base} color="#111" />;
   if (/telegram/.test(value)) return <Send {...base} color="#229ED9" />;
-  if (/youtube/.test(value)) return <span style={{display:'grid',placeItems:'center',width:32,height:23,borderRadius:7,background:'#FF0033',color:'#fff',fontSize:15,fontWeight:900}}>▶</span>;
-  if (/whatsapp/.test(value)) return <MessageCircle {...base} color="#25D366" />;
-  if (/twitter|(^|\\W)x(\\W|$)/.test(value)) return <b style={{fontSize:25,fontWeight:900,color:'#111',lineHeight:1}}>𝕏</b>;
-  if (/google|gmail/.test(value)) return <b style={{fontSize:26,fontWeight:900,color:'#4285F4',lineHeight:1}}>G</b>;
+  if (/youtube|\\byt\\b/.test(value)) return <span style={{display:'grid',placeItems:'center',width:32,height:23,borderRadius:7,background:'#FF0033',color:'#fff',fontSize:15,fontWeight:900}}>▶</span>;
+  if (/whatsapp|whats app/.test(value)) return <MessageCircle {...base} color="#25D366" />;
+  if (/twitter|\\bx\\b/.test(value)) return badge('𝕏','#111',25);
+  if (/snapchat|snap\\b/.test(value)) return badge('👻','#F4C400',25);
+  if (/discord/.test(value)) return badge('◕','#5865F2',28);
+  if (/reddit/.test(value)) return badge('r/','#FF4500',25);
+  if (/pinterest|pin\\b/.test(value)) return badge('P','#E60023',27);
+  if (/linkedin/.test(value)) return badge('in','#0A66C2',22);
+  if (/threads/.test(value)) return badge('@','#111',27);
+  if (/twitch/.test(value)) return badge('T','#9146FF',27);
+  if (/spotify/.test(value)) return badge('≋','#1DB954',30);
+  if (/google|gmail|\\bg\\s*mail\\b/.test(value)) return badge('G','#4285F4',27);
+  if (/microsoft|outlook|hotmail/.test(value)) return badge('M','#2563EB',25);
+  if (/netflix/.test(value)) return badge('N','#E50914',29);
+  if (/canva/.test(value)) return badge('C','#00C4CC',27);
+  if (/capcut/.test(value)) return badge('剪','#111',25);
+  if (/roblox/.test(value)) return badge('R','#111',27);
+  if (/steam/.test(value)) return badge('S','#171A21',27);
+  if (/apple|icloud/.test(value)) return badge('●','#111',25);
+  if (/chatgpt|openai/.test(value)) return badge('◎','#10A37F',29);
   if (/vpn|proxy/.test(value)) return <Shield {...base} color="#2563EB" />;
-  return <Grid2X2 {...base} color="#64748b" />;
+  if (/gaming|game account/.test(value)) return badge('Ｇ','#475569',25);
+  // Do not show a misleading platform logo for an unrecognised supplier item.
+  // Use a neutral category initial instead of the old random-looking grid icon.
+  const label = (category.trim() || name.trim()).split(/[\\s|:/_-]+/).filter(Boolean)[0] || 'S';
+  return badge(label.slice(0,1).toUpperCase(),'#64748b',25);
 };
 const boostPlatformPattern: Record<string,RegExp> = { Instagram:/instagram/i, TikTok:/tiktok/i, YouTube:/youtube/i, Facebook:/facebook/i, X:/twitter/i, Telegram:/telegram/i };
 const boostActionPattern: Record<string,RegExp> = { Followers:/followers?/i, Likes:/likes?|reactions?|favourites?|favorites?/i, Views:/views?|plays?|impressions?|streams?/i, Comments:/comments?/i, Shares:/shares?|retweets?|reposts?/i, Subscribers:/subscribers?|members?/i };
