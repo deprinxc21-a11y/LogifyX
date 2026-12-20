@@ -93,10 +93,5 @@
       "source": "/business-verification",
       "destination": "/"
     }
-  ],
-  "functions": {
-    "server/api/**/*.ts": {
-      "maxDuration": 30
-    }
-  }
+  ]
 }
