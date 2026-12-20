@@ -840,9 +840,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           {order.deliveryUnavailable && <small style={{ display: 'block', color: '#9a7428', marginTop: 8 }}>Delivery is temporarily unavailable. Please contact support with this order reference.</small>}
         </article>) : <p style={{ color: '#778397' }}>No Social Media Logs orders yet. Your purchases will appear here.</p>}
         <button type="button" style={{ ...styles.button, marginTop: 14, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9' }} disabled={logsOrdersBusy} onClick={() => { setLogsOrdersBusy(true); void api.get('/api/xclusiveplugs/logs-orders').then(result => setLogsOrders(Array.isArray(result.data?.orders) ? result.data.orders : [])).catch(() => setMessage('Social Logs order history could not be refreshed.')).finally(() => setLogsOrdersBusy(false)); }}><RefreshCw size={15}/> Refresh Social Logs</button>
-        <h3 style={{ marginTop: 26, color: '#172940' }}>Boost Socials orders</h3>
+        <h3 style={{ marginTop: 26, color: '#172940' }}>Boost Socials — My Orders</h3>
         {customerBoostOrders.length ? customerBoostOrders.map((order:any)=><article key={order.id} style={{border:'1px solid #e5eaf0',borderRadius:12,padding:14,marginTop:10}}>
           <b>{order.serviceName||'Boost Socials'} · {Number(order.quantity)||0}</b>
+          <small style={{display:'block',color:'#778397',marginTop:4}}>Reference: {order.providerOrderId || order.id}</small>
           <small style={{display:'block',color:'#778397',marginTop:5}}>Order {order.id} · {order.createdAt?new Date(order.createdAt).toLocaleString():'Date unavailable'}</small>
           <strong style={{display:'block',marginTop:6}}>{naira(Number(order.amountKobo)||0)}</strong>
           <small style={{display:'block',marginTop:4}}>Status: {String(order.status||'pending').replaceAll('_',' ').toUpperCase()}</small>
