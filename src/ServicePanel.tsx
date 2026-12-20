@@ -395,6 +395,27 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   }, [platform, action, boostCatalogueRows, boostCategories, usesBoostProvider]);
 
   useEffect(() => {
+    if (!usesBoostProvider || !selectedBoostService || !quantityValid) {
+      setBoostQuote(null);
+      setBoostQuoteBusy(false);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setBoostQuoteBusy(true);
+      try {
+        const { data } = await api.get('/api/xclusiveplugs/boost-quote?serviceId=' + encodeURIComponent(selectedBoostService.id) + '&quantity=' + encodeURIComponent(String(quantityValue)));
+        if (active && Number(data.amountNaira) > 0) setBoostQuote({ serviceId:selectedBoostService.id, quantity:quantityValue, amountNaira:Number(data.amountNaira) });
+      } catch (error) {
+        if (active) setBoostQuote(null);
+      } finally {
+        if (active) setBoostQuoteBusy(false);
+      }
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [usesBoostProvider, selectedBoostService?.id, quantityValue, quantityValid]);
+
+  useEffect(() => {
     if (!usesBoostProvider || !boostCategory || !boostCatalogueRows.length) return;
     const options = boostCatalogueRows.filter((row:any) => String(row.category ?? '').trim() === boostCategory)
       .map((row:any) => ({ id:String(row.service_id ?? row.id ?? ''), name:String(row.service_name ?? row.name ?? ''), ratePerThousand:Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000), min:Number(row.min ?? row.min_quantity), max:Number(row.max ?? row.max_quantity) }))
@@ -540,17 +561,15 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
       {field('Country', <div className="lx-search-select">
         <input type="search" value={countrySearch} onChange={e => setCountrySearch(e.target.value)} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
-        <select value={country} onChange={e => { setCountry(e.target.value); setAvailabilityResult(null); }} disabled={!countryOptions.length} size={Math.min(6, Math.max(2, visibleCountries.length + 1))}>
-          {popularCountries.map(name => countryOptions.find(item => item.name.toLowerCase() === name.toLowerCase())).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {countryFlag(item!)} {item!.name}</option>)}
-          {visibleCountries.filter(item => !popularCountries.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        <select value={country} onChange={e => { setCountry(e.target.value); setAvailabilityResult(null); }} disabled={!countryOptions.length}>
+          {visibleCountries.map(item => <option key={item.id} value={item.id}>{popularCountries.some(name => name.toLowerCase() === item.name.toLowerCase()) ? '★ ' : ''}{countryFlag(item)} {item.name}</option>)}
           {!visibleCountries.length && <option disabled value="">No results found</option>}
         </select>
       </div>)}
       {field('Service', <div className="lx-search-select">
         <input type="search" value={serviceSearch} onChange={e => setServiceSearch(e.target.value)} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
-        <select value={service} onChange={e => { setService(e.target.value); setAvailabilityResult(null); }} disabled={!serviceOptions.length} size={Math.min(6, Math.max(2, visibleServices.length + 1))}>
-          {popularServices.map(name => serviceOptions.find(item => item.name.toLowerCase() === name.toLowerCase() || (name === 'Gmail' && /google/i.test(item.name)))).filter(Boolean).map(item => <option key={'popular-'+item!.id} value={item!.id}>★ {serviceIcon(item!.name)} {item!.name}</option>)}
-          {visibleServices.filter(item => !popularServices.some(name => name.toLowerCase() === item.name.toLowerCase())).map(item => <option key={item.id} value={item.id}>{serviceIcon(item.name)} {item.name}</option>)}
+        <select value={service} onChange={e => { setService(e.target.value); setAvailabilityResult(null); }} disabled={!serviceOptions.length}>
+          {visibleServices.map(item => <option key={item.id} value={item.id}>{popularServices.some(name => name.toLowerCase() === item.name.toLowerCase() || (name === 'Gmail' && /google/i.test(item.name))) ? '★ ' : ''}{serviceIcon(item.name)} {item.name}</option>)}
           {!visibleServices.length && <option disabled value="">No results found</option>}
         </select>
       </div>)}
@@ -564,7 +583,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         <b>✅ Available — {availabilityResult.count} numbers in stock</b>
         {(availabilityResult.servers || []).map((server:any)=>{const unavailableServer = server.serverId === 2 || server.id === 'logifyx:2'; const selected = !unavailableServer && selectedNumberServerId === server.id; return <button key={server.id} type="button" aria-label={server.name} aria-pressed={selected} disabled={unavailableServer} onClick={()=>setSelectedNumberServerId(server.id)} style={{display:'block',textAlign:'left',width:'100%',border:'2px solid '+(selected?'#b8893c':unavailableServer?'#d8dee8':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:unavailableServer?'#f1f3f6':selected?'#fff8e9':'#f8fafc',boxShadow:selected?'0 0 0 2px rgba(184,137,60,.14)':'none',opacity:unavailableServer?0.9:1,cursor:unavailableServer?'not-allowed':'pointer',color:'inherit'}}>
           <b>{unavailableServer ? 'LogifyX Server 2' : 'LogifyX Server 1'} {selected && <span style={{float:'right',color:'#16804a'}}>✓ Selected</span>}</b>
-          {unavailableServer ? <><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon · Disabled</strong><small>This server will be enabled after full testing.</small></> : <><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong><small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small><small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small></>}
+          {unavailableServer ? <><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon</strong></> : <><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong><small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small><small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small></>}
         </button>;})}
         <small>Final price shown above. Buy Now will charge this displayed amount.</small>
         <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy || selectedNumberServerId !== 'logifyx:1'}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button><button type="button" onClick={()=>{setAvailabilityResult(null);setNumberPurchaseError('');setNumberPurchaseResult(null);setSelectedNumberServerId('logifyx:1');}} disabled={numberPurchaseBusy} style={{marginTop:8,width:'100%',padding:'11px 14px',border:'1px solid #cbd5e1',borderRadius:10,background:'#fff',color:'#263b55',fontWeight:800}}>Cancel / Back</button>
@@ -574,7 +593,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         {availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
          availabilityResult.reason === 'LOW_BALANCE' ? <><b>⚠️ This service is temporarily unavailable.</b><small>Please try another server or try again later.</small></> :
          <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Service temporarily unavailable'}</b><small>{availabilityResult.message || customerServiceError}{availabilityResult.reason ? ` (Code: ${availabilityResult.reason})` : ''}</small></>}
-        <div style={{display:'block',textAlign:'left',width:'100%',border:'1px solid #d8dee8',borderRadius:12,padding:13,marginTop:10,background:'#f1f3f6',color:'inherit',opacity:.9}}><b>LogifyX Server 2</b><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon · Disabled</strong><small>This server will be enabled after full testing.</small></div>
+        <div style={{display:'block',textAlign:'left',width:'100%',border:'1px solid #d8dee8',borderRadius:12,padding:13,marginTop:10,background:'#f1f3f6',color:'inherit',opacity:.9}}><b>LogifyX Server 2</b><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon</strong></div>
         {!!availabilityResult.alternatives?.length && <div style={{display:'grid',gap:8,marginTop:10}}><b>Suggested countries with stock</b>{availabilityResult.alternatives.slice(0,3).map((item:any)=><button type="button" key={item.id} onClick={()=>{setCountry(item.id);setAvailabilityResult(null);}} style={{textAlign:'left',padding:10,borderRadius:9,border:'1px solid #dce5ef',background:'#fff'}}>🌍 {item.name} · {item.stock} in stock {item.price ? '· ₦'+Number(item.price).toLocaleString('en-NG') : ''}</button>)}</div>}
       </section>)}
     </form>;
@@ -591,13 +610,13 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Quantity', <input type="number" min={selectedBoostService?.min || 1} max={selectedBoostService?.max || undefined} value={quantity} onChange={e => { setQuantity(e.target.value); setBoostContinueReady(false); setBoostQuote(null); setBoostPurchaseResult(null); setBoostPurchaseError(''); }} />)}
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
-        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price confirmed at Continue'}</strong>
-        <small>{quantityValue.toLocaleString('en-NG')} units · Final retail price is calculated securely by LogifyX and checked again before checkout.</small>
+        <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):boostQuoteBusy ? 'Calculating price…' : 'Price unavailable — retrying'}</strong>
+        <small>{quantityValue.toLocaleString('en-NG')} units · Total for ${quantityValue.toLocaleString('en-NG')} units. Price is confirmed again before purchase.</small>
       </section>}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
       {selectedBoostService && <small className="lx-boost-service-price">Selected: {selectedBoostService.name}</small>}
-      <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || boostQuoteBusy || !selectedBoostService || !target.trim() || !quantityValid}>{boostQuoteBusy?'Confirming price…':'Continue'} {!boostQuoteBusy&&<ArrowRight size={16}/>}</button>
+      <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || boostQuoteBusy || !selectedBoostService || !target.trim() || !quantityValid || boostQuote?.serviceId!==selectedBoostService?.id || boostQuote?.quantity!==quantityValue}>{boostQuoteBusy?'Confirming price…':'Continue'} {!boostQuoteBusy&&<ArrowRight size={16}/>}</button>
       {isLoggedIn && <section className="lx-number-result" aria-label="Your Boost Socials orders" style={{marginTop:14}}>
         <b>Your Boost Socials orders</b>
         {boostOrdersLoading && <small>Loading your order history…</small>}
