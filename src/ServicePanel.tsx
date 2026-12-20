@@ -624,12 +624,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       <button className="lx-panel-primary" type="submit" disabled={catalogueLoading || boostQuoteBusy || !selectedBoostService || !quantityValid}>{boostQuoteBusy?'Confirming price…':'Continue'} {!boostQuoteBusy&&<ArrowRight size={16}/>}</button>
       {boostContinueReady && selectedBoostService && <div className="lx-number-result" role="status">
         <b>Order summary</b>
-        <small>{selectedBoostService.name} · Quantity {quantityValue} · Target {target}</small>
+        <small>{selectedBoostService.name} · Quantity {quantityValue}</small>
         <strong>LogifyX total: {boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):'Price needs refreshing'}</strong>
         <small>This price is calculated securely using current LogifyX pricing settings. It is checked again at checkout.</small>
         <button type="button" className="lx-panel-primary" onClick={() => void buyBoost(selectedBoostService, target.trim(), quantityValue)} disabled={boostPurchaseBusy || !!boostPurchaseResult || boostQuote?.serviceId!==selectedBoostService.id || boostQuote?.quantity!==quantityValue}>{boostPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
         {boostPurchaseError && <p className="lx-catalogue-error" role="alert">{boostPurchaseError}</p>}
-        {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Reference: {boostPurchaseResult.id || boostPurchaseResult.orderId}</small><small>Your order has been submitted. Check your account order history for updates.</small></div>}
+        {boostPurchaseResult && <div><b>Order: {boostPurchaseResult.status || 'pending'}</b><small>Your order has been submitted. Check your account order history for updates.</small></div>}
       </div>}
     </form>;
   } else if (title === 'Telegram Stars') {
