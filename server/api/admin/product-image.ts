@@ -1,6 +1,8 @@
-import { ID, Permission, Role } from 'node-appwrite';
+import { ID } from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
-import { getStorage, requireAdmin, STORAGE_BUCKET_ID } from '../_lib/appwrite.js';
+import { getStorage, requireAdmin } from '../_lib/appwrite.js';
+
+const BANNER_BUCKET_ID = 'logifyx_banners';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
@@ -24,22 +26,19 @@ export default async function handler(request: Request, response: ApiResponse) {
     const safeName = (fileName || 'homepage-banner').replace(/[^a-zA-Z0-9._-]/g, '_');
     const storage = getStorage();
     const file = await storage.createFile({
-      bucketId: STORAGE_BUCKET_ID,
+      bucketId: BANNER_BUCKET_ID,
       fileId: ID.unique(),
       file: InputFile.fromBuffer(buffer, safeName),
-      permissions: [Permission.read(Role.any())],
     });
-    // The shared bucket also contains private digital downloads, so keep bucket-level
-    // permissions private and grant public READ only to this uploaded banner file.
-    const sdkView = String(storage.getFileView({ bucketId: STORAGE_BUCKET_ID, fileId: file.$id }) ?? '').trim();
-    const endpoint = String(process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\/+$/, '');
+    // This bucket has File Security OFF and bucket-level READ(any), so the
+    // deterministic Appwrite view endpoint is public. Do not stringify the
+    // server SDK getFileView response: in the Node SDK it is a binary response,
+    // not a browser URL.
+    const endpoint = String(process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\\/+$/, '');
     const projectId = String(process.env.APPWRITE_PROJECT_ID || '').trim();
-    const publicView = new URL('/storage/buckets/' + encodeURIComponent(STORAGE_BUCKET_ID) + '/files/' + encodeURIComponent(file.$id) + '/view', endpoint);
-    if (projectId) publicView.searchParams.set('project', projectId);
-    const imageUrl = sdkView.startsWith('https://') ? sdkView : publicView.toString();
-    console.info('[LogifyX banner upload] Appwrite file created', { bucketId: STORAGE_BUCKET_ID, fileId: file.$id, sdkView, imageUrl });
-    if (!imageUrl.startsWith('https://')) throw new Error('Appwrite image URL could not be generated. Check APPWRITE_ENDPOINT and APPWRITE_PROJECT_ID.');
-    response.status(200).json({ imageUrl, image_url: imageUrl, url: imageUrl, fileId: file.$id, bucketId: STORAGE_BUCKET_ID, path: STORAGE_BUCKET_ID + ':' + file.$id, fileName: file.name });
+    const imageUrl = endpoint + '/storage/buckets/' + encodeURIComponent(BANNER_BUCKET_ID) + '/files/' + encodeURIComponent(file.$id) + '/view' + (projectId ? '?project=' + encodeURIComponent(projectId) : '');
+    console.info('[LogifyX banner upload] Appwrite file created', { bucketId: BANNER_BUCKET_ID, fileId: file.$id, imageUrl });
+    response.status(200).json({ imageUrl, image_url: imageUrl, url: imageUrl, fileId: file.$id, bucketId: BANNER_BUCKET_ID, path: BANNER_BUCKET_ID + ':' + file.$id, fileName: file.name });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The banner image upload could not be completed.';
     const status = /Administrator/.test(message) ? 403 : /Authentication/.test(message) ? 401 : 500;
