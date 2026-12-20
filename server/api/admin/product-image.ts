@@ -34,7 +34,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     // deterministic Appwrite view endpoint is public. Do not stringify the
     // server SDK getFileView response: in the Node SDK it is a binary response,
     // not a browser URL.
-    const endpoint = String(process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\\/+$/, '');
+    const endpoint = String(process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1').replace(/\/+$/, '');
     const projectId = String(process.env.APPWRITE_PROJECT_ID || '').trim();
     const imageUrl = endpoint + '/storage/buckets/' + encodeURIComponent(BANNER_BUCKET_ID) + '/files/' + encodeURIComponent(file.$id) + '/view' + (projectId ? '?project=' + encodeURIComponent(projectId) : '');
     console.info('[LogifyX banner upload] Appwrite file created', { bucketId: BANNER_BUCKET_ID, fileId: file.$id, imageUrl });
