@@ -88,7 +88,7 @@ const socialBrand = (name:string, category:string):SocialBrand|null => {
   return match?{slug:match[1],color:'#'+match[2],label:match[3]}:null;
 };
 const socialLogo = (brand:SocialBrand, size=32) => {
-  const circle=(background:string,foreground:string,icon:React.ReactNode)=> <span style={{display:'grid',placeItems:'center',width:size,height:size,borderRadius:'50%',background, color:foreground,flex:'0 0 auto'}}>{icon}</span>;
+  const circle=(background:string,foreground:string,icon:any)=> <span style={{display:'grid',placeItems:'center',width:size,height:size,borderRadius:'50%',background, color:foreground,flex:'0 0 auto'}}>{icon}</span>;
   if(brand.slug==='instagram') return <span style={{display:'grid',placeItems:'center',width:size,height:size,borderRadius:Math.round(size*.28),background:'linear-gradient(45deg,#FFDC80 0%,#FCAF45 18%,#F77737 36%,#F56040 48%,#C13584 70%,#833AB4 86%,#405DE6 100%)',color:'#fff',flex:'0 0 auto'}}><Camera size={size*.68} strokeWidth={2.5}/></span>;
   if(brand.slug==='facebook') return circle('#1877F2','#fff',<b style={{fontFamily:'Arial,sans-serif',fontSize:size*.82,fontWeight:900,lineHeight:1,marginTop:size*.12}}>f</b>);
   if(brand.slug==='telegram') return circle('#229ED9','#fff',<Send size={size*.62} fill="#fff" strokeWidth={1.6}/>);
