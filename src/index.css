@@ -1536,3 +1536,43 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .lx-customer-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lx-customer-quick-grid button{align-items:flex-start}
 }
+
+
+/* OFFICIAL LOGIFYX PALETTE — global final override */
+:root{--navy:#0A1931;--ink:#0A1931;--gold:#FFC107;--paper:#FFFFFF;--muted:#6C757D;color:#333333;background:#FFFFFF}
+html,body,.site-shell{background:#FFFFFF!important;color:#333333!important}
+.header,.announcement{background:#0A1931!important;color:#FFFFFF!important;border-color:#071226!important}
+.header .brand,.header .brand-word,.header .nav a,.header .header-actions button,.header .mobile-menu{color:#FFFFFF!important}
+.header .brand-mark{background:#071226!important;color:#FFC107!important}
+.header .brand-word>span,.announcement span{color:#FFC107!important}
+.header .brand-word small{color:#E8EAF0!important}
+.header .nav a:hover,.header a:hover{color:#FFC107!important}
+.header .header-actions button{background:#FFFFFF!important;color:#0A1931!important;border-color:#FFFFFF!important}
+button{font-weight:700}
+button.primary,.primary-button,.storefront-featured button,.product-bottom button,.lx-ad-copy>b{background:#FFC107!important;color:#0A1931!important}
+button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.product-bottom button:hover{background:#E6A800!important;color:#0A1931!important}
+.storefront-overview,.shop-section,.payment-section{background:#FFFFFF!important}
+.storefront-welcome,.approved-hero,.storefront-featured,.lx-ad-slide{background-color:#0A1931!important;color:#FFFFFF!important}
+.storefront-welcome,.approved-hero,.lx-ad-slide{display:flex!important;justify-content:center!important;align-items:center!important;text-align:center!important}
+.storefront-welcome>div,.approved-hero-copy,.lx-ad-copy{margin-inline:auto!important;text-align:center!important}
+.storefront-welcome h1,.storefront-welcome h1 em,.storefront-welcome p,.approved-hero h1,.approved-hero h2,.approved-hero p,.lx-ad-copy h2,.lx-ad-copy p{color:#FFFFFF!important}
+.storefront-welcome .storefront-kicker,.storefront-welcome .storefront-label,.approved-hero .storefront-kicker,.lx-ad-copy>span{color:#FFC107!important}
+.storefront-welcome p,.approved-hero p,.lx-ad-copy p{font-weight:600!important}
+.storefront-welcome:before,.approved-hero:before{background:rgba(0,0,0,.45)!important}
+.lx-ad-slide:after{background:rgba(0,0,0,.45)!important}
+.lx-site-footer{background:#0A1931!important;color:#FFFFFF!important}
+.lx-footer-links h3{color:#FFC107!important}
+.lx-footer-brand>p,.lx-footer-location,.lx-footer-location b,.lx-footer-links a,.lx-footer-bottom,.lx-footer-bottom b{color:#FFFFFF!important;font-weight:700!important}
+.lx-footer-links a:hover{color:#FFC107!important}
+.storefront-overview h1,.storefront-overview h2,.storefront-overview h3,.shop-section h1,.shop-section h2,.shop-section h3,.section-heading h2{color:#0A1931}
+.storefront-overview p,.shop-section p{color:#333333}
+.storefront-support-card,.storefront-quick-grid button,.product-card,.sidebar,.payment-card{background:#F8F9FA!important;color:#333333!important}
+.storefront-support-card strong,.storefront-quick-grid b,.product-info h3,.product-bottom strong{color:#0A1931!important}
+.storefront-support-card small,.storefront-quick-grid small,.trust-strip small,.storefront-quick-heading span{color:#6C757D!important}
+.storefront-quick-grid em,.quick-icon,.trust-strip>div{color:#FFC107!important}
+.trust-strip{background:#F8F9FA!important}
+.trust-strip b{color:#0A1931!important}
+.opay-banner,.opay-badge,.footer-opay{background:#0A1931!important;color:#FFFFFF!important}
+.opay-banner span{color:#FFC107!important}
+:where(.dark,.dark-section,[data-theme="dark"],.lx-ad-slider,.lx-site-footer) :is(p,small,span,a,li,label){color:#FFFFFF!important}
+:where(.dark,.dark-section,[data-theme="dark"]) :is(h1,h2,h3,h4){color:#FFFFFF!important}
