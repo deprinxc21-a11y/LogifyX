@@ -275,6 +275,8 @@ function App() {
   const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
   const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const authSubmitLock = useRef(false);
   const [recoveryMode, setRecoveryMode] = useState<'request' | 'complete' | null>(null);
   const [recoveryTokenId, setRecoveryTokenId] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -378,20 +380,48 @@ function App() {
       .catch(() => setNotice('We could not confirm this payment yet. Please try again shortly.'))
       .finally(() => window.history.replaceState({}, '', window.location.pathname + window.location.hash));
   }, []);
-  const submitAuth = async (event: React.FormEvent) => {    event.preventDefault();
+  const submitAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (authSubmitLock.current) return;
+    authSubmitLock.current = true;
     setAuthBusy(true);
+    setAuthError('');
+    const mode = authMode;
+    const timeout = new Promise<never>((_, reject) => {
+      window.setTimeout(() => reject(Object.assign(new Error('Authentication timed out. Check your connection and try again.'), { code: 'AUTH_TIMEOUT' })), 20000);
+    });
     try {
-      const user = authMode === 'signup'
-        ? await signUp(authName, authEmail, authPassword)
-        : await signIn(authEmail, authPassword);
+      const authRequest = mode === 'signup'
+        ? signUp(authName, authEmail, authPassword)
+        : signIn(authEmail, authPassword);
+      const user = await Promise.race([authRequest, timeout]);
       setAccountUser(user);
       setAuthOpen(false);
       setAuthPassword('');
+      setAuthError('');
       setAccountOpen(true);
-      setNotice(authMode === 'signup' ? 'Your LogifyX account has been created.' : 'You are signed in.');
+      setNotice(mode === 'signup' ? 'Your LogifyX account has been created.' : 'You are signed in.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Authentication failed. Please check your details.');
+      const err = error as { message?: string; code?: number | string; type?: string; response?: unknown };
+      console.error('[LogifyX auth] Sign-in request failed', { mode, code: err?.code, type: err?.type, message: err?.message, response: err?.response });
+      const code = String(err?.type || err?.code || '').toLowerCase();
+      const raw = String(err?.message || '').toLowerCase();
+      let message = 'We could not sign you in. Please try again.';
+      if (code.includes('invalid_credentials') || code.includes('user_invalid_credentials') || code === '401' || raw.includes('invalid credentials') || raw.includes('invalid password')) {
+        message = 'Incorrect email or password. Check your details and try again.';
+      } else if (code === 'auth_timeout' || raw.includes('timed out') || raw.includes('timeout')) {
+        message = 'Network is taking too long. Check your connection and try again.';
+      } else if (raw.includes('network') || raw.includes('failed to fetch') || raw.includes('load failed')) {
+        message = 'Network error. Check your connection and try again.';
+      } else if (Number(err?.code) >= 500 || raw.includes('service unavailable')) {
+        message = 'Login service is temporarily unavailable. Please try again shortly.';
+      } else if (err?.message && !/appwrite|request failed|general_/i.test(err.message)) {
+        message = err.message;
+      }
+      setAuthError(message);
+      setNotice(message);
     } finally {
+      authSubmitLock.current = false;
       setAuthBusy(false);
     }
   };
@@ -847,15 +877,16 @@ function App() {
             ) : (
               <>
                 <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  {authError && <p role="alert" aria-live="assertive" style={{ margin: 0, padding: '11px 13px', borderRadius: 10, border: '1px solid #f0c4c4', background: '#fff4f4', color: '#a32626', fontSize: 13, lineHeight: 1.45 }}>{authError}</p>}
                   {authMode === 'signup' && <input required autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} placeholder="Full name" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />}
-                  <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-                  <div className="lx-password-field"><input required type={showAuthPassword ? 'text' : 'password'} {...(authMode === 'signup' ? { minLength: 8 } : {})} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder={authMode === 'signin' ? "Password" : "Password (at least 8 characters)"} /><button type="button" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} onClick={() => setShowAuthPassword(value => !value)}>{showAuthPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
+                  <input required type="email" autoComplete="email" value={authEmail} onChange={event => { setAuthError(''); setAuthEmail(event.target.value); }} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                  <div className="lx-password-field"><input required type={showAuthPassword ? 'text' : 'password'} {...(authMode === 'signup' ? { minLength: 8 } : {})} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => { setAuthError(''); setAuthPassword(event.target.value); }} placeholder={authMode === 'signin' ? "Password" : "Password (at least 8 characters)"} /><button type="button" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} onClick={() => setShowAuthPassword(value => !value)}>{showAuthPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
                   {authMode === 'signin' && <button type="button" onClick={() => setRecoveryMode('request')} style={{ justifySelf: 'end', border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>Forgot password?</button>}
                   <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
                 </form>
                 <p style={{ textAlign: 'center', color: '#68778b', fontSize: 13, margin: '18px 0 0' }}>
                   {authMode === 'signin' ? 'New to LogifyX?' : 'Already have an account?'}{' '}
-                  <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
+                  <button type="button" onClick={() => { setAuthError(''); setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); }} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
                 </p>
               </>
             )}
