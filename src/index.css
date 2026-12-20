@@ -1515,3 +1515,24 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 /* Keep provider errors fully readable inside narrow service panels. */
 .lx-catalogue-error { display:block; width:100%; min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; word-break:break-word; line-height:1.5; }
+
+
+/* Single searchable option list; avoids native-select overlay/flicker on mobile. */
+.lx-search-select{z-index:4;min-width:0}
+.lx-search-options{display:grid;gap:3px;max-height:240px;overflow:auto;overscroll-behavior:contain;padding:5px;border:1px solid #dce3ed;border-radius:10px;background:#fff;box-shadow:0 8px 22px rgba(15,35,60,.10)}
+.lx-search-options button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;padding:10px;border:0;border-radius:7px;background:#fff;color:#102746;text-align:left;font-size:13px}
+.lx-search-options button:hover,.lx-search-options button[aria-selected=true]{background:#fff7e8}
+.lx-search-options button span{min-width:0;overflow-wrap:anywhere}
+.lx-search-options button strong{flex:0 0 auto;color:#8a6729;font-size:12px}
+.lx-search-options>small{padding:10px;color:#68778b}
+.lx-service-panel,.lx-service-panel-expanded{box-sizing:border-box;width:min(100%,1120px);min-width:0;overflow-x:hidden}
+.lx-service-panel h2,.lx-service-panel h3,.lx-service-panel h4{max-width:100%;overflow-wrap:anywhere}
+.lx-customer-quick-grid,.lx-customer-quick-grid>*{min-width:0}
+.lx-customer-quick-grid button{min-width:0;overflow:hidden}
+.lx-customer-quick-grid button b,.lx-customer-quick-grid button small{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:760px){
+  .lx-service-panel,.lx-service-panel-expanded{width:100%;max-width:100%;margin-inline:0}
+  .lx-panel-backdrop{padding-inline:10px}
+  .lx-customer-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lx-customer-quick-grid button{align-items:flex-start}
+}
