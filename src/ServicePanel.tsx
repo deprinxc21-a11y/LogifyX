@@ -611,7 +611,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {selectedBoostService && quantityValid && <section className="lx-number-result" aria-live="polite" style={{border:'1px solid #e7c878',background:'#fffaf0',marginTop:2}}>
         <small style={{color:'#8a6729',fontWeight:800,letterSpacing:'.06em'}}>CURRENT LOGIFYX PRICE</small>
         <strong style={{display:'block',fontSize:26,color:'#102746',margin:'5px 0'}}>{boostQuote?.serviceId===selectedBoostService.id&&boostQuote.quantity===quantityValue?'₦'+boostQuote.amountNaira.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}):boostQuoteBusy ? 'Calculating price…' : 'Price unavailable — retrying'}</strong>
-        <small>{quantityValue.toLocaleString('en-NG')} units · {quantityValue.toLocaleString('en-NG')} units · Price is confirmed again before purchase.</small>
+        <small>{quantityValue.toLocaleString('en-NG')} units · Price is confirmed again before purchase.</small>
       </section>}
       {catalogueLoading && <small className="lx-catalogue-loading">Loading live services…</small>}
       {catalogueError && <p className="lx-catalogue-error" role="status">{catalogueError}</p>}
