@@ -410,3 +410,123 @@
 .lx-customer-dashboard .lx-admin-shell :is(a,button):hover{color:#FFC107!important}
 .lx-banner-upload{background:#F8F9FA!important;color:#0A1931!important;border-color:#FFC107!important}
 .lx-banner-upload span{color:#6C757D!important}
+
+
+/* Restore the legacy light customer/admin workspace.
+   Homepage-only navy styling must never bleed into account pages. */
+.lx-customer-dashboard,
+.lx-customer-dashboard .lx-customer-dashboard-layout,
+.lx-customer-dashboard .lx-dashboard-main,
+.lx-customer-dashboard .lx-admin-content {
+  background:#F8F9FA !important;
+  color:#333333 !important;
+}
+.lx-customer-dashboard .lx-customer-welcome {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) minmax(245px,285px) !important;
+  align-items:center !important;
+  gap:18px !important;
+  padding:22px 26px !important;
+  border:1px solid #E8EAF0 !important;
+  border-radius:16px !important;
+  background:#FFFFFF !important;
+  color:#333333 !important;
+  box-shadow:0 8px 24px rgba(10,25,49,.06) !important;
+}
+.lx-customer-dashboard .lx-customer-welcome .lx-dashboard-kicker {
+  color:#E6A800 !important;
+}
+.lx-customer-dashboard .lx-customer-welcome h1,
+.lx-customer-dashboard .lx-customer-welcome h1 span {
+  color:#0A1931 !important;
+  font-weight:800 !important;
+}
+.lx-customer-dashboard .lx-customer-welcome p {
+  color:#333333 !important;
+}
+.lx-customer-dashboard .lx-customer-welcome .lx-welcome-wallet {
+  width:100% !important;
+  max-width:285px !important;
+  background:#0A1931 !important;
+  color:#FFFFFF !important;
+  border:1px solid #071226 !important;
+  box-shadow:none !important;
+}
+.lx-customer-dashboard .lx-welcome-wallet .lx-wallet-head,
+.lx-customer-dashboard .lx-welcome-wallet .lx-wallet-head small,
+.lx-customer-dashboard .lx-welcome-wallet>strong {
+  color:#FFFFFF !important;
+}
+.lx-customer-dashboard .lx-welcome-wallet>small {
+  color:#E8EAF0 !important;
+}
+.lx-customer-dashboard .lx-welcome-wallet .lx-wallet-head button {
+  color:#FFFFFF !important;
+  background:rgba(255,255,255,.12) !important;
+}
+.lx-customer-dashboard .lx-welcome-wallet>div:last-child button,
+.lx-customer-dashboard .lx-welcome-wallet>div:last-child button+button {
+  background:#FFC107 !important;
+  color:#0A1931 !important;
+  border:1px solid #FFC107 !important;
+}
+.lx-customer-dashboard .lx-customer-stats button {
+  background:#FFC107 !important;
+  border:1px solid #E6A800 !important;
+  color:#0A1931 !important;
+}
+.lx-customer-dashboard .lx-customer-stats button small,
+.lx-customer-dashboard .lx-customer-stats button b,
+.lx-customer-dashboard .lx-customer-stats button i {
+  color:#0A1931 !important;
+}
+.lx-customer-dashboard .lx-customer-stats button>span {
+  background:rgba(255,255,255,.38) !important;
+}
+.lx-customer-dashboard .lx-dash-section-label {
+  color:#E6A800 !important;
+}
+.lx-customer-dashboard .lx-dash-tabs button,
+.lx-customer-dashboard .lx-dash-tabs button.active {
+  background:#FFFFFF !important;
+  color:#0A1931 !important;
+  border:1px solid #E8EAF0 !important;
+}
+.lx-customer-dashboard .lx-dashboard-main :is(h1,h2,h3,h4) {
+  color:#0A1931 !important;
+}
+.lx-customer-dashboard .lx-dashboard-main :is(p,label,td) {
+  color:#333333 !important;
+}
+.lx-customer-dashboard .lx-dashboard-main :is(small,.muted,.text-muted) {
+  color:#6C757D !important;
+}
+/* Admin workspace: light content surface, dark readable copy; keep its nav distinct. */
+.lx-customer-dashboard:has(.lx-admin-shell) .lx-dashboard-welcome {
+  background:#FFFFFF !important;
+  color:#0A1931 !important;
+  border:1px solid #E8EAF0 !important;
+  box-shadow:0 8px 24px rgba(10,25,49,.06) !important;
+}
+.lx-customer-dashboard:has(.lx-admin-shell) .lx-dashboard-welcome h1,
+.lx-customer-dashboard:has(.lx-admin-shell) .lx-dashboard-welcome p {
+  color:#0A1931 !important;
+}
+.lx-customer-dashboard:has(.lx-admin-shell) .lx-dashboard-welcome .lx-dashboard-kicker {
+  color:#E6A800 !important;
+}
+.lx-customer-dashboard:has(.lx-admin-shell) .lx-admin-panel,
+.lx-customer-dashboard:has(.lx-admin-shell) .lx-admin-home-card,
+.lx-customer-dashboard:has(.lx-admin-shell) .lx-admin-metric-grid article {
+  background:#FFFFFF !important;
+  color:#333333 !important;
+}
+@media(max-width:760px) {
+  .lx-customer-dashboard .lx-customer-welcome {
+    grid-template-columns:minmax(0,1fr) !important;
+    padding:18px !important;
+  }
+  .lx-customer-dashboard .lx-customer-welcome .lx-welcome-wallet {
+    max-width:none !important;
+  }
+}
