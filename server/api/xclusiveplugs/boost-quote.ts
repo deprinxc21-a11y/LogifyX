@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
+import { getRecord, TABLES } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -8,7 +8,6 @@ export default async function handler(request:Request,response:ApiResponse) {
   response.setHeader?.('Cache-Control','private, no-store, max-age=0');
   if(request.method!=='GET'){response.status(405).json({error:'Method not allowed.'});return;}
   try {
-    await getAuthenticatedUser(request);
     const url=new URL(request.url, 'https://logifyx.invalid');
     const serviceId=url.searchParams.get('serviceId')?.trim()??'';
     const quantity=Number(url.searchParams.get('quantity'));
