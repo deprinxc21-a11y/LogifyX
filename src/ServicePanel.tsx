@@ -176,6 +176,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [logsProducts, setLogsProducts] = useState<Array<{id:number;name:string;price:number;category:string;stock:number;image?:string;description:string;purchasable:boolean;currency:string}>>([]);
   const [logsCategories, setLogsCategories] = useState<Array<{id:number;name:string;count:number}>>([]);
   const [logsCategory, setLogsCategory] = useState('All services');
+  const [logsSearch, setLogsSearch] = useState('');
   const [logsMarginPercent, setLogsMarginPercent] = useState<number | null>(null);
   const [selectedLogsProduct, setSelectedLogsProduct] = useState<{id:number;name:string;price:number;category:string;stock:number;description:string;purchasable:boolean;currency:string}|null>(null);
   const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
