@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut } from './appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu } from 'lucide-react';
 import './customer-dashboard-polish.css';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
@@ -114,9 +114,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerUploadError, setBannerUploadError] = useState('');
   const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
-  const [adminSidebarOpen, setAdminSidebarOpen] = useState(true);
+  const [adminSidebarOpen, setAdminSidebarOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 768px)').matches);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
-  const [admin, setAdmin] = useState(false);
+  const [admin, setAdmin] = useState(isAdminEmail);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [resendStatus, setResendStatus] = useState<any>(null);
@@ -680,7 +680,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }
   };
 
-  return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}`}>
+  return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
     <header className="lx-customer-topbar">
       <button className="lx-mobile-brand" onClick={() => setTab(admin ? 'storefront' : 'dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
       <div className="lx-customer-top-actions"><span className="lx-customer-email"><span className="lx-customer-avatar">👤</span>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
@@ -700,7 +700,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-shop-safe"><div>🛡️</div><b>Shop Safe.<br/>Shop Smart.</b><p>Your security is<br/>our priority.</p></div>
       </aside>}
       <main className="lx-dashboard-main">
-      {admin ? <div className="lx-dashboard-welcome"><button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Star size={17} fill="currentColor" />{adminSidebarOpen ? "Hide menu" : "Show menu"}</button><div><div className="lx-dashboard-kicker">ADMINISTRATOR WORKSPACE</div><h1>Welcome to your workspace.</h1><p>Manage orders, verify payments, maintain product listings and support customers from one organised control centre.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Admin'}</b><small>{user.email || 'Administrator'}</small></span><ShieldCheck size={19} /></div></div> : <section className="lx-customer-welcome"><div><div className="lx-dashboard-kicker">CUSTOMER DASHBOARD</div><h1>Welcome back, <span>{(user.name || user.email?.split('@')[0] || 'Customer').split(' ')[0]}.</span></h1><p>Your LogifyX account at a glance. Manage your funds, follow orders and access your purchases securely.</p></div><div className="lx-welcome-wallet"><div className="lx-wallet-head"><small>🔒 LOGIFYX WALLET</small><button onClick={() => setShowBalance(v => !v)} aria-label="Show or hide wallet balance">{showBalance ? <Eye/> : <EyeOff/>}</button></div><strong>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><small>Wallet Balance</small><div><button onClick={() => setTab('wallet')}>+ Fund Wallet</button><button onClick={() => setTab('wallet')}>◉ History</button></div></div></section>}
+      {admin ? <div className="lx-dashboard-welcome"><button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} />{adminSidebarOpen ? "Hide menu" : "Open menu"}</button><div><div className="lx-dashboard-kicker">ADMINISTRATOR WORKSPACE</div><h1>Welcome to your workspace.</h1><p>Manage orders, verify payments, maintain product listings and support customers from one organised control centre.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Admin'}</b><small>{user.email || 'Administrator'}</small></span><ShieldCheck size={19} /></div></div> : <section className="lx-customer-welcome"><div><div className="lx-dashboard-kicker">CUSTOMER DASHBOARD</div><h1>Welcome back, <span>{(user.name || user.email?.split('@')[0] || 'Customer').split(' ')[0]}.</span></h1><p>Your LogifyX account at a glance. Manage your funds, follow orders and access your purchases securely.</p></div><div className="lx-welcome-wallet"><div className="lx-wallet-head"><small>🔒 LOGIFYX WALLET</small><button onClick={() => setShowBalance(v => !v)} aria-label="Show or hide wallet balance">{showBalance ? <Eye/> : <EyeOff/>}</button></div><strong>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><small>Wallet Balance</small><div><button onClick={() => setTab('wallet')}>+ Fund Wallet</button><button onClick={() => setTab('wallet')}>◉ History</button></div></div></section>}
       {!admin && <div className="lx-customer-stats">
         <button onClick={() => setTab('orders')}><span>🛒</span><small>TOTAL ORDERS</small><b>{orders.length}</b><i>›</i></button>
         <button onClick={() => setTab('products')}><span>✅</span><small>DELIVERED PRODUCTS</small><b>{delivered.length + orders.reduce((n,o) => n + (o.deliveredFiles ?? []).length,0)}</b><i>›</i></button>
