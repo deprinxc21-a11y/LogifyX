@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, UserRound, Shield, ShieldCheck, LockKeyhole, ChevronRight } from 'lucide-react';
+import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, UserRound, Shield, ShieldCheck, LockKeyhole, Camera, Send, ChevronRight } from 'lucide-react';
 import { api } from './api';
 
 type Props = {
@@ -87,12 +87,18 @@ const socialBrand = (name:string, category:string):SocialBrand|null => {
   const match=brands.find(([pattern])=>pattern.test(value));
   return match?{slug:match[1],color:'#'+match[2],label:match[3]}:null;
 };
-const socialLogo = (brand:SocialBrand, size=32) => (
-  <span style={{position:'relative',display:'grid',placeItems:'center',width:size,height:size,flex:'0 0 auto'}}>
+const socialLogo = (brand:SocialBrand, size=32) => {
+  const circle=(background:string,foreground:string,icon:React.ReactNode)=> <span style={{display:'grid',placeItems:'center',width:size,height:size,borderRadius:'50%',background, color:foreground,flex:'0 0 auto'}}>{icon}</span>;
+  if(brand.slug==='instagram') return <span style={{display:'grid',placeItems:'center',width:size,height:size,borderRadius:Math.round(size*.28),background:'linear-gradient(45deg,#FFDC80 0%,#FCAF45 18%,#F77737 36%,#F56040 48%,#C13584 70%,#833AB4 86%,#405DE6 100%)',color:'#fff',flex:'0 0 auto'}}><Camera size={size*.68} strokeWidth={2.5}/></span>;
+  if(brand.slug==='facebook') return circle('#1877F2','#fff',<b style={{fontFamily:'Arial,sans-serif',fontSize:size*.82,fontWeight:900,lineHeight:1,marginTop:size*.12}}>f</b>);
+  if(brand.slug==='telegram') return circle('#229ED9','#fff',<Send size={size*.62} fill="#fff" strokeWidth={1.6}/>);
+  if(brand.slug==='whatsapp') return circle('#25D366','#fff',<MessageCircle size={size*.65} strokeWidth={2.5}/>);
+  if(brand.slug==='youtube') return <span style={{display:'grid',placeItems:'center',width:size,height:size*.72,borderRadius:size*.2,background:'#FF0000',color:'#fff',fontSize:size*.48,lineHeight:1,flex:'0 0 auto'}}>▶</span>;
+  return <span style={{position:'relative',display:'grid',placeItems:'center',width:size,height:size,flex:'0 0 auto'}}>
     <b aria-hidden="true" style={{position:'absolute',fontFamily:'Arial,sans-serif',fontSize:size*.55,fontWeight:900,color:brand.color,lineHeight:1}}>{brand.label}</b>
-    <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.slug==='snapchat'?'000000':brand.color.slice(1)}`} alt="" loading="lazy" style={{position:'relative',width:'100%',height:'100%',objectFit:'contain'}} onError={event=>{event.currentTarget.style.display='none';}}/>
-  </span>
-);
+    <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.slug==='snapchat'?'000000':brand.color.slice(1)}`} alt="" loading="lazy" style={{position:'relative',width:'100%',height:'100%',objectFit:'contain',filter:brand.slug==='tiktok'?'drop-shadow(-2px -1px #25F4EE) drop-shadow(2px 1px #FE2C55)':'none'}} onError={event=>{event.currentTarget.style.display='none';}}/>
+  </span>;
+};
 const socialProductIcon = (name:string, category:string) => {
   const brand=socialBrand(name,category);
   if(brand) return socialLogo(brand,34);
