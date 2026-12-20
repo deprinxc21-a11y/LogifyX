@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, Music2, UserRound, Shield, Camera, Send, ChevronRight } from 'lucide-react';
 import { api } from './api';
 
 type Props = {
@@ -674,26 +674,58 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {unavailable}<button className="lx-panel-primary" type="button" disabled>Browse proxy plans <ArrowRight size={16}/></button>
     </form>;
   } else if (title === 'Social Logs') {
-    const categories = ['All services', ...logsCategories.map(item => item.name)];
-    const visibleProducts = logsProducts.filter(product => logsCategory === 'All services' || product.category === logsCategory);
-    form = <div style={{display:'grid',gap:16}}>
-      <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
-        {categories.map(category=><button key={category} type="button" onClick={()=>setLogsCategory(category)} style={{border:'1px solid '+(logsCategory===category?'#b58d47':'#e1e7ef'),background:logsCategory===category?'#102746':'#fff',color:logsCategory===category?'#fff':'#26344a',borderRadius:999,padding:'9px 14px',fontWeight:700,fontSize:12,cursor:'pointer'}}>{category}</button>)}
+    const priority = ['TEXTING APPS','REAL TIKTOK','TIKTOK ACCOUNTS','VPN','FACEBOOK ACCOUNTS','INSTAGRAM ACCOUNTS','TELEGRAM ACCOUNTS'];
+    const named = logsCategories.map(item => item.name);
+    const canonical = priority.filter(name => named.some(value => value.trim().toUpperCase() === name));
+    const extras = named.filter(name => !priority.includes(name.trim().toUpperCase())).sort((a,b)=>a.localeCompare(b));
+    const categories = ['All services', ...canonical, ...extras];
+    const matchesSearch = (value:string) => value.toLowerCase().includes(logsSearch.trim().toLowerCase());
+    const visibleCategories = categories.filter(category => matchesSearch(category));
+    const visibleProducts = logsProducts.filter(product => (logsCategory === 'All services' || product.category === logsCategory) && (!logsSearch.trim() || matchesSearch(product.name) || matchesSearch(product.category)));
+    const categoryIcon = (category:string, active:boolean) => {
+      const name=category.toUpperCase();
+      const color=active?'#fff':'#263445';
+      const common={size:19,strokeWidth:2.1,color};
+      if(category==='All services') return <Grid2X2 {...common}/>;
+      if(name.includes('TEXT')||name.includes('MESSAG')) return <MessageCircle {...common}/>;
+      if(name.includes('TIKTOK')&&!name.includes('ACCOUNT')) return <Music2 {...common}/>;
+      if(name.includes('ACCOUNT')&&!name.includes('FACEBOOK')&&!name.includes('INSTAGRAM')&&!name.includes('TELEGRAM')) return <UserRound {...common}/>;
+      if(name.includes('VPN')) return <Shield {...common}/>;
+      if(name.includes('FACEBOOK')) return <b style={{fontSize:22,fontFamily:'Arial,sans-serif',fontWeight:900,color:active?'#fff':'#1877F2'}}>f</b>;
+      if(name.includes('INSTAGRAM')) return <Camera {...common}/>;
+      if(name.includes('TELEGRAM')) return <Send {...common}/>;
+      if(name.includes('YOUTUBE')) return <span style={{fontSize:16,color:active?'#fff':'#e62117'}}>▶</span>;
+      if(name.includes('WHATSAPP')) return <MessageCircle {...common}/>;
+      return <Grid2X2 {...common}/>;
+    };
+    form = <div style={{display:'grid',gap:12,background:'#F2F2F2',padding:12,borderRadius:18,minWidth:0,width:'100%',boxSizing:'border-box'}}>
+      <div style={{display:'flex',alignItems:'center',gap:9,minWidth:0}}>
+        <button type="button" aria-label="Back" onClick={onClose} style={{border:0,background:'transparent',padding:'4px 2px',display:'grid',placeItems:'center',color:'#111',cursor:'pointer'}}><ChevronRight size={22} style={{transform:'rotate(180deg)'}}/></button>
+        <h2 style={{margin:0,fontSize:22,lineHeight:1.2,fontWeight:850,color:'#111',letterSpacing:'-.02em'}}>Social Logs</h2>
       </div>
-      <div style={{borderRadius:16,padding:16,background:'linear-gradient(120deg,#0b2042,#183b70)',color:'#fff'}}>
-        <span style={{fontSize:10,fontWeight:800,letterSpacing:'.15em',color:'#e7c878'}}>LOGIFYX CATALOGUE</span>
-        <h3 style={{margin:'7px 0',fontSize:20}}>Browse available services</h3>
-        <p style={{margin:0,fontSize:13,lineHeight:1.6,color:'#d8e2f0'}}>Available categories and services, with prices displayed in Naira.</p>
-      </div>
+      <label style={{height:48,display:'flex',alignItems:'center',gap:10,background:'#e7e7e7',borderRadius:14,padding:'0 14px',boxSizing:'border-box',minWidth:0}}>
+        <Search size={19} color="#777" />
+        <input type="search" value={logsSearch} onChange={event=>setLogsSearch(event.target.value)} placeholder="Search services..." aria-label="Search services" style={{border:0,outline:0,background:'transparent',width:'100%',minWidth:0,fontSize:15,color:'#111'}}/>
+      </label>
       {catalogueLoading&&<div className="lx-catalogue-loading">Loading categories and listings…</div>}
-      {catalogueError&&<p className="lx-catalogue-error" role="status">{catalogueError}</p>}
-      {logsMarginPercent===null&&!catalogueLoading&&logsProducts.length>0&&<div className="lx-provider-status" role="status"><ShieldCheck size={18}/><span><b>Catalogue available</b><small>Browse the supplied Social Logs products below. Prices and purchases will be enabled when pricing is configured.</small></span></div>}
-      {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:12}}>
-        {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',boxShadow:'0 6px 18px rgba(15,35,60,.05)',display:'flex',flexDirection:'column'}}>
+      {catalogueError&&<div className="lx-catalogue-error" role="status" style={{display:'grid',gap:8}}><span>{catalogueError}</span><button type="button" onClick={()=>{setCatalogueError('');setCatalogueRetry(value=>value+1);}} style={{justifySelf:'start',border:'1px solid #cbd5e1',borderRadius:8,background:'#fff',color:'#102746',padding:'8px 12px',fontWeight:800}}>Retry</button></div>}
+      <div aria-label="Social Logs categories" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:8,width:'100%',minWidth:0}}>
+        {visibleCategories.map(category=>{
+          const active=logsCategory===category;
+          return <button key={category} type="button" aria-pressed={active} onClick={()=>setLogsCategory(category)} style={{display:'grid',gridTemplateColumns:'36px minmax(0,1fr) 20px',alignItems:'center',gap:12,width:'100%',minHeight:62,padding:'10px 13px',border:0,borderRadius:16,background:active?'#111':'#fff',color:active?'#fff':'#111',textAlign:'left',boxSizing:'border-box',cursor:'pointer',boxShadow:'0 1px 3px rgba(0,0,0,.035)'}}>
+            <span style={{width:36,height:36,borderRadius:10,display:'grid',placeItems:'center',background:active?'#333':'#f0f0f0',color:active?'#fff':'#263445'}}>{categoryIcon(category,active)}</span>
+            <span style={{fontSize:14,fontWeight:850,letterSpacing:'.015em',overflowWrap:'anywhere'}}>{category==='All services'?'All services':category.toUpperCase()}</span>
+            <ChevronRight size={19} color={active?'#fff':'#858585'}/>
+          </button>;
+        })}
+        {!visibleCategories.length&&!catalogueLoading&&!catalogueError&&<small style={{padding:12,color:'#68778b'}}>No matching categories.</small>}
+      </div>
+      {!catalogueLoading&&!catalogueError&&logsProducts.length>0&&<div style={{display:'grid',gap:10,marginTop:5}}>
+        <h3 style={{margin:'5px 0 0',fontSize:16,color:'#111'}}>{logsCategory==='All services'?'Available listings':logsCategory}</h3>
+        {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',display:'flex',flexDirection:'column',minWidth:0}}>
           {product.image&&<img src={product.image} alt="" loading="lazy" style={{width:'100%',height:110,objectFit:'cover',borderRadius:9,marginBottom:10}}/>}
           <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
-          <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1}}>{product.name}</h4>
+          <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1,overflowWrap:'anywhere'}}>{product.name}</h4>
           <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{product.price>0?'₦'+product.price.toLocaleString('en-NG'):'Price unavailable'}</strong>
           <small style={{color:'#68778b',marginBottom:12}}>Availability: {product.stock}</small>
           <div style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
@@ -701,9 +733,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
             <button type="button" disabled={!product.purchasable} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.purchasable?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.purchasable?'pointer':'not-allowed'}}>{product.purchasable?'Purchase with wallet':'Unavailable for purchase'}</button>
           </div>
         </article>)}
-      </div>
-      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{selectedLogsProduct.price>0?'₦'+selectedLogsProduct.price.toLocaleString('en-NG'):'Price unavailable'}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||!selectedLogsProduct.purchasable} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(describeServiceError(error));}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity: (logsPurchaseBusy || !selectedLogsProduct.purchasable) ? 0.6 : 1}}>{logsPurchaseBusy?'Processing securely…':!selectedLogsProduct.purchasable?'Unavailable for purchase':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
-    </div>;  } else if (title === 'Number History') {
+        {!visibleProducts.length&&<p style={{margin:0,padding:14,color:'#68778b',background:'#fff',borderRadius:12}}>No listings match this category or search.</p>}
+      </div>}
+      {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
+      {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{selectedLogsProduct.price>0?'₦'+selectedLogsProduct.price.toLocaleString('en-NG'):'Price unavailable'}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||!selectedLogsProduct.purchasable} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(describeServiceError(error));}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity:(logsPurchaseBusy||!selectedLogsProduct.purchasable)?0.6:1}}>{logsPurchaseBusy?'Processing securely…':!selectedLogsProduct.purchasable?'Unavailable for purchase':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
+    </div>;
+  } else if (title === 'Number History') {
     form = <NumberHistory isLoggedIn={isLoggedIn} onRequireLogin={onRequireLogin}/>;
   } else if (title === 'Order History' || title === 'Account History') {
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
