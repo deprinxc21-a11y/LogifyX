@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, UserRound, Shield, LockKeyhole, Camera, Send, ChevronRight } from 'lucide-react';
+import { ArrowRight, ShieldCheck, X, Search, Grid2X2, MessageCircle, UserRound, Shield, LockKeyhole, Camera, Send, ChevronRight, Heart, Mail, Globe } from 'lucide-react';
 import { api } from './api';
 
 type Props = {
@@ -736,19 +736,32 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const visibleCategories = categories.filter(category => matchesSearch(category));
     const visibleProducts = logsProducts.filter(product => (logsCategory === 'All services' || product.category === logsCategory) && (!logsSearch.trim() || matchesSearch(product.name) || matchesSearch(product.category)));
     const categoryIcon = (category:string, active:boolean) => {
-      const name=category.toUpperCase();
+      const name=category.toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
       const neutral=active?'#fff':'#263445';
-      if(category==='All services') return <Grid2X2 size={22} color={neutral} strokeWidth={2.4}/>;
-      if(name.includes('TEXT')||name.includes('MESSAG')) return <MessageCircle size={25} color={active?'#fff':'#1877F2'} strokeWidth={2.5}/>;
-      if(name.includes('TIKTOK')&&name.includes('ACCOUNT')) return <UserRound size={27} color={neutral} fill={active?'none':'#252525'} strokeWidth={2}/>;
-      if(name.includes('TIKTOK')) return socialLogo({slug:'tiktok',color:'#111111',label:'♪'},32);
-      if(name.includes('VPN')) return <span style={{display:'grid',placeItems:'center',position:'relative',color:active?'#fff':'#1877F2'}}><Shield size={32} fill={active?'none':'#1877F2'} strokeWidth={2.2}/><LockKeyhole size={14} color={active?'#fff':'#fff'} style={{position:'absolute'}}/></span>;
-      if(name.includes('FACEBOOK')) return socialLogo({slug:'facebook',color:'#1877F2',label:'f'},32);
-      if(name.includes('INSTAGRAM')) return socialLogo({slug:'instagram',color:'#E4405F',label:'IG'},32);
-      if(name.includes('TELEGRAM')) return socialLogo({slug:'telegram',color:'#229ED9',label:'TG'},32);
-      if(name.includes('YOUTUBE')) return socialLogo({slug:'youtube',color:'#FF0000',label:'▶'},32);
-      if(name.includes('WHATSAPP')) return socialLogo({slug:'whatsapp',color:'#25D366',label:'WA'},32);
-      return <Grid2X2 size={22} color={neutral}/>;
+      const brandIcon=(slug:string,color:string,label:string) => <span style={{display:'inline-grid',placeItems:'center',filter:active?'grayscale(1) brightness(0) invert(1)':'none'}}>{socialLogo({slug,color:'#'+color,label},32)}</span>;
+      if(name==='ALL SERVICES'||name==='OTHER APPS'||name==='OTHER APP') return <Grid2X2 size={22} color={neutral} strokeWidth={2.4}/>;
+      if(/CLIPROXY|711 PROXY|9 PROXY|PROXY/.test(name)) return <Globe size={27} color={active?'#fff':'#1877F2'} strokeWidth={2.3}/>;
+      if(/DATING FACEBOOK/.test(name)) return <span style={{display:'inline-flex',alignItems:'center',gap:1,color:active?'#fff':'#1877F2'}}>{brandIcon('facebook','1877F2','f')}<Heart size={13} fill={active?'#fff':'#E4405F'} color={active?'#fff':'#E4405F'}/></span>;
+      if(/APPLE|ICLOUD/.test(name)) return brandIcon('apple','000000','A');
+      if(/DISCORD/.test(name)) return brandIcon('discord','5865F2','D');
+      if(/LINKEDIN/.test(name)) return brandIcon('linkedin','0A66C2','in');
+      if(/MAIL|GMAIL|EMAIL|OUTLOOK/.test(name)) return <Mail size={27} color={active?'#fff':'#D14A38'} strokeWidth={2.2}/>;
+      if(/REDDIT/.test(name)) return brandIcon('reddit','FF4500','r');
+      if(/(^| )X( |$)|TWITTER/.test(name)) return brandIcon('x','000000','X');
+      if(/TIKTOK/.test(name)) return brandIcon('tiktok','000000','♪');
+      if(/FACEBOOK/.test(name)) return brandIcon('facebook','1877F2','f');
+      if(/INSTAGRAM/.test(name)) return brandIcon('instagram','E4405F','IG');
+      if(/TELEGRAM/.test(name)) return brandIcon('telegram','229ED9','TG');
+      if(/YOUTUBE/.test(name)) return brandIcon('youtube','FF0000','▶');
+      if(/WHATSAPP/.test(name)) return brandIcon('whatsapp','25D366','WA');
+      if(/SNAPCHAT/.test(name)) return brandIcon('snapchat','FFFC00','S');
+      if(/PINTEREST/.test(name)) return brandIcon('pinterest','E60023','P');
+      if(/THREADS/.test(name)) return brandIcon('threads','000000','@');
+      if(/SPOTIFY/.test(name)) return brandIcon('spotify','1DB954','S');
+      if(/VPN|SECURITY|SHIELD/.test(name)) return <Shield size={28} color={active?'#fff':'#1877F2'} strokeWidth={2.3}/>;
+      if(/TEXT|MESSAG|CHAT|SMS/.test(name)) return <MessageCircle size={26} color={active?'#fff':'#1877F2'} strokeWidth={2.4}/>;
+      if(/GOOGLE/.test(name)) return brandIcon('google','4285F4','G');
+      return <Globe size={26} color={active?'#fff':'#64748b'} strokeWidth={2.2}/>;
     };
     form = <div style={{display:'grid',gap:12,background:'#F2F2F2',padding:12,borderRadius:18,minWidth:0,width:'100%',boxSizing:'border-box'}}>
       <div style={{display:'flex',alignItems:'center',gap:9,minWidth:0}}>
