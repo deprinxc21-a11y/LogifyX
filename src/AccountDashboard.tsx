@@ -26,11 +26,11 @@ const catalog = [
 ];
 const naira = (kobo: number) => '₦' + Math.round(kobo / 100).toLocaleString('en-NG');
 const styles = {
-  shell: { position: 'fixed' as const, inset: 0, zIndex: 80, overflowY: 'auto' as const, background: '#f1f4f8', color: '#26344a', fontFamily: 'DM Sans, sans-serif' },
-  top: { minHeight: 76, padding: '16px clamp(18px,5vw,64px)', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid #dfe5ec' },
+  shell: { position: 'fixed' as const, inset: 0, zIndex: 80, overflowY: 'auto' as const, background: '#F8F9FA', color: '#333333', fontFamily: 'DM Sans, sans-serif' },
+  top: { minHeight: 76, padding: '16px clamp(18px,5vw,64px)', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid #E8EAF0' },
   card: { background: '#fff', borderRadius: 18, padding: '22px', boxShadow: '0 10px 30px rgba(20,35,55,.06)', marginBottom: 18 },
-  button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' as const },
-  input: { width: '100%', padding: 12, border: '1px solid #d8e0e9', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
+  button: { border: 0, borderRadius: 9, padding: '12px 16px', background: '#0A1931', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' as const },
+  input: { width: '100%', padding: 12, border: '1px solid #E8EAF0', borderRadius: 8, marginTop: 7, color: '#17263d', background: '#fff' },
 };
 export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService, initialSupportMessage = '' }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void; initialSupportMessage?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
