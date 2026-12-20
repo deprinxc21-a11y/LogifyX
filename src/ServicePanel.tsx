@@ -123,6 +123,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [serviceSearch, setServiceSearch] = useState('');
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [availabilityResult, setAvailabilityResult] = useState<any>(null);
+   const [selectedNumberServerId, setSelectedNumberServerId] = useState('logifyx:1');
   const [availabilityError, setAvailabilityError] = useState('');
   const [numberPurchaseBusy, setNumberPurchaseBusy] = useState(false);
   const [numberPurchaseResult, setNumberPurchaseResult] = useState<any>(null);
@@ -524,7 +525,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     };
     const checkAvailability = async () => {
       if (!country || !service || availabilityBusy) return;
-      setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null); setNumberPurchaseResult(null); setNumberPurchaseError('');
+      setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null); setSelectedNumberServerId('logifyx:1'); setNumberPurchaseResult(null); setNumberPurchaseError('');
       try {
         const params = new URLSearchParams({ country, service });
         const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
@@ -561,12 +562,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {availabilityError && <p className="lx-catalogue-error" role="alert">{availabilityError}</p>}
       {availabilityResult && (availabilityResult.available ? <section className="lx-number-result" role="status">
         <b>✅ Available — {availabilityResult.count} numbers in stock</b>
-        {(availabilityResult.servers || []).map((server:any)=>{const unavailableServer = server.serverId === 2 || server.id === 'logifyx:2'; return <button key={server.id} type="button" aria-label={server.name} disabled={unavailableServer} style={{display:'block',textAlign:'left',width:'100%',border:'1px solid '+(unavailableServer?'#d8dee8':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:unavailableServer?'#f1f3f6':'#f8fafc',opacity:unavailableServer?0.9:1,cursor:unavailableServer?'not-allowed':'default',color:'inherit'}}>
-          <b>{unavailableServer ? 'LogifyX Server 2' : 'LogifyX Server 1'}</b>
+        {(availabilityResult.servers || []).map((server:any)=>{const unavailableServer = server.serverId === 2 || server.id === 'logifyx:2'; const selected = !unavailableServer && selectedNumberServerId === server.id; return <button key={server.id} type="button" aria-label={server.name} aria-pressed={selected} disabled={unavailableServer} onClick={()=>setSelectedNumberServerId(server.id)} style={{display:'block',textAlign:'left',width:'100%',border:'2px solid '+(selected?'#b8893c':unavailableServer?'#d8dee8':'#dce5ef'),borderRadius:12,padding:13,marginTop:10,background:unavailableServer?'#f1f3f6':selected?'#fff8e9':'#f8fafc',boxShadow:selected?'0 0 0 2px rgba(184,137,60,.14)':'none',opacity:unavailableServer?0.9:1,cursor:unavailableServer?'not-allowed':'pointer',color:'inherit'}}>
+          <b>{unavailableServer ? 'LogifyX Server 2' : 'LogifyX Server 1'} {selected && <span style={{float:'right',color:'#16804a'}}>✓ Selected</span>}</b>
           {unavailableServer ? <><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon · Disabled</strong><small>This server will be enabled after full testing.</small></> : <><strong style={{display:'block',fontSize:21,margin:'7px 0'}}>₦{Number(server.price || availabilityResult.price || 0).toLocaleString('en-NG')}</strong><small>✅ In stock ({server.stock ?? availabilityResult.count} left) · Delivery: {server.speed || 'Instant'}</small><small style={{display:'block',marginTop:4}}>Price includes LogifyX service pricing.</small></>}
         </button>;})}
-        <small>Price is refreshed again securely before checkout.</small>
-        <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button>
+        <small>Final price shown above. Buy Now will charge this displayed amount.</small>
+        <button type="button" className="lx-panel-primary" onClick={()=>void buyNumber()} disabled={numberPurchaseBusy || selectedNumberServerId !== 'logifyx:1'}>{numberPurchaseBusy ? 'Placing order…' : !isLoggedIn ? 'Sign in to buy' : 'Buy Now'}</button><button type="button" onClick={()=>{setAvailabilityResult(null);setNumberPurchaseError('');setNumberPurchaseResult(null);setSelectedNumberServerId('logifyx:1');}} disabled={numberPurchaseBusy} style={{marginTop:8,width:'100%',padding:'11px 14px',border:'1px solid #cbd5e1',borderRadius:10,background:'#fff',color:'#263b55',fontWeight:800}}>Cancel / Back</button>
         {numberPurchaseError && <p className="lx-catalogue-error" role="alert">{numberPurchaseError}</p>}
         {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <><strong>{numberPurchaseResult.number}</strong><button type="button" onClick={()=>void copyActivationNumber()} style={{marginTop:6}}>{numberCopyMessage || 'Copy number'}</button></> }<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code ? <><strong>SMS code: {numberPurchaseResult.code}</strong><b>Activation complete</b></> : <><b style={{display:'block',marginTop:8}}>Waiting for SMS…</b><small>Your activation is checked automatically. You can also check manually.</small><button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>{!/^(completed|cancelled|canceled|expired|refunded|failed|cancel_pending)$/i.test(String(numberPurchaseResult.status||''))&&<button type="button" onClick={()=>void cancelNumberActivation()} disabled={numberCancelBusy} style={{marginTop:7,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'9px 12px'}}>{numberCancelBusy?'Submitting cancellation…':'Cancel number'}</button>}</>}{numberCancelMessage&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberCancelMessage}</small>}</div>}
       </section> : <section className="lx-number-result" role="status">
