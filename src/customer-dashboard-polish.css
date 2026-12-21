@@ -892,3 +892,88 @@
     animation:none!important;transition:none!important;scroll-behavior:auto!important;
   }
 }
+
+
+/* Final Admin Control Centre visual pass — isolated from storefront and customer UI. */
+.lx-customer-dashboard.lx-admin-dashboard {
+  background:#FFFFFF!important;color:#333333!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-customer-topbar {
+  background:#FFFFFF!important;border-bottom:1px solid #E8EAF0!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell {
+  background:#0A1931!important;color:#FFFFFF!important;
+  padding:24px 16px!important;gap:8px!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell button {
+  display:flex!important;align-items:center!important;gap:12px!important;
+  width:100%!important;min-height:44px!important;padding:11px 13px!important;
+  background:transparent!important;color:#FFFFFF!important;text-align:left!important;
+  font-weight:650!important;font-size:14px!important;line-height:1.25!important;
+  border:0!important;border-radius:6px!important;box-shadow:none!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell button.active {
+  background:#FFC107!important;color:#0A1931!important;font-weight:800!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell button.active * {
+  color:#0A1931!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {
+  background:#FFFFFF!important;color:#333333!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content h1,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content h2,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content h3,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content h4 {
+  color:#0A1931!important;font-weight:800!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome {
+  background:#FFFFFF!important;color:#333333!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  padding:8px 0 20px!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome h1,
+.lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome h2 {
+  color:#0A1931!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome p,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content p,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content small {
+  color:#333333!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content section,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content [style*="background: rgb(255, 255, 255)"] {
+  background:#FFFFFF!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content button {
+  background:#FFC107!important;color:#0A1931!important;
+  border:0!important;border-radius:8px!important;font-weight:800!important;
+  box-shadow:none!important;transition:none!important;animation:none!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content button:disabled {
+  opacity:.55!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content input,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content select,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content textarea {
+  background:#FFFFFF!important;color:#333333!important;
+  border:1px solid #D9E0E9!important;border-radius:7px!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-credential,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-notice,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-empty,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-stock-list>div {
+  background:#FFFFFF!important;color:#333333!important;
+  border:1px solid #E8EAF0!important;border-radius:10px!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-toggle {
+  transition:none!important;animation:none!important;
+}
+@media(max-width:760px) {
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {
+    padding:18px 14px 32px!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-grid {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+}
