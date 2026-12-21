@@ -1419,3 +1419,14 @@
   .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-recent-row small {font-size:11px!important}
   .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-recent-row>strong {font-size:12px!important}
 }
+
+/* Customer profile editor */
+.lx-profile-edit-avatar{display:flex;align-items:center;gap:20px;padding:22px 0;border-bottom:1px solid #edf0f4}
+.lx-profile-photo{width:104px;height:104px;flex:0 0 104px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#edf1f6;border:3px solid #FFC107;color:#0A1931;font-size:36px}
+.lx-profile-photo img,.lx-customer-avatar img{width:100%;height:100%;object-fit:cover}
+.lx-profile-edit-avatar p{margin:5px 0 12px;color:#5A5A5A;font-size:13px}
+.lx-profile-edit-avatar small{display:block;margin-top:8px;color:#5A5A5A}
+.lx-profile-edit-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.lx-profile-edit-fields label{color:#0A1931;font-size:14px;font-weight:700}
+.lx-customer-avatar{padding:0;border:0;border-radius:50%;width:34px;height:34px;overflow:hidden;background:#edf1f6;display:inline-grid;place-items:center;vertical-align:middle;cursor:pointer}
+@media(max-width:640px){.lx-profile-edit-fields{grid-template-columns:1fr}.lx-profile-edit-avatar{align-items:flex-start;gap:14px}.lx-profile-photo{width:82px;height:82px;flex-basis:82px}}
