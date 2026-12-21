@@ -738,15 +738,41 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
       {admin && tab === 'dashboard' && <section className="lx-admin-home">
-        <div className="lx-admin-home-heading"><div><span>OVERVIEW</span><h2>Dashboard</h2><p>Your LogifyX operations at a glance.</p></div><button type="button" onClick={() => void load()}><RefreshCw size={15}/> Refresh data</button></div>
+        <header className="lx-admin-overview-header">
+          <div><span className="lx-admin-eyebrow">LOGIFYX ADMINISTRATION</span><h1>Dashboard</h1><p>Welcome back. Here is what's happening across your marketplace.</p></div>
+          <div className="lx-admin-overview-actions"><label className="lx-admin-search"><span>⌕</span><input aria-label="Search dashboard" placeholder="Search dashboard" /></label><button type="button" aria-label="Notifications" className="lx-admin-notification">♧</button><span className="lx-admin-today">{new Date().toLocaleDateString('en-NG',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><button type="button" className="lx-admin-refresh" onClick={() => void load()}><RefreshCw size={15}/> Refresh</button></div>
+        </header>
         <div className="lx-admin-metric-grid">
-          <article><span>🛍️</span><small>Total orders</small><strong>{adminOrders.length}</strong><em>All customer orders</em></article>
-          <article><span>👥</span><small>Customers</small><strong>{appwriteUsers.length}</strong><em>Registered customer accounts</em><button type="button" onClick={() => setTab('users')} style={{marginTop:10,border:0,background:'transparent',color:'#9b7538',fontWeight:800,cursor:'pointer',padding:0}}>View customer details →</button></article>
-          <article><span>💳</span><small>Wallet transfers</small><strong>{bankTopups.length}</strong><em>Transfer requests</em></article>
-          <article><span>🎧</span><small>Open support</small><strong>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong><em>Awaiting response</em></article>
+          <article><span className="lx-admin-metric-icon">▣</span><small>Total Orders</small><strong>{adminOrders.length}</strong><em>All customer orders</em></article>
+          <article><span className="lx-admin-metric-icon">♙</span><small>Total Customers</small><strong>{appwriteUsers.length}</strong><em>Registered accounts</em><button type="button" onClick={() => setTab('users')}>View customers →</button></article>
+          <article><span className="lx-admin-metric-icon">₦</span><small>Wallet Transfers</small><strong>{bankTopups.length}</strong><em>Transfer requests</em></article>
+          <article><span className="lx-admin-metric-icon">◉</span><small>Open Support</small><strong>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong><em>Awaiting response</em></article>
         </div>
-        <div className="lx-admin-home-card"><div className="lx-admin-home-card-head"><div><h3>Recent orders</h3><p>Latest marketplace activity</p></div><button onClick={() => setTab('payments')}>View OPay orders →</button></div>
-          {adminOrders.length ? adminOrders.slice(0,6).map(order=><div className="lx-admin-recent-order" key={order.id}><span className="lx-admin-order-icon">📦</span><div><b>{order.items.map(item=>item.name).join(', ')}</b><small>{order.email} · {new Date(order.createdAt).toLocaleDateString('en-NG')}</small></div><strong>{naira(order.amount)}</strong><i>{order.status}</i></div>) : <div className="lx-admin-empty">No customer orders are available yet.</div>}
+        <div className="lx-admin-overview-grid">
+          <article className="lx-admin-overview-card lx-admin-revenue-card">
+            <div className="lx-admin-overview-card-head"><div><h2>Revenue Overview</h2><p>Order value recorded in your marketplace</p></div><span className="lx-admin-card-tag">ALL ORDERS</span></div>
+            <div className="lx-admin-revenue-total">₦{(adminOrders.reduce((sum,order)=>sum+(Number(order.amount)||0),0)/100).toLocaleString('en-NG',{maximumFractionDigits:0})}</div>
+            <div className="lx-admin-revenue-bars">{adminOrders.slice(0,8).reverse().map((order,index)=>{const max=Math.max(1,...adminOrders.map(item=>Number(item.amount)||0));return <div key={order.id} title={naira(order.amount)}><i style={{height:Math.max(8,((Number(order.amount)||0)/max)*100)+'%'}}/><small>{index+1}</small></div>})}{!adminOrders.length&&<p className="lx-admin-chart-empty">Revenue activity will appear here when customer orders are recorded.</p>}</div>
+            <div className="lx-admin-chart-legend"><span><i/> Recorded order value</span><span>{adminOrders.length} orders</span></div>
+          </article>
+          <article className="lx-admin-overview-card lx-admin-quick-summary">
+            <div className="lx-admin-overview-card-head"><div><h2>Quick Summary</h2><p>Key operational counts</p></div></div>
+            <button onClick={()=>setTab('payments')}><span>OPay orders</span><b>{adminOrders.filter(order=>order.paymentStatus==='awaiting_verification').length}</b><em>Awaiting verification</em></button>
+            <button onClick={()=>setTab('walletReviews')}><span>Wallet transfers</span><b>{bankTopups.length}</b><em>Requests to review</em></button>
+            <button onClick={()=>setTab('supportInbox')}><span>Support tickets</span><b>{adminSupportTickets.filter(ticket=>ticket.status!=='resolved').length}</b><em>Need attention</em></button>
+            <button onClick={()=>setTab('users')}><span>Customers</span><b>{appwriteUsers.length}</b><em>Registered accounts</em></button>
+          </article>
+          <article className="lx-admin-overview-card lx-admin-activity-card">
+            <div className="lx-admin-overview-card-head"><div><h2>Recent Activity</h2><p>Latest customer orders</p></div><button onClick={()=>setTab('payments')}>View all →</button></div>
+            {adminOrders.length ? adminOrders.slice(0,5).map(order=><div className="lx-admin-activity-row" key={order.id}><span>▣</span><div><b>{order.items.map(item=>item.name).join(', ')||'Customer order'}</b><small>{order.email} · {new Date(order.createdAt).toLocaleDateString('en-NG')}</small></div><strong>{naira(order.amount)}</strong></div>) : <div className="lx-admin-empty">No recent customer activity yet.</div>}
+          </article>
+          <article className="lx-admin-overview-card lx-admin-system-card">
+            <div className="lx-admin-overview-card-head"><div><h2>System Status</h2><p>Admin workspace checks</p></div></div>
+            <div className="lx-admin-status-row"><span className={adminAccessChecked&&admin?'lx-status-ok':'lx-status-pending'}/><div><b>Administrator access</b><small>{adminAccessChecked&&admin?'Verified for this session':'Verification pending'}</small></div><strong>{adminAccessChecked&&admin?'Active':'Checking'}</strong></div>
+            <div className="lx-admin-status-row"><span className="lx-status-ok"/><div><b>Dashboard interface</b><small>Loaded successfully</small></div><strong>Active</strong></div>
+            <div className="lx-admin-status-row"><span className="lx-status-ok"/><div><b>Marketplace orders</b><small>{adminOrders.length} records available</small></div><strong>Ready</strong></div>
+            <div className="lx-admin-status-note">Live service health is not inferred from these page-level checks.</div>
+          </article>
         </div>
       </section>}
       <div className="lx-dash-section-label">{admin ? "ADMIN CONTROL CENTRE" : "ACCOUNT OVERVIEW"}</div><div className="lx-dash-tabs">
