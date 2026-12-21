@@ -96,6 +96,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [userSearch, setUserSearch] = useState('');
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
   const [walletBalance, setWalletBalance] = useState(0);
+  const [walletReservedKobo, setWalletReservedKobo] = useState(0);
+  const [walletSpentThisMonthKobo, setWalletSpentThisMonthKobo] = useState(0);
   const [walletTransactions, setWalletTransactions] = useState<any[]>([]);
   const [walletFilter, setWalletFilter] = useState<'all'|'topups'|'orders'|'refunds'>('all');
   const [walletSearch, setWalletSearch] = useState('');
@@ -168,6 +170,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setCustomerBoostOrders(Array.isArray(history.data?.orders)?history.data.orders:[]);
       setWalletBalance(Number(wallet.data?.balanceKobo)||0);
       setWalletTransactions(Array.isArray(wallet.data?.transactions)?wallet.data.transactions:[]);
+      setWalletReservedKobo(Number(wallet.data?.reservedKobo)||0);
+      setWalletSpentThisMonthKobo(Number(wallet.data?.spentThisMonthKobo)||0);
     }catch(error){
       setCustomerBoostMessages(current=>({...current,[order.id]:'This service is temporarily unavailable. Please try again later or contact support.'}));
     }finally{
@@ -201,7 +205,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       if (logsResult.status === 'fulfilled') setLogsOrders(Array.isArray(logsResult.value.data?.orders) ? logsResult.value.data.orders : []); else setLogsOrders([]);
       setLogsOrdersBusy(false);
       if (boostResult.status === 'fulfilled') setCustomerBoostOrders(Array.isArray(boostResult.value.data?.orders) ? boostResult.value.data.orders : []); else setCustomerBoostOrders([]);
-      if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setWalletTransactions(walletResult.value.data.transactions ?? []); } else if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
+      if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setWalletReservedKobo(Number(walletResult.value.data.reservedKobo) || 0); setWalletSpentThisMonthKobo(Number(walletResult.value.data.spentThisMonthKobo) || 0); setWalletTransactions(walletResult.value.data.transactions ?? []); } else if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
       if (adminAllowed) {
         const tasks = await Promise.allSettled([api.get('/api/admin/xclusiveplugs/logs-reconciliation'), api.get('/api/admin/xclusiveplugs/boost-reconciliation'), api.get('/api/admin/orders'), api.get('/api/admin/esim-payments'), api.get('/api/admin/users'), api.get('/api/admin/wallet-topups'), api.get('/api/admin/products'), api.get('/api/admin/support/tickets'), api.get('/api/admin/inventory')]);
         const [logsQ, boostQ, ordersQ, esimQ, usersQ, topupsQ, productsQ, supportQ, inventoryQ] = tasks;
