@@ -1022,7 +1022,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
         <p style={{ color: '#778397' }}>Create new listings or edit an existing product. Drafts can stay hidden at ₦0 until you set a price. Publish only after confirming you can lawfully and reliably supply the product. Use a public HTTPS image link for the product image.</p>
->
         <div className="lx-admin-grid">
           <label>Product ID<input style={styles.input} value={editProduct.id} onChange={e => setEditProduct(p => ({ ...p, id: e.target.value }))} /></label>
           <label>Product name<input style={styles.input} value={editProduct.name} onChange={e => setEditProduct(p => ({ ...p, name: e.target.value }))} /></label>
