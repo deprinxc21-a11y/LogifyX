@@ -2,6 +2,7 @@ import { getAuthenticatedUser, getRecord, createRecord, listRecords, TABLES, typ
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
 type ProviderOrder = StoredRecord & { userId:string; kind:string; status:string; amountKobo:number; details?:Record<string,unknown> };
+type MarketplaceOrder = StoredRecord & { userId:string; status:string; fulfillmentStatus:string; paymentMethod:string; amount:number; deliveredAt?:string; updatedAt?:string };
 
 async function ensureWallet(userId: string): Promise<Wallet> {
   const existing = await getRecord<Wallet>(TABLES.wallets, userId);
@@ -17,25 +18,25 @@ export default async function handler(request: Request, response: ApiResponse) {
     const user = await getAuthenticatedUser(request);
     const wallet = await ensureWallet(user.$id);
     const userQuery = JSON.stringify({ method: 'equal', attribute: 'userId', values: [user.$id] });
-    const [ledgerRows, providerRows] = await Promise.all([
+    const [ledgerRows, providerRows, marketplaceRows] = await Promise.all([
       listRecords<StoredRecord>(TABLES.ledger, [userQuery]),
       listRecords<ProviderOrder>(TABLES.providerOrders, [userQuery]),
+      listRecords<MarketplaceOrder>(TABLES.orders, [userQuery]),
     ]);
     const transactions = ledgerRows.sort((a:any,b:any)=>String(b.createdAt??'').localeCompare(String(a.createdAt??'')));
     const providerOrders = providerRows.filter(row=>row.userId===user.$id && ['logs','smm'].includes(row.kind));
     const reservedKobo = providerOrders.filter(row=>['reserved','provider_pending'].includes(String(row.status))).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
     const now = new Date();
     const monthStart = new Date(now.getFullYear(),now.getMonth(),1).toISOString();
-    const ledgerSpentKobo = transactions.filter((row:any)=>
-      String(row.createdAt??'')>=monthStart &&
-      String(row.type??'').toLowerCase()==='debit' &&
-      String(row.status??'').toLowerCase()==='successful' &&
-      /purchase from logifyx marketplace/i.test(String(row.description??''))
-    ).reduce((sum:number,row:any)=>sum+Math.abs(Number(row.amountKobo)||0),0);
+    const completedMarketplaceSpentKobo = marketplaceRows.filter(order=>
+      order.userId===user.$id && order.paymentMethod==='wallet' &&
+      String(order.status).toLowerCase()==='paid' && String(order.fulfillmentStatus).toLowerCase()==='delivered' &&
+      String(order.deliveredAt??order.updatedAt??order.createdAt??'')>=monthStart
+    ).reduce((sum,order)=>sum+Math.max(0,Number(order.amount)||0),0);
     const providerSpentKobo = providerOrders.filter(row=>
-      row.status==='captured' && String(row.createdAt??'')>=monthStart
+      row.status==='captured' && String(row.updatedAt??row.createdAt??'')>=monthStart
     ).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
-    const spentThisMonthKobo = ledgerSpentKobo + providerSpentKobo;
+    const spentThisMonthKobo = completedMarketplaceSpentKobo + providerSpentKobo;
     response.status(200).json({
       balanceKobo:Number(wallet.balanceKobo)||0, reservedKobo, spentThisMonthKobo,
       transactions, providerOrders:providerOrders.map(row=>({
