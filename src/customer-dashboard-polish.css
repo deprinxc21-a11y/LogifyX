@@ -977,3 +977,88 @@
     grid-template-columns:minmax(0,1fr)!important;
   }
 }
+
+
+/* Admin mobile layout and navigation correction: desktop rail stays 260px; mobile content uses full viewport. */
+.lx-customer-dashboard.lx-admin-dashboard aside.lx-admin-shell > button:not(.active),
+.lx-customer-dashboard.lx-admin-dashboard aside.lx-admin-shell > button.lx-admin-logout {
+  background:transparent!important;
+  color:#FFFFFF!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard aside.lx-admin-shell > button.active {
+  background:#FFC107!important;
+  color:#0A1931!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard aside.lx-admin-shell > button.active span {
+  color:#0A1931!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content button:not(.lx-admin-sidebar-toggle) {
+  background:#FFC107!important;
+  color:#0A1931!important;
+}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-home-heading button,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-home-card-head button {
+  background:#FFC107!important;color:#0A1931!important;
+}
+@media screen and (max-width:760px) {
+  .lx-customer-dashboard.lx-admin-dashboard .lx-customer-topbar {
+    position:relative!important;top:auto!important;left:0!important;
+    margin:0!important;width:100%!important;max-width:100%!important;
+    padding:8px 12px 8px 58px!important;box-sizing:border-box!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-customer-dashboard-layout,
+  .lx-customer-dashboard.lx-admin-dashboard main.lx-dashboard-main {
+    display:block!important;position:relative!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    margin:0!important;padding:0!important;left:auto!important;
+    transform:none!important;box-sizing:border-box!important;
+    overflow-x:hidden!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {
+    display:block!important;position:relative!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    margin:0!important;padding:18px 14px 32px!important;
+    box-sizing:border-box!important;overflow-x:hidden!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard aside.lx-admin-shell {
+    display:none!important;position:fixed!important;
+    inset:0 auto 0 0!important;width:min(82vw,300px)!important;
+    min-width:0!important;max-width:300px!important;height:100dvh!important;
+    min-height:100dvh!important;z-index:9999!important;
+    padding:20px 14px!important;overflow-y:auto!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard.lx-admin-sidebar-open aside.lx-admin-shell {
+    display:flex!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard aside.lx-admin-shell > button {
+    width:100%!important;min-width:0!important;min-height:44px!important;
+    display:flex!important;align-items:center!important;
+    white-space:normal!important;overflow-wrap:normal!important;
+    font-size:14px!important;line-height:1.25!important;
+    padding:11px 12px!important;border-radius:6px!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-toggle {
+    display:flex!important;position:fixed!important;top:10px!important;left:10px!important;
+    width:40px!important;height:40px!important;z-index:10000!important;
+    background:#FFC107!important;color:#0A1931!important;
+    align-items:center!important;justify-content:center!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content * {
+    min-width:0;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-banner-row {
+    display:grid!important;grid-template-columns:88px minmax(0,1fr)!important;
+    align-items:center!important;gap:10px!important;width:100%!important;
+    max-width:100%!important;box-sizing:border-box!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-banner-row > * {
+    min-width:0!important;max-width:100%!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-banner-row b,
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-banner-row p {
+    overflow-wrap:anywhere!important;word-break:normal!important;
+    white-space:normal!important;
+  }
+}
