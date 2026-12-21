@@ -1849,3 +1849,29 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
     margin:0!important; transform:none!important;
   }
 }
+
+
+/* Center the complete homepage welcome message block. */
+.approved-hero-copy {
+  width:100%!important;
+  max-width:760px!important;
+  justify-self:center!important;
+  margin-inline:auto!important;
+  text-align:center!important;
+}
+.approved-hero-copy .storefront-kicker,
+.approved-hero-copy h1,
+.approved-hero-copy h2,
+.approved-hero-copy>p {
+  width:100%!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  text-align:center!important;
+}
+.approved-hero-copy h2 { color:#fff!important; }
+.approved-hero-copy>p { max-width:620px!important; }
+.approved-hero-copy .welcome-cta { margin-left:auto!important; margin-right:auto!important; }
+@media(max-width:760px){
+  .approved-hero-copy { padding-inline:4px!important; }
+  .approved-hero-copy>p br { display:none!important; }
+}
