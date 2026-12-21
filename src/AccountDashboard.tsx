@@ -188,6 +188,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const adminResponse = await api.get('/api/admin/access');
         adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
         setAdmin(adminAllowed);
+        if (adminAllowed) setTab('dashboard');
         setAdminAccessChecked(true);
         if (isAdminEmail && !adminAllowed) setMessage('Administrator sign-in could not be verified. Please sign in again.');
       } catch {
@@ -292,7 +293,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally{setPriceBusy(false);}
   };
   const loadFinance = async () => { setFinanceBusy(true); try { const r=await api.get('/api/admin/finance'); setFinanceData(r.data || null); } catch(e) { setMessage(e instanceof Error ? e.message : 'Finance data could not be loaded.'); } finally { setFinanceBusy(false); } };
-  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && tab==='revenue') void loadRevenue(); if(admin && tab==='finance') void loadFinance(); }, [tab, admin]);
+  useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && (tab==='revenue' || tab==='dashboard')) void loadRevenue(); if(admin && tab==='finance') void loadFinance(); }, [tab, admin]);
 
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
     const order = adminOrders.find(item => item.id === reference);
@@ -740,24 +741,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <button onClick={() => setTab('wallet')}><span>↗</span><small>SPENT THIS MONTH</small><b>{'₦'+(walletSpentThisMonthKobo/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><i>›</i></button>
         <button onClick={() => setTab('wallet')}><span>⏳</span><small>RESERVED</small><b>{'₦'+(walletReservedKobo/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><i>›</i></button>
       </div>}
-      {admin && <div className="lx-dash-stats"><div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>ALL CUSTOMER ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminOrders.length}</strong></div><div style={styles.card}><Send color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>OPEN SUPPORT TICKETS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong></div><div style={styles.card}><Boxes color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>MANAGED PRODUCTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{managedProducts.length}</strong></div></div>}
+      {admin && <div className="lx-dash-stats lx-admin-primary-stats">
+        <div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminOrders.length}</strong></div>
+        <div style={styles.card}><Users color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL CUSTOMERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{appwriteUsers.length}</strong></div>
+        <div style={styles.card}><BarChart3 color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL REVENUE</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(revenueOrders.filter(order => order.countsInRevenue).reduce((sum, order) => sum + Number(order.sellingPriceKobo || 0), 0))}</strong></div>
+        <div style={styles.card}><Wallet color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>CUSTOMER WALLET BALANCES</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(appwriteUsers.reduce((sum, customer) => sum + Number(customer.walletBalanceKobo || 0), 0))}</strong></div>
+      </div>}
       {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
-      {admin && <section className="lx-admin-notice" style={{marginBottom:14}}>
-        <div style={{display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'}}>
-          <div><b>Resend email configuration</b><div style={{fontSize:13,marginTop:4}}>Read-only check of API credentials and sender-domain verification. No email will be sent.</div></div>
-          <button type="button" style={styles.button} disabled={resendBusy} onClick={()=>void checkResendStatus()}><RefreshCw size={15}/>{resendBusy?' Checking…':'Check Resend'}</button>
-        </div>
-        {resendStatus && <div role="status" style={{marginTop:12,fontSize:13}}>
-          {resendStatus.error && <div>{resendStatus.error}</div>}
-          {resendStatus.apiKeyPresent !== undefined && <div>API key configured: {resendStatus.apiKeyPresent?'Yes':'No'}</div>}
-          {resendStatus.apiKeyValid !== undefined && <div>API credentials accepted: {resendStatus.apiKeyValid?'Yes':'No'}</div>}
-          {resendStatus.senderFormatValid !== undefined && <div>Sender format: {resendStatus.senderFormatValid?'Valid':'Invalid'}</div>}
-          {resendStatus.senderDomain && <div>Sender domain: {resendStatus.senderDomain}</div>}
-          {resendStatus.senderDomainStatus && <div>Domain status: {resendStatus.senderDomainStatus}</div>}
-          {resendStatus.senderDomainVerified !== undefined && <div>Domain verified: {resendStatus.senderDomainVerified?'Yes':'No'}</div>}
-          {Array.isArray(resendStatus.domains) && <div style={{marginTop:6}}>Resend domains: {resendStatus.domains.map((item:any)=>item.name+' ('+item.status+')').join(', ')||'None returned'}</div>}
-        </div>}
-      </section>}
       {admin && <aside className="lx-admin-shell">
         <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
@@ -805,21 +795,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </article>
         </div>
       </section>}
-      <div className="lx-dash-section-label">{admin ? "ADMIN CONTROL CENTRE" : "ACCOUNT OVERVIEW"}</div><div className="lx-dash-tabs">
-        {!admin && <button onClick={() => setTab('wallet')} className={tab === 'wallet' ? 'active' : ''}><Wallet size={15} /> Wallet</button>}
-        {!admin && <button onClick={() => setTab('orders')} className={tab === 'orders' ? 'active' : ''}>Order history</button>}
-        {!admin && <button onClick={() => setTab('products')} className={tab === 'products' ? 'active' : ''}>My products</button>}
-        {!admin && <button onClick={() => setTab('assistant')} className={tab === 'assistant' ? 'active' : ''}><Bot size={15} /> Product assistant</button>}
-        {admin && <button onClick={() => setTab('storefront')} className={tab === 'storefront' ? 'active' : ''}>Storefront management</button>}
-        {admin && <button onClick={() => setTab('marketing')} className={tab === 'marketing' ? 'active' : ''}><Bot size={15} /> AI marketing</button>}
-        {!admin && <button onClick={() => setTab('support')} className={tab === 'support' ? 'active' : ''}><Bot size={15} /> Customer support</button>}
-        {admin && <button onClick={() => setTab('supportInbox')} className={tab === 'supportInbox' ? 'active' : ''}><Send size={15} /> Support inbox ({adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length})</button>}
-        {admin && <button onClick={() => setTab('payments')} className={tab === 'payments' ? 'active' : ''}>OPay orders ({adminOrders.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
-        {admin && <button onClick={() => setTab('esimPayments')} className={tab === 'esimPayments' ? 'active' : ''}>eSIM payments ({adminEsimPayments.filter(order => order.paymentStatus === 'awaiting_verification').length})</button>}
-        {admin && <button onClick={() => setTab('walletReviews')} className={tab === 'walletReviews' ? 'active' : ''}>Wallet transfers ({bankTopups.length})</button>}
-        {admin && <button onClick={() => setTab('admin')} className={tab === 'admin' ? 'active' : ''}>Admin inventory</button>}
-        {admin && <button onClick={() => setTab('sales')} className={tab === 'sales' ? 'active' : ''}><BarChart3 size={15} /> AI stock forecast</button>}
-      </div>
       {!admin && tab === 'dashboard' && <>
         <h2 className="lx-customer-section-title">Quick Links</h2>
         <div className="lx-customer-quick-grid">
@@ -1053,7 +1028,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
         <p style={{ color: '#778397' }}>Create new listings or edit an existing product. Drafts can stay hidden at ₦0 until you set a price. Publish only after confirming you can lawfully and reliably supply the product. Use a public HTTPS image link for the product image.</p>
-        <button type="button" style={{ ...styles.button, marginBottom: 16, background: '#b58d47', color: '#102746' }} onClick={() => setEditProduct(p => ({ ...p, id: String(Math.max(13, ...managedProducts.map(item => item.id)) + 1), name: 'NordVPN Premium Account — 1–2 Years', category: 'VPN', price: '25000', oldPrice: '', badge: 'Premium', tag: 'VPN ACCOUNT', description: 'NordVPN account login with a stated 1–2 year access period. Login details are delivered to the customer’s LogifyX account after successful payment. Please review applicable service and transfer terms before purchase.', published: true, featured: false }))}>Fill NordVPN product details</button>
+>
         <div className="lx-admin-grid">
           <label>Product ID<input style={styles.input} value={editProduct.id} onChange={e => setEditProduct(p => ({ ...p, id: e.target.value }))} /></label>
           <label>Product name<input style={styles.input} value={editProduct.name} onChange={e => setEditProduct(p => ({ ...p, name: e.target.value }))} /></label>
@@ -1347,7 +1322,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => { setSupportDraft('Hello LogifyX team, I would like to chat with customer care.'); setTab('support'); }}>Chat with Us</button></div>
       </section>}
       {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
-      <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>
+      {!admin && <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>}
       </div></main>
     </div>
     {!admin && <nav className="lx-mobile-bottom-nav">
