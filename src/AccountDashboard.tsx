@@ -714,6 +714,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {!admin && <div className="lx-customer-stats">
         <button onClick={() => setTab('orders')}><span>🛒</span><small>TOTAL ORDERS</small><b>{orders.length}</b><i>›</i></button>
         <button onClick={() => setTab('products')}><span>✅</span><small>DELIVERED PRODUCTS</small><b>{delivered.length + orders.reduce((n,o) => n + (o.deliveredFiles ?? []).length,0)}</b><i>›</i></button>
+        <button onClick={() => setTab('wallet')}><span>↗</span><small>SPENT THIS MONTH</small><b>{'₦'+(walletSpentThisMonthKobo/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><i>›</i></button>
+        <button onClick={() => setTab('wallet')}><span>⏳</span><small>RESERVED</small><b>{'₦'+(walletReservedKobo/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><i>›</i></button>
       </div>}
       {admin && <div className="lx-dash-stats"><div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>ALL CUSTOMER ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminOrders.length}</strong></div><div style={styles.card}><Send color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>OPEN SUPPORT TICKETS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong></div><div style={styles.card}><Boxes color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>MANAGED PRODUCTS</div><strong style={{ fontSize: 25, color: '#172940' }}>{managedProducts.length}</strong></div></div>}
       {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
@@ -884,9 +886,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             return {key,rows:sorted,primary,refund,isRefund,isTopup,description,amount,statusText,createdAt:primary.createdAt||sorted[0]?.createdAt};
           }).filter((card:any)=>!card.rows.every(internal))
             .sort((a:any,b:any)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime());
-          const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0,0,0,0);
-          const spentMonth = walletTransactions.filter((x:any)=>new Date(x.createdAt||0)>=monthStart && !internal(x) && !/refund/i.test(String(x.entryType||x.description||'')) && (String(x.type||x.direction||'').toLowerCase()==='debit' || Number(x.amountKobo)<0)).reduce((n:number,x:any)=>n+Math.abs(Number(x.amountKobo)||0),0);
-          const reserved = walletTransactions.filter((x:any)=>/reserv/i.test(String(x.entryType||x.description||'')) && !/captured|released|refunded/i.test(String(x.status||''))).reduce((n:number,x:any)=>n+Math.abs(Number(x.amountKobo)||0),0);
+          const spentMonth = walletSpentThisMonthKobo;
+          const reserved = walletReservedKobo;
           const visible = cards.filter((card:any)=>{
             const typeOk = walletFilter==='all' || (walletFilter==='topups' && card.isTopup) || (walletFilter==='refunds' && card.isRefund) || (walletFilter==='orders' && !card.isTopup && !card.isRefund);
             const haystack = [card.description,card.key,...card.rows.map((x:any)=>x.orderId||x.reference||'')].join(' ').toLowerCase();
