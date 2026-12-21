@@ -1,6 +1,6 @@
 import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
-import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation } from '../_lib/provider-wallet.js';
+import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation } from '../_lib/provider-wallet.js';
 
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -76,8 +76,7 @@ export default async function handler(request:Request,response:ApiResponse){
   if(!providerOrderId||!Number.isSafeInteger(chargedKobo)||chargedKobo!==supplierCostKobo||String(order.currency??'NGN').toUpperCase()!=='NGN'){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier accepted the order but its receipt needs reconciliation. Your reserved balance remains held.'});return;
   }
-  await captureProviderReservation(idempotencyKey,providerOrderId);
-  response.status(201).json({order:{id:idempotencyKey,providerOrderId,status:String(order.status??'pending'),serviceName:String(order.service_name??service.service_name??''),link:String(order.link??link),quantity,amountKobo,currency:'NGN',createdAt:order.created_at??new Date().toISOString()}});
+  response.status(201).json({order:{id:idempotencyKey,providerOrderId,status:String(order.status??'pending'),serviceName:String(order.service_name??service.service_name??''),link:String(order.link??link),quantity,amountKobo,currency:'NGN',createdAt:order.created_at??new Date().toISOString()},walletStatus:'reserved',message:'Your payment is reserved until the supplier confirms completion.'});
  }catch(error){
   console.error('[LogifyX Boost Socials purchase]', error);
   const detail:any=error||{};
