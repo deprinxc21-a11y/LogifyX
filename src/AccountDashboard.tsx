@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
-import { signOut } from './appwrite';
+import { signOut, account, client } from './appwrite';
+import { Storage, ID, Permission, Role } from 'appwrite';
 import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu } from 'lucide-react';
 import './customer-dashboard-polish.css';
 
@@ -115,8 +116,54 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
+
+  const [profileName, setProfileName] = useState(user.name || '');
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState('');
+  const [profileAvatarFile, setProfileAvatarFile] = useState<File | null>(null);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const profileFileRef = useRef<HTMLInputElement>(null);
+  const profileStorage = useMemo(() => new Storage(client), []);
+  useEffect(() => {
+    if (admin) return;
+    let active = true;
+    void account.get().then(current => {
+      if (!active) return;
+      setProfileName(current.name || user.name || '');
+      const fileId = (current.prefs as Record<string, unknown> | undefined)?.profileAvatarFileId;
+      if (typeof fileId === 'string' && fileId) {
+        try { setProfileAvatarUrl(profileStorage.getFileView({ bucketId: 'logifyx_customer_profiles', fileId }).toString()); } catch {}
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [admin, profileStorage, user.name]);
+  const saveCustomerProfile = async () => {
+    if (!profileName.trim()) { setMessage('Please enter your name.'); return; }
+    setProfileBusy(true);
+    try {
+      const current = await account.get();
+      let avatarFileId = (current.prefs as Record<string, unknown> | undefined)?.profileAvatarFileId;
+      if (profileAvatarFile) {
+        const uploaded = await profileStorage.createFile({
+          bucketId: 'logifyx_customer_profiles',
+          fileId: ID.unique(),
+          file: profileAvatarFile,
+          permissions: [Permission.read(Role.user(user.userId)), Permission.update(Role.user(user.userId)), Permission.delete(Role.user(user.userId))]
+        });
+        avatarFileId = uploaded.$id;
+      }
+      await account.updateName(profileName.trim());
+      await account.updatePrefs({ ...(current.prefs || {}), ...(avatarFileId ? { profileAvatarFileId: avatarFileId } : {}) });
+      if (typeof avatarFileId === 'string' && avatarFileId) setProfileAvatarUrl(profileStorage.getFileView({ bucketId: 'logifyx_customer_profiles', fileId: avatarFileId }).toString());
+      setProfileAvatarFile(null);
+      if (profileFileRef.current) profileFileRef.current.value = '';
+      setMessage('Your profile has been updated successfully.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Your profile could not be saved. Please try again.');
+    } finally { setProfileBusy(false); }
+  };
+
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 768px)').matches);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
   const [admin, setAdmin] = useState(false);
@@ -717,7 +764,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
     <header className="lx-customer-topbar">
       <button className="lx-mobile-brand" onClick={() => setTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
-      <div className="lx-customer-top-actions"><span className="lx-customer-email"><span className="lx-customer-avatar">👤</span>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
+      <div className="lx-customer-top-actions"><span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => setTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : '👤'}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
     </header>
     <div className="lx-customer-dashboard-layout">
       {!admin && <aside className="lx-customer-sidebar">
@@ -729,7 +776,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/> Order History</button>
           <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/> My Products</button>
           <button className={tab === 'assistant' ? 'active' : ''} onClick={() => setTab('assistant')}><Bot/> Product Assistant</button>
-          <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/> Customer Support</button>
+          <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/> Customer Support</button><button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}><span>👤</span> My Profile</button>
         </nav>
         <div className="lx-shop-safe"><div>🛡️</div><b>Shop Safe.<br/>Shop Smart.</b><p>Your security is<br/>our priority.</p></div>
       </aside>}
@@ -818,6 +865,14 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           {customerBoostOrders.length ? customerBoostOrders.slice(0,4).map((item:any,index:number) => <div className="lx-customer-recent-row" key={String(item.id ?? index)}><span className="lx-recent-order-icon"><Package size={17}/></span><div><b>Order #LXB-{String(item.id ?? '').slice(-5).toUpperCase() || '—'}</b><small>{item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}) : 'Date unavailable'} · {item.serviceName ?? item.service ?? 'Boost Socials'}</small></div><span className={'lx-order-status lx-status-'+String(item.status ?? 'pending').toLowerCase().replace(/[^a-z]+/g,'-')}>{String(item.status ?? 'pending').replaceAll('_',' ')}</span><strong>{item.amountKobo != null ? naira(Number(item.amountKobo)) : item.price != null ? String(item.price) : '—'}</strong></div>) : <div className="lx-customer-empty"><p>No Boost Socials orders recorded yet.</p></div>}
         </section>
       </>}
+
+      {!admin && tab === 'profile' && <section className="lx-customer-profile" style={{...styles.card,maxWidth:760}}>
+        <span className="lx-dashboard-kicker">YOUR ACCOUNT</span><h2 style={{margin:'6px 0',color:'#0A1931'}}>My Profile</h2><p style={{color:'#5A5A5A'}}>Manage your personal details and profile picture.</p>
+        <div className="lx-profile-edit-avatar"><div className="lx-profile-photo">{profileAvatarFile ? <img src={URL.createObjectURL(profileAvatarFile)} alt="Selected profile preview" /> : profileAvatarUrl ? <img src={profileAvatarUrl} alt="Your profile" /> : <span>👤</span>}</div><div><b>Profile picture</b><p>JPG, PNG or WEBP · Maximum 5 MB</p><button type="button" style={styles.button} disabled={profileBusy} onClick={() => profileFileRef.current?.click()}>Choose picture</button><input ref={profileFileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => {const file=event.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){setMessage('Please choose an image smaller than 5 MB.');event.target.value='';return;}setProfileAvatarFile(file);}} />{profileAvatarFile && <small>{profileAvatarFile.name} selected</small>}</div></div>
+        <div className="lx-profile-edit-fields"><label>Full name<input style={styles.input} value={profileName} maxLength={100} onChange={event=>setProfileName(event.target.value)} placeholder="Enter your name" /></label><label>Email address<input style={{...styles.input,background:'#f3f5f8',color:'#64748b'}} value={user.email || ''} readOnly /></label></div>
+        <p style={{color:'#5A5A5A',fontSize:13}}>Your registered email is read-only here. Changing it requires a separate secure verification process.</p>
+        <button type="button" style={{...styles.button,marginTop:12}} disabled={profileBusy} onClick={()=>void saveCustomerProfile()}>{profileBusy?'Saving profile…':'Save profile changes'}</button>
+      </section>}
       {!admin && tab === 'wallet' && <section style={styles.card}>
         <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Wallet color="#b58d47" /> My LogifyX Wallet</h2>
         <label>Amount to fund (₦)<input type="number" min="100" max="5000000" step="1" style={styles.input} value={topupAmount} onChange={e => setTopupAmount(e.target.value)} /></label>
@@ -1311,7 +1366,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       <button className={tab === 'wallet' ? 'active' : ''} onClick={() => setTab('wallet')}><Wallet/><small>Wallet</small></button>
       <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/><small>Orders</small></button>
       <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/><small>Products</small></button>
-      <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/><small>Support</small></button>
+      <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/><small>Support</small></button><button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}><span>👤</span><small>Profile</small></button>
     </nav>}
   </div>;
 }
