@@ -741,12 +741,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <button onClick={() => setTab('wallet')}><span>↗</span><small>SPENT THIS MONTH</small><b>{'₦'+(walletSpentThisMonthKobo/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><i>›</i></button>
         <button onClick={() => setTab('wallet')}><span>⏳</span><small>RESERVED</small><b>{'₦'+(walletReservedKobo/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><i>›</i></button>
       </div>}
-      {admin && <div className="lx-dash-stats lx-admin-primary-stats">
-        <div style={styles.card}><ShoppingBag color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL ORDERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{adminOrders.length}</strong></div>
-        <div style={styles.card}><Users color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL CUSTOMERS</div><strong style={{ fontSize: 25, color: '#172940' }}>{appwriteUsers.length}</strong></div>
-        <div style={styles.card}><BarChart3 color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>TOTAL REVENUE</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(revenueOrders.filter(order => order.countsInRevenue).reduce((sum, order) => sum + Number(order.sellingPriceKobo || 0), 0))}</strong></div>
-        <div style={styles.card}><Wallet color="#b58d47" /><div style={{ color: '#778397', fontSize: 12, marginTop: 10 }}>CUSTOMER WALLET BALANCES</div><strong style={{ fontSize: 25, color: '#172940' }}>{naira(appwriteUsers.reduce((sum, customer) => sum + Number(customer.walletBalanceKobo || 0), 0))}</strong></div>
-      </div>}
       {admin && <button onClick={() => setTab('supportInbox')} style={{ ...styles.button, width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, background: '#102746', color: '#fff', border: '1px solid #b58d47', padding: '14px 18px', fontWeight: 700 }}><Send size={17} /> Open Customer Support Inbox <span style={{ background: '#b58d47', color: '#102746', borderRadius: 20, padding: '2px 9px', fontSize: 12 }}>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</span></button>}
       {admin && <aside className="lx-admin-shell">
         <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
@@ -765,8 +759,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-metric-grid">
           <article><span className="lx-admin-metric-icon">▣</span><small>Total Orders</small><strong>{adminOrders.length}</strong><em>All customer orders</em></article>
           <article><span className="lx-admin-metric-icon">♙</span><small>Total Customers</small><strong>{appwriteUsers.length}</strong><em>Registered accounts</em><button type="button" onClick={() => setTab('users')}>View customers →</button></article>
-          <article><span className="lx-admin-metric-icon">₦</span><small>Wallet Transfers</small><strong>{bankTopups.length}</strong><em>Transfer requests</em></article>
-          <article><span className="lx-admin-metric-icon">◉</span><small>Open Support</small><strong>{adminSupportTickets.filter(ticket => ticket.status !== 'resolved').length}</strong><em>Awaiting response</em></article>
+          <article><span className="lx-admin-metric-icon">₦</span><small>Total Revenue</small><strong>{naira(revenueOrders.filter(order => order.countsInRevenue).reduce((sum, order) => sum + Number(order.sellingPriceKobo || 0), 0))}</strong><em>Recorded qualifying sales</em></article>
+          <article><span className="lx-admin-metric-icon">◉</span><small>Wallet</small><strong>{naira(appwriteUsers.reduce((sum, customer) => sum + Number(customer.walletBalanceKobo || 0), 0))}</strong><em>Combined customer wallet balances</em></article>
         </div>
         <div className="lx-admin-overview-grid">
           <article className="lx-admin-overview-card lx-admin-revenue-card">
