@@ -205,6 +205,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       if (logsResult.status === 'fulfilled') setLogsOrders(Array.isArray(logsResult.value.data?.orders) ? logsResult.value.data.orders : []); else setLogsOrders([]);
       setLogsOrdersBusy(false);
       if (boostResult.status === 'fulfilled') setCustomerBoostOrders(Array.isArray(boostResult.value.data?.orders) ? boostResult.value.data.orders : []); else setCustomerBoostOrders([]);
+      if (boostResult.status === 'fulfilled') { try { const refreshedWallet = await api.get('/api/wallet'); setWalletBalance(Number(refreshedWallet.data?.balanceKobo)||0); setWalletReservedKobo(Number(refreshedWallet.data?.reservedKobo)||0); setWalletSpentThisMonthKobo(Number(refreshedWallet.data?.spentThisMonthKobo)||0); setWalletTransactions(refreshedWallet.data?.transactions??[]); } catch {} }
       if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setWalletReservedKobo(Number(walletResult.value.data.reservedKobo) || 0); setWalletSpentThisMonthKobo(Number(walletResult.value.data.spentThisMonthKobo) || 0); setWalletTransactions(walletResult.value.data.transactions ?? []); } else if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
       if (adminAllowed) {
         const tasks = await Promise.allSettled([api.get('/api/admin/xclusiveplugs/logs-reconciliation'), api.get('/api/admin/xclusiveplugs/boost-reconciliation'), api.get('/api/admin/orders'), api.get('/api/admin/esim-payments'), api.get('/api/admin/users'), api.get('/api/admin/wallet-topups'), api.get('/api/admin/products'), api.get('/api/admin/support/tickets'), api.get('/api/admin/inventory')]);
@@ -875,14 +876,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             const refund = sorted.find((x:any)=>/refund/i.test(String(x.entryType||x.description||x.reason||'')) || (String(x.type).toLowerCase()==='credit' && /refund/i.test(String(x.description||''))));
             const debit = sorted.find((x:any)=>String(x.type||x.direction||'').toLowerCase()==='debit' || Number(x.amountKobo)<0);
             const primary = debit || sorted[0];
-            const isRefund = Boolean(refund);
+            const isRefund = Boolean(refund) || sorted.some((x:any)=>/finalization_release|cancellation_refund/i.test(String(x.type||x.entryType||'')));
             const isTopup = sorted.some((x:any)=>/top.?up|deposit|funding/i.test(String(x.entryType||x.description||x.type||''))) && !debit;
             const description = String(primary.description||primary.reason||primary.productName||primary.serviceName||(isTopup?'Wallet top-up':'Wallet transaction'))
               .replace(/provider order reservation captured|single provider purchase attempt claimed|provider order wallet reservation/ig,'')
               .replace(/supplier confirmed the boost order was not placed/ig,'Supplier could not place the order')
               .trim() || (isTopup?'Wallet top-up':'Order payment');
             const amount = Math.abs(Number(primary.amountKobo)||0);
-            const statusText = isRefund ? 'REFUNDED' : String(primary.status||'pending').replaceAll('_',' ').toUpperCase();
+            const captured = sorted.some((x:any)=>/finalization_capture|reservation captured/i.test(String(x.type||x.entryType||x.description||'')));
+            const released = sorted.some((x:any)=>/finalization_release|cancellation_refund/i.test(String(x.type||x.entryType||x.description||'')));
+            const statusText = isRefund || released ? 'REFUNDED' : captured ? 'COMPLETED' : String(primary.status||'pending').replaceAll('_',' ').toUpperCase();
             return {key,rows:sorted,primary,refund,isRefund,isTopup,description,amount,statusText,createdAt:primary.createdAt||sorted[0]?.createdAt};
           }).filter((card:any)=>!card.rows.every(internal))
             .sort((a:any,b:any)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime());
@@ -897,7 +900,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           return <>
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10,margin:'18px 0'}}>
               <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Available balance</small><b style={{display:'block',fontSize:23,color:'#102746'}}>{naira(walletBalance)}</b></div>
-              {reserved>0&&<div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Reserved / on hold</small><b style={{display:'block',fontSize:18,color:'#a66a13'}}>{money(reserved)}</b></div>}
+              <div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Reserved / on hold</small><b style={{display:'block',fontSize:18,color:'#a66a13'}}>{money(reserved)}</b></div>
               <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Spent this month</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(spentMonth)}</b></div>
             </div>
             <h3 style={{marginTop:26}}>Wallet transactions</h3>
