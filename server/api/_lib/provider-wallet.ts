@@ -147,14 +147,19 @@ export async function captureProviderReservation(idValue: string, providerOrderI
   const db = getTablesDB();
   const tx = await db.createTransaction({ ttl: 60 });
   try {
-    await db.createRow({
-      databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'f' + id,
-      data: ledgerData({
-        userId: order.userId, type: 'provider_finalization_capture', amountKobo: order.amountKobo,
-        reference: id, description: 'Provider order reservation captured', status: 'successful', createdAt: now,
-      }),
-      transactionId: tx.$id,
-    });
+    // Older Boost releases captured at supplier acceptance. Reuse that one-time
+    // ledger marker if the live supplier poll later reopens the order as pending.
+    const priorCapture = await getRecord(TABLES.ledger, 'f' + id);
+    if (!priorCapture) {
+      await db.createRow({
+        databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'f' + id,
+        data: ledgerData({
+          userId: order.userId, type: 'provider_finalization_capture', amountKobo: order.amountKobo,
+          reference: id, description: 'Provider order reservation captured', status: 'successful', createdAt: now,
+        }),
+        transactionId: tx.$id,
+      });
+    }
     const next = { ...order, status: 'captured', ...(providerOrderId ? { providerOrderId } : {}), updatedAt: now };
     await db.updateRow({
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
@@ -168,6 +173,22 @@ export async function captureProviderReservation(idValue: string, providerOrderI
     if (latest?.status === 'captured') return latest;
     throw error;
   }
+}
+
+/** Reclassify an older prematurely-captured provider order as reserved while the supplier still reports it active. No wallet balance changes. */
+export async function reopenProviderReservation(idValue: string) {
+  const id = safeId(idValue);
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order) throw new Error('Provider reservation was not found.');
+  if (order.status === 'provider_pending') return order;
+  if (order.status !== 'captured') throw new Error('Only a previously captured provider order can be reopened.');
+  const now = new Date().toISOString();
+  const next = { ...order, status: 'provider_pending', updatedAt: now };
+  await getTablesDB().updateRow({
+    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+    data: rowPayload(next),
+  });
+  return next;
 }
 
 /** Release a reservation only after the provider confirms no charge / cancellation. */
