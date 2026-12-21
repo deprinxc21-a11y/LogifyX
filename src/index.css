@@ -1875,3 +1875,70 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
   .approved-hero-copy { padding-inline:4px!important; }
   .approved-hero-copy>p br { display:none!important; }
 }
+
+
+/* Approved LogifyX admin dashboard — isolated layout and responsive drawer. */
+.lx-admin-dashboard .lx-admin-dashboard {}
+.lx-admin-dashboard .lx-dashboard-welcome{display:flex;align-items:center;gap:18px;padding:22px 28px;background:#fff;border-bottom:1px solid #edf0f4}
+.lx-admin-dashboard .lx-dashboard-welcome>div:nth-child(2){flex:1;min-width:0}
+.lx-admin-dashboard .lx-dashboard-welcome h1{margin:5px 0;color:#0A1931;font-size:25px}
+.lx-admin-dashboard .lx-dashboard-welcome p{margin:0;color:#667085;font-size:13px}
+.lx-admin-dashboard .lx-admin-sidebar-toggle{display:none}
+.lx-admin-dashboard .lx-dashboard-main:has(> .lx-admin-shell){grid-template-columns:260px minmax(0,1fr)!important;overflow:visible!important}
+.lx-admin-dashboard .lx-admin-shell{position:relative!important;top:auto!important;left:auto!important;align-self:stretch;background:#0A1931!important;color:#fff!important;border:0!important;box-shadow:none!important;z-index:5}
+.lx-admin-dashboard .lx-admin-shell .lx-admin-brand,.lx-admin-dashboard .lx-admin-shell .lx-admin-nav-label{color:#fff!important}
+.lx-admin-dashboard .lx-admin-shell button{color:#fff!important;border-radius:8px!important;margin:3px 10px!important;width:calc(100% - 20px)!important;text-align:left!important}
+.lx-admin-dashboard .lx-admin-shell button.active{background:#FFC107!important;color:#0A1931!important;font-weight:800!important}
+.lx-admin-dashboard .lx-admin-content{background:#fff!important;padding:28px!important;min-width:0!important}
+.lx-admin-dashboard .lx-admin-home{max-width:1500px;margin:0 auto}
+.lx-admin-dashboard .lx-admin-overview-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:24px}
+.lx-admin-dashboard .lx-admin-overview-header h1{color:#0A1931;margin:5px 0;font-size:30px}
+.lx-admin-dashboard .lx-admin-overview-header p{color:#667085;margin:0}
+.lx-admin-dashboard .lx-admin-eyebrow,.lx-admin-dashboard .lx-admin-section-heading>div>span{font-size:10px;letter-spacing:.13em;font-weight:900;color:#9a7410}
+.lx-admin-dashboard .lx-admin-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.lx-admin-dashboard .lx-admin-metric-grid article{background:#fff;border:1px solid #e9edf2;border-radius:12px;padding:20px;box-shadow:0 5px 18px #0a19310b;min-width:0}
+.lx-admin-dashboard .lx-admin-metric-grid small{display:block;color:#667085;font-weight:700;margin:10px 0 5px}
+.lx-admin-dashboard .lx-admin-metric-grid strong{display:block;color:#0A1931;font-size:25px;overflow-wrap:anywhere}
+.lx-admin-dashboard .lx-admin-metric-grid em{display:block;color:#7b8492;font-size:11px;font-style:normal;margin-top:6px}
+.lx-admin-dashboard .lx-admin-metric-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#fff6d9;color:#9a7410;font-weight:900}
+.lx-admin-dashboard .lx-admin-recent-orders,.lx-admin-dashboard .lx-admin-quick-actions{background:#fff;border:1px solid #e9edf2;border-radius:12px;padding:22px;margin:0 0 22px;box-shadow:0 5px 18px #0a19310b}
+.lx-admin-dashboard .lx-admin-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.lx-admin-dashboard .lx-admin-section-heading h2{margin:4px 0;color:#0A1931;font-size:20px}
+.lx-admin-dashboard .lx-admin-section-heading p{margin:0;color:#7b8492;font-size:12px}
+.lx-admin-dashboard .lx-admin-section-heading>button{display:flex;align-items:center;gap:6px;background:#0A1931;color:#fff;border:0;border-radius:8px;padding:10px 13px;font-weight:800}
+.lx-admin-dashboard .lx-admin-orders-table-wrap{width:100%;overflow-x:auto}
+.lx-admin-dashboard .lx-admin-orders-table{width:100%;border-collapse:collapse;min-width:650px}
+.lx-admin-dashboard .lx-admin-orders-table th{text-align:left;color:#667085;font-size:10px;letter-spacing:.06em;text-transform:uppercase;background:#f8f9fb;padding:12px}
+.lx-admin-dashboard .lx-admin-orders-table td{padding:13px 12px;border-bottom:1px solid #edf0f4;color:#263449;font-size:12px}
+.lx-admin-dashboard .lx-admin-orders-table td:nth-child(5){font-weight:800;color:#0A1931;white-space:nowrap}
+.lx-admin-dashboard .lx-admin-empty-cell{text-align:center!important;color:#7b8492!important;padding:26px!important}
+.lx-admin-dashboard .lx-admin-order-status{display:inline-block;padding:5px 8px;border-radius:20px;background:#eef2f7;color:#344054;font-size:10px;font-weight:800;text-transform:capitalize}
+.lx-admin-dashboard .lx-admin-action-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.lx-admin-dashboard .lx-admin-action-groups article{border:1px solid #e9edf2;border-radius:11px;padding:17px;min-width:0}
+.lx-admin-dashboard .lx-admin-action-groups h3{margin:0 0 12px;color:#0A1931;font-size:14px}
+.lx-admin-dashboard .lx-admin-action-list{display:grid;gap:8px}
+.lx-admin-dashboard .lx-admin-action-list button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:42px;padding:10px 12px;border:1px solid #edf0f4;border-radius:8px;background:#f9fafb;color:#0A1931;text-align:left;font-weight:750;font-size:12px}
+.lx-admin-dashboard .lx-admin-action-list button span{color:#a17a0b;font-size:17px}
+@media(max-width:1000px){.lx-admin-dashboard .lx-admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lx-admin-dashboard .lx-admin-action-groups{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){
+ .lx-admin-dashboard .lx-dashboard-main:has(> .lx-admin-shell){display:block!important;overflow:visible!important}
+ .lx-admin-dashboard .lx-admin-sidebar-toggle{display:inline-flex;align-items:center;gap:7px;flex:none;background:#0A1931;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:800}
+ .lx-admin-dashboard .lx-admin-shell{position:fixed!important;left:0!important;top:0!important;bottom:0!important;width:260px!important;min-width:260px!important;max-width:260px!important;min-height:100dvh!important;overflow-y:auto!important;transform:translateX(-105%);transition:transform .22s ease;z-index:120!important;box-shadow:10px 0 30px #0002!important}
+ .lx-admin-dashboard .lx-admin-shell.is-open{transform:translateX(0)!important}
+ .lx-admin-dashboard .lx-admin-shell.is-closed{transform:translateX(-105%)!important}
+ .lx-admin-dashboard .lx-admin-content{min-width:0!important;width:100%!important;padding:18px 14px!important}
+ .lx-admin-dashboard .lx-dashboard-welcome{padding:14px;align-items:flex-start;flex-wrap:wrap}
+ .lx-admin-dashboard .lx-dashboard-welcome h1{font-size:19px}
+ .lx-admin-dashboard .lx-dashboard-welcome p{font-size:11px;line-height:1.45}
+ .lx-admin-dashboard .lx-profile-chip{margin-left:auto}
+ .lx-admin-dashboard .lx-admin-overview-header{display:block}
+ .lx-admin-dashboard .lx-admin-overview-header h1{font-size:25px}
+ .lx-admin-dashboard .lx-admin-overview-actions{display:flex;flex-wrap:wrap;margin-top:14px}
+ .lx-admin-dashboard .lx-admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .lx-admin-dashboard .lx-admin-metric-grid article{padding:14px}
+ .lx-admin-dashboard .lx-admin-metric-grid strong{font-size:20px}
+ .lx-admin-dashboard .lx-admin-recent-orders,.lx-admin-dashboard .lx-admin-quick-actions{padding:15px}
+ .lx-admin-dashboard .lx-admin-section-heading{align-items:flex-start;flex-direction:column}
+ .lx-admin-dashboard .lx-admin-action-groups{grid-template-columns:1fr}
+ .lx-admin-dashboard .lx-admin-action-list button{min-height:48px;font-size:13px}
+}
