@@ -876,7 +876,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             const refund = sorted.find((x:any)=>/refund/i.test(String(x.entryType||x.description||x.reason||'')) || (String(x.type).toLowerCase()==='credit' && /refund/i.test(String(x.description||''))));
             const debit = sorted.find((x:any)=>String(x.type||x.direction||'').toLowerCase()==='debit' || Number(x.amountKobo)<0);
             const primary = debit || sorted[0];
-            const isRefund = Boolean(refund) || sorted.some((x:any)=>/finalization_release|cancellation_refund/i.test(String(x.type||x.entryType||'')));
+            const isRefund = Boolean(refund) || sorted.some((x:any)=>x.walletState==='refunded' || /finalization_release|cancellation_refund/i.test(String(x.type||x.entryType||'')));
             const isTopup = sorted.some((x:any)=>/top.?up|deposit|funding/i.test(String(x.entryType||x.description||x.type||''))) && !debit;
             const description = String(primary.description||primary.reason||primary.productName||primary.serviceName||(isTopup?'Wallet top-up':'Wallet transaction'))
               .replace(/provider order reservation captured|single provider purchase attempt claimed|provider order wallet reservation/ig,'')
@@ -885,7 +885,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             const amount = Math.abs(Number(primary.amountKobo)||0);
             const captured = sorted.some((x:any)=>/finalization_capture|reservation captured/i.test(String(x.type||x.entryType||x.description||'')));
             const released = sorted.some((x:any)=>/finalization_release|cancellation_refund/i.test(String(x.type||x.entryType||x.description||'')));
-            const statusText = isRefund || released ? 'REFUNDED' : captured ? 'COMPLETED' : String(primary.status||'pending').replaceAll('_',' ').toUpperCase();
+            const walletPending = sorted.some((x:any)=>x.walletState==='reserved');
+            const statusText = isRefund || released ? 'REFUNDED' : walletPending ? 'RESERVED' : captured ? 'COMPLETED' : String(primary.status||'pending').replaceAll('_',' ').toUpperCase();
             return {key,rows:sorted,primary,refund,isRefund,isTopup,description,amount,statusText,createdAt:primary.createdAt||sorted[0]?.createdAt};
           }).filter((card:any)=>!card.rows.every(internal))
             .sort((a:any,b:any)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime());
