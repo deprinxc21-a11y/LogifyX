@@ -1,5 +1,5 @@
 import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
-import { captureProviderReservation, releaseProviderReservation, refundCapturedProviderReservation } from '../_lib/provider-wallet.js';
+import { captureProviderReservation, releaseProviderReservation, refundCapturedProviderReservation, reopenProviderReservation } from '../_lib/provider-wallet.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 type ProviderOrder = StoredRecord & {
@@ -55,6 +55,9 @@ export default async function handler(request: Request, response: ApiResponse) {
         if (/^(completed|complete|delivered|success|successful)$/i.test(supplierStatus) && row.status === 'provider_pending') {
           await captureProviderReservation(row.id, row.providerOrderId);
           localStatus = 'captured';
+        } else if (/^(pending|queued|awaiting|in progress|processing)$/i.test(supplierStatus) && row.status === 'captured') {
+          await reopenProviderReservation(row.id);
+          localStatus = 'provider_pending';
         } else if (/^(cancelled|canceled|refunded|failed)$/i.test(supplierStatus)) {
           if (row.status === 'provider_pending') {
             await releaseProviderReservation(row.id, 'Supplier confirmed the Boost Socials order was not completed.');
@@ -66,7 +69,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         }
       }
       orders.push({
-        id: row.id, status: localStatus, localStatus,
+        id: row.id, status: localStatus === 'captured' ? 'completed' : localStatus === 'released' ? 'cancelled' : localStatus, localStatus,
         supplierStatus: supplier?.status ?? null, progress: supplier?.progress ?? null,
         liveStatusChecked: Boolean(supplier),
         cancelEligible: Boolean(supplier && supplier.cancel && /^(pending|queued|awaiting)$/i.test(supplier.status) && (supplier.progress === null || supplier.progress <= 0)),
