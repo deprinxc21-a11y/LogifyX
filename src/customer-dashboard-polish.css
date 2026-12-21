@@ -1137,3 +1137,34 @@
  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-row {grid-template-columns:30px minmax(0,1fr)}
  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-row strong {grid-column:2}
 }
+
+
+/* Admin Control Centre stability and single-shell corrections. */
+.lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome,
+.lx-customer-dashboard.lx-admin-dashboard .lx-dash-stats {display:none!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-home,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel {animation:none!important;transition:none!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell {width:260px!important;min-width:260px!important;flex:0 0 260px!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {min-width:0!important;flex:1 1 auto!important;padding:28px!important;box-sizing:border-box!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel {background:#fff!important;border:1px solid #E8EAF0!important;border-radius:12px!important;padding:20px!important;box-shadow:0 4px 16px rgba(10,25,49,.05)!important;color:#333!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel h2,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel h3 {color:#0A1931!important;font-weight:800!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel p,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel label,
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel td {color:#333}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-panel button {background:#FFC107!important;color:#0A1931!important;border:0!important;box-shadow:none!important}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-overview-header {position:relative}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-toggle {display:none}
+.lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-open .lx-admin-content::before {content:none}
+@media(max-width:760px) {
+ .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {padding:16px 14px 28px!important;width:100%!important}
+ .lx-customer-dashboard.lx-admin-dashboard .lx-admin-sidebar-toggle {display:flex!important;position:fixed!important;top:10px!important;left:10px!important;z-index:10002!important;width:40px;height:40px;align-items:center;justify-content:center;background:#FFC107!important;color:#0A1931!important;border:0!important;border-radius:8px!important;box-shadow:none!important}
+ .lx-customer-dashboard.lx-admin-dashboard.lx-admin-sidebar-open::after {content:"";position:fixed;inset:0;background:rgba(7,18,38,.58);z-index:9997}
+ .lx-customer-dashboard.lx-admin-dashboard aside.lx-admin-shell {z-index:9999!important;inset:0 auto 0 0!important;width:260px!important;min-width:260px!important;max-width:82vw!important;height:100dvh!important;display:none!important;animation:none!important;transition:none!important;box-shadow:none!important}
+ .lx-customer-dashboard.lx-admin-dashboard.lx-admin-sidebar-open aside.lx-admin-shell {display:flex!important}
+ .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content {position:relative!important;z-index:1!important}
+ .lx-customer-dashboard.lx-admin-dashboard .lx-admin-overview-header {padding-left:48px!important}
+ .lx-customer-dashboard.lx-admin-dashboard .lx-admin-overview-header .lx-admin-sidebar-toggle {position:fixed!important}
+}
