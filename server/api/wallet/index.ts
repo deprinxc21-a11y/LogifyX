@@ -23,9 +23,21 @@ export default async function handler(request: Request, response: ApiResponse) {
       listRecords<ProviderOrder>(TABLES.providerOrders, [userQuery]),
       listRecords<MarketplaceOrder>(TABLES.orders, [userQuery]),
     ]);
-    const transactions = ledgerRows.sort((a:any,b:any)=>String(b.createdAt??'').localeCompare(String(a.createdAt??'')));
     const providerOrders = providerRows.filter(row=>row.userId===user.$id && ['logs','smm'].includes(row.kind));
-    const reservedKobo = providerOrders.filter(row=>['reserved','provider_pending'].includes(String(row.status))).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
+    const providerById = new Map(providerOrders.map(row=>[row.id,row]));
+    const supplierComplete = (row:ProviderOrder) => /^(completed|complete|delivered|success|successful)$/i.test(String(row.details?.supplierStatus??''));
+    const transactions = ledgerRows.map((row:any)=>{
+      const provider = providerById.get(String(row.reference??''));
+      if (!provider) return row;
+      if (provider.status==='refunded' || provider.status==='released') return {...row,walletState:'refunded'};
+      if (provider.kind==='smm' && provider.status==='captured' && !supplierComplete(provider)) return {...row,walletState:'reserved'};
+      if (provider.status==='captured' && (provider.kind==='logs' || supplierComplete(provider))) return {...row,walletState:'completed'};
+      return row;
+    }).sort((a:any,b:any)=>String(b.createdAt??'').localeCompare(String(a.createdAt??'')));
+    const reservedKobo = providerOrders.filter(row=>
+      ['reserved','provider_pending'].includes(String(row.status)) ||
+      (row.kind==='smm' && row.status==='captured' && !supplierComplete(row))
+    ).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
     const now = new Date();
     const monthStart = new Date(now.getFullYear(),now.getMonth(),1).toISOString();
     const completedMarketplaceSpentKobo = marketplaceRows.filter(order=>
@@ -34,7 +46,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       String(order.deliveredAt??order.updatedAt??order.createdAt??'')>=monthStart
     ).reduce((sum,order)=>sum+Math.max(0,Number(order.amount)||0),0);
     const providerSpentKobo = providerOrders.filter(row=>
-      row.status==='captured' && String(row.updatedAt??row.createdAt??'')>=monthStart
+      row.status==='captured' && (row.kind==='logs' || supplierComplete(row)) && String(row.updatedAt??row.createdAt??'')>=monthStart
     ).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
     const spentThisMonthKobo = completedMarketplaceSpentKobo + providerSpentKobo;
     response.status(200).json({
