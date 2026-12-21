@@ -205,8 +205,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       if (logsResult.status === 'fulfilled') setLogsOrders(Array.isArray(logsResult.value.data?.orders) ? logsResult.value.data.orders : []); else setLogsOrders([]);
       setLogsOrdersBusy(false);
       if (boostResult.status === 'fulfilled') setCustomerBoostOrders(Array.isArray(boostResult.value.data?.orders) ? boostResult.value.data.orders : []); else setCustomerBoostOrders([]);
-      if (boostResult.status === 'fulfilled') { try { const refreshedWallet = await api.get('/api/wallet'); setWalletBalance(Number(refreshedWallet.data?.balanceKobo)||0); setWalletReservedKobo(Number(refreshedWallet.data?.reservedKobo)||0); setWalletSpentThisMonthKobo(Number(refreshedWallet.data?.spentThisMonthKobo)||0); setWalletTransactions(refreshedWallet.data?.transactions??[]); } catch {} }
       if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setWalletReservedKobo(Number(walletResult.value.data.reservedKobo) || 0); setWalletSpentThisMonthKobo(Number(walletResult.value.data.spentThisMonthKobo) || 0); setWalletTransactions(walletResult.value.data.transactions ?? []); } else if (!isAdminEmail) setMessage('Wallet details could not be loaded. Please refresh.');
+      // Supplier polling can finalize reservations; fetch wallet AFTER it finishes so stale
+      // parallel wallet data cannot overwrite the reconciled figures.
+      if (boostResult.status === 'fulfilled') { try { const refreshedWallet = await api.get('/api/wallet'); setWalletBalance(Number(refreshedWallet.data?.balanceKobo)||0); setWalletReservedKobo(Number(refreshedWallet.data?.reservedKobo)||0); setWalletSpentThisMonthKobo(Number(refreshedWallet.data?.spentThisMonthKobo)||0); setWalletTransactions(refreshedWallet.data?.transactions??[]); } catch {} }
       if (adminAllowed) {
         const tasks = await Promise.allSettled([api.get('/api/admin/xclusiveplugs/logs-reconciliation'), api.get('/api/admin/xclusiveplugs/boost-reconciliation'), api.get('/api/admin/orders'), api.get('/api/admin/esim-payments'), api.get('/api/admin/users'), api.get('/api/admin/wallet-topups'), api.get('/api/admin/products'), api.get('/api/admin/support/tickets'), api.get('/api/admin/inventory')]);
         const [logsQ, boostQ, ordersQ, esimQ, usersQ, topupsQ, productsQ, supportQ, inventoryQ] = tasks;
@@ -225,6 +227,26 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (admin || tab !== 'wallet') return;
+    let active = true;
+    const refreshWalletAfterSupplierCheck = async () => {
+      try {
+        // Reconcile live Boost Socials statuses first, then read the authoritative wallet totals.
+        await api.get('/api/xclusiveplugs/boost-orders');
+        const result = await api.get('/api/wallet');
+        if (!active) return;
+        setWalletBalance(Number(result.data?.balanceKobo) || 0);
+        setWalletReservedKobo(Number(result.data?.reservedKobo) || 0);
+        setWalletSpentThisMonthKobo(Number(result.data?.spentThisMonthKobo) || 0);
+        setWalletTransactions(Array.isArray(result.data?.transactions) ? result.data.transactions : []);
+      } catch {
+        // Keep the last successfully loaded wallet values visible if supplier status is unavailable.
+      }
+    };
+    void refreshWalletAfterSupplierCheck();
+    return () => { active = false; };
+  }, [tab, admin]);
   const loadPriceControls = async () => {
     setPriceBusy(true);
     setPriceError('');
@@ -841,11 +863,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </>}
       {!admin && tab === 'wallet' && <section style={styles.card}>
         <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Wallet color="#b58d47" /> My LogifyX Wallet</h2>
-        <div style={{ background: '#102746', color: '#fff', borderRadius: 16, padding: 22, marginBottom: 20 }}>
-          <small style={{ letterSpacing: '.14em', color: '#d8c49d' }}>AVAILABLE BALANCE</small>
-          <div style={{ fontSize: 34, fontWeight: 800, marginTop: 8 }}>{naira(walletBalance)}</div>
-          <small style={{ color: '#d4dce6' }}>Fund now and use your balance for a future purchase.</small>
-        </div>
         <label>Amount to fund (₦)<input type="number" min="100" max="5000000" step="1" style={styles.input} value={topupAmount} onChange={e => setTopupAmount(e.target.value)} /></label>
         <p style={{ color: '#778397', fontSize: 12, marginTop: 12 }}>Wallet funding is available by OPay transfer only. Your balance is updated after the transfer is verified by LogifyX.</p>
         <div style={{ marginTop: 18, padding: 16, border: '1px solid #e7dcc6', borderRadius: 14, background: '#fffdf8' }}>
