@@ -1,5 +1,5 @@
-import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
-import { captureProviderReservation, releaseProviderReservation, refundCapturedProviderReservation, reopenProviderReservation } from '../_lib/provider-wallet.js';
+import { getAuthenticatedUser, getTablesDB, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { captureProviderReservation, releaseProviderReservation, refundCapturedProviderReservation } from '../_lib/provider-wallet.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 type ProviderOrder = StoredRecord & {
@@ -52,12 +52,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       let localStatus = row.status;
       if (supplier) {
         const supplierStatus = supplier.status.trim().toLowerCase();
+        const updatedAt = new Date().toISOString();
+        const refreshed = { ...row, details: { ...(row.details ?? {}), supplierStatus: supplier.status }, updatedAt };
+        await getTablesDB().updateRow({
+          databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: row.id,
+          data: { userId: row.userId, kind: row.kind, status: row.status, amountKobo: Number(row.amountKobo)||0, payload: JSON.stringify(refreshed), createdAt: String(row.createdAt??updatedAt), updatedAt },
+        });
         if (/^(completed|complete|delivered|success|successful)$/i.test(supplierStatus) && row.status === 'provider_pending') {
           await captureProviderReservation(row.id, row.providerOrderId);
           localStatus = 'captured';
-        } else if (/^(pending|queued|awaiting|in progress|processing)$/i.test(supplierStatus) && row.status === 'captured') {
-          await reopenProviderReservation(row.id);
-          localStatus = 'provider_pending';
         } else if (/^(cancelled|canceled|refunded|failed)$/i.test(supplierStatus)) {
           if (row.status === 'provider_pending') {
             await releaseProviderReservation(row.id, 'Supplier confirmed the Boost Socials order was not completed.');
