@@ -58,6 +58,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [priceBusy, setPriceBusy] = useState(false);
   const [priceError, setPriceError] = useState('');
   const [numbersMarginDraft, setNumbersMarginDraft] = useState('');
+  const [boostMarginDraft, setBoostMarginDraft] = useState('');
   const [rentalsMarginDraft, setRentalsMarginDraft] = useState('');
   const [logsMarginDraft, setLogsMarginDraft] = useState('35');
   const [esimPricing, setEsimPricing] = useState<any>(null);
@@ -362,14 +363,14 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setSmmBusy(true); setSmmError('');
     try {
       const [categoriesResult, balanceResult] = await Promise.all([
-        api.get('/api/xclusiveplugs/smm-categories'),
+        api.get('/api/xclusiveplugs-smm-categories'),
         api.get('/api/xclusiveplugs/wallet'),
       ]);
       const categories = Array.isArray(categoriesResult.data?.data) ? categoriesResult.data.data : [];
       setSmmCategories(categories);
       setXclusiveBalance(balanceResult.data?.data ?? balanceResult.data);
       const query = category ? '?category=' + encodeURIComponent(category) : '';
-      const servicesResult = await api.get('/api/xclusiveplugs/smm-services' + query);
+      const servicesResult = await api.get('/api/xclusiveplugs-smm-services' + (category ? '?category=' + encodeURIComponent(category) : ''));
       setSmmServices(Array.isArray(servicesResult.data?.data) ? servicesResult.data.data : []);
     } catch (e) {
       setSmmError(e instanceof Error ? e.message : 'XclusivePlugs SMM catalogue could not be loaded.');
@@ -1153,7 +1154,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'16px 0'}}><button type="button" style={styles.button} disabled={priceBusy} onClick={()=>void loadPriceControls()}><RefreshCw size={15}/> Refresh products</button><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{const productName=window.prompt('Product name (eligible digital service only)');if(!productName)return;const supplierName=window.prompt('Supplier name');if(!supplierName)return;const supplierCost=Number(window.prompt('Supplier cost in Naira','0'));if(!Number.isSafeInteger(supplierCost)||supplierCost<0){setMessage('Enter a valid supplier cost.');return;}void api.post('/api/admin/price-controls',{productName,supplierName,supplierCost,sellingPrice:0}).then(()=>loadPriceControls()).catch(e=>setMessage(e instanceof Error?e.message:'Product could not be added.'));}}>+ Add supplier product</button></div>
         <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Product Name','Supplier','Supplier Cost (Admin Only)','LogifyX Selling Price','Profit','Status','Availability','Action'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>
         {priceControls.map((p:any)=>{const draft=Number(priceDrafts[p.id]??p.sellingPrice??0);const invalid=draft<Number(p.supplierCost);return <tr key={p.id}><td style={{padding:10,borderBottom:'1px solid #edf0f4'}}>{p.productName}</td><td>{p.supplierName}</td><td>{naira(Number(p.supplierCost)*100)}</td><td><input aria-label={'Selling price for '+p.productName} type="number" min="0" value={priceDrafts[p.id]??p.sellingPrice??0} onChange={e=>setPriceDrafts(v=>({...v,[p.id]:e.target.value}))} style={{...styles.input,width:130,margin:0}}/>{invalid&&<small style={{display:'block',color:'#b42318',maxWidth:180}}>Selling price cannot be less than supplier cost</small>}</td><td style={{color:invalid?'#b42318':'#16804a',fontWeight:800}}>{naira(Math.max(0,draft-Number(p.supplierCost))*100)}</td><td>{String(p.status).toUpperCase()}{p.hidden?' · HIDDEN':''}</td><td><select value={p.availability} onChange={e=>void savePriceControl(p.id,{availability:e.target.value})}><option value="in_stock">In Stock</option><option value="out_of_stock">Out of Stock</option></select></td><td><div style={{display:'flex',gap:5,flexWrap:'wrap'}}><button type="button" disabled={priceBusy||invalid||draft<=0} style={{...styles.button,padding:'7px 9px',fontSize:11}} onClick={()=>void savePriceControl(p.id,{sellingPrice:draft,status:'approved',hidden:false})}>{p.status==='approved'?'Save & Approve':'Approve'}</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void savePriceControl(p.id,{status:'rejected',hidden:true})}>Reject</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#64748b'}} onClick={()=>void savePriceControl(p.id,{hidden:!p.hidden})}>{p.hidden?'Show':'Hide'}</button></div></td></tr>})}
-        </tbody></table></div>{!priceControls.length&&<div className="lx-admin-empty">{priceBusy?'Loading price controls…':'No supplier products submitted yet. Add a reviewed product to begin.'}</div>}
+        </tbody></table></div>{!priceControls.length&&<div className="lx-admin-empty">{priceBusy?'Loading price controls…':priceError?'Price controls are unavailable. Use Refresh products to try again.':'No products found'}</div>}
       </section>}
       {admin && tab === 'finance' && <section className="lx-admin-panel">
         <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}><div><h2>Finance &amp; Treasury</h2><p>Read-only financial position from recorded LogifyX records. This does not represent your OPay bank balance.</p></div><button type="button" style={styles.button} disabled={financeBusy} onClick={()=>void loadFinance()}><RefreshCw size={15}/> Refresh</button></div>
