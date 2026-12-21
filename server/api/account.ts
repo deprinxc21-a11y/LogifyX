@@ -17,12 +17,17 @@ export default async function handler(request:Request,response:ApiResponse){
     if(order.email?.toLowerCase()===email.toLowerCase() && !ownOrders.some(existing=>existing.id===order.id) && !legacyOrders.some(existing=>existing.id===order.id)) legacyOrders.push(order);
    }
   }
-  const orders=[...ownOrders,...legacyOrders].map(order=>({
-   id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
-   fulfillmentStatus:order.fulfillmentStatus,deliveredAccounts:order.status==='paid'?(order.deliveredAccounts??[]):[],
-   deliveredFiles:order.status==='paid'?(order.deliveredFiles??[]).map(file=>({productId:file.productId,productName:file.productName,fileName:file.fileName})):[],
-   createdAt:order.createdAt,
-  }));
+  const orders=[...ownOrders,...legacyOrders].map(order=>{
+   const deliveredAccounts=order.status==='paid'?(order.deliveredAccounts??[]):[];
+   const deliveredFiles=order.status==='paid'?(order.deliveredFiles??[]):[];
+   const hasDelivery=deliveredAccounts.length>0 || deliveredFiles.length>0;
+   return {
+    id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
+    fulfillmentStatus:hasDelivery?'delivered':(order.fulfillmentStatus||'pending'),
+    deliveredAccounts,deliveredFiles:deliveredFiles.map(file=>({productId:file.productId,productName:file.productName,fileName:file.fileName})),
+    createdAt:order.createdAt,
+   };
+  });
   response.status(200).json({orders,email:user.email??''});
  }catch(error){
   const message=error instanceof Error?error.message:'Account data could not be loaded.';
