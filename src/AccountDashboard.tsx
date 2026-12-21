@@ -119,6 +119,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile'>(initialTab);
   const [showBalance, setShowBalance] = useState(true);
 
+  const [admin, setAdmin] = useState(false);
   const [profileName, setProfileName] = useState(user.name || '');
   const [profileAvatarUrl, setProfileAvatarUrl] = useState('');
   const [profileAvatarFile, setProfileAvatarFile] = useState<File | null>(null);
@@ -166,7 +167,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 768px)').matches);
   const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
-  const [admin, setAdmin] = useState(false);
   const [adminAccessChecked, setAdminAccessChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
