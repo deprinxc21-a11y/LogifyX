@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
-import { signOut, account, client } from './appwrite';
+import { signOut, account as appwriteAccount, client } from './appwrite';
 import { Storage, ID, Permission, Role } from 'appwrite';
 import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu } from 'lucide-react';
 import './customer-dashboard-polish.css';
@@ -128,7 +128,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   useEffect(() => {
     if (admin) return;
     let active = true;
-    void account.get().then(current => {
+    void appwriteAccount.get().then(current => {
       if (!active) return;
       setProfileName(current.name || user.name || '');
       const fileId = (current.prefs as Record<string, unknown> | undefined)?.profileAvatarFileId;
@@ -142,7 +142,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if (!profileName.trim()) { setMessage('Please enter your name.'); return; }
     setProfileBusy(true);
     try {
-      const current = await account.get();
+      const current = await appwriteAccount.get();
       let avatarFileId = (current.prefs as Record<string, unknown> | undefined)?.profileAvatarFileId;
       if (profileAvatarFile) {
         const uploaded = await profileStorage.createFile({
@@ -153,8 +153,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         });
         avatarFileId = uploaded.$id;
       }
-      await account.updateName(profileName.trim());
-      await account.updatePrefs({ ...(current.prefs || {}), ...(avatarFileId ? { profileAvatarFileId: avatarFileId } : {}) });
+      await appwriteAccount.updateName(profileName.trim());
+      await appwriteAccount.updatePrefs({ ...(current.prefs || {}), ...(avatarFileId ? { profileAvatarFileId: avatarFileId } : {}) });
       if (typeof avatarFileId === 'string' && avatarFileId) setProfileAvatarUrl(profileStorage.getFileView({ bucketId: 'logifyx_customer_profiles', fileId: avatarFileId }).toString());
       setProfileAvatarFile(null);
       if (profileFileRef.current) profileFileRef.current.value = '';
