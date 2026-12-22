@@ -122,7 +122,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       } else {
         const contentType = result.headers.get('content-type') || '';
         if (/text\/html/i.test(contentType) || /^\s*<!doctype html|^\s*<html/i.test(token)) {
-          const titleMatch = token.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+          const titleMatch = token.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
           const safeTitle = titleMatch
             ? titleMatch[1].replace(/<[^>]*>/g, ' ').replace(/[^a-zA-Z0-9 ._-]/g, '').trim().slice(0, 100)
             : 'untitled';
