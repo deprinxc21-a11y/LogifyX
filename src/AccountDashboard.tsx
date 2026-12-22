@@ -1217,7 +1217,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <span style={{justifySelf:'start',background:'#FFF3CD',color:'#0A1931',borderRadius:999,padding:'8px 14px',fontWeight:800,fontSize:13}}>Server 1 + Server 2 · NGN</span>
         </header>
         <div style={{display:'grid',gridTemplateColumns:'1fr',gap:14}}>
-          <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
+          <article style={{background:'#0A1931',color:'#FFFFFF',border:'1px solid #0A1931',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#D1D5DB'}}>CURRENT PROVIDER BALANCE</div>
             <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#FFFFFF',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{xclusiveBalance?.balance !== undefined && surePlugBalance?.balance !== undefined ? 'NGN '+(Number(xclusiveBalance.balance)+Number(surePlugBalance.balance)).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
             <div style={{fontSize:12,color:'#D1D5DB'}}>NGN · Live read-only balance</div>
@@ -1225,14 +1225,14 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </article>
           <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>SERVER 2 · SUREPLUGLOGS BALANCE</div>
-            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#FFFFFF',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
-            <div style={{fontSize:12,color:'#D1D5DB'}}>NGN · Live read-only balance</div>
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:12,color:'#4B5563'}}>NGN · Live read-only balance</div>
             {surePlugBalanceError && <button type="button" onClick={()=>void loadSurePlugBalance()} style={{marginTop:12,border:0,borderRadius:8,padding:'8px 12px',background:'#FACC15',color:'#0A1931',fontWeight:800}}>Tap to Retry</button>}
           </article>
           <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>SERVER 1 · XCLUSIVEPLUGS BALANCE</div>
-            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#FFFFFF',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{xclusiveBalance?.balance !== undefined ? 'NGN '+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
-            <div style={{fontSize:12,color:'#D1D5DB'}}>NGN · Live read-only balance</div>
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{xclusiveBalance?.balance !== undefined ? 'NGN '+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:12,color:'#4B5563'}}>NGN · Live read-only balance</div>
             {providerWalletError && <button type="button" onClick={()=>void loadProviderWallet()} style={{marginTop:12,border:0,borderRadius:8,padding:'8px 12px',background:'#FACC15',color:'#0A1931',fontWeight:800}}>Tap to Retry</button>}
           </article>
           <article style={{background:'#FFF8E1',borderRadius:16,padding:22,position:'relative',display:'flow-root',isolation:'isolate',overflow:'visible'}}>
