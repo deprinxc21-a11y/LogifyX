@@ -21,8 +21,8 @@ export default async function handler(request: Request, response: Response) {
     const destinationUrl = String(input.destinationUrl ?? input.destination_url ?? links[0] ?? '').trim();
     const description = String(input.description ?? '').trim();
     const safeDestination = /^https:\/\//i.test(destinationUrl);
-    if (!title || title.length > 100 || !imageUrl || !/^https:\/\//i.test(imageUrl) || imageUrl.length > 2000 || description.length > 240 || !safeDestination) { response.status(400).json({ error: 'Enter a title and valid image and destination links.', fields: { titlePresent: Boolean(title), imageUrlPresent: Boolean(imageUrl), imageUrlHttps: /^https:\/\//i.test(imageUrl), destinationUrlPresent: Boolean(destinationUrl), destinationUrlHttps: safeDestination } }); return; }
-    const banner = { id: id || crypto.randomUUID().replace(/-/g,'').slice(0,24), title, description, imageUrl, alt: String(input.alt ?? title).slice(0,160), buttonText: 'Shop Now', destinationUrl, active: true, order: Math.max(0, Math.min(99, Number(input.order) || 0)), updatedAt: new Date().toISOString() };
+    if (title.length > 100 || !imageUrl || !/^https:\/\//i.test(imageUrl) || imageUrl.length > 2000 || description.length > 240 || !safeDestination) { response.status(400).json({ error: 'Enter a valid banner image and destination link.' }); return; }
+    const banner = { id: id || crypto.randomUUID().replace(/-/g,'').slice(0,24), title, description, imageUrl, alt: String(input.alt ?? 'Homepage banner').slice(0,160), buttonText: 'Shop Now', destinationUrl, active: true, order: Math.max(0, Math.min(99, Number(input.order) || 0)), updatedAt: new Date().toISOString() };
     const existing = await getRecord<Banner>('logifyx_banners', banner.id);
     if (existing) {
       await getTablesDB().updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: existing.createdAt }), status: banner.active ? 'active' : 'inactive', createdAt: existing.createdAt || new Date().toISOString() } });
