@@ -606,7 +606,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) { setGeneratedCopy(e instanceof Error ? e.message : 'The AI copywriter is temporarily unavailable.'); }
     finally { setAiBusy(false); }
   };
-  useEffect(() => { if (admin && tab === 'banners') api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
+  useEffect(() => { if (admin && (tab === 'banners' || tab === 'dashboard')) api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
   const uploadBannerImage = async (selectedFile?: File) => {
     if (!selectedFile) return;
     if (selectedFile.size > 15 * 1024 * 1024 || !selectedFile.type.startsWith('image/')) {
@@ -858,8 +858,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </section>
           <section className="lx-admin-overview-card lx-admin-quick-summary">
             <div className="lx-admin-overview-card-head"><div><h2>Quick Summary</h2><p>Platform activity at a glance</p></div></div>
-            <div className="lx-admin-summary-row"><span className="summary-icon blue">▣</span><span>SMS Orders</span><b>{logsOrders.length.toLocaleString('en-NG')}</b><i>›</i></div>
-            <div className="lx-admin-summary-row"><span className="summary-icon purple">▥</span><span>SMM Orders</span><b>{customerBoostOrders.length.toLocaleString('en-NG')}</b><i>›</i></div>
+            <div className="lx-admin-summary-row"><span className="summary-icon blue">▣</span><span>SMS Orders</span><b>{logsReconciliation.length.toLocaleString('en-NG')}</b><i>›</i></div>
+            <div className="lx-admin-summary-row"><span className="summary-icon purple">▥</span><span>SMM Orders</span><b>{boostReconciliation.length.toLocaleString('en-NG')}</b><i>›</i></div>
             <div className="lx-admin-summary-row"><span className="summary-icon green">▧</span><span>Active Banners</span><b>{banners.filter(item=>item.active).length.toLocaleString('en-NG')}</b><i>›</i></div>
             <div className="lx-admin-summary-row"><span className="summary-icon gold">◇</span><span>Store Products</span><b>{managedProducts.length.toLocaleString('en-NG')}</b><i>›</i></div>
             <div className="lx-admin-summary-row"><span className="summary-icon red">♧</span><span>Open Tickets</span><b>{adminOpenTickets.toLocaleString('en-NG')}</b><i>›</i></div>
