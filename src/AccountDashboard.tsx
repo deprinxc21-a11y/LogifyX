@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut, account as appwriteAccount, client } from './appwrite';
 import { Storage, ID, Permission, Role } from 'appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu } from 'lucide-react';
+import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search } from 'lucide-react';
 import './customer-dashboard-polish.css';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
@@ -810,12 +810,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       <main className="lx-dashboard-main">
       {admin ? <div className="lx-dashboard-welcome"><button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} />{adminSidebarOpen ? "Hide menu" : "Open menu"}</button><div><div className="lx-dashboard-kicker">ADMINISTRATOR WORKSPACE</div><h1>Welcome to your workspace.</h1><p>Manage orders, verify payments, maintain product listings and support customers from one organised control centre.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Admin'}</b><small>{user.email || 'Administrator'}</small></span><ShieldCheck size={19} /></div></div> : <section className="lx-customer-welcome"><div className="lx-customer-greeting"><div className="lx-dashboard-kicker">YOUR LOGIFYX ACCOUNT</div><h1>Welcome back {(user.name || user.email?.split('@')[0] || 'Customer').split(' ')[0]}.</h1><p>Your marketplace activity, purchases and wallet in one place.</p></div><div className="lx-welcome-wallet"><div className="lx-wallet-head"><small>WALLET BALANCE</small><button onClick={() => setShowBalance(v => !v)} aria-label="Show or hide wallet balance">{showBalance ? <Eye/> : <EyeOff/>}</button></div><strong>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><div className="lx-wallet-actions"><button onClick={() => setTab('wallet')}>Fund Wallet</button><button onClick={() => setTab('wallet')}>History</button></div></div></section>}
       {admin && <aside className={`lx-admin-shell ${adminSidebarOpen?'is-open':'is-closed'}`}>
-        <div className="lx-admin-brand">🛡️ LOGIFYX</div><div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
+        <div className="lx-admin-brand"><span className="lx-admin-brand-mark">A</span><span><b>Admin</b><small>Control Panel</small></span></div>
+        <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
-          ['dashboard','🏠','Dashboard'],['users','👥','Users'],['sms','💬','SMS Panel Control'],['smm','📣','SMM Panel Control'],['logs','📋','Logs Control'],
-          ['payments','🛍️','OPay Orders'],['walletReviews','💳','Wallet Transfers'],['banners','🖼️','Advertisement Banners'],['storefront','🏪','Storefront'],['admin','📦','Inventory'],['supportInbox','🎧','Support'],['logsPrice','↳','Price Controls'],['revenue','💰','Revenue'],['finance','🏦','Finance and Treasury']
+          ['dashboard','▦','Dashboard'],['users','♧','Users'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
+          ['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['banners','▧','Advertisement Banners'],['storefront','▤','Storefront'],['admin','◇','Inventory'],['supportInbox','☏','Support'],['logsPrice','◇','Price Controls'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury']
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
-        <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>↩ Log out</button>
+        <div className="lx-admin-sidebar-bottom">
+          <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>⇥ Log out</button>
+          <div className="lx-admin-profile"><span className="lx-admin-profile-avatar">AD</span><span><b>Super Admin</b><small>deprinxz1@gmail.com</small></span></div>
+        </div>
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
       {admin && tab === 'dashboard' && <section className="lx-admin-home">
