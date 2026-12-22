@@ -166,7 +166,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   };
 
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 768px)').matches);
-  const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxz1@gmail.com';
+  const isAdminEmail = ['deprinxz1@gmail.com', 'deprinxc21@gmail.com'].includes((user.email ?? '').trim().toLowerCase());
   const [adminAccessChecked, setAdminAccessChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
