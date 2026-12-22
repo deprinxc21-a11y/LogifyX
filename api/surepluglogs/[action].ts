@@ -1,5 +1,5 @@
-// Explicit Vercel dynamic route for admin-only SurePlugLogs read operations.
-// Use a stable module filename so the server API build emits a resolvable JS file.
-import handler from '../../../server/api/surepluglogs/action.js';
+// Reuse the shared API dispatcher so this explicit Vercel route follows
+// the same compiled dependency graph as the rest of the marketplace API.
+import handler from '../[...path].js';
 
 export default handler;
