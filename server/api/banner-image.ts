@@ -4,7 +4,7 @@ type ApiResponse = {
   status: (code: number) => ApiResponse;
   json: (body: unknown) => void;
   setHeader: (name: string, value: string) => void;
-  send: (body: Uint8Array) => void;
+  send: (body: Buffer) => void;
 };
 
 type BannerRecord = StoredRecord & { imageUrl?: string; active?: boolean };
@@ -63,7 +63,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    const bytes = new Uint8Array(await upstream.arrayBuffer());
+    const bytes = Buffer.from(await upstream.arrayBuffer());
     response.setHeader('Content-Type', contentType);
     response.setHeader('Content-Length', String(bytes.byteLength));
     response.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
