@@ -609,48 +609,28 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   useEffect(() => { if (admin && (tab === 'banners' || tab === 'dashboard')) api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
   const uploadBannerImage = async (selectedFile?: File) => {
     if (!selectedFile) return;
-    if (selectedFile.size > 15 * 1024 * 1024 || !selectedFile.type.startsWith('image/')) {
-      setBannerUploadError('Choose an image under 15 MB.');
-      return;
-    }
-    setBannerImageBusy(true);
-    setBannerUploadError('');
+    if (!selectedFile.type.startsWith('image/') || selectedFile.size > 15 * 1024 * 1024) { setBannerUploadError('Choose an image under 15 MB.'); return; }
+    setBannerImageBusy(true); setBannerUploadError(''); setBannerImagePreview('');
     try {
-      // Convert iPhone HEIC/HEIF and other device photo formats to JPEG where supported.
       let file = selectedFile;
-      let contentType = selectedFile.type.toLowerCase();
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
-        const bitmap = await createImageBitmap(selectedFile);
+      if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type.toLowerCase())) {
+        const bitmap = await createImageBitmap(file);
         const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Image conversion is not supported in this browser.');
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not convert this photo.')), 'image/jpeg', 0.88));
-        file = new File([blob], selectedFile.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
-        contentType = 'image/jpeg';
+        const scale = Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale)); canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        const context=canvas.getContext('2d'); if(!context) throw new Error('Image conversion is not supported in this browser.');
+        context.drawImage(bitmap,0,0,canvas.width,canvas.height); bitmap.close();
+        const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Could not convert this photo.')),'image/jpeg',.88));
+        file=new File([blob],file.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'});
       }
-      if (file.size > 5 * 1024 * 1024) throw new Error('The image is over 5 MB after conversion. Choose a smaller photo.');
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-        reader.onerror = () => reject(new Error('Could not read the selected image. Please try again.'));
-        reader.readAsDataURL(file);
-      });
-      const result = await api.post('/api/admin/product-image', { fileName: file.name, contentType, base64 });
-      const imageUrl = String(result.data?.imageUrl ?? '');
-      if (!/^https:\/\//i.test(imageUrl)) throw new Error('The upload completed without returning a public image URL.');
-      setBannerDraft(current => ({ ...current, imageUrl }));
-      setBannerImagePreview(imageUrl);
-      setBannerUploadError('');
-    } catch (error) {
-      setBannerUploadError(error instanceof Error ? error.message : 'Banner image upload failed.');
-    } finally {
-      setBannerImageBusy(false);
-    }
+      const storage=new Storage(client);
+      const uploaded=await storage.createFile('logifyx-assets',ID.unique(),file,[Permission.read(Role.any())]);
+      const imageUrl=storage.getFileView('logifyx-assets',uploaded.$id).toString();
+      const probe=new Image();
+      await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error('Picture uploaded, but preview access failed. Check the Appwrite storage bucket permissions.'));probe.src=imageUrl;});
+      setBannerDraft(current=>({...current,imageUrl})); setBannerImagePreview(imageUrl);
+    } catch(error) { setBannerUploadError(error instanceof Error?error.message:'Banner image upload failed.'); }
+    finally { setBannerImageBusy(false); }
   };
   const normalizeBannerImageUrl = (value: string) => {
     const input = value.trim();
@@ -658,43 +638,18 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     return driveId ? 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(driveId) : input;
   };
   const saveBanner = async () => {
-    const title = bannerDraft.title.trim();
-    const imageUrl = normalizeBannerImageUrl(bannerDraft.imageUrl);
-    const destinationUrl = bannerDraft.destinationUrl.trim();
-    if (!title) { setBannerUploadError('Please enter a banner title.'); return; }
-    if (!/^https:\/\//i.test(imageUrl)) { setBannerUploadError('Upload an image or paste a public HTTPS image URL.'); return; }
-    if (!/^https:\/\//i.test(destinationUrl)) { setBannerUploadError('The link must start with https://'); return; }
-    if (bannerSaveBusy) return;
-    setBannerSaveBusy(true);
-    setBannerUploadError('');
+    const imageUrl=normalizeBannerImageUrl(bannerDraft.imageUrl), destinationUrl=bannerDraft.destinationUrl.trim();
+    if(!/^https:\/\//i.test(imageUrl)){setBannerUploadError('Upload a picture first.');return;}
+    if(!/^https:\/\//i.test(destinationUrl)){setBannerUploadError('The click link must start with https://');return;}
+    if(bannerSaveBusy||bannerImageBusy)return;
+    setBannerSaveBusy(true);setBannerUploadError('');
     try {
-      const payload = {
-        ...bannerDraft,
-        title,
-        imageUrl,
-        destinationUrl,
-        destination_links: [destinationUrl],
-        description: '',
-        buttonText: 'Shop Now',
-        active: true,
-        order: banners.length,
-      };
-      console.info('[LogifyX banner] saving URL-only banner', {
-        title: payload.title,
-        imageUrl: payload.imageUrl,
-        destinationUrl: payload.destinationUrl,
-      });
-      await api.post('/api/admin/banners', payload);
-      const result = await api.get('/api/admin/banners');
-      setBanners(result.data.banners ?? []);
-      setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'Shop Now',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length});
-      setBannerUploadError('');
-      setMessage('Banner saved successfully.');
-    } catch (e) {
-      setBannerUploadError(e instanceof Error ? e.message : 'Banner could not be saved.');
-    } finally {
-      setBannerSaveBusy(false);
-    }
+      await api.post('/api/admin/banners',{...bannerDraft,title:'',alt:'Homepage banner',imageUrl,destinationUrl,destination_links:[destinationUrl],description:'',buttonText:'',active:true,order:banners.length});
+      const result=await api.get('/api/admin/banners');setBanners(result.data.banners??[]);
+      setBannerDraft({id:'',title:'',description:'',imageUrl:'',alt:'',buttonText:'',destinationUrl:'https://www.logifyx.xyz/',active:true,order:(result.data.banners??[]).length});
+      setBannerImagePreview('');setMessage('Homepage banner saved successfully.');
+    } catch(error){setBannerUploadError(error instanceof Error?error.message:'Banner could not be saved.');}
+    finally{setBannerSaveBusy(false);}
   };
   const deleteBanner = async (id:string) => { if(bannerSaveBusy||bannerImageBusy||!window.confirm('Delete this advertisement banner?')) return; setBannerSaveBusy(true); try { await api.post('/api/admin/banners',{action:'delete',id}); setBanners(current=>current.filter(item=>item.id!==id)); setMessage('Banner deleted.'); } catch(e){setMessage(e instanceof Error?e.message:'Banner could not be deleted.');} finally{setBannerSaveBusy(false);} };
   const loadSalesInsights = async () => {
@@ -1097,27 +1052,21 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {tab === 'banners' && admin && <section className="lx-admin-panel lx-banner-manager">
         <h2>Homepage Banners</h2>
-        <p>Choose an image from your phone or computer, or paste a public image link. JPG, PNG, WEBP and supported phone photos · maximum 15 MB before conversion.</p>
+        <p>Upload the banner picture and add the link customers open when they click it.</p>
         <div className="lx-banner-form">
-          <label>Upload from this device
-            <input style={styles.input} type="file" accept="image/*" disabled={bannerImageBusy || bannerSaveBusy} onChange={e=>{const file=e.currentTarget.files?.[0]; if(file) void uploadBannerImage(file); e.currentTarget.value='';}}/>
+          <label>Banner Picture
+            <input style={styles.input} type="file" accept="image/*" disabled={bannerImageBusy||bannerSaveBusy} onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void uploadBannerImage(file);e.currentTarget.value='';}}/>
           </label>
-          {bannerImageBusy && <p role="status">Uploading and preparing your image…</p>}
-          <label>Public Image URL
-            <input style={styles.input} type="url" value={bannerDraft.imageUrl} onChange={e=>{const imageUrl=normalizeBannerImageUrl(e.target.value);setBannerDraft(p=>({...p,imageUrl}));setBannerImagePreview('');setBannerUploadError('');}} placeholder="Paste a Google Drive sharing link or direct image URL"/>
-          </label>
-          {(bannerImagePreview || bannerDraft.imageUrl) && <img className="lx-banner-preview" src={bannerImagePreview || normalizeBannerImageUrl(bannerDraft.imageUrl)} alt="Banner preview" onError={()=>setBannerUploadError('The image link cannot be displayed. For Google Drive, set General access to “Anyone with the link” and ensure the file is an image.')}/>}
-          <label>Banner Title
-            <input style={styles.input} maxLength={100} value={bannerDraft.title} onChange={e=>setBannerDraft(p=>({...p,title:e.target.value}))} placeholder="Enter banner title"/>
-          </label>
-          <label>Link When Clicked
+          {bannerImageBusy&&<p role="status">Uploading picture…</p>}
+          {(bannerImagePreview||bannerDraft.imageUrl)&&<img className="lx-banner-preview" src={bannerImagePreview||normalizeBannerImageUrl(bannerDraft.imageUrl)} alt="Banner picture preview" onError={()=>setBannerUploadError('Picture preview failed. Please upload the image again.')}/>}
+          <label>Link When Picture Is Clicked
             <input style={styles.input} type="url" value={bannerDraft.destinationUrl} onChange={e=>setBannerDraft(p=>({...p,destinationUrl:e.target.value}))} placeholder="https://www.logifyx.xyz/"/>
           </label>
-          {bannerUploadError && <p className="lx-banner-error" role="alert">{bannerUploadError}</p>}
-          <button type="button" style={styles.button} disabled={bannerSaveBusy || bannerImageBusy} onClick={()=>void saveBanner()}>{bannerSaveBusy?'Saving...':'Save Banner'}</button>
+          {bannerUploadError&&<p className="lx-banner-error" role="alert">{bannerUploadError}</p>}
+          <button type="button" style={styles.button} disabled={bannerSaveBusy||bannerImageBusy||!bannerDraft.imageUrl} onClick={()=>void saveBanner()}>{bannerSaveBusy?'Saving…':'Save Banner'}</button>
         </div>
         <h3>Saved Banners</h3>
-        {banners.length ? banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt={item.title}/><b>{item.title}</b><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>) : <div className="lx-admin-empty">No banners have been saved yet.</div>}
+        {banners.length?banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt="Homepage banner"/><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>):<div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
