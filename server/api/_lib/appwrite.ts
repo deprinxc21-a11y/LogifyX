@@ -80,7 +80,7 @@ export async function getAuthenticatedUser(request: Request): Promise<{ $id: str
   return user as { $id: string; email?: string; emailVerification?: boolean; [key: string]: any };
 }
 
-const ADMIN_EMAILS = new Set(['deprinxc21@gmail.com']);
+const ADMIN_EMAILS = new Set(['deprinxz1@gmail.com', 'deprinxc21@gmail.com']);
 export function getAdminAlertEmails(): string[] { return [...ADMIN_EMAILS]; }
 
 export function isAdminEmail(email?: string | null): boolean {
