@@ -1,17 +1,31 @@
-import { listRecords, type StoredRecord } from './_lib/appwrite.js';
+import { listRecords, APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, STORAGE_BUCKET_ID, type StoredRecord } from './_lib/appwrite.js';
 type Response = { status: (code: number) => Response; json: (body: unknown) => void };
 type Banner = { id: string; title: string; description?: string; imageUrl: string; alt?: string; buttonText?: string; destinationUrl: string; active: boolean; order?: number };
+
+function getStoredImageFileId(imageUrl: string): string | null {
+  try {
+    const saved = new URL(imageUrl);
+    const endpoint = new URL(APPWRITE_ENDPOINT!);
+    const match = saved.pathname.match(/^\/v1\/storage\/buckets\/([^/]+)\/files\/([^/]+)\/view$/);
+    if (saved.origin !== endpoint.origin || saved.searchParams.get('project') !== APPWRITE_PROJECT_ID) return null;
+    if (decodeURIComponent(match?.[1] || '') !== STORAGE_BUCKET_ID) return null;
+    const fileId = decodeURIComponent(match?.[2] || '');
+    return /^[a-zA-Z0-9]{1,36}$/.test(fileId) ? fileId : null;
+  } catch { return null; }
+}
 
 export default async function handler(_request: Request, response: Response) {
   try {
     // Read homepage banners server-side with the existing Appwrite API key.
-    // This avoids relying on anonymous TablesDB access at the public endpoint.
+    // Images are served from this site's own API so browsers never need direct
+    // access to Appwrite's storage host or its cross-origin response handling.
     const rows = await listRecords<StoredRecord & { payload?: string; status?: string }>('logifyx_banners');
     const banners = rows.flatMap(row => {
       try {
         const banner = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row) as Banner;
-        return banner && banner.active === true && /^https:\/\//i.test(banner.imageUrl)
-          ? [{ ...banner, id: banner.id || row.id }]
+        const fileId = banner && typeof banner.imageUrl === 'string' ? getStoredImageFileId(banner.imageUrl) : null;
+        return banner && banner.active === true && fileId
+          ? [{ ...banner, id: banner.id || row.id, imageUrl: '/api/banner-image?id=' + encodeURIComponent(fileId) }]
           : [];
       } catch { return []; }
     }).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
