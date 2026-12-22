@@ -417,11 +417,29 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setXclusiveBalance(null);
     try {
       const result = await api.get('/api/xclusiveplugs/wallet');
-      const balance = result.data?.data ?? result.data;
-      if (balance?.balance === undefined || !Number.isFinite(Number(balance.balance))) {
-        throw new Error('XclusivePlugs did not return a valid wallet balance.');
-      }
-      setXclusiveBalance({ balance: Number(balance.balance), currency: balance.currency || 'NGN', fetchedAt: result.data?.fetchedAt });
+      const root = result.data;
+      const findBalance = (value: any, depth = 0): { balance: number; currency: string } | null => {
+        if (depth > 5 || value == null) return null;
+        if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
+          const amount = Number(value);
+          return Number.isFinite(amount) && amount >= 0 ? { balance: amount, currency: 'NGN' } : null;
+        }
+        if (typeof value !== 'object') return null;
+        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
+          if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
+            const amount = Number(value[key]);
+            if (Number.isFinite(amount) && amount >= 0) return { balance: amount, currency: String(value.currency || value.currency_code || 'NGN').toUpperCase() };
+          }
+        }
+        for (const key of ['data', 'result', 'wallet', 'user']) {
+          const found = findBalance(value[key], depth + 1);
+          if (found) return { ...found, currency: String(value.currency || found.currency || 'NGN').toUpperCase() };
+        }
+        return null;
+      };
+      const parsed = findBalance(root);
+      if (!parsed) throw new Error('XclusivePlugs balance response did not contain a numeric wallet balance.');
+      setXclusiveBalance({ ...parsed, fetchedAt: root?.fetchedAt || new Date().toISOString() });
     } catch (error) {
       setXclusiveBalance(null);
       setProviderWalletError(error instanceof Error ? error.message : 'Provider wallet balance could not be loaded.');
@@ -455,14 +473,29 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setSurePlugBalanceBusy(true); setSurePlugBalanceError('');
     try {
       const result = await api.get('/api/surepluglogs/balance');
-      const payload = result.data?.data ?? result.data;
-      const candidates = [payload?.balance, payload?.wallet_balance, payload?.amount, payload?.data?.balance, payload?.result?.balance];
-      const rawBalance = candidates.find(value => value !== undefined && value !== null && value !== '');
-      if (rawBalance === undefined || !Number.isFinite(Number(rawBalance))) {
-        setSurePlugBalance({ raw: result.data, currency: payload?.currency || 'NGN' });
-      } else {
-        setSurePlugBalance({ balance: Number(rawBalance), currency: payload?.currency || payload?.currency_code || 'NGN', fetchedAt: new Date().toISOString() });
-      }
+      const root = result.data;
+      const findBalance = (value: any, depth = 0): { balance: number; currency: string } | null => {
+        if (depth > 5 || value == null) return null;
+        if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
+          const amount = Number(value);
+          return Number.isFinite(amount) && amount >= 0 ? { balance: amount, currency: 'NGN' } : null;
+        }
+        if (typeof value !== 'object') return null;
+        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
+          if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
+            const amount = Number(value[key]);
+            if (Number.isFinite(amount) && amount >= 0) return { balance: amount, currency: String(value.currency || value.currency_code || 'NGN').toUpperCase() };
+          }
+        }
+        for (const key of ['data', 'result', 'wallet', 'user']) {
+          const found = findBalance(value[key], depth + 1);
+          if (found) return { ...found, currency: String(value.currency || found.currency || 'NGN').toUpperCase() };
+        }
+        return null;
+      };
+      const parsed = findBalance(root);
+      if (!parsed) throw new Error('SurePlugLogs balance response did not contain a numeric wallet balance.');
+      setSurePlugBalance({ ...parsed, fetchedAt: new Date().toISOString() });
     } catch (error) {
       setSurePlugBalanceError(error instanceof Error ? error.message : 'Server 2 provider balance could not be loaded.');
       setSurePlugBalance(null);
@@ -1187,7 +1220,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14,marginTop:18}}>
           <article style={{background:'#0A1931',color:'#fff',borderRadius:16,padding:22,minHeight:155}}>
-            <div style={{fontSize:12,opacity:.8,fontWeight:700}}>CURRENT PROVIDER BALANCE</div>
+            <div style={{fontSize:12,opacity:.8,fontWeight:700}}>SERVER 1 · XCLUSIVEPLUGS BALANCE</div>
             <div style={{fontSize:'clamp(28px,4vw,40px)',fontWeight:900,color:'#F0BD35',margin:'16px 0 8px'}}>{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy ? 'Loading…' : providerWalletError ? 'Unavailable' : 'Loading balance…')}</div>
             <div style={{fontSize:12,opacity:.8}}>{xclusiveBalance?.currency || 'NGN'} · Live read-only balance</div>
           </article>
