@@ -101,7 +101,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         return;
       }
       // Some balance providers return a bare numeric amount rather than JSON object.
-      if (action === 'balance' && /^\\d+(?:\\.\\d+)?$/.test(token)) {
+      if (action === 'balance' && /^\d+(?:\.\d+)?$/.test(token)) {
         payload = { balance: Number(token), currency: 'NGN' };
       } else {
         response.status(502).json({ error: 'Provider returned an invalid response.' });
