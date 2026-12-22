@@ -120,7 +120,35 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (action === 'balance' && /^\d+(?:\.\d+)?$/.test(token)) {
         payload = { balance: Number(token), currency: 'NGN' };
       } else {
-        response.status(502).json({ error: 'Provider returned an invalid response.' });
+        const contentType = result.headers.get('content-type') || '';
+        if (/text\/html/i.test(contentType) || /^\s*<!doctype html|^\s*<html/i.test(token)) {
+          const titleMatch = token.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+          const safeTitle = titleMatch
+            ? titleMatch[1].replace(/<[^>]*>/g, ' ').replace(/[^a-zA-Z0-9 ._-]/g, '').trim().slice(0, 100)
+            : 'untitled';
+          let responsePath = 'unknown';
+          try {
+            const finalUrl = new URL(result.url);
+            responsePath = finalUrl.origin + finalUrl.pathname;
+          } catch { /* keep sanitized fallback */ }
+          trace('provider_returned_html', {
+            requestId,
+            action,
+            redirected: result.redirected,
+            finalResponsePath: responsePath,
+            contentType,
+            bodyBytes: new TextEncoder().encode(token).byteLength,
+            pageTitle: safeTitle,
+          });
+          response.status(502).json({
+            error: 'SurePlugLogs returned a webpage instead of API data. The API host or route needs provider verification.',
+            code: 'PROVIDER_RETURNED_HTML',
+            requestId,
+          });
+          return;
+        }
+        trace('provider_invalid_response', { requestId, action, contentType, bodyBytes: new TextEncoder().encode(token).byteLength });
+        response.status(502).json({ error: 'Provider returned an invalid response.', code: 'PROVIDER_INVALID_RESPONSE', requestId });
         return;
       }
     }
