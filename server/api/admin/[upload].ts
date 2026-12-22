@@ -46,11 +46,15 @@ export default async function handler(request: Request, response: ApiResponse) {
     });
     const path = `${STORAGE_BUCKET_ID}:${file.$id}`;
     if (isImage) {
-      // Appwrite's SDK returns a URL object. Serialize it explicitly so the
-      // browser always receives a plain HTTPS string for the banner image.
-      const imageUrl = String(getStorage().getFileView({ bucketId: STORAGE_BUCKET_ID, fileId: file.$id }));
-      if (!/^https:\/\//i.test(imageUrl)) throw new Error('Appwrite did not return a public HTTPS image URL. Check the storage bucket permissions.');
-      response.status(200).json({ imageUrl, path, fileName: file.name });
+      // Build the public file-view URL from the configured Appwrite endpoint.
+      // This avoids SDK URL-object serialization differences between versions.
+      const imageUrl = new URL(
+        `${APPWRITE_ENDPOINT!.replace(/\\/+$/, '')}/storage/buckets/${encodeURIComponent(STORAGE_BUCKET_ID)}/files/${encodeURIComponent(file.$id)}/view`,
+      );
+      imageUrl.searchParams.set('project', APPWRITE_PROJECT_ID!);
+      const publicImageUrl = imageUrl.toString();
+      if (!/^https:\\/\\//i.test(publicImageUrl)) throw new Error('Appwrite could not construct a public HTTPS image URL.');
+      response.status(200).json({ imageUrl: publicImageUrl, path, fileName: file.name });
     } else {
       response.status(200).json({ path, fileName: fileName || file.name });
     }
