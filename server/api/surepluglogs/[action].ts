@@ -137,8 +137,28 @@ export default async function handler(request: Request, response: ApiResponse) {
             redirected: result.redirected,
             finalResponsePath: responsePath,
             contentType,
-            bodyBytes: new TextEncoder().encode(token).byteLength,
+            const bodyBytes = new TextEncoder().encode(token).byteLength;
+          // Tiny HTML bodies often contain the provider's actual routing/auth error.
+          // Log only a short sanitized preview; never log credentials or full payloads.
+          const preview = bodyBytes <= 200
+            ? token
+                .replaceAll(apiKey, '[REDACTED_KEY]')
+                .replace(/([?&](?:api_key|token|key|secret|password)=)[^&\\s"'<>]*/gi, '$1[REDACTED]')
+                .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+                .replace(/\\+?\\d[\\d ()-]{7,}\\d/g, '[REDACTED_PHONE]')
+                .replace(/[^\\x20-\\x7E]/g, '?')
+                .replace(/\\s+/g, ' ')
+                .slice(0, 100)
+            : undefined;
+          trace('provider_returned_html', {
+            requestId,
+            action,
+            redirected: result.redirected,
+            finalResponsePath: responsePath,
+            contentType,
+            bodyBytes,
             pageTitle: safeTitle,
+            ...(preview ? { safeBodyPreview: preview } : {}),
           });
           response.status(502).json({
             error: 'SurePlugLogs returned a webpage instead of API data. The API host or route needs provider verification.',
