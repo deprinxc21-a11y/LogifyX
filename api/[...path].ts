@@ -9,6 +9,7 @@ import resendStatus from '../server/api/admin/resend-status.js';
 import adminAccess from '../server/api/admin/access.js';
 import adminBanners from '../server/api/admin/banners.js';
 import banners from '../server/api/banners.js';
+import bannerImage from '../server/api/banner-image.js';
 import adminAi from '../server/api/admin/ai/[...path].js';
 import adminInventory from '../server/api/admin/inventory.js';
 import adminOrders from '../server/api/admin/orders.js';
@@ -86,6 +87,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/admin/resend-status', handler: resendStatus },
   { match: (p) => p === '/api/admin/banners', handler: adminBanners },
   { match: (p) => p === '/api/banners', handler: banners },
+  { match: (p, method) => p === '/api/banner-image' && method === 'GET', handler: bannerImage },
   { match: (p) => p === '/api/admin/products', handler: adminProducts },
   { match: (p) => p === '/api/admin/price-controls', handler: adminPriceControls },
   { match: (p) => p === '/api/admin/esim-pricing', handler: adminEsimPricing },
