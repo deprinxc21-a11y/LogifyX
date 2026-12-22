@@ -48,6 +48,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [surePlugDiagnostics, setSurePlugDiagnostics] = useState<Record<string,unknown> | null>(null);
   const [surePlugBusy, setSurePlugBusy] = useState(false);
   const [surePlugError, setSurePlugError] = useState('');
+  const [surePlugBalance, setSurePlugBalance] = useState<any>(null);
+  const [surePlugBalanceBusy, setSurePlugBalanceBusy] = useState(false);
+  const [surePlugBalanceError, setSurePlugBalanceError] = useState('');
   const [smmCategories, setSmmCategories] = useState<any[]>([]);
   const [smmServices, setSmmServices] = useState<any[]>([]);
   const [smmCategory, setSmmCategory] = useState('');
@@ -448,6 +451,23 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setSmsError(e instanceof Error ? e.message : 'XclusivePlugs SMS catalogue could not be loaded.');
     } finally { setSmsBusy(false); }
   };
+  const loadSurePlugBalance = async () => {
+    setSurePlugBalanceBusy(true); setSurePlugBalanceError('');
+    try {
+      const result = await api.get('/api/surepluglogs/balance');
+      const payload = result.data?.data ?? result.data;
+      const candidates = [payload?.balance, payload?.wallet_balance, payload?.amount, payload?.data?.balance, payload?.result?.balance];
+      const rawBalance = candidates.find(value => value !== undefined && value !== null && value !== '');
+      if (rawBalance === undefined || !Number.isFinite(Number(rawBalance))) {
+        setSurePlugBalance({ raw: result.data, currency: payload?.currency || 'NGN' });
+      } else {
+        setSurePlugBalance({ balance: Number(rawBalance), currency: payload?.currency || payload?.currency_code || 'NGN', fetchedAt: new Date().toISOString() });
+      }
+    } catch (error) {
+      setSurePlugBalanceError(error instanceof Error ? error.message : 'Server 2 provider balance could not be loaded.');
+      setSurePlugBalance(null);
+    } finally { setSurePlugBalanceBusy(false); }
+  };
   const loadSurePlugDiagnostics = async () => {
     setSurePlugBusy(true); setSurePlugError('');
     try {
@@ -504,7 +524,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } finally { setProviderOrderDetailBusy(false); }
   };
   useEffect(() => {
-    if (admin && tab === 'providerWallet') void loadProviderWallet();
+    if (admin && tab === 'providerWallet') { void loadProviderWallet(); void loadSurePlugBalance(); }
     if (admin && tab === 'sms') void loadSmsPanel('');
     if (admin && tab === 'smm') void loadSmmPanel('');
     if (admin && (tab === 'sms' || tab === 'smm')) void loadProviderOrders();
@@ -1162,8 +1182,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {admin && tab === 'providerWallet' && <section className="lx-admin-panel">
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:16,flexWrap:'wrap'}}>
-          <div><span style={{fontSize:11,letterSpacing:'.14em',fontWeight:800,color:'#b58d47'}}>SUPPLIER FINANCE</span><h2 style={{margin:'6px 0'}}>Provider Wallet Management</h2><p style={{marginTop:0,color:'#64748b'}}>Monitor your XclusivePlugs prepaid balance and open the supplier's official funding channel.</p></div>
-          <span style={{background:'#fff4d6',color:'#72520a',border:'1px solid #ecd18a',borderRadius:30,padding:'9px 14px',fontWeight:800}}>XclusivePlugs · NGN</span>
+          <div><span style={{fontSize:11,letterSpacing:'.14em',fontWeight:800,color:'#b58d47'}}>SUPPLIER FINANCE</span><h2 style={{margin:'6px 0'}}>Provider Wallet Management</h2><p style={{marginTop:0,color:'#64748b'}}>Monitor both SMS provider wallets and fund each supplier directly through its official account.</p></div>
+          <span style={{background:'#fff4d6',color:'#72520a',border:'1px solid #ecd18a',borderRadius:30,padding:'9px 14px',fontWeight:800}}>Server 1 + Server 2 · NGN</span>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14,marginTop:18}}>
           <article style={{background:'#0A1931',color:'#fff',borderRadius:16,padding:22,minHeight:155}}>
@@ -1171,20 +1191,28 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <div style={{fontSize:'clamp(28px,4vw,40px)',fontWeight:900,color:'#F0BD35',margin:'16px 0 8px'}}>{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy ? 'Loading…' : providerWalletError ? 'Unavailable' : 'Loading balance…')}</div>
             <div style={{fontSize:12,opacity:.8}}>{xclusiveBalance?.currency || 'NGN'} · Live read-only balance</div>
           </article>
+          <article style={{background:'#0A1931',color:'#fff',borderRadius:16,padding:22,minHeight:155}}>
+            <div style={{fontSize:12,opacity:.8,fontWeight:700}}>SERVER 2 · SUREPLUGLOGS BALANCE</div>
+            <div style={{fontSize:'clamp(28px,4vw,40px)',fontWeight:900,color:'#F0BD35',margin:'16px 0 8px'}}>{surePlugBalance?.balance !== undefined ? (surePlugBalance.currency === 'NGN' ? '₦' : '')+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (surePlugBalanceBusy ? 'Loading…' : surePlugBalanceError ? 'Unavailable' : surePlugBalance?.raw ? 'Response received' : 'Not loaded')}</div>
+            <div style={{fontSize:12,opacity:.8}}>{surePlugBalance?.currency || 'NGN'} · Live read-only balance</div>
+            {surePlugBalance?.raw && <details style={{marginTop:8,fontSize:11}}><summary style={{cursor:'pointer'}}>View provider balance response</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:130,overflow:'auto'}}>{JSON.stringify(surePlugBalance.raw,null,2)}</pre></details>}
+          </article>
           <article style={{background:'#fff9e9',border:'1px solid #efd78f',borderRadius:16,padding:22}}>
-            <h3 style={{margin:'0 0 8px',color:'#172940'}}>Fund your provider account</h3>
+            <h3 style={{margin:'0 0 8px',color:'#172940'}}>Fund Server 1 · XclusivePlugs</h3>
             <p style={{fontSize:13,lineHeight:1.6,color:'#596579'}}>Complete deposits directly with XclusivePlugs. LogifyX does not collect or hold provider funding payments.</p>
             <a href="https://app.xclusiveplugs.com/wallet" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,marginTop:8,padding:'12px 16px',borderRadius:10,background:'#EAB308',color:'#10213c',fontWeight:900,textDecoration:'none'}}>Open XclusivePlugs funding ↗</a>
           </article>
         </div>
         <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginTop:16}}>
           <button type="button" style={styles.button} disabled={providerWalletBusy} onClick={()=>void loadProviderWallet()}><RefreshCw size={15}/>{providerWalletBusy?' Refreshing…':' Refresh provider balance'}</button>
-          {xclusiveBalance?.balance !== undefined && <span style={{fontSize:12,color:'#64748b'}}>Balance returned by XclusivePlugs · {xclusiveBalance.currency || 'NGN'}</span>}
+          <button type="button" style={styles.button} disabled={surePlugBalanceBusy} onClick={()=>void loadSurePlugBalance()}><RefreshCw size={15}/>{surePlugBalanceBusy?' Refreshing Server 2…':' Refresh Server 2 balance'}</button>
+          {xclusiveBalance?.balance !== undefined && <span style={{fontSize:12,color:'#64748b'}}>Server 1 balance returned by XclusivePlugs · {xclusiveBalance.currency || 'NGN'}</span>}
+          {surePlugBalanceError && <div className="lx-admin-notice" role="alert" style={{width:'100%'}}>{surePlugBalanceError}</div>}
         </div>
         {providerWalletError && <div className="lx-admin-notice" role="alert" style={{marginTop:12}}>{providerWalletError}</div>}
         <div style={{marginTop:18,padding:16,border:'1px solid #dbe4ef',borderRadius:13,background:'#f8fafc'}}>
           <h3 style={{marginTop:0}}>Funding process</h3>
-          <ol style={{paddingLeft:22,lineHeight:1.9,color:'#344054',marginBottom:8}}><li>Open the official XclusivePlugs account using the button above.</li><li>Sign in and choose the provider wallet/top-up option available in your supplier account.</li><li>Complete payment using the supplier's displayed instructions.</li><li>Return to LogifyX and select <b>Refresh provider balance</b> to confirm the new balance.</li></ol>
+          <ol style={{paddingLeft:22,lineHeight:1.9,color:'#344054',marginBottom:8}}><li>Use the XclusivePlugs button to fund Server 1 directly with that supplier.</li><li>Fund Server 2 directly in your SurePlugLogs provider account using its official dashboard.</li><li>Sign in and choose the provider wallet/top-up option available in your supplier account.</li><li>Complete payment using the supplier's displayed instructions.</li><li>Return to LogifyX and select <b>Refresh provider balance</b> to confirm the new balance.</li></ol>
           <div className="lx-admin-notice" style={{marginTop:12}}>Important: LogifyX currently has a verified read-only balance request, but no verified supplier deposit API. Funding is completed on XclusivePlugs. No payment is marked successful or added to a funding history inside LogifyX without a verifiable supplier funding transaction endpoint.</div>
         </div>
         <div style={{marginTop:16,padding:14,border:'1px solid #dbe4ef',borderRadius:12,background:'#fff'}}><b>Wallet separation</b><p style={{margin:'6px 0 0',fontSize:13,color:'#64748b'}}>This is your supplier's prepaid wallet. It is separate from customer LogifyX wallet balances, customer top-ups and marketplace revenue.</p></div>
