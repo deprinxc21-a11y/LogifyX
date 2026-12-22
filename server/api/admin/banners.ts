@@ -25,11 +25,11 @@ export default async function handler(request: Request, response: Response) {
     const banner = { id: id || crypto.randomUUID().replace(/-/g,'').slice(0,24), title, description, imageUrl, alt: String(input.alt ?? 'Homepage banner').slice(0,160), buttonText: 'Shop Now', destinationUrl, active: true, order: Math.max(0, Math.min(99, Number(input.order) || 0)), updatedAt: new Date().toISOString() };
     const existing = await getRecord<Banner>('logifyx_banners', banner.id);
     if (existing) {
-      await getTablesDB().updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: existing.createdAt }), status: banner.active ? 'active' : 'inactive', createdAt: existing.createdAt || new Date().toISOString() } });
+      await getTablesDB().updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: existing.createdAt }), status: banner.active ? 'active' : 'inactive', createdAt: existing.createdAt || new Date().toISOString() }, permissions: ['read("any")'] });
     } else {
       // logifyx_banners has only payload, status and createdAt columns.
       // Keep updatedAt inside the JSON payload; never send it as a table column.
-      await getTablesDB().createRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: new Date().toISOString() }), status: banner.active ? 'active' : 'inactive', createdAt: new Date().toISOString() } });
+      await getTablesDB().createRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: new Date().toISOString() }), status: banner.active ? 'active' : 'inactive', createdAt: new Date().toISOString() }, permissions: ['read("any")'] });
     }
     response.status(200).json({ saved: true, banner });
   } catch (error) {
