@@ -624,8 +624,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         file=new File([blob],file.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'});
       }
       const storage=new Storage(client);
-      const uploaded=await storage.createFile('logifyx-assets',ID.unique(),file,[Permission.read(Role.any())]);
-      const imageUrl=storage.getFileView('logifyx-assets',uploaded.$id).toString();
+      const uploaded=await storage.createFile('logifyx_product_images',ID.unique(),file,[Permission.read(Role.any())]);
+      const imageUrl=storage.getFileView('logifyx_product_images',uploaded.$id).toString();
       const probe=new Image();
       await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error('Picture uploaded, but preview access failed. Check the Appwrite storage bucket permissions.'));probe.src=imageUrl;});
       setBannerDraft(current=>({...current,imageUrl})); setBannerImagePreview(imageUrl);
