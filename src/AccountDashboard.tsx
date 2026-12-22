@@ -619,7 +619,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   useEffect(() => { if (admin && (tab === 'banners' || tab === 'dashboard')) api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
   const uploadBannerImage = async (selectedFile?: File) => {
     if (!selectedFile) return;
-    if (!selectedFile.type.startsWith('image/') || selectedFile.size > 15 * 1024 * 1024) { setBannerUploadError('Choose an image under 15 MB.'); return; }
+    if (!selectedFile.type.startsWith('image/') || selectedFile.size > 5 * 1024 * 1024) { setBannerUploadError('Choose an image under 5 MB.'); return; }
     setBannerImageBusy(true); setBannerUploadError(''); setBannerImagePreview('');
     try {
       let file = selectedFile;
@@ -628,16 +628,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const canvas = document.createElement('canvas');
         const scale = Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
         canvas.width=Math.max(1,Math.round(bitmap.width*scale)); canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-        const context=canvas.getContext('2d'); if(!context) throw new Error('Image conversion is not supported in this browser.');
+        const context=canvas.getContext('2d');
+        if(!context) throw new Error('Could not prepare this picture.');
         context.drawImage(bitmap,0,0,canvas.width,canvas.height); bitmap.close();
         const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Could not convert this photo.')),'image/jpeg',.88));
         file=new File([blob],file.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'});
       }
-      const storage=new Storage(client);
-      const uploaded=await storage.createFile('logifyx_product_images',ID.unique(),file,[Permission.read(Role.any())]);
-      const imageUrl=storage.getFileView('logifyx_product_images',uploaded.$id).toString();
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      let binary=''; for(let offset=0;offset<bytes.length;offset+=0x8000) binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+      const result=await api.post('/api/admin/product-image',{fileName:file.name,contentType:file.type,base64:btoa(binary)});
+      const imageUrl=String(result.data.imageUrl||'');
+      if(!/^https:\/\//i.test(imageUrl)) throw new Error('The image upload did not return a valid public image link.');
       const probe=new Image();
-      await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error('Picture uploaded, but preview access failed. Check the Appwrite storage bucket permissions.'));probe.src=imageUrl;});
+      await new Promise<void>((resolve,reject)=>{probe.onload=()=>resolve();probe.onerror=()=>reject(new Error('Picture uploaded, but preview access failed.'));probe.src=imageUrl;});
       setBannerDraft(current=>({...current,imageUrl})); setBannerImagePreview(imageUrl);
     } catch(error) { setBannerUploadError(error instanceof Error?error.message:'Banner image upload failed.'); }
     finally { setBannerImageBusy(false); }
