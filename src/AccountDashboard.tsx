@@ -117,6 +117,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
   const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile'>(initialTab);
+  const tabHistoryRef = useRef<typeof tab[]>([]);
+  const navigateToTab = (nextTab: typeof tab) => {
+    if (nextTab === tab) return;
+    tabHistoryRef.current.push(tab);
+    setTab(nextTab);
+  };
+  const goBackToPreviousTab = () => {
+    const previousTab = tabHistoryRef.current.pop();
+    setTab(previousTab || 'dashboard');
+  };
   const [showBalance, setShowBalance] = useState(true);
 
   const [admin, setAdmin] = useState(false);
@@ -235,7 +245,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const adminResponse = await api.get('/api/admin/access');
         adminAllowed = isAdminEmail && Boolean(adminResponse.data.allowed);
         setAdmin(adminAllowed);
-        if (adminAllowed) setTab('dashboard');
+        if (adminAllowed) navigateToTab('dashboard');
         setAdminAccessChecked(true);
         if (isAdminEmail && !adminAllowed) setMessage('Administrator sign-in could not be verified. Please sign in again.');
       } catch {
@@ -745,32 +755,36 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
   return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
     <header className="lx-customer-topbar">
-      <button className="lx-mobile-brand" onClick={() => setTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
-      <div className="lx-customer-top-actions"><span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => setTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : '👤'}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
+      <button className="lx-mobile-brand" onClick={() => navigateToTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
+      <div className="lx-customer-top-actions"><span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => navigateToTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : '👤'}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
     </header>
     <div className="lx-customer-dashboard-layout">
       {!admin && <aside className="lx-customer-sidebar">
         <div className="lx-sidebar-brand"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 190, maxWidth: "100%", height: 62, objectFit: "contain", display: "block" }} /></div>
         <button className="lx-back-market" onClick={onClose}><ArrowLeft size={15}/> Back to marketplace</button>
         <nav>
-          <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/> Dashboard</button>
-          <button className={tab === 'wallet' ? 'active' : ''} onClick={() => setTab('wallet')}><Wallet/> Wallet</button>
-          <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/> Order History</button>
-          <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/> My Products</button>
-          <button className={tab === 'assistant' ? 'active' : ''} onClick={() => setTab('assistant')}><Bot/> Product Assistant</button>
-          <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/> Customer Support</button><button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}><span>👤</span> My Profile</button>
+          <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => navigateToTab('dashboard')}><Home/> Dashboard</button>
+          <button className={tab === 'wallet' ? 'active' : ''} onClick={() => navigateToTab('wallet')}><Wallet/> Wallet</button>
+          <button className={tab === 'orders' ? 'active' : ''} onClick={() => navigateToTab('orders')}><History/> Order History</button>
+          <button className={tab === 'products' ? 'active' : ''} onClick={() => navigateToTab('products')}><Package/> My Products</button>
+          <button className={tab === 'assistant' ? 'active' : ''} onClick={() => navigateToTab('assistant')}><Bot/> Product Assistant</button>
+          <button className={tab === 'support' ? 'active' : ''} onClick={() => navigateToTab('support')}><Headphones/> Customer Support</button><button className={tab === 'profile' ? 'active' : ''} onClick={() => navigateToTab('profile')}><span>👤</span> My Profile</button>
         </nav>
         <div className="lx-shop-safe"><div>🛡️</div><b>Shop Safe.<br/>Shop Smart.</b><p>Your security is<br/>our priority.</p></div>
       </aside>}
       <main className="lx-dashboard-main">
-      {admin ? <div className="lx-dashboard-welcome"><button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} />{adminSidebarOpen ? "Hide menu" : "Open menu"}</button><div><div className="lx-dashboard-kicker">ADMINISTRATOR WORKSPACE</div><h1>Welcome to your workspace.</h1><p>Manage orders, verify payments, maintain product listings and support customers from one organised control centre.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Admin'}</b><small>{user.email || 'Administrator'}</small></span><ShieldCheck size={19} /></div></div> : <section className="lx-customer-welcome"><div className="lx-customer-greeting"><div className="lx-dashboard-kicker">YOUR LOGIFYX ACCOUNT</div><h1>Welcome back {(user.name || user.email?.split('@')[0] || 'Customer').split(' ')[0]}.</h1><p>Your marketplace activity, purchases and wallet in one place.</p></div><div className="lx-welcome-wallet"><div className="lx-wallet-head"><small>WALLET BALANCE</small><button onClick={() => setShowBalance(v => !v)} aria-label="Show or hide wallet balance">{showBalance ? <Eye/> : <EyeOff/>}</button></div><strong>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><div className="lx-wallet-actions"><button onClick={() => setTab('wallet')}>Fund Wallet</button><button onClick={() => setTab('wallet')}>History</button></div></div></section>}
+      <div style={{display:'flex',alignItems:'center',gap:10,margin:'0 0 14px'}}>
+        <button type="button" onClick={goBackToPreviousTab} aria-label="Go back to previous dashboard tab" title="Go back" style={{display:'inline-flex',alignItems:'center',gap:8,border:'1px solid #d9e0e8',borderRadius:9,padding:'9px 14px',background:'#fff',color:'#0A1931',fontWeight:700,cursor:'pointer'}}><ArrowLeft size={17}/> Back</button>
+        {tab !== 'dashboard' && <button type="button" onClick={()=>{tabHistoryRef.current=[];setTab('dashboard');}} style={{border:0,background:'transparent',color:'#64748b',fontWeight:600,cursor:'pointer'}}>Main dashboard</button>}
+      </div>
+      {admin ? <div className="lx-dashboard-welcome"><button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} />{adminSidebarOpen ? "Hide menu" : "Open menu"}</button><div><div className="lx-dashboard-kicker">ADMINISTRATOR WORKSPACE</div><h1>Welcome to your workspace.</h1><p>Manage orders, verify payments, maintain product listings and support customers from one organised control centre.</p></div><div className="lx-profile-chip"><span className="lx-profile-avatar">{(user.name || user.email || 'C').slice(0,1).toUpperCase()}</span><span><b>{user.name || 'LogifyX Admin'}</b><small>{user.email || 'Administrator'}</small></span><ShieldCheck size={19} /></div></div> : <section className="lx-customer-welcome"><div className="lx-customer-greeting"><div className="lx-dashboard-kicker">YOUR LOGIFYX ACCOUNT</div><h1>Welcome back {(user.name || user.email?.split('@')[0] || 'Customer').split(' ')[0]}.</h1><p>Your marketplace activity, purchases and wallet in one place.</p></div><div className="lx-welcome-wallet"><div className="lx-wallet-head"><small>WALLET BALANCE</small><button onClick={() => setShowBalance(v => !v)} aria-label="Show or hide wallet balance">{showBalance ? <Eye/> : <EyeOff/>}</button></div><strong>{showBalance ? naira(walletBalance) : '₦ ••••••'}</strong><div className="lx-wallet-actions"><button onClick={() => navigateToTab('wallet')}>Fund Wallet</button><button onClick={() => navigateToTab('wallet')}>History</button></div></div></section>}
       {admin && <aside className={`lx-admin-shell ${adminSidebarOpen?'is-open':'is-closed'}`}>
         <div className="lx-admin-brand"><span className="lx-admin-brand-mark">A</span><span><b>Admin</b><small>Control Panel</small></span></div>
         <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
           ['dashboard','▦','Dashboard'],['users','♧','Users'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['banners','▧','Advertisement Banners'],['storefront','▤','Storefront'],['admin','◇','Inventory'],['supportInbox','☏','Support'],['logsPrice','◇','Price Controls'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury']
-        ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
+        ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
         <div className="lx-admin-sidebar-bottom">
           <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>⇥ Log out</button>
           <div className="lx-admin-profile"><span className="lx-admin-profile-avatar">AD</span><span><b>Super Admin</b><small>deprinxz1@gmail.com</small></span></div>
@@ -786,7 +800,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <button type="button" className="lx-admin-notification" aria-label="Notifications">♧<i/></button>
             <span className="lx-admin-today">▦ {new Date().toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'})}</span>
             <button type="button" className="lx-admin-export" onClick={() => { const rows=[['Order','Customer','Amount','Status','Created'],...adminOrders.map((order:any)=>[order.id,order.email,order.amount,order.status,order.createdAt])]; const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\\n'); const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); const link=document.createElement('a');link.href=url;link.download='logifyx-admin-report.csv';link.click();URL.revokeObjectURL(url); }}><span>⇩</span> Export Report</button>
-            <button type="button" className="lx-admin-quick-action" onClick={() => setTab('storefront')}><span>＋</span> Quick Action</button>
+            <button type="button" className="lx-admin-quick-action" onClick={() => navigateToTab('storefront')}><span>＋</span> Quick Action</button>
           </div>
         </header>
         <div className="lx-admin-metric-grid">
@@ -818,12 +832,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <div className="lx-admin-summary-row"><span className="summary-icon green">▧</span><span>Active Banners</span><b>{banners.filter(item=>item.active).length.toLocaleString('en-NG')}</b><i>›</i></div>
             <div className="lx-admin-summary-row"><span className="summary-icon gold">◇</span><span>Store Products</span><b>{managedProducts.length.toLocaleString('en-NG')}</b><i>›</i></div>
             <div className="lx-admin-summary-row"><span className="summary-icon red">♧</span><span>Open Tickets</span><b>{adminOpenTickets.toLocaleString('en-NG')}</b><i>›</i></div>
-            <button type="button" className="lx-admin-view-all" onClick={()=>setTab('supportInbox')}>View All</button>
+            <button type="button" className="lx-admin-view-all" onClick={()=>navigateToTab('supportInbox')}>View All</button>
           </section>
         </div>
         <div className="lx-admin-overview-grid lx-admin-bottom-grid">
           <section className="lx-admin-overview-card lx-admin-activity-card">
-            <div className="lx-admin-overview-card-head"><div><h2>Recent Activity</h2><p>Latest actions recorded across LogifyX</p></div><button type="button" onClick={()=>setTab('payments')}>View All</button></div>
+            <div className="lx-admin-overview-card-head"><div><h2>Recent Activity</h2><p>Latest actions recorded across LogifyX</p></div><button type="button" onClick={()=>navigateToTab('payments')}>View All</button></div>
             {adminRecentActivity.length ? adminRecentActivity.map((item:any)=><div className="lx-admin-activity-row" key={item.key}><span className={'activity-avatar '+item.tone}>{item.initials}</span><div><b>{item.title}</b><small>{item.detail}</small></div><time>{item.date ? new Date(item.date).toLocaleString('en-NG',{hour:'numeric',minute:'2-digit',day:'numeric',month:'short'}) : 'Recorded'}</time><strong className={'activity-status '+item.tone}>{item.status}</strong></div>) : <p className="lx-admin-no-data">No recent activity is available yet.</p>}
           </section>
           <section className="lx-admin-overview-card lx-admin-system-card">
@@ -855,21 +869,21 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             ['🔒','Proxies','Secure proxies for browsing','proxies'],
             ['📦','My Products','View your completed purchases','products']
           ].map(([icon,title,desc,dest]) => <button key={title} onClick={() => {
-            if (dest === 'wallet') setTab('wallet');
-            else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') setTab('orders');
-            else if (dest === 'support') setTab('support');
-            else if (dest === 'products') setTab('products');
+            if (dest === 'wallet') navigateToTab('wallet');
+            else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') navigateToTab('orders');
+            else if (dest === 'support') navigateToTab('support');
+            else if (dest === 'products') navigateToTab('products');
             else if (dest === 'number-history') setMessage('Your number activity will appear here once number-service orders are available.');
-            else if (dest === 'account-history') setTab('wallet');
+            else if (dest === 'account-history') navigateToTab('wallet');
             else if (onOpenService) onOpenService(title);
           }}><span>{icon}</span><div><b>{title}</b><small>{desc}</small></div><i>›</i></button>)}
         </div>
         <section className="lx-customer-recent">
-          <div className="lx-customer-recent-head"><div><span className="lx-dashboard-kicker">YOUR ACCOUNT</span><h2>Recent orders</h2><p>A quick look at your latest marketplace activity.</p></div><button type="button" onClick={() => setTab('orders')}>View all orders <ArrowLeft size={15}/></button></div>
+          <div className="lx-customer-recent-head"><div><span className="lx-dashboard-kicker">YOUR ACCOUNT</span><h2>Recent orders</h2><p>A quick look at your latest marketplace activity.</p></div><button type="button" onClick={() => navigateToTab('orders')}>View all orders <ArrowLeft size={15}/></button></div>
           {orders.length ? orders.slice(0,3).map(order => <div className="lx-customer-recent-row" key={order.id}><span className="lx-recent-order-icon"><Package size={18}/></span><div><b>{order.items.map(item => item.name).join(', ')}</b><small>Order #LXB-{String(order.id).slice(-5).toUpperCase()} · {new Date(order.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'})} · {order.items.reduce((n,item)=>n+item.quantity,0)} item(s)</small></div><span className={'lx-order-status lx-status-'+String(order.status).toLowerCase().replace(/[^a-z]+/g,'-')}>{String(order.status).replaceAll('_',' ')}</span><strong>{naira(order.amount)}</strong></div>) : <div className="lx-customer-empty"><span>▣</span><b>No purchases yet</b><p>No purchases yet. Your completed purchases will appear here.</p><button type="button" onClick={onClose}>Explore marketplace</button></div>}
         </section>
         <section className="lx-customer-recent">
-          <div className="lx-customer-recent-head"><div><h2>Recent transactions</h2><p>Your existing wallet activity.</p></div><button type="button" onClick={() => setTab('wallet')}>View history <ArrowLeft size={15}/></button></div>
+          <div className="lx-customer-recent-head"><div><h2>Recent transactions</h2><p>Your existing wallet activity.</p></div><button type="button" onClick={() => navigateToTab('wallet')}>View history <ArrowLeft size={15}/></button></div>
           {walletTransactions.length ? walletTransactions.slice(0,4).map((item:any,index:number) => <div className="lx-customer-recent-row" key={String(item.id ?? item.reference ?? index)}><span className="lx-recent-order-icon"><Wallet size={17}/></span><div><b>{String(item.description ?? item.type ?? item.reference ?? 'Wallet transaction').replaceAll('_',' ')}</b><small>{item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}) : 'Date unavailable'}</small></div><strong>{item.amountKobo != null ? naira(Number(item.amountKobo)) : item.amount != null ? String(item.amount) : '—'}</strong></div>) : <div className="lx-customer-empty"><p>No wallet transactions recorded yet.</p></div>}
         </section>
         <section className="lx-customer-recent">
@@ -958,7 +972,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
                 <span style={{whiteSpace:'nowrap',fontWeight:800,color:refunded||card.isTopup?'#16804a':'#a33'}}>{refunded?'+':outgoing?'-':'+'}{money(card.amount)}</span>
               </button>;
             }) : <p style={{color:'#778397'}}>No transactions yet. Top up your wallet to start.</p>}
-            {walletSelected&&<div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,20,35,.48)',display:'grid',placeItems:'center',padding:14}} onClick={()=>setWalletSelected(null)}><section onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:16,padding:20,width:'min(480px,100%)',maxHeight:'85vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.2)'}}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><h3 style={{marginTop:0}}>Transaction details</h3><button type="button" onClick={()=>setWalletSelected(null)} aria-label="Close details">✕</button></div><b>{walletSelected.description}</b><p style={{color:'#667085',fontSize:13}}>{walletSelected.primary.orderId||walletSelected.primary.reference||walletSelected.key}</p><div style={{fontWeight:800,color:walletSelected.isRefund?'#16804a':'#102746',fontSize:22}}>{walletSelected.isRefund?'+':''}{walletSelected.isTopup?'+':walletSelected.isRefund?'':'-'}{money(walletSelected.amount)}</div><h4>Timeline</h4>{walletSelected.rows.map((row:any,index:number)=><div key={row.id||index} style={{borderLeft:'2px solid #d8e0e9',padding:'3px 0 12px 12px',marginLeft:4}}><b style={{fontSize:13}}>{new Date(row.createdAt||Date.now()).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'})} · {String(row.description||row.entryType||row.reason||row.status||'Wallet update').replaceAll('_',' ')}</b><small style={{display:'block',color:'#667085'}}>{row.status?String(row.status).toUpperCase():''}</small></div>)}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}><button type="button" style={styles.button} onClick={()=>{setWalletSelected(null);setTab('support');}}>Contact Support</button>{/fail|reject|refund/i.test(walletSelected.statusText)&&<button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{setWalletSelected(null);setMessage('To avoid duplicate charges, contact support to confirm the supplier outcome before retrying this order.');setTab('support');}}>Retry Order</button>}</div></section></div>}
+            {walletSelected&&<div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,20,35,.48)',display:'grid',placeItems:'center',padding:14}} onClick={()=>setWalletSelected(null)}><section onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:16,padding:20,width:'min(480px,100%)',maxHeight:'85vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.2)'}}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><h3 style={{marginTop:0}}>Transaction details</h3><button type="button" onClick={()=>setWalletSelected(null)} aria-label="Close details">✕</button></div><b>{walletSelected.description}</b><p style={{color:'#667085',fontSize:13}}>{walletSelected.primary.orderId||walletSelected.primary.reference||walletSelected.key}</p><div style={{fontWeight:800,color:walletSelected.isRefund?'#16804a':'#102746',fontSize:22}}>{walletSelected.isRefund?'+':''}{walletSelected.isTopup?'+':walletSelected.isRefund?'':'-'}{money(walletSelected.amount)}</div><h4>Timeline</h4>{walletSelected.rows.map((row:any,index:number)=><div key={row.id||index} style={{borderLeft:'2px solid #d8e0e9',padding:'3px 0 12px 12px',marginLeft:4}}><b style={{fontSize:13}}>{new Date(row.createdAt||Date.now()).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'})} · {String(row.description||row.entryType||row.reason||row.status||'Wallet update').replaceAll('_',' ')}</b><small style={{display:'block',color:'#667085'}}>{row.status?String(row.status).toUpperCase():''}</small></div>)}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}><button type="button" style={styles.button} onClick={()=>{setWalletSelected(null);navigateToTab('support');}}>Contact Support</button>{/fail|reject|refund/i.test(walletSelected.statusText)&&<button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{setWalletSelected(null);setMessage('To avoid duplicate charges, contact support to confirm the supplier outcome before retrying this order.');navigateToTab('support');}}>Retry Order</button>}</div></section></div>}
             <button style={{...styles.button,marginTop:14,background:'#fff',color:'#14243a',border:'1px solid #d8e0e9'}} onClick={()=>void load()}><RefreshCw size={15}/> Refresh wallet</button>
           </>;
         })()}
@@ -1357,22 +1371,22 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {!admin && <section className="lx-customer-care-dashboard">
         <div className="lx-care-copy"><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div className="lx-care-actions">
-          <button onClick={() => setTab('support')}>🎧 Get Help</button>
-          <button onClick={() => setTab('assistant')}>📊 Learn About</button>
-          <button onClick={() => { setSupportQuestion('I have a question about LogifyX services.'); setTab('support'); }}>💬 Ask Questions</button>
+          <button onClick={() => navigateToTab('support')}>🎧 Get Help</button>
+          <button onClick={() => navigateToTab('assistant')}>📊 Learn About</button>
+          <button onClick={() => { setSupportQuestion('I have a question about LogifyX services.'); navigateToTab('support'); }}>💬 Ask Questions</button>
         </div></div>
-        <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => { setSupportDraft('Hello LogifyX team, I would like to chat with customer care.'); setTab('support'); }}>Chat with Us</button></div>
+        <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => { setSupportDraft('Hello LogifyX team, I would like to chat with customer care.'); navigateToTab('support'); }}>Chat with Us</button></div>
       </section>}
       {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
       {!admin && <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>}
       </div></main>
     </div>
     {!admin && <nav className="lx-mobile-bottom-nav">
-      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><Home/><small>Home</small></button>
-      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => setTab('wallet')}><Wallet/><small>Wallet</small></button>
-      <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><History/><small>Orders</small></button>
-      <button className={tab === 'products' ? 'active' : ''} onClick={() => setTab('products')}><Package/><small>Products</small></button>
-      <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><Headphones/><small>Support</small></button><button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}><span>👤</span><small>Profile</small></button>
+      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => navigateToTab('dashboard')}><Home/><small>Home</small></button>
+      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => navigateToTab('wallet')}><Wallet/><small>Wallet</small></button>
+      <button className={tab === 'orders' ? 'active' : ''} onClick={() => navigateToTab('orders')}><History/><small>Orders</small></button>
+      <button className={tab === 'products' ? 'active' : ''} onClick={() => navigateToTab('products')}><Package/><small>Products</small></button>
+      <button className={tab === 'support' ? 'active' : ''} onClick={() => navigateToTab('support')}><Headphones/><small>Support</small></button><button className={tab === 'profile' ? 'active' : ''} onClick={() => navigateToTab('profile')}><span>👤</span><small>Profile</small></button>
     </nav>}
   </div>;
 }
