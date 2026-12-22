@@ -2,6 +2,14 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
+      "source": "/api/xclusiveplugs/wallet",
+      "destination": "/api/xclusiveplugs-wallet"
+    },
+    {
+      "source": "/api/surepluglogs/balance",
+      "destination": "/api/surepluglogs-balance"
+    },
+    {
       "source": "/api/xclusiveplugs/boost-orders",
       "destination": "/api/xclusiveplugs-boost-orders"
     },
