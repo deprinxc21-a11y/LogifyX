@@ -1,7 +1,7 @@
 import { getRecord, TABLES } from '../_lib/appwrite.js';
 import { getAuthenticatedUser } from '../_lib/appwrite.js';
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
-import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, encryptLogsDelivery } from '../_lib/provider-wallet.js';
+import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation, encryptLogsDelivery } from '../_lib/provider-wallet.js';
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://api.xclusiveplugs.com/api/v1';
 export default async function handler(request:Request,response:ApiResponse){
@@ -10,7 +10,54 @@ export default async function handler(request:Request,response:ApiResponse){
  let user:any;try{user=await getAuthenticatedUser(request);}catch{response.status(401).json({error:'Please sign in before buying a number.'});return;}
  const body:any=await request.json().catch(()=>null);
  const countryId=String(body?.countryId??'');const serviceId=String(body?.serviceId??'');const key=String(body?.idempotencyKey??'');const clientPrice=Number(body?.customerPrice);
- if(Number(body?.serverId)===2||String(body?.serverId??body?.server??'')==='logifyx:2'){response.status(503).json({error:'Service not available at the moment. Please try again later.'});return;}
+ if(Number(body?.serverId)===2||String(body?.serverId??body?.server??'')==='logifyx:2'){
+  if(!/^\\d+$/.test(countryId)||!serviceId||serviceId.length>80||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
+  const countryNames:Record<string,string>={'345':'United Kingdom','346':'Hong Kong','348':'Canada','350':'United States','352':'United States','353':'United States'};
+  const countryName=countryNames[countryId];if(!countryName){response.status(400).json({error:'This country is not supported on the selected number server.'});return;}
+  const priceRules:Record<string,Record<string,number>>={
+   'United States':{'*':1215,'Whatsapp':1890,'WhatsApp':1890,'WhatsApp PREMIUM':4050,'Whatsapp Premium 2':4050,'WhatsApp STRONG':7155,'Telegram':2700,'Signal':1350,'Signal 2':1350,'Alibaba':1620,'AliExpress':1620},
+   'Canada':{'Whatsapp':1890,'WhatsApp':1890},
+   'Hong Kong':{'Reddit':1620,'Telegram':4725,'Whatsapp':13230,'WhatsApp':13230},
+   'United Kingdom':{'Telegram':3240,'TikTok':1620,'Whatsapp':5265,'WhatsApp':5265}
+  };
+  const apiKey=process.env.SUREPLUGLOGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number purchasing is not configured.'});return;}
+  const root='https://surepluglogs.com/api/v1';const params=new URLSearchParams({api_key:apiKey});
+  try{
+   const svcUrl=new URL(root+'/services');for(const [k,v] of params)svcUrl.searchParams.set(k,v);svcUrl.searchParams.set('country',countryId);
+   const svcRes=await fetch(svcUrl,{cache:'no-store',signal:AbortSignal.timeout(12000)});const svcRaw=await svcRes.text();let svcPayload:any;try{svcPayload=JSON.parse(svcRaw)}catch{svcPayload=null}
+   if(!svcRes.ok||!svcPayload||typeof svcPayload!=='object'){response.status(502).json({error:'Could not verify the selected number service. Please try again.'});return;}
+   const services=svcPayload.data&&typeof svcPayload.data==='object'?svcPayload.data:svcPayload;
+   const serviceName=String(services[serviceId]||'');if(!serviceName){response.status(409).json({error:'This service is no longer listed. Refresh the service list.'});return;}
+   const rules=priceRules[countryName];const exact=rules?.[serviceName]??rules?.[serviceName.trim()]??rules?.['*'];
+   if(!Number.isFinite(exact)||Number(exact)<=0){response.status(409).json({error:'Pricing is not configured for this service yet.'});return;}
+   const customerPrice=Number(exact);if(!Number.isFinite(clientPrice)||clientPrice!==customerPrice){response.status(409).json({reason:'PRICE_CHANGED',price:customerPrice,currency:'NGN',message:'Price updated. Review the new price and tap Buy Now to continue.'});return;}
+   const amountKobo=Math.round(customerPrice*100);
+   await reserveProviderOrder({id:key,userId:user.$id,kind:'sms',amountKobo,details:{provider:'surepluglogs',countryId,serviceId,serverId:2,serviceName,countryName,priceNaira:customerPrice,providerPriceNaira:Math.ceil(customerPrice/1.35),marginPercent:35}});
+   const claimed=await markProviderPending(key);if(!claimed){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'This number order is already processing. Check your number history; do not submit it again.'});return;}
+   const buyUrl=new URL(root+'/get-number');for(const [k,v] of params)buyUrl.searchParams.set(k,v);buyUrl.searchParams.set('service',serviceId);buyUrl.searchParams.set('country',countryId);
+   let upstream:Response;try{upstream=await fetch(buyUrl,{cache:'no-store',signal:AbortSignal.timeout(25000)});}catch{response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier outcome is being confirmed. Your wallet amount remains reserved; do not retry.'});return;}
+   const raw=await upstream.text();let result:any;try{result=JSON.parse(raw)}catch{result=null}
+   const token=String(typeof result==='string'?result:result?.status||result?.error||'').toUpperCase();
+   if(!upstream.ok||!result||token!=='SUCCESS'){
+    if(['NO_NUMBERS','NO_BALANCE','BAD_KEY','NO_ACTIVATION'].includes(token)){
+     await markProviderFailed(key,'Supplier rejected the number purchase: '+token);await releaseProviderReservation(key,'Supplier confirmed the number purchase was not placed.');
+     response.status(token==='NO_NUMBERS'?409:503).json({error:token==='NO_NUMBERS'?'No numbers are available for this service right now.':'This number service is temporarily unavailable. Your wallet reservation has been returned.'});return;
+    }
+    response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier has not confirmed the final outcome. Your wallet amount remains reserved; do not retry.'});return;
+   }
+   const activationId=String(result.activation_id||result.id||'');const phone=String(result.number||'');if(!activationId||!phone){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier accepted the request but its number details need verification. Your wallet amount remains reserved.'});return;}
+   const code=result.code==null?'':String(result.code);const ciphertext=encryptLogsDelivery({number:phone,code:code||null,providerOrderId:activationId});
+   const {getRecord,getTablesDB,TABLES}=await import('../_lib/appwrite.js');const current=await getRecord(TABLES.providerOrders,key);const now=new Date().toISOString();
+   if(current){const next={...current,providerOrderId:activationId,deliveryCiphertext:ciphertext,details:{...(current.details||{}),providerStatus:'success',activationId,providerPriceNaira:Number(result.price_provider_ngn)||Math.ceil(customerPrice/1.35),priceNaira:Number(result.price_customer_ngn)||customerPrice},updatedAt:now};await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:key,data:{userId:user.$id,kind:'sms',status:'provider_pending',amountKobo,providerOrderId:activationId,payload:JSON.stringify(next),createdAt:String(current.createdAt||now),updatedAt:now}});}
+   await captureProviderReservation(key,activationId);
+   response.status(201).json({order:{id:key,providerOrderId:activationId,status:code?'completed':'waiting_for_code',number:phone,code:code||null,country:countryName,service:serviceName,priceNaira:customerPrice,currency:'NGN',timeLeft:0}});
+  }catch(error:any){
+   const detail=error||{};if(detail.code==='LOW_BALANCE'||/insufficient wallet/i.test(String(detail.message||''))){response.status(402).json({code:'LOW_BALANCE',reason:'LOW_BALANCE',error:'Insufficient wallet balance.'});return;}
+   console.error('[LogifyX Server 2 number purchase]',{name:error instanceof Error?error.name:'UnknownError'});
+   response.status(500).json({error:'Could not prepare this number purchase safely. Please try again.'});
+  }
+  return;
+ }
  if(!/^\d+$/.test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
  const marginRecord=await getRecord<any>(TABLES.providerOrders,'pc_margin_numbers').catch(()=>null);const marginPercent=marginRecord?.scope==='numbers_margin'?Number(marginRecord.marginPercent):35;if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99){response.status(503).json({error:'Number pricing is not configured yet. Please try again later.'});return;}
  const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number purchasing is not configured.'});return;}
