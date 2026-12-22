@@ -1,7 +1,9 @@
 import { Client, Storage, TablesDB } from 'node-appwrite';
 
-const endpoint = process.env.APPWRITE_ENDPOINT;
-const projectId = process.env.APPWRITE_PROJECT_ID;
+export const APPWRITE_ENDPOINT = process.env.APPWRITE_ENDPOINT;
+export const APPWRITE_PROJECT_ID = process.env.APPWRITE_PROJECT_ID;
+const endpoint = APPWRITE_ENDPOINT;
+const projectId = APPWRITE_PROJECT_ID;
 const apiKey = process.env.APPWRITE_API_KEY;
 
 export const DATABASE_ID = 'logifyx';
