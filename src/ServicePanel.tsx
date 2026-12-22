@@ -279,20 +279,25 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1')
-      .then(data => data as Record<string, string>)
-      .then(data => {
+    const loadCountries = selectedNumberServerId === 'logifyx:2'
+      ? fetchServiceJson('/api/numbers/catalogue?action=countries').then((payload:any) => {
+          const source = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
+          return Object.entries(source || {}).map(([id,name]) => ({id:String(id),name:String(name)}));
+        })
+      : fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1').then((data:any) => {
+          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+          return rows.map((row:any) => ({id:String(row.country_id ?? row.id),name:String(row.country_name ?? row.name ?? row.country ?? ''),image:row.image||row.flag||undefined}));
+        });
+    loadCountries.then((options:any[]) => {
         if (!active) return;
-        const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        const options = rows.map((row: any) => ({ id: String(row.country_id ?? row.id), name: String(row.country_name ?? row.name ?? row.country ?? ''), image: row.image || row.flag || undefined })).filter((row: ProviderOption) => row.id && row.name);
-        setProviderCountries(options);
+        setProviderCountries(options.filter((row:any) => row.id && row.name));
         if (options.length) setCountry(current => options.some(item => item.id === current) ? current : (options.find(item => /united states/i.test(item.name)) || options[0]).id);
-        if (!options.length) setCatalogueError('The number provider returned no supported countries. Please try again later.');
+        if (!options.length) setCatalogueError('The selected number server returned no supported countries. Please try again later.');
       })
       .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
-  }, [usesNumberProvider, catalogueRetry]);
+  }, [usesNumberProvider, catalogueRetry, selectedNumberServerId]);
 
   useEffect(() => {
     if (!usesNumberProvider || !providerCountries.length || !providerCountries.some(item => item.id === country)) return;
@@ -300,20 +305,26 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     setCatalogueLoading(true);
     setCatalogueError('');
     setProviderServices([]);
-    fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country))
-      .then(data => data as Record<string, string>)
-      .then(data => {
+    const loadServices = selectedNumberServerId === 'logifyx:2'
+      ? fetchServiceJson('/api/numbers/catalogue?action=services&country=' + encodeURIComponent(country)).then((payload:any) => {
+          const source = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
+          if (Array.isArray(source)) return source.map((row:any) => ({id:String(row.service_id ?? row.id),name:String(row.service_name ?? row.name ?? row.service ?? '')}));
+          return Object.entries(source || {}).map(([id,name]) => ({id:String(id),name:String(name)}));
+        })
+      : fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country)).then((data:any) => {
+          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+          return rows.map((row:any) => ({id:String(row.service_id ?? row.id),name:String(row.service_name ?? row.name ?? ''),image:row.image||row.logo||undefined,price:Number(row.customer_price),available:Number(row.available_quantity)}));
+        });
+    loadServices.then((options:any[]) => {
         if (!active) return;
-        const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-        const options = rows.map((row: any) => ({ id: String(row.service_id ?? row.id), name: String(row.service_name ?? row.name ?? ''), image: row.image || row.logo || undefined, price: Number(row.customer_price), available: Number(row.available_quantity) })).filter((row: ProviderOption) => row.id && row.name);
-        setProviderServices(options);
+        setProviderServices(options.filter((row:any) => row.id && row.name));
         if (options.length) setService(current => options.some(item => item.id === current) ? current : (options.find(item => /livescore/i.test(item.name)) || options.find(item => /whatsapp/i.test(item.name)) || options[0]).id);
         if (!options.length) setCatalogueError('No SMS services are currently listed for this country. Choose another country or try again later.');
       })
       .catch(error => { if (active) setCatalogueError(describeServiceError(error)); })
       .finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
-  }, [country, providerCountries, usesNumberProvider, catalogueRetry]);
+  }, [country, providerCountries, usesNumberProvider, catalogueRetry, selectedNumberServerId]);
 
 
 
@@ -611,6 +622,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     };
     const checkAvailability = async () => {
       if (!country || !service || availabilityBusy) return;
+      if (selectedNumberServerId === 'logifyx:2') {
+        setAvailabilityResult({available:false,reason:'PRICING_UNAVAILABLE',message:'SurePlugLogs country and service catalogues are connected. Its documented API does not provide a read-only price quote, so checkout remains safely disabled until supplier pricing is verified.'});
+        return;
+      }
       setAvailabilityBusy(true); setAvailabilityError(''); setAvailabilityResult(null); setSelectedNumberServerId('logifyx:1'); setNumberPurchaseResult(null); setNumberPurchaseError('');
       try {
         const params = new URLSearchParams({ country, service });
@@ -624,6 +639,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       } finally { setAvailabilityBusy(false); }
     };
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
+      {field('Number server', <select value={selectedNumberServerId} onChange={event => { setSelectedNumberServerId(event.target.value); setProviderCountries([]); setProviderServices([]); setCountry(''); setService(''); setAvailabilityResult(null); setCatalogueError(''); }}>
+        <option value="logifyx:1">Server 1 — XclusivePlugs</option>
+        <option value="logifyx:2">Server 2 — SurePlugLogs</option>
+      </select>)}
       {field('Country', <div className="lx-search-select">
         <input type="search" role="combobox" aria-expanded={countryDropdownOpen} aria-controls="lx-country-options" value={countrySearch || countryOptions.find(item=>item.id===country)?.name || ''} onFocus={()=>{setCountrySearch('');setCountryDropdownOpen(true);}} onChange={e=>{setCountrySearch(e.target.value);setCountryDropdownOpen(true);}} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
         {countryDropdownOpen && <div id="lx-country-options" className="lx-search-options" role="listbox">
@@ -634,7 +653,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Service', <div className="lx-search-select">
         <input type="search" role="combobox" aria-expanded={serviceDropdownOpen} aria-controls="lx-service-options" value={serviceSearch || serviceOptions.find(item=>item.id===service)?.name || ''} onFocus={()=>{setServiceSearch('');setServiceDropdownOpen(true);}} onChange={e=>{setServiceSearch(e.target.value);setServiceDropdownOpen(true);}} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
         {serviceDropdownOpen && <div id="lx-service-options" className="lx-search-options" role="listbox">
-          {visibleServices.map(item=><button type="button" role="option" aria-selected={service===item.id} key={item.id} disabled={!Number.isFinite(item.price)||Number(item.price)<=0} onMouseDown={event=>event.preventDefault()} onClick={()=>{setService(item.id);setServiceSearch('');setServiceDropdownOpen(false);setAvailabilityResult(null);}}><span>{popularServices.some(name=>name.toLowerCase()===item.name.toLowerCase()||(name==='Gmail'&&/google/i.test(item.name)))?'★ ':''}{serviceIcon(item.name)} {item.name}</span><strong>{item.price&&item.price>0?'₦'+Number(item.price).toLocaleString('en-NG'):'Price unavailable'}</strong></button>)}
+          {visibleServices.map(item=><button type="button" role="option" aria-selected={service===item.id} key={item.id} disabled={selectedNumberServerId==='logifyx:1'&&(!Number.isFinite(item.price)||Number(item.price)<=0)} onMouseDown={event=>event.preventDefault()} onClick={()=>{setService(item.id);setServiceSearch('');setServiceDropdownOpen(false);setAvailabilityResult(null);}}><span>{popularServices.some(name=>name.toLowerCase()===item.name.toLowerCase()||(name==='Gmail'&&/google/i.test(item.name)))?'★ ':''}{serviceIcon(item.name)} {item.name}</span><strong>{selectedNumberServerId==='logifyx:2'?'Live price pending':item.price&&item.price>0?'₦'+Number(item.price).toLocaleString('en-NG'):'Price unavailable'}</strong></button>)}
           {!catalogueLoading && !catalogueError && !visibleServices.length&&<small>No matching services.</small>}
         </div>}
       </div>)}
@@ -655,7 +674,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         {numberPurchaseError && <p className="lx-catalogue-error" role="alert">{numberPurchaseError}</p>}
         {numberPurchaseResult && <div className="lx-number-purchase" role="status"><b>Number order: {numberPurchaseResult.status || 'waiting_for_code'}</b>{numberPurchaseResult.number && <><strong>{numberPurchaseResult.number}</strong><button type="button" onClick={()=>void copyActivationNumber()} style={{marginTop:6}}>{numberCopyMessage || 'Copy number'}</button></> }<small>{numberPurchaseResult.country} · {numberPurchaseResult.service} · ₦{Number(numberPurchaseResult.priceNaira || availabilityResult.price || 0).toLocaleString('en-NG')}</small>{numberPurchaseResult.code ? <><strong>SMS code: {numberPurchaseResult.code}</strong><b>Activation complete</b></> : <><b style={{display:'block',marginTop:8}}>Waiting for SMS…</b><small>Your activation is checked automatically. You can also check manually.</small><button type="button" onClick={()=>void checkNumberCode()} disabled={numberCodeBusy}>{numberCodeBusy ? 'Checking SMS…' : 'Check SMS code'}</button>{!/^(completed|cancelled|canceled|expired|refunded|failed|cancel_pending)$/i.test(String(numberPurchaseResult.status||''))&&<button type="button" onClick={()=>void cancelNumberActivation()} disabled={numberCancelBusy} style={{marginTop:7,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'9px 12px'}}>{numberCancelBusy?'Submitting cancellation…':'Cancel number'}</button>}</>}{numberCancelMessage&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberCancelMessage}</small>}</div>}
       </section> : <section className="lx-number-result" role="status">
-        {availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
+        {availabilityResult.reason === 'PRICING_UNAVAILABLE' ? <><b>Server 2 catalogue connected</b><small>{availabilityResult.message}</small></> : availabilityResult.reason === 'NO_STOCK' ? <><b>❌ No {availabilityResult.country || countryOptions.find(item=>item.id===country)?.name || 'selected country'} {availabilityResult.service || serviceOptions.find(item=>item.id===service)?.name || 'service'} numbers available right now.</b><small>Try one of the countries below that currently has stock.</small></> :
          availabilityResult.reason === 'LOW_BALANCE' ? <><b>⚠️ This service is temporarily unavailable.</b><small>Please try another server or try again later.</small></> :
          <><b>⚠️ {availabilityResult.reason === 'PRICE_CHANGED' ? 'Price updated' : 'Service temporarily unavailable'}</b><small>{availabilityResult.message || customerServiceError}</small></>}
         <div style={{display:'block',textAlign:'left',width:'100%',border:'1px solid #d8dee8',borderRadius:12,padding:13,marginTop:10,background:'#f1f3f6',color:'inherit',opacity:.9}}><b>LogifyX Server 2</b><strong style={{display:'block',fontSize:14,margin:'7px 0',color:'#64748b'}}>Coming Soon</strong></div>
