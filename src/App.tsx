@@ -586,8 +586,8 @@ function App() {
             <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFER</h2><span aria-hidden="true"/></div>
             <div className="lx-ad-slider">
               <div className="lx-ad-track" style={{ transform: `translateX(-${activeBanner * 100}%)` }}>
-                {homepageBanners.map((banner) => <a className="lx-ad-slide" key={banner.id} href="#customer-care" aria-label={`Contact Customer Care about ${banner.title || 'this offer'}`}>
-                  {banner.imageUrl && <img src={banner.imageUrl} alt={banner.alt || banner.title || 'LogifyX featured offer'} />}
+                {homepageBanners.map((banner) => <a className="lx-ad-slide" key={banner.id} href={banner.destinationUrl || "#customer-care"} aria-label={`Open ${banner.title || "LogifyX featured offer"}`}>
+                  {banner.imageUrl && <img src={banner.imageUrl.startsWith("/") ? new URL(banner.imageUrl, window.location.origin).href : banner.imageUrl} alt={banner.alt || banner.title || "LogifyX featured offer"} loading={activeBanner === homepageBanners.indexOf(banner) ? "eager" : "lazy"} decoding="async" fetchPriority={activeBanner === homepageBanners.indexOf(banner) ? "high" : "auto"} style={{ display: "block", width: "100%", height: "auto", minHeight: 180, objectFit: "contain", opacity: 1, visibility: "visible" }} />}
                 </a>)}
               </div>
 
