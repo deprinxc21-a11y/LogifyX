@@ -18,6 +18,24 @@ type EsimPlan = { id:string; name:string; destination:string; locationCode:strin
 const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada', 'Germany', 'France', 'India', 'Indonesia', 'Brazil', 'South Africa'];
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
 const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
+
+const SERVER2_PRICE_RULES: Record<string, Record<string, number>> = {
+  'United States': {
+    '*': 1215, 'Whatsapp': 1890, 'WhatsApp': 1890, 'WhatsApp PREMIUM': 4050,
+    'Whatsapp Premium 2': 4050, 'WhatsApp STRONG': 7155, 'Telegram': 2700,
+    'Signal': 1350, 'Signal 2': 1350, 'Alibaba': 1620, 'AliExpress': 1620
+  },
+  Canada: { 'Whatsapp': 1890, 'WhatsApp': 1890 },
+  'Hong Kong': { Reddit: 1620, Telegram: 4725, Whatsapp: 13230, WhatsApp: 13230 },
+  'United Kingdom': { Telegram: 3240, TikTok: 1620, Whatsapp: 5265, WhatsApp: 5265 }
+};
+const server2RetailPrice = (countryName: string, serviceName: string): number | null => {
+  const rules = SERVER2_PRICE_RULES[countryName];
+  if (!rules) return null;
+  const exact = rules[serviceName] ?? rules[serviceName.trim()];
+  if (Number.isFinite(exact)) return Number(exact);
+  return rules['*'] ?? null;
+};
 const countryFlag = (item: ProviderOption) => {
   const code = (item.image || '').match(/\/([a-z]{2})\.(?:png|svg|webp)(?:\?|$)/i)?.[1]?.toUpperCase();
   if (code && code.length === 2) return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
@@ -284,7 +302,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const loadCountries = selectedNumberServerId === 'logifyx:2'
       ? fetchServiceJson('/api/numbers/catalogue?action=countries').then((payload:any) => {
           const source = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
-          return Object.entries(source || {}).map(([id,name]) => ({id:String(id),name:String(name)}));
+          return Object.entries(source || {}).map(([id,name]) => {
+            const serviceName = String(name);
+            const countryName = providerCountries.find(item => item.id === country)?.name || '';
+            const price = server2RetailPrice(countryName, serviceName);
+            return {id:String(id),name:serviceName,price:price ?? undefined};
+          });
         })
       : fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1').then((data:any) => {
           const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
@@ -655,7 +678,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       {field('Service', <div className="lx-search-select">
         <input type="search" role="combobox" aria-expanded={serviceDropdownOpen} aria-controls="lx-service-options" value={serviceSearch || serviceOptions.find(item=>item.id===service)?.name || ''} onFocus={()=>{setServiceSearch('');setServiceDropdownOpen(true);}} onChange={e=>{setServiceSearch(e.target.value);setServiceDropdownOpen(true);}} placeholder="Search service..." aria-label="Search service" autoComplete="off" />
         {serviceDropdownOpen && <div id="lx-service-options" className="lx-search-options" role="listbox">
-          {visibleServices.map(item=><button type="button" role="option" aria-selected={service===item.id} key={item.id} disabled={selectedNumberServerId==='logifyx:1'&&(!Number.isFinite(item.price)||Number(item.price)<=0)} onMouseDown={event=>event.preventDefault()} onClick={()=>{setService(item.id);setServiceSearch('');setServiceDropdownOpen(false);setAvailabilityResult(null);}}><span>{popularServices.some(name=>name.toLowerCase()===item.name.toLowerCase()||(name==='Gmail'&&/google/i.test(item.name)))?'★ ':''}{serviceIcon(item.name)} {item.name}</span><strong>{selectedNumberServerId==='logifyx:2'?'Live price pending':item.price&&item.price>0?'₦'+Number(item.price).toLocaleString('en-NG'):'Price unavailable'}</strong></button>)}
+          {visibleServices.map(item=><button type="button" role="option" aria-selected={service===item.id} key={item.id} disabled={selectedNumberServerId==='logifyx:1'&&(!Number.isFinite(item.price)||Number(item.price)<=0)} onMouseDown={event=>event.preventDefault()} onClick={()=>{setService(item.id);setServiceSearch('');setServiceDropdownOpen(false);setAvailabilityResult(null);}}><span>{popularServices.some(name=>name.toLowerCase()===item.name.toLowerCase()||(name==='Gmail'&&/google/i.test(item.name)))?'★ ':''}{serviceIcon(item.name)} {item.name}</span><strong>{item.price&&item.price>0?'₦'+Number(item.price).toLocaleString('en-NG'):'Price unavailable'}</strong></button>)}
           {!catalogueLoading && !catalogueError && !visibleServices.length&&<small>No matching services.</small>}
         </div>}
       </div>)}
