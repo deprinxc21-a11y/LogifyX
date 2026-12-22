@@ -590,7 +590,7 @@ function App() {
                   {banner.imageUrl && <img src={banner.imageUrl} alt={banner.alt || banner.title || 'LogifyX featured offer'} />}
                 </a>)}
               </div>
-              {homepageBanners.length > 1 && <><button className="lx-ad-arrow prev" onClick={() => setActiveBanner(i => (i - 1 + homepageBanners.length) % homepageBanners.length)} aria-label="Previous banner">‹</button><button className="lx-ad-arrow next" onClick={() => setActiveBanner(i => (i + 1) % homepageBanners.length)} aria-label="Next banner">›</button><div className="lx-ad-dots">{homepageBanners.map((banner,i)=><button key={banner.id} className={i===activeBanner?'active':''} onClick={()=>setActiveBanner(i)} aria-label={`Show banner ${i+1}`}/>)}</div></>}
+
             </div>
           </section>}
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
