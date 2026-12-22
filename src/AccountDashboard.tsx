@@ -54,6 +54,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [smmBusy, setSmmBusy] = useState(false);
   const [smmError, setSmmError] = useState('');
   const [xclusiveBalance, setXclusiveBalance] = useState<any>(null);
+  const [providerWalletBusy, setProviderWalletBusy] = useState(false);
+  const [providerWalletError, setProviderWalletError] = useState('');
   const [priceControls, setPriceControls] = useState<any[]>([]);
   const [priceDrafts, setPriceDrafts] = useState<Record<string,string>>({});
   const [priceBusy, setPriceBusy] = useState(false);
@@ -116,7 +118,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet'>(initialTab);
   const tabHistoryRef = useRef<typeof tab[]>([]);
   const navigateToTab = (nextTab: typeof tab) => {
     if (nextTab === tab) return;
@@ -406,6 +408,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
     } finally { setBusy(false); }
   };
+  const loadProviderWallet = async () => {
+    setProviderWalletBusy(true); setProviderWalletError('');
+    try { const result = await api.get('/api/xclusiveplugs/wallet'); setXclusiveBalance(result.data?.data ?? result.data); }
+    catch (error) { setProviderWalletError(error instanceof Error ? error.message : 'Provider wallet balance could not be loaded.'); }
+    finally { setProviderWalletBusy(false); }
+  };
   const loadSmsPanel = async (country = smsCountry) => {
     setSmsBusy(true); setSmsError('');
     try {
@@ -484,6 +492,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } finally { setProviderOrderDetailBusy(false); }
   };
   useEffect(() => {
+    if (admin && tab === 'providerWallet') void loadProviderWallet();
     if (admin && tab === 'sms') void loadSmsPanel('');
     if (admin && tab === 'smm') void loadSmmPanel('');
     if (admin && (tab === 'sms' || tab === 'smm')) void loadProviderOrders();
@@ -785,7 +794,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-brand"><span className="lx-admin-brand-mark">A</span><span><b>Admin</b><small>Control Panel</small></span></div>
         <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
-          ['dashboard','▦','Dashboard'],['users','♧','Users'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
+          ['dashboard','▦','Dashboard'],['users','♧','Users'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['banners','▧','Advertisement Banners'],['storefront','▤','Storefront'],['admin','◇','Inventory'],['supportInbox','☏','Support'],['logsPrice','◇','Price Controls'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury']
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
         <div className="lx-admin-sidebar-bottom">
@@ -1138,6 +1147,35 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </article>)}
         </div> : <div className="lx-admin-empty">No Appwrite users match this search.</div>}
         <div className="lx-admin-notice" style={{marginTop:16}}>Wallet adjustments are recorded as ledger transactions. Use a positive Naira amount to credit and a negative amount to debit; every adjustment requires a reason.</div>
+      </section>}
+      {admin && tab === 'providerWallet' && <section className="lx-admin-panel">
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:16,flexWrap:'wrap'}}>
+          <div><span style={{fontSize:11,letterSpacing:'.14em',fontWeight:800,color:'#b58d47'}}>SUPPLIER FINANCE</span><h2 style={{margin:'6px 0'}}>Provider Wallet Management</h2><p style={{marginTop:0,color:'#64748b'}}>Monitor your XclusivePlugs prepaid balance and open the supplier's official funding channel.</p></div>
+          <span style={{background:'#fff4d6',color:'#72520a',border:'1px solid #ecd18a',borderRadius:30,padding:'9px 14px',fontWeight:800}}>XclusivePlugs · NGN</span>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14,marginTop:18}}>
+          <article style={{background:'#0A1931',color:'#fff',borderRadius:16,padding:22,minHeight:155}}>
+            <div style={{fontSize:12,opacity:.8,fontWeight:700}}>CURRENT PROVIDER BALANCE</div>
+            <div style={{fontSize:'clamp(28px,4vw,40px)',fontWeight:900,color:'#F0BD35',margin:'16px 0 8px'}}>{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not loaded'}</div>
+            <div style={{fontSize:12,opacity:.8}}>{xclusiveBalance?.currency || 'NGN'} · Live read-only balance</div>
+          </article>
+          <article style={{background:'#fff9e9',border:'1px solid #efd78f',borderRadius:16,padding:22}}>
+            <h3 style={{margin:'0 0 8px',color:'#172940'}}>Fund your provider account</h3>
+            <p style={{fontSize:13,lineHeight:1.6,color:'#596579'}}>Complete deposits directly with XclusivePlugs. LogifyX does not collect or hold provider funding payments.</p>
+            <a href="https://xclusiveplugs.com/" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,marginTop:8,padding:'12px 16px',borderRadius:10,background:'#EAB308',color:'#10213c',fontWeight:900,textDecoration:'none'}}>Open XclusivePlugs funding ↗</a>
+          </article>
+        </div>
+        <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginTop:16}}>
+          <button type="button" style={styles.button} disabled={providerWalletBusy} onClick={()=>void loadProviderWallet()}><RefreshCw size={15}/>{providerWalletBusy?' Refreshing…':' Refresh provider balance'}</button>
+          {xclusiveBalance?.balance !== undefined && <span style={{fontSize:12,color:'#64748b'}}>Balance returned by XclusivePlugs · {xclusiveBalance.currency || 'NGN'}</span>}
+        </div>
+        {providerWalletError && <div className="lx-admin-notice" role="alert" style={{marginTop:12}}>{providerWalletError}</div>}
+        <div style={{marginTop:18,padding:16,border:'1px solid #dbe4ef',borderRadius:13,background:'#f8fafc'}}>
+          <h3 style={{marginTop:0}}>Funding process</h3>
+          <ol style={{paddingLeft:22,lineHeight:1.9,color:'#344054',marginBottom:8}}><li>Open the official XclusivePlugs account using the button above.</li><li>Sign in and choose the provider wallet/top-up option available in your supplier account.</li><li>Complete payment using the supplier's displayed instructions.</li><li>Return to LogifyX and select <b>Refresh provider balance</b> to confirm the new balance.</li></ol>
+          <div className="lx-admin-notice" style={{marginTop:12}}>Important: LogifyX currently has a verified read-only balance request, but no verified supplier deposit API. Funding is completed on XclusivePlugs. No payment is marked successful or added to a funding history inside LogifyX without a verifiable supplier funding transaction endpoint.</div>
+        </div>
+        <div style={{marginTop:16,padding:14,border:'1px solid #dbe4ef',borderRadius:12,background:'#fff'}}><b>Wallet separation</b><p style={{margin:'6px 0 0',fontSize:13,color:'#64748b'}}>This is your supplier's prepaid wallet. It is separate from customer LogifyX wallet balances, customer top-ups and marketplace revenue.</p></div>
       </section>}
       {admin && tab === 'sms' && <section className="lx-admin-panel">
         <h2>SMS Panel Control</h2><p>XclusivePlugs live SMS catalogue and provider balance. Requests are read-only.</p>
