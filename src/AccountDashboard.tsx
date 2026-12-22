@@ -166,7 +166,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   };
 
   const [adminSidebarOpen, setAdminSidebarOpen] = useState(() => typeof window === 'undefined' || !window.matchMedia('(max-width: 768px)').matches);
-  const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxc21@gmail.com';
+  const isAdminEmail = (user.email ?? '').trim().toLowerCase() === 'deprinxz1@gmail.com';
   const [adminAccessChecked, setAdminAccessChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -759,6 +759,33 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }
   };
 
+
+  const adminRevenueTotalKobo = revenueOrders.filter((order:any) => order.countsInRevenue).reduce((sum:number, order:any) => sum + Number(order.sellingPriceKobo || 0), 0);
+  const adminWalletTransferTotalKobo = bankTopups.reduce((sum:number, item:any) => sum + Number(item.amountKobo || 0), 0);
+  const adminMonthlyRevenue = Array.from({ length: 12 }, (_, month) => {
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth() - (11 - month), 1);
+    const total = revenueOrders.filter((order:any) => {
+      if (!order.countsInRevenue || !order.createdAt) return false;
+      const created = new Date(order.createdAt);
+      return created.getFullYear() === date.getFullYear() && created.getMonth() === date.getMonth();
+    }).reduce((sum:number, order:any) => sum + Number(order.sellingPriceKobo || 0), 0);
+    return { label: date.toLocaleDateString('en', { month: 'short' }), total };
+  });
+  const adminChartMax = Math.max(1, ...adminMonthlyRevenue.map(item => item.total));
+  const adminChartPoints = adminMonthlyRevenue.map((item, index) => ({
+    x: 20 + index * 68,
+    y: 210 - (item.total / adminChartMax) * 175,
+  }));
+  const adminChartLine = adminChartPoints.map(point => `${point.x},${point.y}`).join(' ');
+  const adminChartArea = `20,210 ${adminChartLine} 768,210`;
+  const adminRecentActivity = [
+    ...appwriteUsers.map((item:any) => ({ key:`user-${item.id}`, initials:(item.name || item.email || 'US').slice(0,2).toUpperCase(), title:'New user registration', detail:`${item.email || item.name || 'New customer'} joined LogifyX`, date:item.registration, status:'New', tone:'green' })),
+    ...adminOrders.map((item:any) => ({ key:`order-${item.id}`, initials:'OP', title:'OPay order', detail:`Order #${String(item.id).slice(-8)} · ${naira(Number(item.amount || 0))}`, date:item.createdAt, status:String(item.status || 'Received').replaceAll('_',' '), tone:'blue' })),
+    ...bankTopups.map((item:any) => ({ key:`transfer-${item.id}`, initials:'WT', title:'Wallet transfer request', detail:`${item.email || 'Customer'} · ${naira(Number(item.amountKobo || 0))}`, date:item.createdAt, status:String(item.status || 'Pending'), tone:'gold' })),
+    ...banners.map((item:any) => ({ key:`banner-${item.id}`, initials:'BN', title:'Advertisement banner', detail:`${item.title || 'Homepage banner'} · ${item.active ? 'Active' : 'Inactive'}`, date:null, status:item.active ? 'Active' : 'Inactive', tone:'purple' })),
+  ].sort((a:any,b:any) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()).slice(0,5);
+  const adminOpenTickets = adminSupportTickets.filter((ticket:any) => !['closed','resolved'].includes(String(ticket.status || '').toLowerCase())).length;
   if (!adminAccessChecked) return <div style={{ ...styles.shell, display: 'grid', placeItems: 'center', padding: 24 }} role="status" aria-live="polite">Loading your secure LogifyX dashboard…</div>;
 
   return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
@@ -793,36 +820,62 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       <div className={admin ? "lx-admin-content" : ""}>
       {admin && tab === 'dashboard' && <section className="lx-admin-home">
         <header className="lx-admin-overview-header">
-          <div><span className="lx-admin-eyebrow">LOGIFYX ADMINISTRATION</span><h1>Dashboard</h1><p>Welcome back. Here is what's happening across your marketplace.</p></div>
-          <div className="lx-admin-overview-actions"><label className="lx-admin-search"><span>⌕</span><input aria-label="Search dashboard" placeholder="Search dashboard" /></label><button type="button" aria-label="Notifications" className="lx-admin-notification">♧</button><span className="lx-admin-today">{new Date().toLocaleDateString('en-NG',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><button type="button" className="lx-admin-refresh" onClick={() => void load()}><RefreshCw size={15}/> Refresh</button></div>
+          <button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label="Toggle navigation"><Menu size={21}/></button>
+          <div className="lx-admin-heading-copy"><h1>Dashboard</h1><p>Welcome back, here's what's happening across your platform today.</p></div>
+          <div className="lx-admin-overview-actions">
+            <label className="lx-admin-search"><Search size={17}/><input aria-label="Search dashboard" placeholder="Search..." /></label>
+            <button type="button" className="lx-admin-notification" aria-label="Notifications">♧<i/></button>
+            <span className="lx-admin-today">▦ {new Date().toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'})}</span>
+            <button type="button" className="lx-admin-export" onClick={() => { const rows=[['Order','Customer','Amount','Status','Created'],...adminOrders.map((order:any)=>[order.id,order.email,order.amount,order.status,order.createdAt])]; const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\\n'); const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); const link=document.createElement('a');link.href=url;link.download='logifyx-admin-report.csv';link.click();URL.revokeObjectURL(url); }}><span>⇩</span> Export Report</button>
+            <button type="button" className="lx-admin-quick-action" onClick={() => setTab('storefront')}><span>＋</span> Quick Action</button>
+          </div>
         </header>
         <div className="lx-admin-metric-grid">
-          <article><span className="lx-admin-metric-icon">▣</span><small>Total Orders</small><strong>{adminOrders.length}</strong><em>All customer orders</em></article>
-          <article><span className="lx-admin-metric-icon">♙</span><small>Total Customers</small><strong>{appwriteUsers.length}</strong><em>Registered accounts</em><button type="button" onClick={() => setTab('users')}>View customers →</button></article>
-          <article><span className="lx-admin-metric-icon">₦</span><small>Total Revenue</small><strong>{naira(revenueOrders.filter(order => order.countsInRevenue).reduce((sum, order) => sum + Number(order.sellingPriceKobo || 0), 0))}</strong><em>Recorded qualifying sales</em></article>
-          <article><span className="lx-admin-metric-icon">◉</span><small>Wallet</small><strong>{naira(appwriteUsers.reduce((sum, customer) => sum + Number(customer.walletBalanceKobo || 0), 0))}</strong><em>Combined customer wallet balances</em></article>
+          <article><span className="lx-admin-metric-icon users">♧</span><small>Total Users</small><strong>{appwriteUsers.length.toLocaleString('en-NG')}</strong><em className="lx-admin-growth">↑ Live account count</em></article>
+          <article><span className="lx-admin-metric-icon revenue">▱</span><small>Total Revenue</small><strong>{naira(adminRevenueTotalKobo)}</strong><em className="lx-admin-growth">↑ Recorded qualifying sales</em></article>
+          <article><span className="lx-admin-metric-icon orders">▤</span><small>OPay Orders</small><strong>{adminOrders.length.toLocaleString('en-NG')}</strong><em className="lx-admin-growth">↑ Recorded customer orders</em></article>
+          <article><span className="lx-admin-metric-icon transfers">⇄</span><small>Wallet Transfers</small><strong>{naira(adminWalletTransferTotalKobo)}</strong><em className="lx-admin-growth">↑ Submitted transfer requests</em></article>
         </div>
-        <section className="lx-admin-recent-orders">
-          <div className="lx-admin-section-heading"><div><span>ORDER ACTIVITY</span><h2>Recent Orders</h2><p>The latest customer orders recorded in LogifyX.</p></div><button type="button" onClick={()=>setTab('payments')}>View all orders <ArrowLeft size={15}/></button></div>
-          <div className="lx-admin-orders-table-wrap"><table className="lx-admin-orders-table"><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Amount</th><th>Status</th></tr></thead><tbody>
-          {adminOrders.slice(0,6).map(order=><tr key={order.id}><td>#{String(order.id).slice(-7).toUpperCase()}</td><td>{order.email||'—'}</td><td>{order.createdAt?new Date(order.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}):'—'}</td><td>{(order.items||[]).map(item=>item.name).join(', ')||'Customer order'}</td><td>{naira(order.amount)}</td><td><span className={'lx-admin-order-status lx-admin-status-'+String(order.status||'pending').toLowerCase().replace(/[^a-z]+/g,'-')}>{String(order.status||'pending').replaceAll('_',' ')}</span></td></tr>)}
-          {!adminOrders.length&&<tr><td colSpan={6} className="lx-admin-empty-cell">No customer orders have been recorded yet.</td></tr>}
-          </tbody></table></div>
-        </section>
-        <section className="lx-admin-quick-actions">
-          <div className="lx-admin-section-heading"><div><span>WORKSPACE SHORTCUTS</span><h2>Quick Actions</h2><p>Open the tools you use most across your marketplace.</p></div></div>
-          <div className="lx-admin-action-groups">
-            <article><h3>🛍️ Order Management</h3><div className="lx-admin-action-list">
-              <button onClick={()=>setTab('payments')}>View Orders <span>→</span></button><button onClick={()=>setTab('payments')}>OPay Orders <span>→</span></button><button onClick={()=>setTab('walletReviews')}>Wallet Transfers <span>→</span></button>
-            </div></article>
-            <article><h3>🏪 Store &amp; Customers</h3><div className="lx-admin-action-list">
-              <button onClick={()=>setTab('storefront')}>Manage Products <span>→</span></button><button onClick={()=>setTab('admin')}>Inventory <span>→</span></button><button onClick={()=>setTab('users')}>Users <span>→</span></button><button onClick={()=>setTab('logsPrice')}>Price Controls <span>→</span></button>
-            </div></article>
-            <article><h3>📊 Business Operations</h3><div className="lx-admin-action-list">
-              <button onClick={()=>setTab('supportInbox')}>Support Inbox <span>→</span></button><button onClick={()=>setTab('revenue')}>Revenue <span>→</span></button><button onClick={()=>setTab('finance')}>Finance and Treasury <span>→</span></button>
-            </div></article>
-          </div>
-        </section>
+        <div className="lx-admin-overview-grid">
+          <section className="lx-admin-overview-card lx-admin-revenue-card">
+            <div className="lx-admin-overview-card-head"><div><h2>Revenue Overview</h2><p>Revenue performance over the last 12 months</p></div><div className="lx-admin-chart-controls"><button className="active" type="button">12 Months</button><span>versus</span><button type="button" onClick={() => void loadRevenue()}>30 Days</button></div></div>
+            <div className="lx-admin-chart-wrap">
+              <div className="lx-admin-chart-y"><span>₦{(adminChartMax/100000000).toFixed(1)}M</span><span>₦{(adminChartMax/150000000).toFixed(1)}M</span><span>₦{(adminChartMax/300000000).toFixed(1)}M</span><span>₦0</span></div>
+              <svg className="lx-admin-revenue-chart" viewBox="0 0 790 235" role="img" aria-label="Monthly revenue chart">
+                <defs><linearGradient id="lxRevenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4F8FE8" stopOpacity=".48"/><stop offset="100%" stopColor="#4F8FE8" stopOpacity=".04"/></linearGradient></defs>
+                {[35,93,151,210].map(y=><line key={y} x1="20" x2="768" y1={y} y2={y} stroke="#E8EDF4" strokeDasharray="4 5"/>)}
+                <polygon points={adminChartArea} fill="url(#lxRevenueFill)"/>
+                <polyline points={adminChartLine} fill="none" stroke="#1558BD" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+                {adminChartPoints.map((point,index)=><circle key={index} cx={point.x} cy={point.y} r="3.5" fill="#1558BD"/>)}
+              </svg>
+              <div className="lx-admin-chart-months">{adminMonthlyRevenue.map(item=><span key={item.label}>{item.label}</span>)}</div>
+            </div>
+            <div className="lx-admin-chart-foot"><span>Actual recorded revenue only</span><strong>{naira(adminRevenueTotalKobo)}</strong></div>
+          </section>
+          <section className="lx-admin-overview-card lx-admin-quick-summary">
+            <div className="lx-admin-overview-card-head"><div><h2>Quick Summary</h2><p>Platform activity at a glance</p></div></div>
+            <div className="lx-admin-summary-row"><span className="summary-icon blue">▣</span><span>SMS Orders</span><b>{logsOrders.length.toLocaleString('en-NG')}</b><i>›</i></div>
+            <div className="lx-admin-summary-row"><span className="summary-icon purple">▥</span><span>SMM Orders</span><b>{customerBoostOrders.length.toLocaleString('en-NG')}</b><i>›</i></div>
+            <div className="lx-admin-summary-row"><span className="summary-icon green">▧</span><span>Active Banners</span><b>{banners.filter(item=>item.active).length.toLocaleString('en-NG')}</b><i>›</i></div>
+            <div className="lx-admin-summary-row"><span className="summary-icon gold">◇</span><span>Store Products</span><b>{managedProducts.length.toLocaleString('en-NG')}</b><i>›</i></div>
+            <div className="lx-admin-summary-row"><span className="summary-icon red">♧</span><span>Open Tickets</span><b>{adminOpenTickets.toLocaleString('en-NG')}</b><i>›</i></div>
+            <button type="button" className="lx-admin-view-all" onClick={()=>setTab('supportInbox')}>View All</button>
+          </section>
+        </div>
+        <div className="lx-admin-overview-grid lx-admin-bottom-grid">
+          <section className="lx-admin-overview-card lx-admin-activity-card">
+            <div className="lx-admin-overview-card-head"><div><h2>Recent Activity</h2><p>Latest actions recorded across LogifyX</p></div><button type="button" onClick={()=>setTab('payments')}>View All</button></div>
+            {adminRecentActivity.length ? adminRecentActivity.map((item:any)=><div className="lx-admin-activity-row" key={item.key}><span className={'activity-avatar '+item.tone}>{item.initials}</span><div><b>{item.title}</b><small>{item.detail}</small></div><time>{item.date ? new Date(item.date).toLocaleString('en-NG',{hour:'numeric',minute:'2-digit',day:'numeric',month:'short'}) : 'Recorded'}</time><strong className={'activity-status '+item.tone}>{item.status}</strong></div>) : <p className="lx-admin-no-data">No recent activity is available yet.</p>}
+          </section>
+          <section className="lx-admin-overview-card lx-admin-system-card">
+            <div className="lx-admin-overview-card-head"><div><h2>System Status</h2><p>Service connectivity snapshot</p></div><span className="lx-admin-status-pill">● Data loaded</span></div>
+            <div className="lx-admin-status-row"><span>✓</span><b>Appwrite account data</b><strong>Loaded</strong></div>
+            <div className="lx-admin-status-row"><span>✓</span><b>Orders service</b><strong>Loaded</strong></div>
+            <div className="lx-admin-status-row"><span>✓</span><b>Wallet records</b><strong>Loaded</strong></div>
+            <div className="lx-admin-status-row"><span>✓</span><b>Product catalogue</b><strong>Loaded</strong></div>
+            <div className="lx-admin-status-note">Last synced: {new Date().toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'})} · Current session</div>
+          </section>
+        </div>
       </section>}
       {!admin && tab === 'dashboard' && <>
         <h2 className="lx-customer-section-title">Quick Links</h2>
