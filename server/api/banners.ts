@@ -16,16 +16,13 @@ function getStoredImageFileId(imageUrl: string): string | null {
 
 export default async function handler(_request: Request, response: Response) {
   try {
-    // Read homepage banners server-side with the existing Appwrite API key.
-    // Images are served from this site's own API so browsers never need direct
-    // access to Appwrite's storage host or its cross-origin response handling.
     const rows = await listRecords<StoredRecord & { payload?: string; status?: string }>('logifyx_banners');
     const banners = rows.flatMap(row => {
       try {
         const banner = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row) as Banner;
         const fileId = banner && typeof banner.imageUrl === 'string' ? getStoredImageFileId(banner.imageUrl) : null;
         return banner && banner.active === true && fileId
-          ? [{ ...banner, id: banner.id || row.id, imageUrl: APPWRITE_ENDPOINT!.replace(/\/+$/, '') + '/storage/buckets/' + encodeURIComponent(STORAGE_BUCKET_ID) + '/files/' + encodeURIComponent(fileId) + '/view?project=' + encodeURIComponent(APPWRITE_PROJECT_ID!) }]
+          ? [{ ...banner, id: banner.id || row.id, imageUrl: '/api/banner-image?id=' + encodeURIComponent(fileId) }]
           : [];
       } catch { return []; }
     }).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
