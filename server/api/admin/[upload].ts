@@ -49,11 +49,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       // Build the public file-view URL from the configured Appwrite endpoint.
       // This avoids SDK URL-object serialization differences between versions.
       const imageUrl = new URL(
-        `${APPWRITE_ENDPOINT!.replace(/\\/+$/, '')}/storage/buckets/${encodeURIComponent(STORAGE_BUCKET_ID)}/files/${encodeURIComponent(file.$id)}/view`,
+        `${APPWRITE_ENDPOINT!.replace(/\/+$/, '')}/storage/buckets/${encodeURIComponent(STORAGE_BUCKET_ID)}/files/${encodeURIComponent(file.$id)}/view`,
       );
       imageUrl.searchParams.set('project', APPWRITE_PROJECT_ID!);
       const publicImageUrl = imageUrl.toString();
-      if (!/^https:\\/\\//i.test(publicImageUrl)) throw new Error('Appwrite could not construct a public HTTPS image URL.');
+      if (imageUrl.protocol !== 'https:') throw new Error('Appwrite could not construct a public HTTPS image URL.');
       response.status(200).json({ imageUrl: publicImageUrl, path, fileName: file.name });
     } else {
       response.status(200).json({ path, fileName: fileName || file.name });
