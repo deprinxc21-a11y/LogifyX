@@ -959,7 +959,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             const isTopup = sorted.some((x:any)=>/top.?up|deposit|funding/i.test(String(x.entryType||x.description||x.type||''))) && !debit;
             const description = String(primary.description||primary.reason||primary.productName||primary.serviceName||(isTopup?'Wallet top-up':'Wallet transaction'))
               .replace(/provider order reservation captured|single provider purchase attempt claimed|provider order wallet reservation/ig,'')
-              .replace(/supplier confirmed the boost order was not placed/ig,'Supplier could not place the order')
+              .replace(/supplier confirmed the boost order was not placed/ig,'The order could not be completed')
               .trim() || (isTopup?'Wallet top-up':'Order payment');
             const amount = Math.abs(Number(primary.amountKobo)||0);
             const captured = sorted.some((x:any)=>/finalization_capture|reservation captured/i.test(String(x.type||x.entryType||x.description||'')));
