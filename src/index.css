@@ -2002,3 +2002,55 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-mobile-bottom-nav button{font-size:10px}
 }
 @media(max-width:360px){.lx-customer-quick-grid{grid-template-columns:1fr}}
+
+
+/* Featured offer: separate heading, clean image-only banner, direct Customer Care link. */
+.lx-featured-offers{
+  width:min(1240px,calc(100% - 40px));
+  margin:22px auto 28px;
+  background:#fff!important;
+}
+.lx-featured-heading{
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  width:100%;margin:0 auto 16px;padding:0 12px;background:#fff!important;
+}
+.lx-featured-heading h2{
+  margin:0!important;color:#C9A227!important;background:#fff!important;
+  font-size:clamp(13px,1.6vw,17px)!important;font-weight:850!important;
+  letter-spacing:.19em!important;line-height:1.4!important;text-align:center!important;
+  white-space:nowrap;
+}
+.lx-featured-heading>span{
+  display:block;width:clamp(28px,9vw,112px);height:1px;flex:0 1 112px;
+  background:#C9A227!important;
+}
+.lx-featured-offers .lx-ad-slider{
+  position:relative!important;overflow:hidden!important;width:100%!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:#fff!important;box-shadow:none!important;
+}
+.lx-featured-offers .lx-ad-track{display:flex!important;align-items:stretch!important;transition:transform .55s ease!important;}
+.lx-featured-offers .lx-ad-slide{
+  display:block!important;position:relative!important;flex:0 0 100%!important;
+  width:100%!important;min-width:100%!important;height:auto!important;min-height:0!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;border:0!important;
+  border-radius:0!important;background:#fff!important;color:inherit!important;
+  text-decoration:none!important;box-shadow:none!important;filter:none!important;
+}
+.lx-featured-offers .lx-ad-slide:before,
+.lx-featured-offers .lx-ad-slide:after{content:none!important;display:none!important;opacity:0!important;background:none!important;}
+.lx-featured-offers .lx-ad-slide img{
+  display:block!important;width:100%!important;height:auto!important;max-height:440px!important;
+  margin:0!important;padding:0!important;object-fit:contain!important;object-position:center!important;
+  opacity:1!important;filter:none!important;mix-blend-mode:normal!important;
+}
+.lx-featured-offers .lx-ad-copy,
+.lx-featured-offers .lx-ad-arrow,
+.lx-featured-offers .lx-ad-dots{display:none!important;}
+@media(max-width:650px){
+  .lx-featured-offers{width:calc(100% - 24px);margin:18px auto 24px;}
+  .lx-featured-heading{gap:9px;margin-bottom:11px;padding:0 2px;}
+  .lx-featured-heading h2{font-size:11px!important;letter-spacing:.13em!important;}
+  .lx-featured-heading>span{width:clamp(18px,7vw,48px);flex-basis:48px;}
+  .lx-featured-offers .lx-ad-slide img{max-height:none!important;}
+}
