@@ -333,8 +333,20 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     const loadServices = selectedNumberServerId === 'logifyx:2'
       ? fetchServiceJson('/api/numbers/catalogue?action=services&country=' + encodeURIComponent(country)).then((payload:any) => {
           const source = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
-          if (Array.isArray(source)) return source.map((row:any) => ({id:String(row.service_id ?? row.id),name:String(row.service_name ?? row.name ?? row.service ?? '')}));
-          return Object.entries(source || {}).map(([id,name]) => ({id:String(id),name:String(name)}));
+          const countryName = String(providerCountries.find((item:any) => item.id === country)?.name || '');
+          const server2Prices:Record<string,Record<string,number>> = {
+            'United States': {'*':1215,'Whatsapp':1890,'WhatsApp':1890,'WhatsApp PREMIUM':4050,'Whatsapp Premium 2':4050,'WhatsApp STRONG':7155,'Telegram':2700,'Signal':1350,'Signal 2':1350,'Alibaba':1620,'AliExpress':1620},
+            'Canada': {'Whatsapp':1890,'WhatsApp':1890},
+            'Hong Kong': {'Reddit':1620,'Telegram':4725,'Whatsapp':13230,'WhatsApp':13230},
+            'United Kingdom': {'Telegram':3240,'TikTok':1620,'Whatsapp':5265,'WhatsApp':5265}
+          };
+          const withPrice = (id:string,name:string) => {
+            const rules = server2Prices[countryName] || {};
+            const price = rules[name] ?? rules[name.trim()] ?? rules['*'] ?? 0;
+            return {id,name,price:Number(price)};
+          };
+          if (Array.isArray(source)) return source.map((row:any) => withPrice(String(row.service_id ?? row.id),String(row.service_name ?? row.name ?? row.service ?? '')));
+          return Object.entries(source || {}).map(([id,name]) => withPrice(String(id),String(name)));
         })
       : fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country)).then((data:any) => {
           const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
@@ -653,7 +665,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const response = await fetch('/api/numbers/availability?' + params.toString(), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok && !payload.reason) throw Object.assign(new Error(payload.message || payload.error || 'Provider request failed.'), { status: response.status, data: payload, code: payload.code || payload.reason || `HTTP_${response.status}` });
-        const providerServers = Array.isArray(payload?.servers) ? payload.servers.filter((server: any) => server?.serverId === 2 || server?.id === 'logifyx:2' || (server?.enabled !== false && server?.disabled !== true && server?.available !== false)).map((server: any) => { const isServerTwo = server?.serverId === 2 || server?.id === 'logifyx:2'; return { ...server, id: isServerTwo ? 'logifyx:2' : 'logifyx:1', serverId: isServerTwo ? 2 : 1, name: isServerTwo ? 'Server 2' : 'Server 1', provider: 'logifyx', enabled: !isServerTwo, available: !isServerTwo }; }) : []; const publicServers = [...providerServers.filter((server: any) => server.serverId !== 2), { ...(providerServers.find((server: any) => server.serverId === 2) || {}), id: 'logifyx:2', serverId: 2, name: 'Server 2', provider: 'logifyx', enabled: false, available: false }];
+        const providerServers = Array.isArray(payload?.servers) ? payload.servers.filter((server: any) => server?.serverId === 2 || server?.id === 'logifyx:2' || (server?.enabled !== false && server?.disabled !== true && server?.available !== false)).map((server: any) => { const isServerTwo = server?.serverId === 2 || server?.id === 'logifyx:2'; return { ...server, id: isServerTwo ? 'logifyx:2' : 'logifyx:1', serverId: isServerTwo ? 2 : 1, name: isServerTwo ? 'Server 2' : 'Server 1', provider: 'logifyx', enabled: server?.enabled !== false && server?.disabled !== true, available: server?.available !== false && server?.disabled !== true }; }) : []; const publicServers = providerServers.some((server:any) => server.serverId === 2) ? providerServers : [...providerServers, { id: 'logifyx:2', serverId: 2, name: 'Server 2', provider: 'logifyx', enabled: false, available: false }];
         setAvailabilityResult({ ...payload, servers: publicServers });
       } catch (error) {
         setAvailabilityResult({ available: false, reason: 'PROVIDER_DOWN', message: describeServiceError(error) });
