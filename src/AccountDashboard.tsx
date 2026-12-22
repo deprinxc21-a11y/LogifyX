@@ -1224,25 +1224,23 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <div style={{fontSize:12,color:'#FFFFFF',marginTop:11,lineHeight:1.6}}>Server 1: {xclusiveBalance?.balance !== undefined ? 'NGN '+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not received'} | Server 2: {surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not received'} | Updated: {xclusiveBalance?.fetchedAt || surePlugBalance?.fetchedAt ? 'Just now' : 'Awaiting live response'}</div>
           </article>
           <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
-            <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>SERVER 2 · SUREPLUGLOGS BALANCE</div>
-            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
-            <div style={{fontSize:12,color:'#4B5563'}}>NGN · Live read-only balance</div>
-            {surePlugBalanceError && <button type="button" onClick={()=>void loadSurePlugBalance()} style={{marginTop:12,border:0,borderRadius:8,padding:'8px 12px',background:'#FACC15',color:'#0A1931',fontWeight:800}}>Tap to Retry</button>}
-          </article>
-          <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>SERVER 1 · XCLUSIVEPLUGS BALANCE</div>
-            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{xclusiveBalance?.balance !== undefined ? 'NGN '+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{xclusiveBalance?.balance !== undefined ? 'NGN '+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy ? 'Connecting…' : 'Balance not received')}</div>
             <div style={{fontSize:12,color:'#4B5563'}}>NGN · Live read-only balance</div>
+            <p style={{fontSize:14,lineHeight:1.6,color:'#333333',margin:'12px 0 0'}}>Complete deposits directly with XclusivePlugs. LogifyX does not collect or hold provider funding payments.</p>
             {providerWalletError && <button type="button" onClick={()=>void loadProviderWallet()} style={{marginTop:12,border:0,borderRadius:8,padding:'8px 12px',background:'#FACC15',color:'#0A1931',fontWeight:800}}>Tap to Retry</button>}
           </article>
-          <article style={{background:'#FFF8E1',borderRadius:16,padding:22,position:'relative',display:'flow-root',isolation:'isolate',overflow:'visible'}}>
-            <h3 style={{margin:'0 0 8px',color:'#0A1931',fontWeight:900,lineHeight:1.3,position:'static',transform:'none'}}>Fund Server 1 · XclusivePlugs</h3>
-            <p style={{fontSize:14,lineHeight:1.6,color:'#333333',margin:'0 0 16px'}}>Complete deposits directly with XclusivePlugs. LogifyX does not collect or hold provider funding payments.</p>
+          <article style={{background:'#FFF8E1',borderRadius:16,padding:18,position:'relative',display:'flow-root',isolation:'isolate'}}>
             <a href="https://app.xclusiveplugs.com/wallet" target="_blank" rel="noopener noreferrer" style={{display:'flex',alignItems:'center',justifyContent:'center',width:'100%',boxSizing:'border-box',padding:14,borderRadius:10,background:'#22A55B',color:'#FFFFFF',fontWeight:900,textDecoration:'none'}}>Fund Server 1 →</a>
           </article>
-          <article style={{background:'#FFF8E1',borderRadius:16,padding:22,position:'relative',display:'flow-root',isolation:'isolate',overflow:'visible'}}>
-            <h3 style={{margin:'0 0 8px',color:'#0A1931',fontWeight:900,lineHeight:1.3,position:'static',transform:'none'}}>Fund Server 2 · SurePlugLogs</h3>
-            <p style={{fontSize:14,lineHeight:1.6,color:'#333333',margin:'0 0 16px'}}>Complete deposits directly with SurePlugLogs. LogifyX does not collect or hold provider funding payments.</p>
+          <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
+            <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>SERVER 2 · SUREPLUGLOGS BALANCE</div>
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:12,color:'#4B5563'}}>NGN · Live read-only balance</div>
+            <p style={{fontSize:14,lineHeight:1.6,color:'#333333',margin:'12px 0 0'}}>Complete deposits directly with SurePlugLogs. LogifyX does not collect or hold provider funding payments.</p>
+            {surePlugBalanceError && <button type="button" onClick={()=>void loadSurePlugBalance()} style={{marginTop:12,border:0,borderRadius:8,padding:'8px 12px',background:'#FACC15',color:'#0A1931',fontWeight:800}}>Tap to Retry</button>}
+          </article>
+          <article style={{background:'#FFF8E1',borderRadius:16,padding:18,position:'relative',display:'flow-root',isolation:'isolate'}}>
             <a href="https://surepluglogs.com/" target="_blank" rel="noopener noreferrer" style={{display:'flex',alignItems:'center',justifyContent:'center',width:'100%',boxSizing:'border-box',padding:14,borderRadius:10,background:'#22A55B',color:'#FFFFFF',fontWeight:900,textDecoration:'none'}}>Fund Server 2 →</a>
           </article>
         </div>
