@@ -49,22 +49,38 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    if (!upstream.ok || payload?.success !== true || !payload?.data ||
-        !Number.isFinite(Number(payload.data.balance))) {
+    const findBalance = (value: any, depth = 0): { balance: number; currency: string } | null => {
+      if (depth > 5 || value == null) return null;
+      if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
+        const amount = Number(value);
+        return Number.isFinite(amount) && amount >= 0 ? { balance: amount, currency: 'NGN' } : null;
+      }
+      if (typeof value !== 'object') return null;
+      for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
+        if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
+          const amount = Number(value[key]);
+          if (Number.isFinite(amount) && amount >= 0) return { balance: amount, currency: String(value.currency || value.currency_code || 'NGN').toUpperCase() };
+        }
+      }
+      for (const key of ['data', 'result', 'wallet', 'user']) {
+        const found = findBalance(value[key], depth + 1);
+        if (found) return { ...found, currency: String(value.currency || found.currency || 'NGN').toUpperCase() };
+      }
+      return null;
+    };
+    const parsed = findBalance(payload);
+    if (!upstream.ok || payload?.success === false || !parsed) {
       const status = upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502;
       response.status(status).json({
-        error: String(payload?.message || 'XclusivePlugs wallet balance could not be verified.'),
-        code: String(payload?.code || 'PROVIDER_WALLET_ERROR'),
+        error: String(payload?.message || payload?.error || 'XclusivePlugs wallet balance could not be verified.'),
+        code: String(payload?.code || payload?.error_code || 'PROVIDER_WALLET_ERROR'),
       });
       return;
     }
 
     response.status(200).json({
       success: true,
-      data: {
-        balance: String(payload.data.balance),
-        currency: String(payload.data.currency || 'NGN'),
-      },
+      data: { balance: String(parsed.balance), currency: parsed.currency },
       fetchedAt: new Date().toISOString(),
     });
   } catch (error) {
