@@ -25,7 +25,7 @@ export default async function handler(_request: Request, response: Response) {
         const banner = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row) as Banner;
         const fileId = banner && typeof banner.imageUrl === 'string' ? getStoredImageFileId(banner.imageUrl) : null;
         return banner && banner.active === true && fileId
-          ? [{ ...banner, id: banner.id || row.id, imageUrl: APPWRITE_ENDPOINT!.replace(/\\/+$/, '') + '/storage/buckets/' + encodeURIComponent(STORAGE_BUCKET_ID) + '/files/' + encodeURIComponent(fileId) + '/view?project=' + encodeURIComponent(APPWRITE_PROJECT_ID!) }]
+          ? [{ ...banner, id: banner.id || row.id, imageUrl: APPWRITE_ENDPOINT!.replace(/\/+$/, '') + '/storage/buckets/' + encodeURIComponent(STORAGE_BUCKET_ID) + '/files/' + encodeURIComponent(fileId) + '/view?project=' + encodeURIComponent(APPWRITE_PROJECT_ID!) }]
           : [];
       } catch { return []; }
     }).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
