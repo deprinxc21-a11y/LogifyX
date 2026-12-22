@@ -1202,6 +1202,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <p style={{fontSize:13,lineHeight:1.6,color:'#596579'}}>Complete deposits directly with XclusivePlugs. LogifyX does not collect or hold provider funding payments.</p>
             <a href="https://app.xclusiveplugs.com/wallet" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,marginTop:8,padding:'12px 16px',borderRadius:10,background:'#EAB308',color:'#10213c',fontWeight:900,textDecoration:'none'}}>Open XclusivePlugs funding ↗</a>
           </article>
+          <article style={{background:'#fff9e9',border:'1px solid #efd78f',borderRadius:16,padding:22}}>
+            <h3 style={{margin:'0 0 8px',color:'#172940'}}>Fund Server 2 · SurePlugLogs</h3>
+            <p style={{fontSize:13,lineHeight:1.6,color:'#596579'}}>Complete Server 2 deposits directly with SurePlugLogs. LogifyX only reads the provider balance and does not initiate deposits.</p>
+            <a href="https://surepluglogs.com/" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,marginTop:8,padding:'12px 16px',borderRadius:10,background:'#EAB308',color:'#10213c',fontWeight:900,textDecoration:'none'}}>Open SurePlugLogs ↗</a>
+          </article>
         </div>
         <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginTop:16}}>
           <button type="button" style={styles.button} disabled={providerWalletBusy} onClick={()=>void loadProviderWallet()}><RefreshCw size={15}/>{providerWalletBusy?' Refreshing…':' Refresh provider balance'}</button>
@@ -1213,7 +1218,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{marginTop:18,padding:16,border:'1px solid #dbe4ef',borderRadius:13,background:'#f8fafc'}}>
           <h3 style={{marginTop:0}}>Funding process</h3>
           <ol style={{paddingLeft:22,lineHeight:1.9,color:'#344054',marginBottom:8}}><li>Use the XclusivePlugs button to fund Server 1 directly with that supplier.</li><li>Fund Server 2 directly in your SurePlugLogs provider account using its official dashboard.</li><li>Sign in and choose the provider wallet/top-up option available in your supplier account.</li><li>Complete payment using the supplier's displayed instructions.</li><li>Return to LogifyX and select <b>Refresh provider balance</b> to confirm the new balance.</li></ol>
-          <div className="lx-admin-notice" style={{marginTop:12}}>Important: LogifyX currently has a verified read-only balance request, but no verified supplier deposit API. Funding is completed on XclusivePlugs. No payment is marked successful or added to a funding history inside LogifyX without a verifiable supplier funding transaction endpoint.</div>
+          <div className="lx-admin-notice" style={{marginTop:12}}>Important: both provider balances are read-only connections. Funding is completed directly with each supplier; LogifyX does not transfer money to either provider or record a supplier deposit without a verified funding transaction endpoint.</div>
         </div>
         <div style={{marginTop:16,padding:14,border:'1px solid #dbe4ef',borderRadius:12,background:'#fff'}}><b>Wallet separation</b><p style={{margin:'6px 0 0',fontSize:13,color:'#64748b'}}>This is your supplier's prepaid wallet. It is separate from customer LogifyX wallet balances, customer top-ups and marketplace revenue.</p></div>
       </section>}
