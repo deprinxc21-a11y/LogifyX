@@ -131,15 +131,14 @@ export default async function handler(request: Request, response: ApiResponse) {
             const finalUrl = new URL(result.url);
             responsePath = finalUrl.origin + finalUrl.pathname;
           } catch { /* keep sanitized fallback */ }
-          trace('provider_returned_html', {
-            requestId,
-            action,
-            redirected: result.redirected,
-            finalResponsePath: responsePath,
-            contentType,
-            const bodyBytes = new TextEncoder().encode(token).byteLength;
-          // Tiny HTML bodies often contain the provider's actual routing/auth error.
-          // Log only a short sanitized preview; never log credentials or full payloads.
+          let responsePath = 'unknown';
+          try {
+            const finalUrl = new URL(result.url);
+            responsePath = finalUrl.origin + finalUrl.pathname;
+          } catch { /* keep sanitized fallback */ }
+          const bodyBytes = new TextEncoder().encode(token).byteLength;
+          // Tiny HTML bodies can reveal provider routing/auth errors. Log only a
+          // short sanitized preview; never log credentials or a full payload.
           const preview = bodyBytes <= 200
             ? token
                 .replaceAll(apiKey, '[REDACTED_KEY]')
