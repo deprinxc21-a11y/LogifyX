@@ -7,7 +7,13 @@ type ApiResponse = {
   send: (body: Buffer) => void;
 };
 
-type BannerRecord = StoredRecord & { imageUrl?: string; active?: boolean };
+type BannerRecord = StoredRecord & { payload?: string; imageUrl?: string; active?: boolean };
+
+function parseBanner(row: BannerRecord): BannerRecord {
+  if (typeof row.payload !== 'string') return row;
+  try { return { ...row, ...(JSON.parse(row.payload) as Partial<BannerRecord>) }; }
+  catch { return row; }
+}
 
 export default async function handler(request: Request, response: ApiResponse) {
   try {
@@ -22,9 +28,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    // Only serve files currently referenced by an active homepage banner.
-    const banners = await listRecords<BannerRecord>('logifyx_banners');
-    const allowed = banners.some((banner) => {
+    // Validate against active banner records, including the JSON payload format
+    // used by the Homepage Banner Manager.
+    const rows = await listRecords<BannerRecord>('logifyx_banners');
+    const allowed = rows.map(parseBanner).some((banner) => {
       if (banner.active !== true || typeof banner.imageUrl !== 'string') return false;
       try {
         const saved = new URL(banner.imageUrl);
@@ -53,6 +60,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       signal: AbortSignal.timeout(20000),
     });
     if (!upstream.ok) {
+      console.error('[LogifyX banner image] Appwrite returned', upstream.status);
       response.status(502).json({ error: 'The banner image could not be retrieved from storage.' });
       return;
     }
