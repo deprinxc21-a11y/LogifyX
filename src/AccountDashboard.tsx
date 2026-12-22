@@ -409,10 +409,22 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } finally { setBusy(false); }
   };
   const loadProviderWallet = async () => {
-    setProviderWalletBusy(true); setProviderWalletError('');
-    try { const result = await api.get('/api/xclusiveplugs/wallet'); setXclusiveBalance(result.data?.data ?? result.data); }
-    catch (error) { setProviderWalletError(error instanceof Error ? error.message : 'Provider wallet balance could not be loaded.'); }
-    finally { setProviderWalletBusy(false); }
+    setProviderWalletBusy(true);
+    setProviderWalletError('');
+    setXclusiveBalance(null);
+    try {
+      const result = await api.get('/api/xclusiveplugs/wallet');
+      const balance = result.data?.data ?? result.data;
+      if (balance?.balance === undefined || !Number.isFinite(Number(balance.balance))) {
+        throw new Error('XclusivePlugs did not return a valid wallet balance.');
+      }
+      setXclusiveBalance({ balance: Number(balance.balance), currency: balance.currency || 'NGN', fetchedAt: result.data?.fetchedAt });
+    } catch (error) {
+      setXclusiveBalance(null);
+      setProviderWalletError(error instanceof Error ? error.message : 'Provider wallet balance could not be loaded.');
+    } finally {
+      setProviderWalletBusy(false);
+    }
   };
   const loadSmsPanel = async (country = smsCountry) => {
     setSmsBusy(true); setSmsError('');
@@ -1156,13 +1168,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14,marginTop:18}}>
           <article style={{background:'#0A1931',color:'#fff',borderRadius:16,padding:22,minHeight:155}}>
             <div style={{fontSize:12,opacity:.8,fontWeight:700}}>CURRENT PROVIDER BALANCE</div>
-            <div style={{fontSize:'clamp(28px,4vw,40px)',fontWeight:900,color:'#F0BD35',margin:'16px 0 8px'}}>{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not loaded'}</div>
+            <div style={{fontSize:'clamp(28px,4vw,40px)',fontWeight:900,color:'#F0BD35',margin:'16px 0 8px'}}>{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy ? 'Loading…' : providerWalletError ? 'Unavailable' : 'Loading balance…')}</div>
             <div style={{fontSize:12,opacity:.8}}>{xclusiveBalance?.currency || 'NGN'} · Live read-only balance</div>
           </article>
           <article style={{background:'#fff9e9',border:'1px solid #efd78f',borderRadius:16,padding:22}}>
             <h3 style={{margin:'0 0 8px',color:'#172940'}}>Fund your provider account</h3>
             <p style={{fontSize:13,lineHeight:1.6,color:'#596579'}}>Complete deposits directly with XclusivePlugs. LogifyX does not collect or hold provider funding payments.</p>
-            <a href="https://xclusiveplugs.com/" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,marginTop:8,padding:'12px 16px',borderRadius:10,background:'#EAB308',color:'#10213c',fontWeight:900,textDecoration:'none'}}>Open XclusivePlugs funding ↗</a>
+            <a href="https://app.xclusiveplugs.com/wallet" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,marginTop:8,padding:'12px 16px',borderRadius:10,background:'#EAB308',color:'#10213c',fontWeight:900,textDecoration:'none'}}>Open XclusivePlugs funding ↗</a>
           </article>
         </div>
         <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginTop:16}}>
@@ -1199,7 +1211,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div>
         {smsError && <div className="lx-admin-notice" role="alert">{smsError}</div>}
         <h3>Provider wallet balance</h3>
-        <div className="lx-admin-empty">{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG')+' '+(xclusiveBalance.currency || 'NGN') : 'Balance not loaded.'}</div>
+        <div className="lx-admin-empty">{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG')+' '+(xclusiveBalance.currency || 'NGN') : (providerWalletError || 'Tap Refresh to load your live provider balance.')}</div>
         <h3>Available countries</h3>
         <label style={{display:'block',maxWidth:420}}>Choose a country to inspect services
           <select style={styles.input} value={smsCountry} onChange={e=>{setSmsCountry(e.target.value); if(e.target.value) void loadSmsPanel(e.target.value); else setSmsServices(null);}}>
