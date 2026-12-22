@@ -95,18 +95,54 @@ export default async function handler(request: Request, response: ApiResponse) {
     try {
       payload = JSON.parse(raw);
     } catch {
-      // SurePlugLogs may return documented error tokens as plain text (e.g. BAD_KEY).
       const token = raw.trim();
       if (/^(BAD_KEY|NO_NUMBERS|NO_BALANCE|NO_ACTIVATION)$/.test(token)) {
         response.status(result.ok ? 200 : 400).json(result.ok ? { result: token } : safeProviderError(token, result.status));
         return;
       }
-      response.status(502).json({ error: 'Provider returned an invalid response.' });
-      return;
+      // Some balance providers return a bare numeric amount rather than JSON object.
+      if (action === 'balance' && /^\\d+(?:\\.\\d+)?$/.test(token)) {
+        payload = { balance: Number(token), currency: 'NGN' };
+      } else {
+        response.status(502).json({ error: 'Provider returned an invalid response.' });
+        return;
+      }
     }
 
     if (!result.ok) {
       response.status(result.status >= 500 ? 502 : 400).json(safeProviderError(payload, result.status));
+      return;
+    }
+
+    if (action === 'balance') {
+      const findBalance = (value: any, depth = 0): number | null => {
+        if (depth > 5 || value == null) return null;
+        if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
+          const amount = Number(value);
+          return Number.isFinite(amount) && amount >= 0 ? amount : null;
+        }
+        if (typeof value !== 'object') return null;
+        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
+          if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
+            const amount = Number(value[key]);
+            if (Number.isFinite(amount) && amount >= 0) return amount;
+          }
+        }
+        for (const key of ['data', 'result', 'wallet', 'user']) {
+          const found = findBalance(value[key], depth + 1);
+          if (found !== null) return found;
+        }
+        return null;
+      };
+      const balance = findBalance(payload);
+      if (balance === null) {
+        response.status(502).json({ error: 'SurePlugLogs balance response did not contain a numeric balance.' });
+        return;
+      }
+      const currency = typeof payload === 'object' && payload !== null
+        ? String((payload as any).currency || (payload as any).currency_code || 'NGN').toUpperCase()
+        : 'NGN';
+      response.status(200).json({ success: true, balance, currency, fetchedAt: new Date().toISOString() });
       return;
     }
 
