@@ -835,6 +835,7 @@ function App() {
           <nav className="lx-footer-links" aria-label="Customer care">
             <h3>Customer care</h3>
             <a href="#customer-care">Get support</a>
+             <a href="mailto:support@logifyx.xyz">support@logifyx.xyz</a>
             <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Contact our team</a>
             <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
           </nav>
