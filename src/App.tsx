@@ -35,6 +35,7 @@ import {
   Instagram,
   History,
   LifeBuoy,
+  MessageCircle,
   Globe,
   Radio,
   Shield,
@@ -803,35 +804,42 @@ function App() {
       </main>
 
 
-        <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Learn more about LogifyX',detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'Ask our team a question',detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
+        <section className="lx-customer-care" id="customer-care">
+        <div className="lx-care-heading">
+          <div className="lx-care-ornament" aria-hidden="true"><span></span><i><Headphones size={28}/></i><span></span></div>
+          <h2>Customer Care - Ads and Promotions</h2>
+          <p>Need help with an ad, a promotion, or your order? Our team is here to<br className="lx-care-desktop-break"/> make shopping, selling and support on LogifyX simple and stress-free.</p>
+        </div>
+        <div className="lx-care-actions">
+          <button type="button" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}><i><LifeBuoy size={30}/></i><span><b>Get Help</b><small>Instant support &amp; answers</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Guides, ads & promotions',detail:'Learn more about LogifyX, our services, advertising and promotions. Explore the marketplace or contact our team for guidance.'})}><i><BookOpen size={30}/></i><span><b>Learn About</b><small>Guides, ads &amp; promotions</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'FAQs and quick replies',detail:'Browse answers to common questions or send your question to the LogifyX support team. Sign in to continue to account support.'})}><i><MessageCircle size={30}/></i><span><b>Ask Questions</b><small>FAQs and quick replies</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => { setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}><i className="lx-care-chat-icon"><Headphones size={30}/><em></em></i><span><b>Chat with Us</b><small>Talk to our care team</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+        </div>
+      </section>
       <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
-            <a className="brand footer-brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-              <span className="brand-mark">L<span>.</span></span>
-              <span className="brand-word">LOGIFY<span>X</span><small>DIGITAL MARKETPLACE</small></span>
+            <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+              <img src="/logifyx-logo.svg" alt="LogifyX" />
             </a>
             <p>Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.</p>
-            <span className="lx-footer-location">Built for customers in Nigeria <b>·</b> Prices in ₦ Naira</span>
           </div>
-          <nav className="lx-footer-links" aria-label="Shop links">
+          <nav className="lx-footer-links" aria-label="Explore">
             <h3>Explore</h3>
             <a href="#home">Home</a>
             <a href="#categories">Services</a>
             <a href="#shop">Marketplace</a>
             <a href="#social-logs">LogifyX Catalogue</a>
           </nav>
-          <nav className="lx-footer-links" aria-label="Customer support links">
+          <nav className="lx-footer-links" aria-label="Customer care">
             <h3>Customer care</h3>
             <a href="#customer-care">Get support</a>
             <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Contact our team</a>
             <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
           </nav>
         </div>
-        <div className="lx-footer-bottom">
-          <span>© 2026 LogifyX. All rights reserved.</span>
-          <span>Secure shopping <b>·</b> Made for what’s next ✳</span>
-        </div>
+        <div className="lx-footer-bottom"><span>© 2026 LOGIFYX. ALL RIGHTS RESERVED.</span></div>
       </footer>
 
       {activeQuickLink && (
