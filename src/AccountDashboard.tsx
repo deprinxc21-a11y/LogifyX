@@ -1266,7 +1266,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </article>
           <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #D4AF37',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>eSIMTRADE · eSIM SUPPLIER WALLET</div>
-            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{esimTradeBalance ? '
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{esimTradeBalance ? '$'+Number(esimTradeBalance.balance).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : (esimTradeBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:12,color:'#4B5563'}}>USD · Live read-only supplier balance</div>
+            <p style={{fontSize:14,lineHeight:1.6,color:'#333333',margin:'12px 0 0'}}>eSIMTrade orders are paid from this prepaid USD wallet. Top up directly with the supplier; LogifyX does not collect or hold these funds.</p>
+            {esimTradeBalanceError && <div style={{marginTop:10,color:'#9B2C2C',fontSize:13}}>{esimTradeBalanceError}</div>}
+            <div style={{display:'flex',gap:9,flexWrap:'wrap',marginTop:14}}>
+              <button type="button" disabled={esimTradeBalanceBusy} onClick={()=>void loadEsimTradeBalance()} style={{...styles.button,background:'#FACC15',color:'#0A1931'}}><RefreshCw size={15}/>{esimTradeBalanceBusy?'Refreshing…':'Refresh eSIMTrade balance'}</button>
+              <a href="https://esimtrade.com/" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',padding:'12px 16px',borderRadius:9,background:'#0A1931',color:'#FFFFFF',fontWeight:800,textDecoration:'none'}}>Open eSIMTrade account ↗</a>
+            </div>
+            <small style={{display:'block',marginTop:10,color:'#6B7280'}}>Sign in to the official eSIMTrade account to access wallet funding and transaction records. The direct wallet funding URL is not exposed in the public supplier documentation.</small>
+          </article>
         </div>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:16}}>
           <button type="button" disabled={providerWalletBusy} onClick={()=>void loadProviderWallet()} style={{...styles.button,background:'#FACC15',color:'#0A1931'}}><RefreshCw size={15}/> {providerWalletBusy?'Refreshing Server 1…':'Refresh Server 1'}</button>
