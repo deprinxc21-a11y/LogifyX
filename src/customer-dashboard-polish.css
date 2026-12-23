@@ -1646,3 +1646,20 @@
  .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid{gap:6px}
  .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid b{font-size:8px}
 }
+
+
+/* Exact four-item mobile dock and Boost Socials feature banner */
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-mobile-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr));background:rgba(255,255,255,.97);border-top:1px solid #E6E8ED;box-shadow:0 -8px 24px rgba(10,25,49,.08);padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-mobile-bottom-nav button{color:#737B88;gap:4px;min-width:0}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-mobile-bottom-nav button svg{width:21px;height:21px;stroke-width:1.8}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-mobile-bottom-nav button.active{color:#D4AF37}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-mobile-bottom-nav button.active svg{stroke:#D4AF37}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-mobile-bottom-nav button small{font-size:10px;font-weight:700}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo{position:relative;display:flex;align-items:center;gap:14px;min-height:118px;overflow:hidden;margin:20px 0;padding:18px;border:1px solid rgba(232,199,102,.65);border-radius:17px;background:radial-gradient(ellipse at 85% 50%,rgba(212,175,55,.22),transparent 38%),linear-gradient(115deg,#0A1931,#10264a);color:#fff;box-shadow:0 10px 24px rgba(10,25,49,.15)}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-facebook{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:50%;background:#1877F2;color:#fff;font-size:37px;font-weight:900;font-family:Arial,sans-serif;line-height:1}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-copy{position:relative;z-index:2;display:grid;justify-items:start;gap:5px;min-width:0}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-copy>b{font-size:18px;color:#fff}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-copy>small{font-size:12px;color:#E0E5EE}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-copy>button{margin-top:4px;padding:7px 13px;border:0;border-radius:30px;background:linear-gradient(120deg,#E8C766,#D4AF37);color:#0A1931;font-size:11px;font-weight:850}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-chart{position:absolute;right:18px;bottom:12px;color:rgba(232,199,102,.78);transform:scale(1.25);transform-origin:bottom right}
+@media(max-width:420px){.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo{min-height:105px;padding:13px;gap:10px}.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-facebook{flex-basis:40px;width:40px;height:40px;font-size:31px}.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-copy>b{font-size:16px}.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-chart{right:10px;opacity:.6}}
