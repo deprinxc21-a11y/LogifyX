@@ -61,7 +61,16 @@ export default async function esimtradePlans(request: Request, response: VercelR
     }
 
     const raw = payload?.data ?? payload;
-    const sourcePlans = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : raw ? [raw] : [];
+    const sourceRows = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : raw ? [raw] : [];
+    // eSIMTrade's live reseller response groups thousands of packages under packageList.
+    // Flatten it so each customer-facing card maps to one purchasable supplier slug.
+    const sourcePlans = sourceRows.flatMap((row: any) => Array.isArray(row?.packageList)
+      ? row.packageList.map((plan: any) => ({
+          ...plan,
+          locationName: plan.locationName ?? plan.locationNetworkList?.[0]?.locationName ?? row.locationName ?? row.name,
+          locationCode: plan.locationCode ?? plan.location ?? row.locationCode ?? '',
+        }))
+      : [row]);
     let marginPercent: number | null = 35;
     let rate: number | null = null;
     let pricingError = '';
