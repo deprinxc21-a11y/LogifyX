@@ -2169,3 +2169,114 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-care-actions button b{font-size:13px!important}
  .lx-care-actions button small{font-size:10px!important}
 }
+
+
+/* Mobile-only compact Customer Care cards and footer sizing */
+@media(max-width:760px){
+  .lx-customer-care{
+    padding:28px 16px 24px!important;
+  }
+  .lx-care-heading{
+    margin:0 auto 18px!important;
+  }
+  .lx-care-heading h2{
+    margin:0 0 8px!important;
+    font-size:22px!important;
+    line-height:26px!important;
+  }
+  .lx-care-heading p{
+    margin:0 0 18px!important;
+    font-size:13px!important;
+    line-height:19px!important;
+  }
+  .lx-care-ornament{display:none!important}
+  .lx-care-actions{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:12px!important;
+    max-width:none!important;
+  }
+  .lx-care-actions button{
+    position:relative!important;
+    box-sizing:border-box!important;
+    display:grid!important;
+    grid-template-columns:38px minmax(0,1fr)!important;
+    grid-template-rows:1fr!important;
+    align-content:start!important;
+    align-items:start!important;
+    gap:8px!important;
+    width:100%!important;
+    height:105px!important;
+    min-height:105px!important;
+    max-height:105px!important;
+    padding:12px!important;
+    border-radius:14px!important;
+    flex-wrap:nowrap!important;
+    overflow:hidden!important;
+  }
+  .lx-care-actions button>i{
+    grid-column:1!important;
+    grid-row:1!important;
+    flex:0 0 38px!important;
+    width:38px!important;
+    height:38px!important;
+    min-width:38px!important;
+    min-height:38px!important;
+  }
+  .lx-care-actions button>i svg{
+    width:18px!important;
+    height:18px!important;
+  }
+  .lx-care-actions button>span{
+    grid-column:2!important;
+    grid-row:1!important;
+    display:grid!important;
+    align-content:start!important;
+    gap:3px!important;
+    min-width:0!important;
+    width:auto!important;
+    flex:initial!important;
+    padding:0!important;
+  }
+  .lx-care-actions button b{
+    display:-webkit-box!important;
+    overflow:hidden!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:2!important;
+    font-size:14px!important;
+    line-height:17px!important;
+    overflow-wrap:anywhere!important;
+  }
+  .lx-care-actions button small{
+    display:-webkit-box!important;
+    overflow:hidden!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:2!important;
+    font-size:11px!important;
+    line-height:14px!important;
+    overflow-wrap:anywhere!important;
+  }
+  .lx-care-actions .lx-care-arrow{
+    position:absolute!important;
+    left:12px!important;
+    bottom:8px!important;
+    width:14px!important;
+    height:14px!important;
+    font-size:14px!important;
+    line-height:14px!important;
+  }
+  .lx-site-footer{
+    padding:24px 16px 20px!important;
+  }
+  .lx-footer-logo{
+    margin:0 0 12px!important;
+  }
+  .lx-footer-logo img{
+    width:min(220px,80vw)!important;
+    height:42px!important;
+    max-height:42px!important;
+  }
+  .lx-footer-brand p{
+    font-size:12px!important;
+    line-height:18px!important;
+  }
+}
