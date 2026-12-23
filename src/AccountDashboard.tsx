@@ -932,21 +932,21 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h2 className="lx-customer-section-title">Quick Links</h2>
         <div className="lx-customer-quick-grid">
           {[
-            ['📞','Buy Numbers','Get virtual numbers','buy-numbers'],
-            ['📸','Boost Socials','Followers, likes & more','boost-socials'],
-            ['🛍️','Social Logs','View social media logs','social-logs'],
-            ['💳','Fund Wallet','Add funds instantly','wallet'],
-            ['📊','Number History','View your codes','number-history'],
-            ['📋','Order History','View SMM orders','orders'],
-            ['🔑','Account History','View account activity','account-history'],
-            ['🎧','Support','24/7 assistance','support'],
-            ['⭐','Telegram Stars','Stars and Telegram services','telegram-stars'],
-            ['🌐','eSIM','Find travel data plans','esim'],
-            ['💬','Temporary SMS','Receive verification messages','temporary-sms'],
-            ['🛡️','Rentals','Rent a number for longer','rentals'],
-            ['🔒','Proxies','Secure proxies for browsing','proxies'],
-            ['📦','My Products','View your completed purchases','products']
-          ].map(([icon,title,desc,dest]) => <button key={title} onClick={() => {
+            {icon:<Phone size={21}/>,title:'Buy Numbers',desc:'Get virtual numbers',dest:'buy-numbers'},
+            {icon:<ChartNoAxesCombined size={21}/>,title:'Boost Socials',desc:'Followers, likes & more',dest:'boost-socials'},
+            {icon:<ShoppingBag size={21}/>,title:'Social Logs',desc:'View social media logs',dest:'social-logs'},
+            {icon:<Wallet size={21}/>,title:'Fund Wallet',desc:'Add funds instantly',dest:'wallet'},
+            {icon:<Smartphone size={21}/>,title:'Number History',desc:'View your codes',dest:'number-history'},
+            {icon:<Clipboard size={21}/>,title:'Order History',desc:'View SMM orders',dest:'orders'},
+            {icon:<KeyRound size={21}/>,title:'Account History',desc:'View account activity',dest:'account-history'},
+            {icon:<Headphones size={21}/>,title:'Support',desc:'24/7 assistance',dest:'support'},
+            {icon:<Star size={21}/>,title:'Telegram Stars',desc:'Stars and Telegram services',dest:'telegram-stars'},
+            {icon:<Globe size={21}/>,title:'eSIM',desc:'Find travel data plans',dest:'esim'},
+            {icon:<Smartphone size={21}/>,title:'Temporary SMS',desc:'Receive verification messages',dest:'temporary-sms'},
+            {icon:<ShieldCheck size={21}/>,title:'Rentals',desc:'Rent a number for longer',dest:'rentals'},
+            {icon:<LockKeyhole size={21}/>,title:'Proxies',desc:'Secure proxies for browsing',dest:'proxies'},
+            {icon:<Package size={21}/>,title:'My Products',desc:'View your completed purchases',dest:'products'}
+          ].map(({icon,title,desc,dest}) => <button key={title} onClick={() => {
             if (dest === 'wallet') navigateToTab('wallet');
             else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') navigateToTab('orders');
             else if (dest === 'support') navigateToTab('support');
