@@ -941,12 +941,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             {icon:<KeyRound size={21}/>,title:'Account History',desc:'Account activity',dest:'account-history'},
             {icon:<Star size={21}/>,title:'Telegram Stars',desc:'Telegram services',dest:'telegram-stars'}
           ].map(({icon,title,desc,dest}) => <button key={title} onClick={() => {
-            if (dest === 'wallet') navigateToTab('wallet');
-            else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') navigateToTab('orders');
+            if (dest === 'wallet' || dest === 'account-history') navigateToTab('wallet');
+            else if (dest === 'orders') navigateToTab('orders');
+            else if (dest === 'number-history') { navigateToTab('orders'); setMessage('Your number activity is included with your order history.'); }
             else if (dest === 'support') navigateToTab('support');
             else if (dest === 'products') navigateToTab('products');
-            else if (dest === 'number-history') setMessage('Your number activity will appear here once number-service orders are available.');
-            else if (dest === 'account-history') navigateToTab('wallet');
             else if (onOpenService) onOpenService(title);
           }}><span>{icon}</span><div><b>{title}</b><small>{desc}</small></div><i>›</i></button>)}
         </div>
@@ -960,7 +959,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           {orders.length ? orders.slice(0,3).map(order => <div className="lx-customer-recent-row" key={order.id}><span className="lx-recent-order-icon"><Package size={18}/></span><div><b>{order.items.map(item => item.name).join(', ')}</b><small>Order #LXB-{String(order.id).slice(-5).toUpperCase()} · {new Date(order.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'})} · {order.items.reduce((n,item)=>n+item.quantity,0)} item(s)</small></div><span className={'lx-order-status lx-status-'+String(order.status).toLowerCase().replace(/[^a-z]+/g,'-')}>{String(order.status).replaceAll('_',' ')}</span><strong>{naira(order.amount)}</strong></div>) : <div className="lx-customer-empty"><span>▣</span><b>No purchases yet</b><p>No purchases yet. Your completed purchases will appear here.</p><button type="button" onClick={onClose}>Explore marketplace</button></div>}
         </section>
         <section className="lx-customer-recent">
-          <div className="lx-customer-recent-head"><div><h2>Recent transactions</h2><p>Your existing wallet activity.</p></div><button type="button" onClick={() => navigateToTab('wallet')}>View history <ArrowLeft size={15}/></button></div>
+          <div className="lx-customer-recent-head"><div><h2>Wallet Transactions</h2><p>Your existing wallet activity.</p></div><button type="button" onClick={() => navigateToTab('wallet')}>View history <ArrowLeft size={15}/></button></div>
           {walletTransactions.length ? walletTransactions.slice(0,4).map((item:any,index:number) => <div className="lx-customer-recent-row" key={String(item.id ?? item.reference ?? index)}><span className="lx-recent-order-icon"><Wallet size={17}/></span><div><b>{String(item.description ?? item.type ?? item.reference ?? 'Wallet transaction').replaceAll('_',' ')}</b><small>{item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}) : 'Date unavailable'}</small></div><strong>{item.amountKobo != null ? naira(Number(item.amountKobo)) : item.amount != null ? String(item.amount) : '—'}</strong></div>) : <div className="lx-customer-empty"><p>No wallet transactions recorded yet.</p></div>}
         </section>
         <section className="lx-customer-recent">
