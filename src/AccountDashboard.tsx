@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut, account as appwriteAccount, client } from './appwrite';
 import { Storage, ID, Permission, Role } from 'appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search } from 'lucide-react';
+import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search, UserRound } from 'lucide-react';
 import './customer-dashboard-polish.css';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
@@ -934,18 +934,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           {[
             {icon:<Phone size={21}/>,title:'Buy Numbers',desc:'Get virtual numbers',dest:'buy-numbers'},
             {icon:<ChartNoAxesCombined size={21}/>,title:'Boost Socials',desc:'Followers, likes & more',dest:'boost-socials'},
-            {icon:<ShoppingBag size={21}/>,title:'Social Logs',desc:'View social media logs',dest:'social-logs'},
-            {icon:<Wallet size={21}/>,title:'Fund Wallet',desc:'Add funds instantly',dest:'wallet'},
-            {icon:<Smartphone size={21}/>,title:'Number History',desc:'View your codes',dest:'number-history'},
-            {icon:<Clipboard size={21}/>,title:'Order History',desc:'View SMM orders',dest:'orders'},
-            {icon:<KeyRound size={21}/>,title:'Account History',desc:'View account activity',dest:'account-history'},
-            {icon:<Headphones size={21}/>,title:'Support',desc:'24/7 assistance',dest:'support'},
-            {icon:<Star size={21}/>,title:'Telegram Stars',desc:'Stars and Telegram services',dest:'telegram-stars'},
-            {icon:<Globe size={21}/>,title:'eSIM',desc:'Find travel data plans',dest:'esim'},
-            {icon:<Smartphone size={21}/>,title:'Temporary SMS',desc:'Receive verification messages',dest:'temporary-sms'},
-            {icon:<ShieldCheck size={21}/>,title:'Rentals',desc:'Rent a number for longer',dest:'rentals'},
-            {icon:<LockKeyhole size={21}/>,title:'Proxies',desc:'Secure proxies for browsing',dest:'proxies'},
-            {icon:<Package size={21}/>,title:'My Products',desc:'View your completed purchases',dest:'products'}
+            {icon:<ShoppingBag size={21}/>,title:'Social Logs',desc:'Social media services',dest:'social-logs'},
+            {icon:<Wallet size={21}/>,title:'Fund Wallet',desc:'Add funds',dest:'wallet'},
+            {icon:<Smartphone size={21}/>,title:'Number History',desc:'Your number activity',dest:'number-history'},
+            {icon:<Clipboard size={21}/>,title:'Order History',desc:'Your orders',dest:'orders'},
+            {icon:<KeyRound size={21}/>,title:'Account History',desc:'Account activity',dest:'account-history'},
+            {icon:<Star size={21}/>,title:'Telegram Stars',desc:'Telegram services',dest:'telegram-stars'}
           ].map(({icon,title,desc,dest}) => <button key={title} onClick={() => {
             if (dest === 'wallet') navigateToTab('wallet');
             else if (dest === 'orders' || dest === 'number-history' || dest === 'account-history') navigateToTab('orders');
@@ -1498,12 +1492,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {!admin && <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>}
       </div></main>
     </div>
-    {!admin && <nav className="lx-mobile-bottom-nav">
+    {!admin && <nav className="lx-mobile-bottom-nav" aria-label="Customer navigation">
       <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => navigateToTab('dashboard')}><Home/><small>Home</small></button>
-      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => navigateToTab('wallet')}><Wallet/><small>Wallet</small></button>
       <button className={tab === 'orders' ? 'active' : ''} onClick={() => navigateToTab('orders')}><History/><small>Orders</small></button>
-      <button className={tab === 'products' ? 'active' : ''} onClick={() => navigateToTab('products')}><Package/><small>Products</small></button>
-      <button className={tab === 'support' ? 'active' : ''} onClick={() => navigateToTab('support')}><Headphones/><small>Support</small></button><button className={tab === 'profile' ? 'active' : ''} onClick={() => navigateToTab('profile')}><span>👤</span><small>Profile</small></button>
+      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => navigateToTab('wallet')}><Wallet/><small>Wallet</small></button>
+      <button className={tab === 'profile' ? 'active' : ''} onClick={() => navigateToTab('profile')}><UserRound/><small>Profile</small></button>
     </nav>}
   </div>;
 }
