@@ -2087,3 +2087,85 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
   .lx-slider-v2{padding:0;border-radius:0}
   .lx-slider-v2 .lx-slider-v2-viewport{border-radius:11px}
 }
+
+
+/* Customer Care + footer: premium navy and gold reference layout */
+.lx-customer-care{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  padding:76px max(24px,calc((100% - 1060px)/2)) 76px!important;
+  color:#fff!important;background:
+    radial-gradient(ellipse at 52% 16%,rgba(30,65,111,.38),transparent 43%),
+    radial-gradient(circle at 94% 8%,rgba(212,175,55,.08),transparent 22%),
+    linear-gradient(135deg,#06142D 0%,#0A1931 55%,#07152D 100%)!important;
+}
+.lx-customer-care:before,.lx-customer-care:after{
+  content:"";position:absolute;z-index:-1;width:390px;height:390px;border:1px solid rgba(212,175,55,.17);
+  border-radius:50%;pointer-events:none
+}
+.lx-customer-care:before{right:-250px;top:-225px}
+.lx-customer-care:after{left:-285px;bottom:-290px;width:440px;height:440px}
+.lx-care-heading{text-align:center;max-width:940px;margin:0 auto 54px}
+.lx-care-ornament{display:flex;align-items:center;justify-content:center;gap:22px;margin:0 auto 20px;color:#E8C766}
+.lx-care-ornament>span{width:min(18vw,198px);height:1px;background:linear-gradient(90deg,transparent,#D4AF37)}
+.lx-care-ornament>span:last-child{transform:scaleX(-1)}
+.lx-care-ornament i{display:grid;place-items:center;width:66px;height:66px;border:1px solid rgba(232,199,102,.5);border-radius:50%;font-style:normal}
+.lx-care-heading h2{margin:0 0 18px!important;color:#fff!important;font-size:clamp(27px,4vw,48px)!important;font-weight:850!important;line-height:1.18!important;letter-spacing:-.025em!important;text-align:center!important}
+.lx-care-heading p{margin:0!important;color:#B9C3D3!important;font-size:clamp(15px,1.8vw,21px)!important;line-height:1.6!important;text-align:center!important}
+.lx-care-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px!important;max-width:860px!important;margin:0 auto!important}
+.lx-care-actions button{
+  display:flex!important;align-items:center!important;gap:20px!important;min-width:0!important;min-height:138px!important;
+  padding:20px 22px!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:23px!important;
+  background:linear-gradient(110deg,#E9C46C 0%,#F9E5A7 48%,#D6A947 100%)!important;
+  color:#0A1931!important;text-align:left!important;box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.5)!important;
+  cursor:pointer!important;transition:transform .18s ease,box-shadow .18s ease!important
+}
+.lx-care-actions button:hover{transform:translateY(-3px)!important;box-shadow:0 16px 34px rgba(0,0,0,.27)!important}
+.lx-care-actions button>i{position:relative;display:grid;place-items:center;flex:0 0 78px;width:78px;height:78px;border-radius:50%;background:#0A1931!important;color:#E8C766!important;box-shadow:0 5px 15px rgba(10,25,49,.2)!important;font-style:normal}
+.lx-care-actions button>span{display:grid;gap:6px;min-width:0;flex:1}
+.lx-care-actions button b{color:#0A1931!important;font-size:clamp(18px,2vw,25px)!important;font-weight:850!important;line-height:1.2!important}
+.lx-care-actions button small{color:#172943!important;font-size:clamp(13px,1.4vw,17px)!important;line-height:1.35!important}
+.lx-care-actions .lx-care-arrow{flex:0 0 auto;color:#0A1931!important}
+.lx-care-chat-icon em{position:absolute;right:3px;top:2px;width:13px;height:13px;border-radius:50%;background:#35C58A;border:2px solid #0A1931}
+.lx-site-footer{padding:68px max(32px,calc((100% - 1240px)/2)) 28px!important;background:linear-gradient(135deg,#07152E,#0A1931 55%,#06142B)!important;color:#fff!important}
+.lx-footer-main{display:grid!important;grid-template-columns:minmax(0,1.7fr) minmax(160px,.7fr) minmax(190px,.8fr)!important;gap:65px!important;align-items:start!important;padding:0 0 62px!important}
+.lx-footer-brand{max-width:440px!important}
+.lx-footer-logo{display:inline-flex!important;align-items:center!important;margin:0 0 22px!important}
+.lx-footer-logo img{display:block;width:min(330px,100%);height:84px;object-fit:contain;object-position:left center}
+.lx-footer-brand p{max-width:410px!important;margin:0!important;color:#D0D7E3!important;font-size:18px!important;line-height:1.65!important}
+.lx-footer-links{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:17px!important}
+.lx-footer-links h3{position:relative!important;margin:5px 0 9px!important;padding-bottom:17px!important;color:#E8C766!important;font-size:16px!important;font-weight:800!important;letter-spacing:.19em!important;text-transform:uppercase!important}
+.lx-footer-links h3:after{content:"";position:absolute;left:0;bottom:0;width:58px;height:2px;background:#D4AF37}
+.lx-footer-links a{padding:0!important;color:#D0D7E3!important;font-size:17px!important;line-height:1.35!important;text-decoration:none!important;transition:color .15s ease!important}
+.lx-footer-links a:hover{color:#E8C766!important}
+.lx-footer-bottom{display:block!important;margin:0!important;padding:30px 0 0!important;border-top:1px solid rgba(255,255,255,.16)!important;color:#BFC8D7!important;font-size:14px!important;font-weight:700!important;letter-spacing:.11em!important;text-align:left!important;text-transform:uppercase!important}
+@media(max-width:760px){
+ .lx-customer-care{padding:54px 18px 56px!important}
+ .lx-care-heading{margin-bottom:32px}
+ .lx-care-ornament{gap:12px;margin-bottom:17px}
+ .lx-care-ornament i{width:54px;height:54px}
+ .lx-care-heading h2{font-size:clamp(25px,7vw,34px)!important;padding:0 2px}
+ .lx-care-heading p{font-size:15px!important}
+ .lx-care-desktop-break{display:none}
+ .lx-care-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px!important}
+ .lx-care-actions button{min-height:112px!important;padding:13px 11px!important;gap:10px!important;border-radius:16px!important;flex-wrap:wrap!important}
+ .lx-care-actions button>i{flex-basis:45px;width:45px;height:45px}
+ .lx-care-actions button>i svg{width:23px;height:23px}
+ .lx-care-actions button>span{flex:1 1 calc(100% - 58px);gap:4px}
+ .lx-care-actions button b{font-size:15px!important}
+ .lx-care-actions button small{font-size:11px!important}
+ .lx-care-actions .lx-care-arrow{width:17px;height:17px}
+ .lx-site-footer{padding:42px 22px 24px!important}
+ .lx-footer-main{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:30px 20px!important;padding-bottom:32px!important}
+ .lx-footer-brand{grid-column:1/-1!important}
+ .lx-footer-logo img{width:min(270px,85vw);height:68px}
+ .lx-footer-brand p{font-size:15px!important;max-width:480px!important}
+ .lx-footer-links{gap:13px!important}
+ .lx-footer-links h3{font-size:12px!important;letter-spacing:.14em!important;padding-bottom:13px!important}
+ .lx-footer-links a{font-size:14px!important}
+ .lx-footer-bottom{padding-top:20px!important;font-size:10px!important;letter-spacing:.08em!important;text-align:center!important}
+}
+@media(max-width:370px){
+ .lx-care-actions button{padding:11px 8px!important}
+ .lx-care-actions button b{font-size:13px!important}
+ .lx-care-actions button small{font-size:10px!important}
+}
