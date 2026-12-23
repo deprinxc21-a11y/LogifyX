@@ -319,10 +319,14 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (homepageBanners.length < 2) return;
+    if (homepageBanners.length < 2) { setActiveBanner(0); return; }
     const timer = window.setInterval(() => setActiveBanner(current => (current + 1) % homepageBanners.length), 5000);
     return () => window.clearInterval(timer);
   }, [homepageBanners.length]);
+
+  const moveBanner = (direction: -1 | 1) => {
+    setActiveBanner(current => (current + direction + homepageBanners.length) % homepageBanners.length);
+  };
 
   const openAccount = async () => {
     if (accountUser) { setAccountOpen(true); return; }
@@ -582,15 +586,21 @@ function App() {
             </div>
           </div>
           <div className="hero-dots"><b/><i/><i/></div>
-          {homepageBanners.length > 0 && <section className="lx-featured-offers" aria-label="LogifyX featured offers">
-            <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFER</h2><span aria-hidden="true"/></div>
-            <div className="lx-ad-slider">
-              <div className="lx-ad-track" style={{ transform: `translateX(-${activeBanner * 100}%)` }}>
-                {homepageBanners.map((banner) => <a className="lx-ad-slide" key={banner.id} href={banner.destinationUrl || "#customer-care"} aria-label={`Open ${banner.title || "LogifyX featured offer"}`}>
-                  {banner.imageUrl && <img src={banner.imageUrl.startsWith("/") ? new URL(banner.imageUrl, window.location.origin).href : banner.imageUrl} alt={banner.alt || banner.title || "LogifyX featured offer"} loading={activeBanner === homepageBanners.indexOf(banner) ? "eager" : "lazy"} decoding="async" fetchPriority={activeBanner === homepageBanners.indexOf(banner) ? "high" : "auto"} style={{ display: "block", width: "100%", height: "auto", minHeight: 180, objectFit: "contain", opacity: 1, visibility: "visible" }} />}
+          {homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
+            <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFERS</h2><span aria-hidden="true"/></div>
+            <div className="lx-slider-v2-viewport">
+              <div className="lx-slider-v2-track" style={{ transform: `translate3d(-${activeBanner * 100}%,0,0)` }}>
+                {homepageBanners.map((banner, index) => <a className="lx-slider-v2-slide" key={banner.id} href={banner.destinationUrl || "#customer-care"} aria-label={`Open ${banner.title || "LogifyX featured offer"}`} aria-hidden={index !== activeBanner} tabIndex={index === activeBanner ? 0 : -1}>
+                  <img src={banner.imageUrl.startsWith("/") ? new URL(banner.imageUrl, window.location.origin).href : banner.imageUrl} alt={banner.alt || banner.title || "LogifyX featured offer"} loading={index === activeBanner ? "eager" : "lazy"} decoding="async" />
                 </a>)}
               </div>
-
+              {homepageBanners.length > 1 && <>
+                <button type="button" className="lx-slider-v2-arrow lx-slider-v2-prev" aria-label="Previous banner" onClick={() => moveBanner(-1)}>‹</button>
+                <button type="button" className="lx-slider-v2-arrow lx-slider-v2-next" aria-label="Next banner" onClick={() => moveBanner(1)}>›</button>
+                <div className="lx-slider-v2-dots" aria-label="Choose featured banner">
+                  {homepageBanners.map((banner, index) => <button type="button" key={banner.id} aria-label={`Show banner ${index + 1}`} aria-current={index === activeBanner ? "true" : undefined} className={index === activeBanner ? "is-active" : ""} onClick={() => setActiveBanner(index)} />)}
+                </div>
+              </>}
             </div>
           </section>}
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
