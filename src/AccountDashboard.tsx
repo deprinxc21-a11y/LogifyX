@@ -39,6 +39,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [adminEsimPayments, setAdminEsimPayments] = useState<any[]>([]);
+  const [esimSyncBusy, setEsimSyncBusy] = useState('');
   const [smsCountries, setSmsCountries] = useState<any[]>([]);
   const [smsServices, setSmsServices] = useState<any>(null);
   const [smsBalance, setSmsBalance] = useState<any>(null);
@@ -1457,6 +1458,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </div>}
           {order.paymentStatus==='confirmed_manually'&&<div style={{display:'grid',gap:8,marginTop:10}}>
             <small style={{color:'#16804a',fontWeight:700}}>PAYMENT CONFIRMED · SUPPLIER STATUS: {String(order.supplierOrderStatus||'not_placed').replaceAll('_',' ').toUpperCase()}</small>
+            {order.providerOrderId && order.supplierOrderStatus!=='delivered' && <button disabled={busy || esimSyncBusy===order.reference} style={{...styles.button,background:'#fff',color:'#0A1931',border:'1px solid #D4AF37',display:'inline-flex',alignItems:'center',gap:7}} onClick={async()=>{setEsimSyncBusy(order.reference);try{const result=await api.get('/api/esimtrade/order-status',{params:{reference:order.reference}});const data=result.data||{};setMessage(data.deliveryAvailable?'Supplier delivery retrieved securely. Refresh the customer order list to confirm the activation details are available.':('Supplier status checked: '+String(data.status||'processing')+'. Activation details have not been returned yet.'));await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not retrieve supplier status. Please try again.');}finally{setEsimSyncBusy('');}}}><RefreshCw size={15}/>{esimSyncBusy===order.reference?'Checking supplier…':'Sync supplier status / retrieve delivery'}</button>}
+            {!order.providerOrderId && ['ordered','unknown','submitting'].includes(String(order.supplierOrderStatus||'')) && <small style={{color:'#8a6a2c'}}>Supplier order number has not been returned yet. Refresh this payment later to check again.</small>}
             {!['ordered','delivered','submitting'].includes(String(order.supplierOrderStatus||'not_placed'))&&<button disabled={busy} style={styles.button} onClick={async()=>{if(!window.confirm('Payment was confirmed. Place this eSIM order with eSIMTrade now? This will spend supplier wallet funds.'))return;setBusy(true);try{const result=await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'place_supplier_order'});setMessage(result.data?.supplierOrderCreated?'Supplier order submitted. Refresh to check delivery status.':'Supplier order status updated.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not place the eSIM supplier order. Check the order status before retrying.');}finally{setBusy(false);}}}>Place eSIM supplier order</button>}
           </div>}
         </div>) : <p style={{color:'#778397'}}>No eSIM payment requests have been created yet.</p>}
