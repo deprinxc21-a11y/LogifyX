@@ -950,6 +950,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             else if (onOpenService) onOpenService(title);
           }}><span>{icon}</span><div><b>{title}</b><small>{desc}</small></div><i>›</i></button>)}
         </div>
+        <section className="lx-boost-promo" aria-label="Boost Socials promotion">
+          <div className="lx-boost-promo-facebook"><span>f</span></div>
+          <div className="lx-boost-promo-copy"><b>Boost Socials</b><small>Facebook Page Followers</small><button type="button" onClick={()=>onOpenService?.('Boost Socials')}>Boost Now <span>›</span></button></div>
+          <div className="lx-boost-promo-chart" aria-hidden="true"><ChartNoAxesCombined size={76}/><i/><i/><i/></div>
+        </section>
         <section className="lx-customer-recent">
           <div className="lx-customer-recent-head"><div><span className="lx-dashboard-kicker">YOUR ACCOUNT</span><h2>Recent orders</h2><p>A quick look at your latest marketplace activity.</p></div><button type="button" onClick={() => navigateToTab('orders')}>View all orders <ArrowLeft size={15}/></button></div>
           {orders.length ? orders.slice(0,3).map(order => <div className="lx-customer-recent-row" key={order.id}><span className="lx-recent-order-icon"><Package size={18}/></span><div><b>{order.items.map(item => item.name).join(', ')}</b><small>Order #LXB-{String(order.id).slice(-5).toUpperCase()} · {new Date(order.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'})} · {order.items.reduce((n,item)=>n+item.quantity,0)} item(s)</small></div><span className={'lx-order-status lx-status-'+String(order.status).toLowerCase().replace(/[^a-z]+/g,'-')}>{String(order.status).replaceAll('_',' ')}</span><strong>{naira(order.amount)}</strong></div>) : <div className="lx-customer-empty"><span>▣</span><b>No purchases yet</b><p>No purchases yet. Your completed purchases will appear here.</p><button type="button" onClick={onClose}>Explore marketplace</button></div>}
