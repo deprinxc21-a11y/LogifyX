@@ -58,6 +58,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [smmBusy, setSmmBusy] = useState(false);
   const [smmError, setSmmError] = useState('');
   const [xclusiveBalance, setXclusiveBalance] = useState<any>(null);
+  const [esimTradeBalance, setEsimTradeBalance] = useState<any>(null);
+  const [esimTradeBalanceBusy, setEsimTradeBalanceBusy] = useState(false);
+  const [esimTradeBalanceError, setEsimTradeBalanceError] = useState('');
   const [providerWalletBusy, setProviderWalletBusy] = useState(false);
   const [providerWalletError, setProviderWalletError] = useState('');
   const [priceControls, setPriceControls] = useState<any[]>([]);
@@ -412,6 +415,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
     } finally { setBusy(false); }
   };
+  const loadEsimTradeBalance = async () => {
+    setEsimTradeBalanceBusy(true);
+    setEsimTradeBalanceError('');
+    try {
+      const result = await api.get('/api/esimtrade/balance');
+      const amount = Number(result.data?.balance);
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('eSIMTrade balance response did not contain a valid USD balance.');
+      setEsimTradeBalance({ balance: amount, currency: 'USD', fetchedAt: new Date().toISOString() });
+    } catch (error) {
+      setEsimTradeBalanceError(error instanceof Error ? error.message : 'eSIMTrade wallet balance could not be loaded.');
+    } finally {
+      setEsimTradeBalanceBusy(false);
+    }
+  };
   const loadProviderWallet = async () => {
     setProviderWalletBusy(true);
     setProviderWalletError('');
@@ -555,7 +572,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } finally { setProviderOrderDetailBusy(false); }
   };
   useEffect(() => {
-    if (admin && tab === 'providerWallet') { void loadProviderWallet(); void loadSurePlugBalance(); }
+    if (admin && tab === 'providerWallet') { void loadProviderWallet(); void loadSurePlugBalance(); void loadEsimTradeBalance(); }
     if (admin && tab === 'sms') void loadSmsPanel('');
     if (admin && tab === 'smm') void loadSmmPanel('');
     if (admin && (tab === 'sms' || tab === 'smm')) void loadProviderOrders();
@@ -1246,6 +1263,280 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </article>
           <article style={{background:'#FFF8E1',borderRadius:16,padding:18,position:'relative',display:'flow-root',isolation:'isolate'}}>
             <a href="https://surepluglogs.com/" target="_blank" rel="noopener noreferrer" style={{display:'flex',alignItems:'center',justifyContent:'center',width:'100%',boxSizing:'border-box',padding:14,borderRadius:10,background:'#22A55B',color:'#FFFFFF',fontWeight:900,textDecoration:'none'}}>Fund Server 2 →</a>
+          </article>
+          <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #D4AF37',borderRadius:16,padding:22}}>
+            <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>eSIMTRADE · eSIM SUPPLIER WALLET</div>
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{esimTradeBalance ? '
+        </div>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:16}}>
+          <button type="button" disabled={providerWalletBusy} onClick={()=>void loadProviderWallet()} style={{...styles.button,background:'#FACC15',color:'#0A1931'}}><RefreshCw size={15}/> {providerWalletBusy?'Refreshing Server 1…':'Refresh Server 1'}</button>
+          <button type="button" disabled={surePlugBalanceBusy} onClick={()=>void loadSurePlugBalance()} style={{...styles.button,background:'#FACC15',color:'#0A1931'}}><RefreshCw size={15}/> {surePlugBalanceBusy?'Refreshing Server 2…':'Refresh Server 2'}</button>
+        </div>
+      </section>}
+      {admin && tab === 'sms' && <section className="lx-admin-panel">
+        <h2>SMS Panel Control</h2><p>XclusivePlugs live SMS catalogue and provider balance. Requests are read-only.</p>
+        <div className="lx-admin-notice">Connected provider: XclusivePlugs. Number purchases, OTP polling and cancellations remain disabled until customer payment handling, order persistence, expiry and refund reconciliation are implemented and tested. Catalogue checks do not spend provider funds.</div>
+        <div style={{margin:'14px 0',padding:16,border:'1px solid #dbe4ef',borderRadius:12,background:'#f8fafc'}}>
+          <h3 style={{marginTop:0}}>Server 2 · SurePlugLogs (read-only setup check)</h3>
+          <p style={{fontSize:13,color:'#64748b'}}>Checks account, provider balance, country list and full service catalogue using admin-only requests. These checks do not buy numbers, change activation status or debit customer wallets.</p>
+          <div className="lx-admin-notice">Server 2 remains disabled for customers. Provider response formats and price currency still need confirmation before fulfilment can be enabled.</div>
+          <button type="button" style={{...styles.button,marginTop:12}} disabled={surePlugBusy} onClick={()=>void loadSurePlugDiagnostics()}><RefreshCw size={15}/>{surePlugBusy?' Checking SurePlugLogs…':'Run read-only Server 2 checks'}</button>
+          {surePlugError && <div className="lx-admin-notice" role="alert" style={{marginTop:10}}>{surePlugError}</div>}
+          {surePlugDiagnostics && <div style={{display:'grid',gap:12,marginTop:14}}>
+            {Object.entries(surePlugDiagnostics).map(([name,result])=><details key={name} style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:9,padding:10}}>
+              <summary style={{cursor:'pointer',fontWeight:700,textTransform:'capitalize'}}>{name} · {(result as any)?.ok ? 'response received' : 'request failed'}</summary>
+              <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12,maxHeight:280,overflow:'auto',marginTop:10}}>{JSON.stringify((result as any)?.ok ? (result as any).data : {error:(result as any)?.error},null,2)}</pre>
+            </details>)}
+          </div>}
+        </div>
+        <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
+          <button style={styles.button} disabled={smsBusy} onClick={()=>void loadSmsPanel(smsCountry)}><RefreshCw size={15}/>{smsBusy?' Loading…':' Refresh SMS data'}</button>
+          <span style={{fontSize:13,color:'#64748b'}}>Provider: XclusivePlugs · NGN</span>
+        </div>
+        {smsError && <div className="lx-admin-notice" role="alert">{smsError}</div>}
+        <h3>Provider wallet balance</h3>
+        <div className="lx-admin-empty">{xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG')+' '+(xclusiveBalance.currency || 'NGN') : (providerWalletError || 'Tap Refresh to load your live provider balance.')}</div>
+        <h3>Available countries</h3>
+        <label style={{display:'block',maxWidth:420}}>Choose a country to inspect services
+          <select style={styles.input} value={smsCountry} onChange={e=>{setSmsCountry(e.target.value); if(e.target.value) void loadSmsPanel(e.target.value); else setSmsServices(null);}}>
+            <option value="">Select country</option>
+            {smsCountries.map((item,index)=>{ const id=String(item.id ?? ''); const label=String(item.name ?? id); return id ? <option key={id} value={id}>{label} (+{item.calling_code ?? ''})</option> : null; })}
+          </select>
+        </label>
+        <div style={{fontSize:13,color:'#64748b',margin:'8px 0'}}>Countries returned: {smsCountries.length}</div>
+        <h3>Services {smsCountry ? 'for selected country' : ''}</h3>
+        {Array.isArray(smsServices) && smsServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Price</th><th align="left">Available</th><th align="left">Success</th></tr></thead><tbody>{smsServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}</td><td>₦{Number(item.price).toLocaleString('en-NG')}</td><td>{item.available_quantity ?? '—'}</td><td>{item.success_rate ?? '—'}{item.success_rate != null ? '%' : ''}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">{smsCountry ? 'No services returned for this country.' : 'Select a country to load services.'}</div>}
+        <h3>Provider SMS order history</h3>{providerOrderDetailBusy && <div className="lx-admin-notice" role="status">Loading order details…</div>}{providerOrderDetailError && <div className="lx-admin-notice" role="alert">{providerOrderDetailError}</div>}{providerOrderDetail && <article className="lx-admin-notice" style={{margin:'12px 0'}}><b>{providerOrderDetail.kind?.toUpperCase()} order details · {providerOrderDetail.order_id}</b><div style={{marginTop:6,fontSize:13}}>Status: {String(providerOrderDetail.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</div>{providerOrderDetail.time_left != null && <div style={{fontSize:13}}>Time left: {providerOrderDetail.time_left}</div>}{providerOrderDetail.start_count != null && <div style={{fontSize:13}}>Start count: {providerOrderDetail.start_count}</div>}{providerOrderDetail.remains != null && <div style={{fontSize:13}}>Remaining: {providerOrderDetail.remains}</div>}<div style={{fontSize:13}}>Refunded: {providerOrderDetail.refunded ? 'Yes' : 'No'}</div><button type="button" style={{...styles.button,marginTop:8}} onClick={()=>setProviderOrderDetail(null)}>Close details</button></article>}<button style={{...styles.button,marginBottom:10}} disabled={providerOrdersBusy} onClick={()=>void loadProviderOrders()}><RefreshCw size={15}/>{providerOrdersBusy?' Loading orders…':' Refresh order history'}</button>{providerOrdersError && <div className="lx-admin-notice" role="alert">{providerOrdersError}</div>}{providerOrders.sms.length ? <div style={{display:'grid',gap:10}}>{providerOrders.sms.map((order:any)=><article key={String(order.order_id)} style={{border:'1px solid #e5eaf0',borderRadius:10,padding:12}}><b>Order {order.order_id ?? '—'}</b> <button type="button" style={{...styles.button,padding:'5px 9px',fontSize:12,marginLeft:8}} onClick={()=>void loadProviderOrderDetail('sms',String(order.order_id))}>View details</button><div style={{fontSize:13,color:'#64748b',marginTop:5}}>{order.service_name ?? 'SMS service'} · {order.country_name ?? 'Country unavailable'}</div><div style={{fontSize:13,marginTop:5}}>Status: <b>{String(order.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</b> · {order.currency === 'NGN' ? '₦' : ''}{Number(order.price ?? 0).toLocaleString('en-NG')}</div><small style={{color:'#64748b'}}>{order.created_at ? new Date(order.created_at).toLocaleString() : ''} {order.refunded ? '· Refunded' : ''}</small></article>)}</div> : <div className="lx-admin-empty">{providerOrdersBusy?'Loading provider orders…':providerOrdersError?'Order history unavailable.': 'No SMS provider orders returned.'}</div>}<div className="lx-admin-notice" style={{marginTop:12}}>Phone numbers and OTP codes are intentionally excluded. Customer number purchases and OTP retrieval remain disabled.</div>
+      </section>}
+      {admin && tab === 'smm' && <section className="lx-admin-panel">
+        <h2>SMM Panel Control</h2><p>XclusivePlugs live social boosting catalogue with supplier prices in Naira.</p>
+        <div className="lx-admin-notice">Catalogue and rates are read-only. Customer order placement remains disabled until LogifyX implements wallet reservation, idempotent checkout, order status reconciliation, cancellation and one-time refunds. No provider funds are spent by this catalogue view.</div>
+        <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}>
+          <button style={styles.button} disabled={smmBusy} onClick={()=>void loadSmmPanel(smmCategory)}><RefreshCw size={15}/>{smmBusy?' Loading…':' Refresh SMM catalogue'}</button>
+          <span style={{fontSize:13,color:'#64748b'}}>Provider wallet: {xclusiveBalance?.balance !== undefined ? '₦'+Number(xclusiveBalance.balance).toLocaleString('en-NG') : 'not loaded'}</span>
+        </div>
+        {smmError && <div className="lx-admin-notice" role="alert">{smmError}</div>}
+        <label style={{display:'block',maxWidth:420}}>Filter by category
+          <select style={styles.input} value={smmCategory} onChange={e=>{setSmmCategory(e.target.value);void loadSmmPanel(e.target.value);}}>
+            <option value="">All categories</option>{smmCategories.map((item,index)=>{const name=String(item.name ?? '');return name?<option key={name+index} value={name}>{name}</option>:null;})}
+          </select>
+        </label>
+        <div style={{fontSize:13,color:'#64748b',margin:'10px 0'}}>Categories: {smmCategories.length} · Services: {smmServices.length}</div>
+        {smmServices.length ? <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Service</th><th align="left">Type</th><th align="left">Rate / 1,000</th><th align="left">Min–max</th><th align="left">Refill</th></tr></thead><tbody>{smmServices.map((item:any)=><tr key={item.service_id}><td>{item.service_name}<small style={{display:'block',color:'#64748b'}}>ID: {item.service_id}</small></td><td>{item.type}</td><td>₦{Number(item.rate_per_1000).toLocaleString('en-NG')}</td><td>{item.min}–{item.max}</td><td>{item.refill ? 'Yes' : 'No'}</td></tr>)}</tbody></table></div> : <div className="lx-admin-empty">No services returned yet. Refresh to load the catalogue.</div>}
+        <h3>Provider SMM order history</h3>{providerOrderDetailBusy && <div className="lx-admin-notice" role="status">Loading order details…</div>}{providerOrderDetailError && <div className="lx-admin-notice" role="alert">{providerOrderDetailError}</div>}{providerOrderDetail && <article className="lx-admin-notice" style={{margin:'12px 0'}}><b>{providerOrderDetail.kind?.toUpperCase()} order details · {providerOrderDetail.order_id}</b><div style={{marginTop:6,fontSize:13}}>Status: {String(providerOrderDetail.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</div>{providerOrderDetail.time_left != null && <div style={{fontSize:13}}>Time left: {providerOrderDetail.time_left}</div>}{providerOrderDetail.start_count != null && <div style={{fontSize:13}}>Start count: {providerOrderDetail.start_count}</div>}{providerOrderDetail.remains != null && <div style={{fontSize:13}}>Remaining: {providerOrderDetail.remains}</div>}<div style={{fontSize:13}}>Refunded: {providerOrderDetail.refunded ? 'Yes' : 'No'}</div><button type="button" style={{...styles.button,marginTop:8}} onClick={()=>setProviderOrderDetail(null)}>Close details</button></article>}<button style={{...styles.button,marginBottom:10}} disabled={providerOrdersBusy} onClick={()=>void loadProviderOrders()}><RefreshCw size={15}/>{providerOrdersBusy?' Loading orders…':' Refresh order history'}</button>{providerOrdersError && <div className="lx-admin-notice" role="alert">{providerOrdersError}</div>}{providerOrders.smm.length ? <div style={{display:'grid',gap:10}}>{providerOrders.smm.map((order:any)=><article key={String(order.order_id)} style={{border:'1px solid #e5eaf0',borderRadius:10,padding:12}}><b>Order {order.order_id ?? '—'}</b> <button type="button" style={{...styles.button,padding:'5px 9px',fontSize:12,marginLeft:8}} onClick={()=>void loadProviderOrderDetail('smm',String(order.order_id))}>View details</button><div style={{fontSize:13,color:'#64748b',marginTop:5}}>{order.service_name ?? 'SMM service'} · {order.category ?? 'Category unavailable'}</div><div style={{fontSize:13,marginTop:5}}>Status: <b>{String(order.status ?? 'unknown').replaceAll('_',' ').toUpperCase()}</b> · Quantity: {order.quantity ?? '—'} · ₦{Number(order.price ?? 0).toLocaleString('en-NG')}</div><small style={{color:'#64748b'}}>{order.created_at ? new Date(order.created_at).toLocaleString() : ''} {order.refunded ? '· Refunded' : ''}</small></article>)}</div> : <div className="lx-admin-empty">{providerOrdersBusy?'Loading provider orders…':providerOrdersError?'Order history unavailable.':'No SMM provider orders returned.'}</div>}<div className="lx-admin-notice" style={{marginTop:12}}>This is supplier order history only. LogifyX customer checkout and retail pricing remain disabled pending payment and refund safeguards.</div>
+      </section>}
+      {admin && tab === 'logsPrice' && <section className="lx-admin-panel">
+        <h2>Logs Control · Price Controls</h2>
+        {priceBusy && <div className="lx-admin-notice" role="status">Loading your saved pricing settings…</div>}
+        {priceError && <div className="lx-admin-notice" role="alert">Price controls could not be loaded: {priceError} <button type="button" style={{...styles.button,marginLeft:8}} onClick={()=>void loadPriceControls()}>Try again</button></div>}
+        <p>Admin-only retail pricing. Supplier cost is private; customers only receive the approved selling price.</p>
+        <div className="lx-admin-notice">Only reviewed, permitted digital services can be approved. Social-media account credentials, account access and login products are not eligible for listing or delivery.</div>
+        <div style={{...styles.card,marginTop:16,border:'1px solid #e4eaf1'}}>
+          <h3 style={{marginTop:0}}>eSIM pricing configuration</h3>
+          <p>Customer prices are calculated in Naira using the live USD/NGN reference rate plus the margin you configure here. No default margin is assumed; eSIM customer pricing remains unavailable until a margin is saved.</p>
+          <div className="lx-admin-notice">Live rate source: ExchangeRate-API reference feed (mid-market reference, not a guaranteed bank or parallel-market execution quote). You can enter a manual rate below at any time.</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:14,marginTop:14}}>
+            <label>Profit margin (%)<input style={styles.input} type="number" min="0" max="99.99" step="0.01" placeholder="Enter margin" value={esimMarginDraft} onChange={e=>setEsimMarginDraft(e.target.value)}/></label>
+            <label>Manual USD/NGN override (optional)<input style={styles.input} type="number" min="0.01" step="0.01" placeholder="Leave blank to use live rate" value={esimRateOverrideDraft} onChange={e=>setEsimRateOverrideDraft(e.target.value)}/></label>
+          </div>
+          <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',marginTop:12}}>
+            <strong>Current rate: {esimPricing?.exchangeRateNgnPerUsd ? '₦'+Number(esimPricing.exchangeRateNgnPerUsd).toLocaleString('en-NG',{maximumFractionDigits:2})+' / USD' : 'Unavailable'}</strong>
+            <span style={{fontSize:12,color:'#64748b'}}>Mode: {esimPricing?.exchangeRateMode==='manual_override'?'Manual override':'Live reference'}</span>
+            <button type="button" style={{...styles.button,background:'#64748b'}} disabled={esimPricingBusy} onClick={()=>void loadEsimPricing()}><RefreshCw size={14}/> Refresh rate</button>
+            <button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={esimPricingBusy} onClick={()=>void saveEsimPricing()}>Save eSIM pricing</button>
+          </div>
+          {esimPricing?.liveRateError&&<small style={{display:'block',color:'#a33',marginTop:8}}>Live rate unavailable: {esimPricing.liveRateError}. A valid manual override is required before pricing can be calculated.</small>}
+          {esimPricing?.exchangeRateUpdatedAt&&<small style={{display:'block',color:'#64748b',marginTop:6}}>Rate timestamp: {esimPricing.exchangeRateUpdatedAt}</small>}
+          <small style={{display:'block',marginTop:8,color:'#64748b'}}>No guessed rate or profit margin is stored. Leaving the override blank uses the live reference rate; entering a number switches to your manual rate. Save a margin before customer eSIM pricing can be enabled.</small>
+        </div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Buy Numbers &amp; Temporary SMS profit margin</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the margin as a percentage of the final selling price. The customer price is calculated from the live supplier cost and this setting. No default margin is assumed.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="numbers-margin">Profit margin (%)</label><input id="numbers-margin" type="number" min="0" max="99.99" step="0.01" value={numbersMarginDraft} onChange={e=>setNumbersMarginDraft(e.target.value)} placeholder="Enter margin" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||numbersMarginDraft.trim()===''||!Number.isFinite(Number(numbersMarginDraft))||Number(numbersMarginDraft)<0||Number(numbersMarginDraft)>99.99} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'numbers_margin',marginPercent:Number(numbersMarginDraft)});setMessage('Buy Numbers and Temporary SMS profit margin saved.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Margin could not be saved.');}finally{setPriceBusy(false);}}}>Save margin</button></div>{numbersMarginDraft===''&&<small style={{display:'block',marginTop:8,color:'#a33'}}>Set and save a margin before number prices and purchases can be enabled.</small>}</div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Boost Socials profit margin</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the profit margin applied to live supplier cost for Boost Socials. No default margin is assumed.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="boost-margin">Profit margin (%)</label><input id="boost-margin" type="number" min="0" max="99.99" step="0.01" value={boostMarginDraft} onChange={e=>setBoostMarginDraft(e.target.value)} placeholder="Enter margin" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||boostMarginDraft.trim()===''||!Number.isFinite(Number(boostMarginDraft))||Number(boostMarginDraft)<0||Number(boostMarginDraft)>99.99} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'boost_margin',marginPercent:Number(boostMarginDraft)});setMessage('Boost Socials profit margin saved.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Margin could not be saved.');}finally{setPriceBusy(false);}}}>Save margin</button></div>{boostMarginDraft===''&&<small style={{display:'block',marginTop:8,color:'#a33'}}>Set and save a margin before Boost Socials prices and purchases can be enabled.</small>}</div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Social Logs profit markup</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the markup added to verified supplier cost. The existing approved 35% setting is prefilled; change it here whenever needed. Customer prices and wallet charges use the saved setting.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="logs-margin">Markup (%)</label><input id="logs-margin" type="number" min="0" max="500" step="0.01" value={logsMarginDraft} onChange={e=>setLogsMarginDraft(e.target.value)} placeholder="Enter markup" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||logsMarginDraft.trim()===''||!Number.isFinite(Number(logsMarginDraft))||Number(logsMarginDraft)<0||Number(logsMarginDraft)>500} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'logs_margin',marginPercent:Number(logsMarginDraft)});setMessage('Social Logs profit markup saved.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Markup could not be saved.');}finally{setPriceBusy(false);}}}>Save markup</button></div></div>
+        <div style={{padding:16,border:'1px solid #e5eaf0',borderRadius:12,margin:'14px 0',background:'#f8fafc'}}><h3 style={{margin:'0 0 6px'}}>Rentals profit margin</h3><p style={{margin:'0 0 10px',color:'#64748b',fontSize:13}}>Set the margin to apply to verified rental supplier costs once a rental provider and fulfilment workflow are connected. Saving this setting does not enable customer rentals.</p><div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><label htmlFor="rentals-margin">Profit margin (%)</label><input id="rentals-margin" type="number" min="0" max="99.99" step="0.01" value={rentalsMarginDraft} onChange={e=>setRentalsMarginDraft(e.target.value)} placeholder="Enter margin" style={{...styles.input,width:150,margin:0}}/><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={priceBusy||rentalsMarginDraft.trim()===''||!Number.isFinite(Number(rentalsMarginDraft))||Number(rentalsMarginDraft)<0||Number(rentalsMarginDraft)>99.99} onClick={async()=>{setPriceBusy(true);try{await api.post('/api/admin/price-controls',{scope:'rentals_margin',marginPercent:Number(rentalsMarginDraft)});setMessage('Rentals profit margin saved. Customer rentals remain disabled until fulfilment is verified.');await loadPriceControls();}catch(e){setMessage(e instanceof Error?e.message:'Margin could not be saved.');}finally{setPriceBusy(false);}}}>Save margin</button></div>{rentalsMarginDraft===''&&<small style={{display:'block',marginTop:8,color:'#a33'}}>No default margin is assumed. Configure this before rental pricing is enabled.</small>}</div>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'16px 0'}}><button type="button" style={styles.button} disabled={priceBusy} onClick={()=>void loadPriceControls()}><RefreshCw size={15}/> Refresh products</button><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={()=>{const productName=window.prompt('Product name (eligible digital service only)');if(!productName)return;const supplierName=window.prompt('Supplier name');if(!supplierName)return;const supplierCost=Number(window.prompt('Supplier cost in Naira','0'));if(!Number.isSafeInteger(supplierCost)||supplierCost<0){setMessage('Enter a valid supplier cost.');return;}void api.post('/api/admin/price-controls',{productName,supplierName,supplierCost,sellingPrice:0}).then(()=>loadPriceControls()).catch(e=>setMessage(e instanceof Error?e.message:'Product could not be added.'));}}>+ Add supplier product</button></div>
+        <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Product Name','Supplier','Supplier Cost (Admin Only)','LogifyX Selling Price','Profit','Status','Availability','Action'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>
+        {priceControls.map((p:any)=>{const draft=Number(priceDrafts[p.id]??p.sellingPrice??0);const invalid=draft<Number(p.supplierCost);return <tr key={p.id}><td style={{padding:10,borderBottom:'1px solid #edf0f4'}}>{p.productName}</td><td>{p.supplierName}</td><td>{naira(Number(p.supplierCost)*100)}</td><td><input aria-label={'Selling price for '+p.productName} type="number" min="0" value={priceDrafts[p.id]??p.sellingPrice??0} onChange={e=>setPriceDrafts(v=>({...v,[p.id]:e.target.value}))} style={{...styles.input,width:130,margin:0}}/>{invalid&&<small style={{display:'block',color:'#b42318',maxWidth:180}}>Selling price cannot be less than supplier cost</small>}</td><td style={{color:invalid?'#b42318':'#16804a',fontWeight:800}}>{naira(Math.max(0,draft-Number(p.supplierCost))*100)}</td><td>{String(p.status).toUpperCase()}{p.hidden?' · HIDDEN':''}</td><td><select value={p.availability} onChange={e=>void savePriceControl(p.id,{availability:e.target.value})}><option value="in_stock">In Stock</option><option value="out_of_stock">Out of Stock</option></select></td><td><div style={{display:'flex',gap:5,flexWrap:'wrap'}}><button type="button" disabled={priceBusy||invalid||draft<=0} style={{...styles.button,padding:'7px 9px',fontSize:11}} onClick={()=>void savePriceControl(p.id,{sellingPrice:draft,status:'approved',hidden:false})}>{p.status==='approved'?'Save & Approve':'Approve'}</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void savePriceControl(p.id,{status:'rejected',hidden:true})}>Reject</button><button type="button" disabled={priceBusy} style={{...styles.button,padding:'7px 9px',fontSize:11,background:'#64748b'}} onClick={()=>void savePriceControl(p.id,{hidden:!p.hidden})}>{p.hidden?'Show':'Hide'}</button></div></td></tr>})}
+        </tbody></table></div>{!priceControls.length&&<div className="lx-admin-empty">{priceBusy?'Loading price controls…':priceError?'Price controls are unavailable. Use Refresh products to try again.':'No products found'}</div>}
+      </section>}
+      {admin && tab === 'finance' && <section className="lx-admin-panel">
+        <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}><div><h2>Finance &amp; Treasury</h2><p>Read-only financial position from recorded LogifyX records. This does not represent your OPay bank balance.</p></div><button type="button" style={styles.button} disabled={financeBusy} onClick={()=>void loadFinance()}><RefreshCw size={15}/> Refresh</button></div>
+        {financeBusy && <p>Loading verified finance records…</p>}
+        {financeData && <>
+          <div className="lx-admin-metric-grid">
+            <article><small>Recorded Treasury Cash</small><strong>{financeData.treasuryReconciled ? naira(Number(financeData.treasuryCashKobo||0)) : 'Not reconciled'}</strong><em>{financeData.treasuryEntryCount||0} posted treasury entries</em></article>
+            <article><small>Customer Wallet Liabilities</small><strong>{naira(Number(financeData.customerLiabilitiesKobo||0))}</strong><em>{financeData.customerWalletCount||0} wallet records</em></article>
+            <article><small>Pending Wallet Deposits</small><strong>{naira(Number(financeData.pendingTopupsKobo||0))}</strong><em>{financeData.pendingTopupCount||0} awaiting verification</em></article>
+            <article><small>Supplier Costs</small><strong>See Revenue</strong><em>Only verified cost snapshots are counted</em></article>
+          </div>
+          {!financeData.treasuryReconciled && <div className="lx-admin-notice" role="status">No posted treasury entries were found. Treasury cash is therefore not yet established; no opening balance has been assumed. Record and reconcile actual deposits and movements before treating this as available cash.</div>}
+          <div className="lx-admin-notice" style={{marginTop:14}}>Customer wallet balances are liabilities owed to customers, not LogifyX profit. Pending deposits are not included in treasury cash or customer wallet balances.</div>
+          <h3 style={{marginTop:22}}>Finance ledger</h3>
+          <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:850,fontSize:13}}><thead><tr>{['Date','Account','Entry','Direction','Amount','Reference','Status','Reason'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>{(financeData.entries||[]).map((row:any)=><tr key={row.id}><td>{row.createdAt?new Date(row.createdAt).toLocaleString('en-NG'):'—'}</td><td>{row.accountType}</td><td>{row.entryType}</td><td>{row.direction}</td><td>{naira(Number(row.amountKobo||0))}</td><td>{row.reference}</td><td>{row.status}</td><td>{row.reason||'—'}</td></tr>)}</tbody></table></div>
+          {!(financeData.entries||[]).length && <div className="lx-admin-empty">No finance-ledger entries have been recorded yet.</div>}
+        </>}
+      </section>}
+      {admin && tab === 'revenue' && <section className="lx-admin-panel">
+        <h2>Revenue</h2><p>Revenue is customer money received. Profit is revenue less recorded supplier cost.</p>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'14px 0'}}><label>Date <select value={revenueDate} onChange={e=>setRevenueDate(e.target.value)}><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="all">All Time</option></select></label><label>Product Type <select value={revenueType} onChange={e=>setRevenueType(e.target.value)}><option value="all">All</option>{['SMM','SMS','Social Logs','Storefront'].map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Status <select value={revenueStatus} onChange={e=>setRevenueStatus(e.target.value)}><option value="all">All</option>{['Completed','Refunded','Pending'].map(x=><option key={x}>{x}</option>)}</select></label><button style={styles.button} disabled={priceBusy} onClick={()=>void loadRevenue()}><RefreshCw size={15}/> Refresh</button></div>
+        {(()=>{const now=new Date();const rows=revenueOrders.filter(o=>{const d=new Date(o.createdAt);const dateOk=revenueDate==='all'||(revenueDate==='today'?d.toDateString()===now.toDateString():revenueDate==='week'?now.getTime()-d.getTime()<=7*86400000&&d<=now: d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth());return dateOk&&(revenueType==='all'||o.productType===revenueType)&&(revenueStatus==='all'||o.status===revenueStatus);});const counted=rows.filter(o=>o.countsInRevenue);const revenue=counted.reduce((n,o)=>n+Number(o.sellingPriceKobo||0),0);const cost=counted.reduce((n,o)=>n+Number(o.supplierCostKobo||0),0);const missing=counted.some(o=>!o.costComplete);const profit=counted.reduce((n,o)=>n+(o.profitKobo===null?0:Number(o.profitKobo||0)),0);return <><div className="lx-admin-metric-grid"><article><small>Total Revenue</small><strong>{naira(revenue)}</strong></article><article><small>Supplier Cost</small><strong>{naira(cost)}</strong></article><article><small>LogifyX Profit</small><strong style={{color:'#16804a'}}>{missing?'Partial · ':''}{naira(profit)}</strong></article><article><small>Total Orders</small><strong>{counted.length}</strong></article></div>{missing&&<div className="lx-admin-notice" role="status">Some paid orders do not contain a saved supplier-cost snapshot. Their cost and profit are excluded from the calculated profit until the underlying order records are reconciled; revenue remains counted.</div>}<div style={{overflowX:'auto',marginTop:16}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:900,fontSize:13}}><thead><tr>{['Order ID','Product','Customer','Selling Price','Supplier Cost','LogifyX Profit','Status','Date'].map(h=><th key={h} align="left" style={{padding:10,borderBottom:'1px solid #e5eaf0'}}>{h}</th>)}</tr></thead><tbody>{rows.map(o=><tr key={o.id}><td>{o.id}</td><td>{o.product}</td><td>{o.customer}</td><td>{naira(o.sellingPriceKobo)}</td><td>{naira(o.supplierCostKobo)}</td><td style={{color:o.profitKobo===null?'#b7791f':o.profitKobo>=0?'#16804a':'#b42318',fontWeight:700}}>{o.profitKobo===null?'Cost missing':naira(o.profitKobo)}</td><td>{o.status}</td><td>{o.createdAt?new Date(o.createdAt).toLocaleDateString('en-NG'):'—'}</td></tr>)}</tbody></table></div>{!rows.length&&<div className="lx-admin-empty">No orders match these filters.</div>}</>})()}
+      </section>}
+      {admin && tab === 'logs' && <section className="lx-admin-panel">
+        <h2>Social Logs reconciliation</h2>
+        <p>Review customer-funded supplier orders that need a confirmed outcome. This queue does not expose delivery credentials or allow automatic refunds.</p>
+        <div className="lx-admin-notice">Do not release a reservation until the supplier confirms that no purchase or charge occurred. Never retry an order with an uncertain supplier outcome.</div>
+        <button type="button" style={styles.button} disabled={logsReconciliationBusy} onClick={() => { setLogsReconciliationBusy(true); void api.get('/api/admin/xclusiveplugs/logs-reconciliation').then(result => { setLogsReconciliation(Array.isArray(result.data?.orders) ? result.data.orders : []); setLogsSupplierHistory(Array.isArray(result.data?.supplierOrders) ? result.data.supplierOrders : []); setLogsReconciliationError(''); }).catch(() => setLogsReconciliationError('The reconciliation queue could not be loaded.')).finally(() => setLogsReconciliationBusy(false)); }}><RefreshCw size={15}/> Refresh queue</button>
+        {logsReconciliationError && <p role="alert" style={{ color: '#a33' }}>{logsReconciliationError}</p>}
+        <div className="lx-admin-notice" style={{marginTop:12}}>Supplier history is account-wide and does not identify LogifyX customers or include delivered account details. Where a supplier order reference was saved, the dashboard highlights an exact reference match and shows whether quantity and amount agree. All outcomes still require manual review; no automatic capture, release, refund or retry is performed.</div>
+        <h3 style={{marginTop:20}}>Supplier order history</h3>
+        {logsSupplierHistory.length ? <div style={{display:'grid',gap:10,marginBottom:18}}>{logsSupplierHistory.map((order:any,index:number)=><article key={String(order.orderId??index)} className="lx-credential"><b>{order.productName || ('Supplier product '+(order.productId??''))}</b><small>Supplier order: {order.orderId ?? '—'} · {String(order.status??'unknown').toUpperCase()}</small><small>Product ID {order.productId??'—'} · Qty {order.quantity??'—'}</small><strong>{order.currency??'NGN'} {order.total??'—'}</strong><small>Unit price: {order.unitPrice??'—'} · {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small></article>)}</div> : <div className="lx-admin-empty">No supplier Logs orders were returned.</div>}
+        <h3>Customer reservations needing review</h3>
+        {logsReconciliationBusy ? <div className="lx-admin-empty">Loading pending orders…</div> : logsReconciliation.length ? <div style={{ display:'grid',gap:12,marginTop:16 }}>
+          {logsReconciliation.map((order:any) => {
+            const supplierMatch = order.providerOrderId ? logsSupplierHistory.find((item:any) => String(item.orderId) === String(order.providerOrderId)) : null;
+            const supplierCurrencyMatches = supplierMatch && String(supplierMatch.currency ?? '').toUpperCase() === 'NGN';
+            const supplierTotalValue = supplierMatch ? Number(supplierMatch.total) : NaN;
+            const supplierTotalKobo = Number.isFinite(supplierTotalValue) ? Math.round(supplierTotalValue * 100) : null;
+            const amountMatches = supplierCurrencyMatches && Number.isSafeInteger(supplierTotalKobo) && Number.isSafeInteger(Number(order.supplierExpectedTotalKobo)) && supplierTotalKobo === Number(order.supplierExpectedTotalKobo);
+            const quantityMatches = supplierMatch && Number(supplierMatch.quantity) === Number(order.quantity);
+            return <article key={order.id} className="lx-credential">
+              <b>{order.productName}</b><strong style={{ color:'#a77b32',fontSize:18 }}>{naira(order.amountKobo)}</strong>
+              <small>Customer reference: {order.id}</small><small>Customer ID: {order.userId}</small>
+              <small>Category {order.categoryId ?? '—'} · Quantity {order.quantity}</small>
+              <small>Status: {String(order.status).replaceAll('_',' ').toUpperCase()}</small>
+              <small>Supplier order: {order.providerOrderId || 'Not confirmed'}</small>
+              {supplierMatch ? <div className="lx-admin-notice" style={{marginTop:8}}>
+                <b>Exact supplier reference match found</b>
+                <small style={{display:'block'}}>Supplier status: {String(supplierMatch.status ?? 'unknown').toUpperCase()}</small>
+                <small style={{display:'block'}}>Quantity: {quantityMatches ? 'MATCH' : 'MISMATCH'} · Currency: {supplierCurrencyMatches ? 'NGN' : 'NOT NGN / UNKNOWN'} · Amount: {amountMatches ? 'MATCH' : 'MISMATCH'}</small>
+                <small style={{display:'block'}}>Supplier total: {supplierMatch.currency ?? 'NGN'} {supplierMatch.total ?? '—'} · Supplier quantity: {supplierMatch.quantity ?? '—'}</small>
+              </div> : <small>No exact supplier order reference match is currently available.</small>}
+              <small>Encrypted delivery saved: {order.hasEncryptedDelivery ? 'Yes' : 'No'}</small>
+              {order.failureReason && <small>Supplier response: {order.failureReason}</small>}
+              <small>Last update: {order.updatedAt ? new Date(order.updatedAt).toLocaleString() : '—'}</small>
+            </article>;
+          })}
+        </div> : <div className="lx-admin-empty">No Social Logs orders currently require reconciliation.</div>}
+      </section>}
+      {tab === 'logs' && admin && <section style={styles.card}>
+        <h2 style={{marginTop:0}}>Boost Socials reconciliation</h2>
+        <p>Review customer wallet reservations against the supplier's Boost order history. This is a read-only review: no automatic capture, release, refund or retry is performed.</p>
+        <div className="lx-admin-notice">Only an exact supplier order ID is treated as a match. Check the supplier status, quantity, currency and amount before taking any manual action. Uncertain outcomes must not be retried.</div>
+        <button type="button" style={{...styles.button,marginTop:12}} disabled={boostReconciliationBusy} onClick={()=>{setBoostReconciliationBusy(true);void api.get('/api/admin/xclusiveplugs/boost-reconciliation').then(result=>{setBoostReconciliation(Array.isArray(result.data?.orders)?result.data.orders:[]);setBoostSupplierHistory(Array.isArray(result.data?.supplierOrders)?result.data.supplierOrders:[]);setBoostReconciliationError('');}).catch(()=>setBoostReconciliationError('Boost reconciliation queue could not be loaded.')).finally(()=>setBoostReconciliationBusy(false));}}><RefreshCw size={15}/> Refresh Boost queue</button>
+        {boostReconciliationError && <p role="alert" style={{color:'#a33'}}>{boostReconciliationError}</p>}
+        <h3 style={{marginTop:20}}>Supplier Boost order history</h3>
+        {boostSupplierHistory.length ? <div style={{display:'grid',gap:10}}>{boostSupplierHistory.map((item:any,index:number)=><article key={String(item.orderId??index)} className="lx-credential"><b>{item.serviceName||'Boost service'}</b><small>Supplier order: {item.orderId??'—'} · {String(item.status??'unknown').toUpperCase()}</small><small>Quantity: {item.quantity??'—'} · {item.currency??'NGN'} {item.price??'—'}</small></article>)}</div> : <div className="lx-admin-empty">No supplier Boost orders returned.</div>}
+        <h3 style={{marginTop:20}}>Customer reservations needing review</h3>
+        {boostReconciliationBusy ? <div className="lx-admin-empty">Loading Boost reconciliation…</div> : boostReconciliation.length ? <div style={{display:'grid',gap:12}}>{boostReconciliation.map((order:any)=>{
+          const match=order.providerOrderId?boostSupplierHistory.find((item:any)=>String(item.orderId)===String(order.providerOrderId)):null;
+          const currencyOk=match&&String(match.currency??'').toUpperCase()==='NGN';
+          const supplierAmount=match?Number(match.price):NaN;
+          const amountOk=currencyOk&&Number.isFinite(supplierAmount)&&Math.round(supplierAmount*100)===Number(order.amountKobo);
+          const quantityOk=match&&Number(match.quantity)===Number(order.quantity);
+          return <article key={order.id} className="lx-credential">
+            <b>{order.serviceName}</b><strong style={{color:'#a77b32',fontSize:18}}>{naira(order.amountKobo)}</strong>
+            <small>Customer reference: {order.id} · Customer ID: {order.userId}</small>
+            <small>Category: {order.category||'—'} · Service ID: {order.serviceId||'—'} · Quantity: {order.quantity}</small>
+            <small>Status: {String(order.status).replaceAll('_',' ').toUpperCase()} · Supplier reference: {order.providerOrderId||'Not confirmed'}</small>
+            <small>Target: {order.link}</small>
+            {match?<div className="lx-admin-notice" style={{marginTop:8}}><b>Exact supplier order reference match</b><small style={{display:'block'}}>Supplier status: {String(match.status??'unknown').toUpperCase()}</small><small style={{display:'block'}}>Quantity: {quantityOk?'MATCH':'MISMATCH'} · Currency: {currencyOk?'NGN':'MISMATCH / UNKNOWN'} · Amount: {amountOk?'MATCH':'MISMATCH'}</small></div>:<small>No exact supplier order reference match is currently available.</small>}
+            {order.failureReason&&<small>Recorded supplier response: {order.failureReason}</small>}
+            <small>Last updated: {order.updatedAt?new Date(order.updatedAt).toLocaleString():'—'}</small>
+          </article>;
+        })}</div>:<div className="lx-admin-empty">No Boost Socials reservations currently require reconciliation.</div>}
+      </section>}
+      {tab === 'payments' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>OPay transfer verification</h2>
+        <p style={{ color: '#778397' }}>Check your OPay account transaction history first. A customer's transfer reference alone is not proof of payment. Approve only when the exact amount has arrived.</p>
+        <button style={{ ...styles.button, marginBottom: 16 }} onClick={() => void load()}><RefreshCw size={15} /> Refresh orders</button>
+        {adminOrders.filter(order => order.paymentMethod === 'opay_manual_transfer').length ? adminOrders.filter(order => order.paymentMethod === 'opay_manual_transfer').map(order => <div key={order.id} className="lx-credential" style={{ marginBottom: 14 }}>
+          <b>{order.items.map(item => item.name + ' × ' + item.quantity).join(', ')}</b>
+          <small>Order: {order.id}</small>
+          <small>Customer: {order.email}</small>
+          <strong style={{ color: '#a77b32', fontSize: 20 }}>{naira(order.amount)}</strong>
+          <small>Status: {order.status.toUpperCase()} · {String(order.paymentStatus || 'awaiting_customer_transfer').replaceAll('_', ' ').toUpperCase()}</small>
+          <small>Transfer reference: {order.transferReference || 'Not submitted yet'}</small>
+          {order.paymentStatus === 'awaiting_verification' && order.status !== 'paid' && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button disabled={busy} style={styles.button} onClick={() => void reviewOrder(order.id, 'approve')}>Confirm funds & approve</button>
+            <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewOrder(order.id, 'reject')}>Reject</button>
+          </div>}
+          {order.status === 'paid' && <small style={{ color: '#16804a', fontWeight: 700 }}>APPROVED · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>}
+        </div>) : <p style={{ color: '#778397' }}>No OPay orders have been created yet.</p>}
+      </section>}
+      {tab === 'esimPayments' && admin && <section style={styles.card}>
+        <h2 style={{marginTop:0}}>eSIM OPay payment verification</h2>
+        <p style={{color:'#778397'}}>Verify each transfer directly in your OPay transaction history. Submitting a transfer reference does not confirm payment. Confirming payment here does not place a supplier order.</p>
+        <button style={{...styles.button,marginBottom:16}} onClick={()=>void load()}><RefreshCw size={15}/> Refresh eSIM payments</button>
+        {adminEsimPayments.length ? adminEsimPayments.map(order=><div key={order.reference} className='lx-credential' style={{marginBottom:14}}>
+          <b>{order.details?.planName || 'eSIM package'} · {order.details?.destination || 'Destination unavailable'}</b>
+          <small>Payment: {order.reference}</small><small>Customer ID: {order.userId}</small>
+          <strong style={{color:'#a77b32',fontSize:20}}>₦{(Number(order.amountKobo||0)/100).toLocaleString('en-NG')}</strong>
+          <small>Status: {String(order.paymentStatus||order.status).replaceAll('_',' ').toUpperCase()}</small>
+          <small>OPay transfer reference: {order.transferReference || 'Not submitted'}</small>
+          {order.paymentStatus==='awaiting_verification' && <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+            <button disabled={busy} style={styles.button} onClick={async()=>{if(!window.confirm('Have you independently confirmed this exact payment in OPay? This only marks payment confirmed; it does not order the eSIM.'))return;setBusy(true);try{await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'confirm_payment'});setMessage('eSIM payment confirmed. Supplier order has not been placed.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not confirm eSIM payment.');}finally{setBusy(false);}}}>Confirm payment</button>
+            <button disabled={busy} style={{...styles.button,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={async()=>{if(!window.confirm('Reject this eSIM payment submission?'))return;setBusy(true);try{await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'reject_payment'});setMessage('eSIM payment submission rejected.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not reject eSIM payment.');}finally{setBusy(false);}}}>Reject</button>
+          </div>}
+          {order.paymentStatus==='confirmed_manually'&&<div style={{display:'grid',gap:8,marginTop:10}}>
+            <small style={{color:'#16804a',fontWeight:700}}>PAYMENT CONFIRMED · SUPPLIER STATUS: {String(order.supplierOrderStatus||'not_placed').replaceAll('_',' ').toUpperCase()}</small>
+            {order.providerOrderId && order.supplierOrderStatus!=='delivered' && <button disabled={busy || esimSyncBusy===order.reference} style={{...styles.button,background:'#fff',color:'#0A1931',border:'1px solid #D4AF37',display:'inline-flex',alignItems:'center',gap:7}} onClick={async()=>{setEsimSyncBusy(order.reference);try{const result=await api.get('/api/esimtrade/order-status',{params:{reference:order.reference}});const data=result.data||{};setMessage(data.deliveryAvailable?'Supplier delivery retrieved securely. Refresh the customer order list to confirm the activation details are available.':('Supplier status checked: '+String(data.status||'processing')+'. Activation details have not been returned yet.'));await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not retrieve supplier status. Please try again.');}finally{setEsimSyncBusy('');}}}><RefreshCw size={15}/>{esimSyncBusy===order.reference?'Checking supplier…':'Sync supplier status / retrieve delivery'}</button>}
+            {!order.providerOrderId && ['ordered','unknown','submitting'].includes(String(order.supplierOrderStatus||'')) && <small style={{color:'#8a6a2c'}}>Supplier order number has not been returned yet. Refresh this payment later to check again.</small>}
+            {!['ordered','delivered','submitting'].includes(String(order.supplierOrderStatus||'not_placed'))&&<button disabled={busy} style={styles.button} onClick={async()=>{if(!window.confirm('Payment was confirmed. Place this eSIM order with eSIMTrade now? This will spend supplier wallet funds.'))return;setBusy(true);try{const result=await api.patch('/api/admin/esim-payments',{reference:order.reference,action:'place_supplier_order'});setMessage(result.data?.supplierOrderCreated?'Supplier order submitted. Refresh to check delivery status.':'Supplier order status updated.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not place the eSIM supplier order. Check the order status before retrying.');}finally{setBusy(false);}}}>Place eSIM supplier order</button>}
+          </div>}
+        </div>) : <p style={{color:'#778397'}}>No eSIM payment requests have been created yet.</p>}
+      </section>}
+      {tab === 'walletReviews' && admin && <section style={styles.card}>
+        <h2 style={{ marginTop: 0 }}>Wallet bank-transfer requests</h2>
+        <p style={{ color: '#778397' }}>Check the incoming transaction in OPay yourself. A submitted reference is not proof of payment. Only approve after confirming the exact amount has arrived.</p>
+        <button style={{ ...styles.button, marginBottom: 16 }} onClick={() => void load()}><RefreshCw size={15} /> Refresh requests</button>
+        {bankTopups.length ? bankTopups.map(item => <div key={item.id} className="lx-credential" style={{ marginBottom: 14 }}>
+          <b>Customer wallet funding</b><small>Request: {item.id}</small><small>Customer: {item.email || item.userId}</small>
+          <strong style={{ color: '#a77b32', fontSize: 20 }}>{naira(item.amountKobo)}</strong>
+          <small>Submitted: {new Date(item.createdAt).toLocaleString()}</small><small>Transfer reference: {item.transferReference || 'Not supplied'}</small>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button disabled={busy} style={styles.button} onClick={() => void reviewWalletTopup(item.id, 'approve')}>Confirm funds & credit wallet</button>
+            <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewWalletTopup(item.id, 'reject')}>Reject</button>
+          </div>
+        </div>) : <p style={{ color: '#778397' }}>No wallet bank-transfer requests are awaiting review.</p>}
+      </section>}
+      {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
+        <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
+        <button style={{ ...styles.button, marginTop: 14 }} disabled={busy} onClick={() => void saveManual()}><Plus size={15} /> Add account manually</button>
+        <hr style={{ border: 0, borderTop: '1px solid #e4e9ef', margin: '24px 0' }} />
+        <h3>Bulk CSV upload</h3><p style={{ color: '#778397', fontSize: 13 }}>Format: productId,account,password,notes — one account per row. Use the product ID shown in the Product dropdown above.</p>
+        <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={e => void readFile(e.target.files?.[0])} />
+        <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'productId,account,password,notes\n2,user@example.com,Pass123,30-day access'} />
+        <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
+        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b><div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{item.status === 'available' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'unavailable')}>Mark unavailable</button>}{item.status === 'unavailable' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'available')}>Mark available</button>}{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void removeInventoryItem(item)}>Remove unused stock</button>}</div></div>)}</div>
+      </section>}
+      {!admin && <section className="lx-customer-care-dashboard">
+        <div className="lx-care-copy"><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div className="lx-care-actions">
+          <button onClick={() => navigateToTab('support')}>🎧 Get Help</button>
+          <button onClick={() => navigateToTab('assistant')}>📊 Learn About</button>
+          <button onClick={() => { setSupportQuestion('I have a question about LogifyX services.'); navigateToTab('support'); }}>💬 Ask Questions</button>
+        </div></div>
+        <div className="lx-care-agent"><span>👨‍💼</span><b>Chat with Us →</b><button onClick={() => { setSupportDraft('Hello LogifyX team, I would like to chat with customer care.'); navigateToTab('support'); }}>Chat with Us</button></div>
+      </section>}
+      {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
+      {!admin && <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>}
+      </div></main>
+    </div>
+    {!admin && <nav className="lx-mobile-bottom-nav" aria-label="Customer navigation">
+      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => navigateToTab('dashboard')}><Home/><small>Home</small></button>
+      <button className={tab === 'orders' ? 'active' : ''} onClick={() => navigateToTab('orders')}><History/><small>Orders</small></button>
+      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => navigateToTab('wallet')}><Wallet/><small>Wallet</small></button>
+      <button className={tab === 'profile' ? 'active' : ''} onClick={() => navigateToTab('profile')}><UserRound/><small>Profile</small></button>
+    </nav>}
+  </div>;
+}
++Number(esimTradeBalance.balance).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : (esimTradeBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:12,color:'#4B5563'}}>USD · Live read-only supplier balance</div>
+            <p style={{fontSize:14,lineHeight:1.6,color:'#333333',margin:'12px 0 0'}}>eSIMTrade orders are paid from this prepaid USD wallet. Top up directly with the supplier; LogifyX does not collect or hold these funds.</p>
+            {esimTradeBalanceError && <div style={{marginTop:10,color:'#9B2C2C',fontSize:13}}>{esimTradeBalanceError}</div>}
+            <div style={{display:'flex',gap:9,flexWrap:'wrap',marginTop:14}}>
+              <button type="button" disabled={esimTradeBalanceBusy} onClick={()=>void loadEsimTradeBalance()} style={{...styles.button,background:'#FACC15',color:'#0A1931'}}><RefreshCw size={15}/>{esimTradeBalanceBusy?'Refreshing…':'Refresh eSIMTrade balance'}</button>
+              <a href="https://esimtrade.com/" target="_blank" rel="noopener noreferrer" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',padding:'12px 16px',borderRadius:9,background:'#0A1931',color:'#FFFFFF',fontWeight:800,textDecoration:'none'}}>Open eSIMTrade account ↗</a>
+            </div>
+            <small style={{display:'block',marginTop:10,color:'#6B7280'}}>Sign in to the official eSIMTrade account to access wallet funding and transaction records. The direct wallet funding URL is not exposed in the public supplier documentation.</small>
           </article>
         </div>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:16}}>
