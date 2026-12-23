@@ -66,7 +66,10 @@ export default async function handler(request:Request,response:ApiResponse) {
     if(!plansResponse.ok) { response.status(502).json({error:'The eSIM supplier could not validate this package. Please try again.'}); return; }
     const payload=await plansResponse.json() as any;
     const raw=payload?.data??payload;
-    const plans=Array.isArray(raw)?raw:Array.isArray(raw?.plans)?raw.plans:[];
+    const sourceRows=Array.isArray(raw)?raw:Array.isArray(raw?.plans)?raw.plans:raw?[raw]:[];
+    const plans=sourceRows.flatMap((row:any)=>Array.isArray(row?.packageList)
+      ? row.packageList.map((item:any)=>({...item,locationName:item.locationName??item.locationNetworkList?.[0]?.locationName??row.locationName??row.name,locationCode:item.locationCode??item.location??row.locationCode??''}))
+      : [row]);
     const plan=plans.find((item:any)=>String(item.slug??'')===slug);
     if(!plan) { response.status(409).json({error:'This eSIM package is no longer available. Refresh the catalogue.'}); return; }
 
