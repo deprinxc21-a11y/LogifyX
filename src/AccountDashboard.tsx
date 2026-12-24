@@ -309,6 +309,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         setWalletBalance(Number(result.data?.balanceKobo) || 0);
         setWalletReservedKobo(Number(result.data?.reservedKobo) || 0);
         setWalletSpentThisMonthKobo(Number(result.data?.spentThisMonthKobo) || 0);
+        setWalletLifetimeDepositedKobo(Number(result.data?.lifetimeDepositedKobo)||0);
+        setWalletLifetimeSpentKobo(Number(result.data?.lifetimeSpentKobo)||0);
+        setWalletLifetimeRefundedKobo(Number(result.data?.lifetimeRefundedKobo)||0);
         setWalletTransactions(Array.isArray(result.data?.transactions) ? result.data.transactions : []);
       } catch {
         // Keep the last successfully loaded wallet values visible if supplier status is unavailable.
@@ -1052,7 +1055,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           const money = (amount:number) => '₦'+(Math.abs(amount)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
           return <>
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10,margin:'18px 0'}}>
-              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Available balance</small><b style={{display:'block',fontSize:23,color:'#102746'}}>{naira(walletBalance)}</b></div>\n              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Total deposited</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(walletLifetimeDepositedKobo)}</b></div>\n              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Total spent</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(walletLifetimeSpentKobo)}</b></div>\n              <div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Refunds received</small><b style={{display:'block',fontSize:18,color:'#a66a13'}}>{money(walletLifetimeRefundedKobo)}</b></div>
+              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Available balance</small><b style={{display:'block',fontSize:23,color:'#102746'}}>{naira(walletBalance)}</b></div>
+              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Total deposited</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(walletLifetimeDepositedKobo)}</b></div>
+              <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Total spent</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(walletLifetimeSpentKobo)}</b></div>
+              <div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Refunds received</small><b style={{display:'block',fontSize:18,color:'#a66a13'}}>{money(walletLifetimeRefundedKobo)}</b></div>
               <div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Reserved / on hold</small><b style={{display:'block',fontSize:18,color:'#a66a13'}}>{money(reserved)}</b></div>
               <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Spent this month</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(spentMonth)}</b></div>
             </div>
