@@ -839,6 +839,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setCsv(await file.text());
   };
 
+  const sendResendTest = async () => {
+    setResendBusy(true);
+    setResendStatus(null);
+    try {
+      const result = await api.post('/api/admin/resend-test', {});
+      setResendStatus(result.data ?? { error: 'No test result returned.' });
+    } catch (error: any) {
+      setResendStatus(error?.response?.data ?? { error: error instanceof Error ? error.message : 'Resend test could not be completed.' });
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
   const checkResendStatus = async () => {
     setResendBusy(true);
     setResendStatus(null);
@@ -1564,6 +1577,17 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewWalletTopup(item.id, 'reject')}>Reject</button>
           </div>
         </div>) : <p style={{ color: '#778397' }}>No wallet bank-transfer requests are awaiting review.</p>}
+      </section>}
+      {tab === 'admin' && admin && <section style={{...styles.card,marginBottom:18}}>
+        <h2 style={{marginTop:0}}>Refund email delivery test</h2>
+        <p style={{color:'#778397'}}>Send a test message to deprinxc27@gmail.com. This does not create an order, issue a refund, or change any wallet balance.</p>
+        <button type="button" style={styles.button} disabled={resendBusy} onClick={()=>void sendResendTest()}>{resendBusy?'Checking and sending…':'Send test email'}</button>
+        {resendStatus && <div role="status" style={{marginTop:12,padding:12,borderRadius:10,background:resendStatus.sent?'#edf8f0':'#fff5ed',color:'#172940'}}>
+          <strong>{resendStatus.sent?'Resend accepted the test email':resendStatus.error||'Test result'}</strong>
+          {resendStatus.message && <p>{resendStatus.message}</p>}
+          {resendStatus.providerStatus && <small>Provider HTTP status: {resendStatus.providerStatus}</small>}
+          {resendStatus.providerMessageId && <p><small>Message reference: {resendStatus.providerMessageId}</small></p>}
+        </div>}
       </section>}
       {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
         <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
