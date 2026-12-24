@@ -1,5 +1,5 @@
 import { getAuthenticatedUser, getRecord, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
 type ProviderOrder = StoredRecord & { userId:string; kind:string; status:string; amountKobo:number; details?:Record<string,unknown> };
 type MarketplaceOrder = StoredRecord & { userId:string; status:string; fulfillmentStatus:string; paymentMethod:string; amount:number; deliveredAt?:string; updatedAt?:string };
@@ -13,6 +13,9 @@ async function ensureWallet(userId: string): Promise<Wallet> {
   return wallet;
 }
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control', 'private, no-store, max-age=0');
+  response.setHeader?.('Pragma', 'no-cache');
+  response.setHeader?.('Vary', 'Authorization');
   try {
     if (request.method !== 'GET') { response.status(405).json({ error: 'Method not allowed.' }); return; }
     const user = await getAuthenticatedUser(request);
