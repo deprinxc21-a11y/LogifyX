@@ -44,15 +44,13 @@ export default async function handler(request: Request, response: ApiResponse) {
     const reconciliationDeltaKobo = accounting.depositsKobo + accounting.adjustmentCreditsKobo - accounting.adjustmentDebitsKobo - (balanceKobo + reservedKobo + accounting.spentKobo - accounting.refundsKobo);
     const now = new Date();
     const monthStart = new Date(now.getFullYear(),now.getMonth(),1).toISOString();
-    const completedMarketplaceSpentKobo = marketplaceRows.filter(order=>
-      order.userId===user.$id && order.paymentMethod==='wallet' &&
-      String(order.status).toLowerCase()==='paid' && String(order.fulfillmentStatus).toLowerCase()==='delivered' &&
-      String(order.deliveredAt??order.updatedAt??order.createdAt??'')>=monthStart
-    ).reduce((sum,order)=>sum+Math.max(0,Number(order.amount)||0),0);
-    const providerSpentKobo = providerOrders.filter(row=>
-      row.status==='captured' && (row.kind==='logs' || row.kind==='sms' || supplierComplete(row)) && String(row.updatedAt??row.createdAt??'')>=monthStart
-    ).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
-    const spentThisMonthKobo = completedMarketplaceSpentKobo + providerSpentKobo;
+    const spentThisMonthKobo = ledgerRows.filter((row:any)=>
+      String(row.status??'').toLowerCase()==='successful' &&
+      String(row.createdAt??'')>=monthStart &&
+      ((String(row.type??'').toLowerCase()==='debit' && /purchase from logifyx marketplace/i.test(String(row.description??''))) ||
+       /provider_finalization_capture/i.test(String(row.type??'')))
+    ).reduce((sum:number,row:any)=>sum+Math.max(0,Number(row.amountKobo??row.amount)||0),0);
+
     response.status(200).json({
       balanceKobo, reservedKobo, spentThisMonthKobo,
       reconciliationDeltaKobo,
