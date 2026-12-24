@@ -863,7 +863,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       const result = await api.post('/api/admin/resend-test', {});
       setResendStatus(result.data ?? { error: 'No test result returned.' });
     } catch (error: any) {
-      setResendStatus(error?.response?.data ?? { error: error instanceof Error ? error.message : 'Resend test could not be completed.' });
+      setResendStatus(error?.data ?? { error: error instanceof Error ? error.message : 'Resend test could not be completed.', status: error?.status, code: error?.code, path: error?.path });
     } finally {
       setResendBusy(false);
     }
@@ -884,7 +884,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     try{
       const result=await api.post('/api/admin/email-send',{recipientIds:emailSelectedRecipients,template:emailTemplate,subject:emailSubject.trim(),body:emailBody.trim()});
       setEmailSendResult(result.data||{error:'No send result returned.'});
-    }catch(error:any){setEmailSendResult(error?.response?.data||{error:error instanceof Error?error.message:'Email sending failed.'});}
+    }catch(error:any){setEmailSendResult(error?.data||{error:error instanceof Error?error.message:'Email sending failed.',status:error?.status,code:error?.code,path:error?.path});}
     finally{setEmailSendBusy(false);}
   };
 
