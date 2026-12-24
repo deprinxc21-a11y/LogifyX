@@ -10,10 +10,14 @@ export function summarizeWallet(ledger: StoredRecord[], providerOrders: StoredRe
   const marketplaceSpentKobo = ledger.filter(row => successful(row) && String(row.type ?? '').toLowerCase()==='debit' && /purchase from logifyx marketplace/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const providerSpentKobo = ledger.filter(row => successful(row) && /provider_finalization_capture/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const refundsKobo = ledger.filter(row => successful(row) && /provider_cancellation_refund|provider_finalization_release|refund|wallet return/i.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
+  // Only refunds of captured purchases offset lifetime spend in the reconciliation equation.
+  // Reservation releases were never counted as spend, so subtracting them again would
+  // create a false mismatch even though the wallet balance is correct.
+  const capturedPurchaseRefundsKobo = ledger.filter(row => successful(row) && /provider_cancellation_refund/i.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const releasedKobo = ledger.filter(row => successful(row) && /provider_finalization_release/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const adjustmentCreditsKobo = ledger.filter(row => successful(row) && String(row.type ?? '').toLowerCase()==='credit' && !/top.?up|wallet funding|deposit|funding|refund|provider_finalization_release/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const adjustmentDebitsKobo = ledger.filter(row => successful(row) && String(row.type ?? '').toLowerCase()==='debit' && !/purchase from logifyx marketplace/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const reservedKobo = providerOrders.filter(row => ['reserved','provider_pending'].includes(String(row.status ?? '').toLowerCase()) || (String(row.kind)==='smm' && String(row.status)==='captured' && !supplierComplete(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const spentKobo = marketplaceSpentKobo + providerSpentKobo;
-  return { depositsKobo, spentKobo, refundsKobo, releasedKobo, adjustmentCreditsKobo, adjustmentDebitsKobo, reservedKobo };
+  return { depositsKobo, spentKobo, refundsKobo, capturedPurchaseRefundsKobo, releasedKobo, adjustmentCreditsKobo, adjustmentDebitsKobo, reservedKobo };
 }
