@@ -234,3 +234,23 @@ export async function updateRecord(tableId: string, id: string, patch: Record<st
   });
   return updated;
 }
+
+/** Resolve a customer's account email server-side for transactional notices.
+ * Uses the Appwrite server key; never expose this endpoint or key to the browser.
+ */
+export async function getUserEmailById(userId: string): Promise<string | null> {
+  requireServerConfig();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(userId)) return null;
+  const response = await fetch(
+    `${endpoint!.replace(/\/+$/, '')}/users/${encodeURIComponent(userId)}`,
+    {
+      method: 'GET',
+      headers: { accept: 'application/json', 'X-Appwrite-Project': projectId!, 'X-Appwrite-Key': apiKey! },
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!response.ok) return null;
+  const user = await response.json() as { email?: unknown; emailVerification?: unknown };
+  const email = typeof user.email === 'string' ? user.email.trim() : '';
+  return user.emailVerification === true && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ? email : null;
+}
