@@ -2,9 +2,11 @@ import { Query, Users } from 'node-appwrite';
 import { getAdminClient, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 import { summarizeWallet } from '../_lib/wallet-summary.js';
 
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name:string,value:string)=>void; json: (body: unknown) => void };
 
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Vary','Authorization');
   try {
     const admin = await requireAdmin(request);
     const usersApi = new Users(getAdminClient());
