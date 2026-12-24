@@ -1636,7 +1636,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div>
         <label style={{display:'block',marginTop:16}}>Email subject<input style={styles.input} maxLength={160} value={emailSubject} onChange={e=>{setEmailTemplate('custom');setEmailSubject(e.target.value)}}/></label>
         <label style={{display:'block',marginTop:12}}>Email message<textarea style={{...styles.input,minHeight:190,lineHeight:1.6}} maxLength={12000} value={emailBody} onChange={e=>{setEmailTemplate('custom');setEmailBody(e.target.value)}}/></label>
-        <p style={{color:'#778397',fontSize:12}}>Personalisation tokens: {{'{{name}}'}} and {{'{{email}}'}}. Template drafts can be edited before sending. Sending is limited to 50 recipients per request.</p>
+        <p style={{color:'#778397',fontSize:12}}>Personalisation tokens: <code>{'{{name}}'}</code> and <code>{'{{email}}'}</code>. Template drafts can be edited before sending. Sending is limited to 50 recipients per request.</p>
         <button type="button" style={{...styles.button,marginTop:8}} disabled={emailSendBusy||!emailSelectedRecipients.length} onClick={()=>void sendCustomerEmails()}>{emailSendBusy?'Sending emails…':`Review and send to ${emailSelectedRecipients.length} customer(s)`}</button>
         {emailSendResult&&<div role="status" style={{marginTop:14,padding:14,borderRadius:10,background:emailSendResult.error?'#fff5ed':'#edf8f0',color:'#172940'}}>
           <b>{emailSendResult.error||'Email send completed'}</b>
