@@ -27,7 +27,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       listRecords<ProviderOrder>(TABLES.providerOrders, [userQuery]),
       listRecords<MarketplaceOrder>(TABLES.orders, [userQuery]),
     ]);
-    const providerOrders = providerRows.filter(row=>row.userId===user.$id && ['logs','smm'].includes(row.kind));
+    const providerOrders = providerRows.filter(row=>row.userId===user.$id && ['logs','smm','sms'].includes(row.kind));
     const providerById = new Map(providerOrders.map(row=>[row.id,row]));
     const supplierComplete = (row:ProviderOrder) => /^(completed|complete|delivered|success|successful)$/i.test(String(row.details?.supplierStatus??''));
     const transactions = ledgerRows.map((row:any)=>{
@@ -48,7 +48,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       String(order.deliveredAt??order.updatedAt??order.createdAt??'')>=monthStart
     ).reduce((sum,order)=>sum+Math.max(0,Number(order.amount)||0),0);
     const providerSpentKobo = providerOrders.filter(row=>
-      row.status==='captured' && (row.kind==='logs' || supplierComplete(row)) && String(row.updatedAt??row.createdAt??'')>=monthStart
+      row.status==='captured' && (row.kind==='logs' || row.kind==='sms' || supplierComplete(row)) && String(row.updatedAt??row.createdAt??'')>=monthStart
     ).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
     const spentThisMonthKobo = completedMarketplaceSpentKobo + providerSpentKobo;
     response.status(200).json({
