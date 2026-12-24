@@ -51,7 +51,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const result=checked.data??checked;const status=String(result.status||'').toLowerCase();const code=result.code==null?'':String(result.code);
     const confirmed=!code&&(['cancelled','canceled','refunded','expired'].includes(status)||result.refunded===true);
     const now=new Date().toISOString();
-    const next={...order,details:{...(order.details||{}),providerStatus:status,refunded:Boolean(result.refunded),adminCancelRequestedAt:now,adminCancelRequestedBy:admin.email||admin.$id},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId}),updatedAt:now};
+    const next={...order,details:{...(order.details||{}),providerStatus:status,refunded:Boolean(result.refunded),adminCancelRequestedAt:now,adminCancelRequestedBy:admin.email||admin.$id},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:code||null,providerOrderId:order.providerOrderId}),updatedAt:now};
     await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:order.userId,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,providerOrderId:String(order.providerOrderId),payload:JSON.stringify(next),createdAt:String(order.createdAt||now),updatedAt:now}});
     if(confirmed){
       await markProviderFailed(id,'Administrator requested cancellation; supplier confirmed cancellation/expiry without an SMS code.');
