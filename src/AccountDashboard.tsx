@@ -135,7 +135,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre'>(initialTab);
   const tabHistoryRef = useRef<typeof tab[]>([]);
   const navigateToTab = (nextTab: typeof tab) => {
     if (nextTab === tab) return;
@@ -201,6 +201,23 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [message, setMessage] = useState('');
   const [resendStatus, setResendStatus] = useState<any>(null);
   const [resendBusy, setResendBusy] = useState(false);
+  const [emailTemplate, setEmailTemplate] = useState('welcome');
+  const [emailRecipientSearch, setEmailRecipientSearch] = useState('');
+  const [emailSelectedRecipients, setEmailSelectedRecipients] = useState<string[]>([]);
+  const [emailSubject, setEmailSubject] = useState('Welcome to LogifyX');
+  const [emailBody, setEmailBody] = useState('Thank you for joining LogifyX. We are glad to have you with us.');
+  const [emailSendBusy, setEmailSendBusy] = useState(false);
+  const [emailSendResult, setEmailSendResult] = useState<any>(null);
+  const emailTemplates: Record<string,{label:string;subject:string;body:string}> = {
+    welcome:{label:'Welcome to LogifyX',subject:'Welcome to LogifyX',body:'Hello {{name}},\n\nWelcome to LogifyX! Your account is ready. Explore our marketplace and enjoy a simple, secure shopping experience.\n\nVisit https://www.logifyx.xyz/\n\nThe LogifyX Team'},
+    order_received:{label:'Order received',subject:'We received your LogifyX order',body:'Hello {{name}},\n\nWe have received your order {{orderId}}. You can check its progress from your LogifyX account.\n\nThank you for choosing LogifyX.'},
+    payment_confirmed:{label:'Payment confirmed',subject:'Your LogifyX payment is confirmed',body:'Hello {{name}},\n\nYour payment has been confirmed. You can sign in to LogifyX to view your order and payment details.'},
+    order_delivered:{label:'Order delivered',subject:'Your LogifyX order has been delivered',body:'Hello {{name}},\n\nYour LogifyX order has been marked as delivered. Please sign in to view your purchase details.'},
+    refund_processed:{label:'Refund processed',subject:'Your LogifyX refund has been processed',body:'Hello {{name}},\n\nYour refund has been processed and returned to your LogifyX wallet. Sign in to view your updated wallet balance and transaction history.'},
+    wallet_funded:{label:'Wallet funded',subject:'Your LogifyX wallet has been funded',body:'Hello {{name}},\n\nYour LogifyX wallet funding has been confirmed. Sign in to view your available balance.'},
+    service_update:{label:'Service update',subject:'An update from LogifyX',body:'Hello {{name}},\n\nWe have an update about LogifyX services. Please sign in to your account for the latest information.'},
+    promotion:{label:'Promotion / announcement',subject:'News and offers from LogifyX',body:'Hello {{name}},\n\nWe have news to share with you from LogifyX. Visit our marketplace to see the latest updates.'}
+  };
   const [productId, setProductId] = useState('1');
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
@@ -852,6 +869,25 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }
   };
 
+  const chooseEmailTemplate = (key:string) => {
+    setEmailTemplate(key);
+    const selected = emailTemplates[key];
+    if(selected){setEmailSubject(selected.subject);setEmailBody(selected.body);}
+  };
+  const toggleEmailRecipient = (id:string) => setEmailSelectedRecipients(current => current.includes(id) ? current.filter(value=>value!==id) : [...current,id]);
+  const sendCustomerEmails = async () => {
+    if(!emailSelectedRecipients.length){setEmailSendResult({error:'Select at least one customer.'});return;}
+    if(!emailSubject.trim() || !emailBody.trim()){setEmailSendResult({error:'Enter an email subject and message.'});return;}
+    const confirmed = window.confirm(`Send “${emailSubject.trim()}” to ${emailSelectedRecipients.length} selected customer(s)? This will send real emails.`);
+    if(!confirmed)return;
+    setEmailSendBusy(true);setEmailSendResult(null);
+    try{
+      const result=await api.post('/api/admin/email-send',{recipientIds:emailSelectedRecipients,template:emailTemplate,subject:emailSubject.trim(),body:emailBody.trim()});
+      setEmailSendResult(result.data||{error:'No send result returned.'});
+    }catch(error:any){setEmailSendResult(error?.response?.data||{error:error instanceof Error?error.message:'Email sending failed.'});}
+    finally{setEmailSendBusy(false);}
+  };
+
   const checkResendStatus = async () => {
     setResendBusy(true);
     setResendStatus(null);
@@ -927,7 +963,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-brand"><span className="lx-admin-brand-mark">A</span><span><b>Admin</b><small>Control Panel</small></span></div>
         <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
-          ['dashboard','▦','Dashboard'],['users','♧','Users'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
+          ['dashboard','▦','Dashboard'],['emailCentre','✉','Email Centre'],['users','♧','Users'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['banners','▧','Advertisement Banners'],['storefront','▤','Storefront'],['admin','◇','Inventory'],['supportInbox','☏','Support'],['logsPrice','◇','Price Controls'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury']
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
         <div className="lx-admin-sidebar-bottom">
@@ -1577,6 +1613,37 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewWalletTopup(item.id, 'reject')}>Reject</button>
           </div>
         </div>) : <p style={{ color: '#778397' }}>No wallet bank-transfer requests are awaiting review.</p>}
+      </section>}
+      {admin && tab === 'emailCentre' && <section style={styles.card}>
+        <h2 style={{marginTop:0}}>Email Centre</h2>
+        <p style={{color:'#778397'}}>Choose an automated email template, select customers, review the message and confirm before sending. All messages are sent through the configured LogifyX Resend account.</p>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14}}>
+          <label>Automated email template<select style={styles.input} value={emailTemplate} onChange={e=>chooseEmailTemplate(e.target.value)}>{Object.entries(emailTemplates).map(([key,value])=><option key={key} value={key}>{value.label}</option>)}<option value="custom">Custom email</option></select></label>
+          <label>Search customers<input style={styles.input} value={emailRecipientSearch} onChange={e=>setEmailRecipientSearch(e.target.value)} placeholder="Search name or email"/></label>
+        </div>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',margin:'12px 0'}}>
+          <b>{emailSelectedRecipients.length} selected</b>
+          <button type="button" style={{...styles.button,padding:'8px 12px'}} onClick={()=>setEmailSelectedRecipients(appwriteUsers.filter(item=>item.email&&item.status&&(item.email+' '+item.name).toLowerCase().includes(emailRecipientSearch.trim().toLowerCase())).map(item=>item.id))}>Select filtered active customers</button>
+          <button type="button" style={{...styles.button,padding:'8px 12px',background:'#fff',color:'#0A1931',border:'1px solid #d9e0e8'}} onClick={()=>setEmailSelectedRecipients([])}>Clear selection</button>
+          <button type="button" style={{...styles.button,padding:'8px 12px'}} onClick={()=>void load()} disabled={busy}>Refresh customer list</button>
+        </div>
+        <div style={{maxHeight:260,overflowY:'auto',border:'1px solid #e5eaf0',borderRadius:12,padding:10,display:'grid',gap:7}}>
+          {appwriteUsers.filter(item=>item.email&&(item.email+' '+item.name+' '+item.id).toLowerCase().includes(emailRecipientSearch.trim().toLowerCase())).map(customer=><label key={customer.id} style={{display:'flex',gap:10,alignItems:'center',padding:8,borderBottom:'1px solid #f0f2f5'}}>
+            <input type="checkbox" checked={emailSelectedRecipients.includes(customer.id)} onChange={()=>toggleEmailRecipient(customer.id)}/>
+            <span><b>{customer.name||'Customer'}</b><small style={{display:'block',color:'#64748b'}}>{customer.email}</small></span>
+          </label>)}
+          {!appwriteUsers.some(item=>item.email&&(item.email+' '+item.name+' '+item.id).toLowerCase().includes(emailRecipientSearch.trim().toLowerCase()))&&<p style={{color:'#778397'}}>No customers with an email address match this search.</p>}
+        </div>
+        <label style={{display:'block',marginTop:16}}>Email subject<input style={styles.input} maxLength={160} value={emailSubject} onChange={e=>{setEmailTemplate('custom');setEmailSubject(e.target.value)}}/></label>
+        <label style={{display:'block',marginTop:12}}>Email message<textarea style={{...styles.input,minHeight:190,lineHeight:1.6}} maxLength={12000} value={emailBody} onChange={e=>{setEmailTemplate('custom');setEmailBody(e.target.value)}}/></label>
+        <p style={{color:'#778397',fontSize:12}}>Personalisation tokens: {{'{{name}}'}} and {{'{{email}}'}}. Template drafts can be edited before sending. Sending is limited to 50 recipients per request.</p>
+        <button type="button" style={{...styles.button,marginTop:8}} disabled={emailSendBusy||!emailSelectedRecipients.length} onClick={()=>void sendCustomerEmails()}>{emailSendBusy?'Sending emails…':`Review and send to ${emailSelectedRecipients.length} customer(s)`}</button>
+        {emailSendResult&&<div role="status" style={{marginTop:14,padding:14,borderRadius:10,background:emailSendResult.error?'#fff5ed':'#edf8f0',color:'#172940'}}>
+          <b>{emailSendResult.error||'Email send completed'}</b>
+          {emailSendResult.sent!==undefined&&<p>Accepted: {emailSendResult.sent} · Failed: {emailSendResult.failed||0}</p>}
+          {Array.isArray(emailSendResult.results)&&emailSendResult.results.map((item:any)=><div key={item.email} style={{fontSize:13,marginTop:5}}>{item.email} — {item.sent?'Accepted by Resend':item.error||'Failed'}</div>)}
+          <small>“Accepted” means Resend accepted the message; it is not proof that it reached the inbox.</small>
+        </div>}
       </section>}
       {tab === 'admin' && admin && <section style={{...styles.card,marginBottom:18}}>
         <h2 style={{marginTop:0}}>Refund email delivery test</h2>
