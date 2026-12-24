@@ -1,4 +1,5 @@
 import { getAuthenticatedUser, getRecord, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { summarizeWallet } from '../_lib/wallet-summary.js';
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 type Wallet = StoredRecord & { userId: string; balanceKobo: number };
 type ProviderOrder = StoredRecord & { userId:string; kind:string; status:string; amountKobo:number; details?:Record<string,unknown> };
@@ -37,10 +38,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (provider.status==='captured' && (provider.kind==='logs' || supplierComplete(provider))) return {...row,walletState:'completed'};
       return row;
     }).sort((a:any,b:any)=>String(b.createdAt??'').localeCompare(String(a.createdAt??'')));
-    const reservedKobo = providerOrders.filter(row=>
-      ['reserved','provider_pending'].includes(String(row.status)) ||
-      (row.kind==='smm' && row.status==='captured' && !supplierComplete(row))
-    ).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
+    const accounting = summarizeWallet(ledgerRows, providerOrders);
+    const reservedKobo = accounting.reservedKobo;
     const now = new Date();
     const monthStart = new Date(now.getFullYear(),now.getMonth(),1).toISOString();
     const completedMarketplaceSpentKobo = marketplaceRows.filter(order=>
@@ -54,6 +53,12 @@ export default async function handler(request: Request, response: ApiResponse) {
     const spentThisMonthKobo = completedMarketplaceSpentKobo + providerSpentKobo;
     response.status(200).json({
       balanceKobo:Number(wallet.balanceKobo)||0, reservedKobo, spentThisMonthKobo,
+      lifetimeDepositedKobo:accounting.depositsKobo,
+      lifetimeSpentKobo:accounting.spentKobo,
+      lifetimeRefundedKobo:accounting.refundsKobo,
+      releasedReservationsKobo:accounting.releasedKobo,
+      walletAdjustmentCreditsKobo:accounting.adjustmentCreditsKobo,
+      walletAdjustmentDebitsKobo:accounting.adjustmentDebitsKobo,
       transactions, providerOrders:providerOrders.map(row=>({
         id:row.id,kind:row.kind,status:row.status,amountKobo:Number(row.amountKobo)||0,
         createdAt:row.createdAt??null,updatedAt:row.updatedAt??null,
