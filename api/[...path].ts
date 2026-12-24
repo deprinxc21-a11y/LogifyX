@@ -14,6 +14,7 @@ import adminAi from '../server/api/admin/ai/[...path].js';
 import adminInventory from '../server/api/admin/inventory.js';
 import adminOrders from '../server/api/admin/orders.js';
 import adminUsers from '../server/api/admin/users.js';
+import adminNumbersCancel from '../server/api/admin/numbers/cancel.js';
 import adminOrderAction from '../server/api/admin/orders/[...path].js';
 import adminProducts from '../server/api/admin/products.js';
 import adminPriceControls from '../server/api/admin/price-controls.js';
@@ -99,6 +100,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/admin/product-image' || p === '/api/admin/digital-file', handler: adminUpload },
   { match: (p) => p === '/api/admin/orders', handler: adminOrders },
   { match: (p) => p === '/api/admin/users', handler: adminUsers },
+  { match: (p, method) => (p === '/api/admin/numbers/cancel' || p === '/api/admin/numbers-cancel') && (method === 'GET' || method === 'POST'), handler: adminNumbersCancel },
   { match: (p, method) => p === '/api/admin/wallet-topups' && method === 'GET', handler: adminWalletTopups },
   { match: (p, method) => p === '/api/admin/wallet-topups' && (method === 'GET' || method === 'POST'), handler: adminWalletTopups },
   { match: (p) => p.startsWith('/api/admin/orders/') && (p.endsWith('/approve') || p.endsWith('/reject')) && p.split('/').length === 6, handler: adminOrderAction },
