@@ -2,6 +2,10 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
+      "source": "/api/admin/numbers/cancel",
+      "destination": "/api/admin/numbers-cancel"
+    },
+    {
       "source": "/api/xclusiveplugs/wallet",
       "destination": "/api/xclusiveplugs-wallet"
     },
