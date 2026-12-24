@@ -1063,7 +1063,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             const primary = debit || sorted[0];
             const isRefund = Boolean(refund) || sorted.some((x:any)=>x.walletState==='refunded' || /finalization_release|cancellation_refund/i.test(String(x.type||x.entryType||'')));
             const isTopup = sorted.some((x:any)=>/top.?up|deposit|funding/i.test(String(x.entryType||x.description||x.type||''))) && !debit;
-            const description = String(primary.customerDescription||primary.description||primary.reason||primary.productName||primary.serviceName||(isTopup?'Wallet top-up':'Wallet transaction'))
+            const displayRow = refund || sorted.find((x:any)=>/^Payment for Order /i.test(String(x.customerDescription||''))) || sorted.find((x:any)=>/^Refund for Order /i.test(String(x.customerDescription||''))) || primary;
+            const description = String(isTopup?'Wallet top-up':displayRow.customerDescription||displayRow.description||displayRow.reason||displayRow.productName||displayRow.serviceName||'Wallet transaction')
               .replace(/provider order reservation captured|single provider purchase attempt claimed|provider order wallet reservation/ig,'')
               .replace(/supplier confirmed the boost order was not placed/ig,'The order could not be completed')
               .trim() || (isTopup?'Wallet top-up':'Order payment');
