@@ -46,6 +46,7 @@ import xclusiveBoostQuote from '../server/api/xclusiveplugs/boost-quote.js';
 import xclusiveBoostCancel from '../server/api/xclusiveplugs/boost-cancel.js';
 import xclusiveOrders from '../server/api/xclusiveplugs/orders.js';
 import xclusiveOrderDetail from '../server/api/xclusiveplugs/order-detail.js';
+import xclusiveOrderAction from '../server/api/xclusiveplugs/order-action.js';
 import xclusiveLogsOrders from '../server/api/xclusiveplugs/logs-orders.js';
 import xclusiveLogsPurchase from '../server/api/xclusiveplugs/logs-purchase.js';
 import xclusiveBoostPurchase from '../server/api/xclusiveplugs/boost-purchase.js';
@@ -150,6 +151,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p, method) => p === '/api/xclusiveplugs/wallet' && method === 'GET', handler: xclusiveWallet },
   { match: (p) => p === '/api/xclusiveplugs-orders', handler: xclusiveOrders },
   { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
+  { match: (p, method) => p === '/api/xclusiveplugs-order-action' && (method === 'GET' || method === 'POST'), handler: xclusiveOrderAction },
   { match: (p) => p === '/api/support/tickets', handler: support },
   { match: (p) => p.startsWith('/api/wallet/topup/'), handler: walletTopup },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
