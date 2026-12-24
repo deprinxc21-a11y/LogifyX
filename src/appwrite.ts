@@ -34,18 +34,29 @@ export async function signUp(name: string, email: string, password: string): Pro
   // Registration must succeed even if the email provider is temporarily unavailable.
   try {
     const jwt = await getUserJwt();
-    if (jwt) {
+    if (!jwt) {
+      console.error('[LogifyX welcome email] Skipped: Appwrite did not return a user JWT after registration.');
+    } else {
       const response = await fetch('/api/welcome-email', {
         method: 'POST',
         headers: { Authorization: `Bearer ${jwt}` },
       });
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        console.warn('[LogifyX welcome email] Not accepted:', result?.error || response.status);
+        console.error('[LogifyX welcome email] Failed:', {
+          status: response.status,
+          result: result?.status || 'unknown',
+          error: result?.error || 'No error detail returned',
+        });
+      } else {
+        console.info('[LogifyX welcome email] Provider accepted:', {
+          status: result?.status || 'unknown',
+          messageIdPresent: Boolean(result?.providerMessageId),
+        });
       }
     }
   } catch (error) {
-    console.warn('[LogifyX welcome email] Request failed:', error);
+    console.error('[LogifyX welcome email] Request failed:', error instanceof Error ? error.name : 'unknown');
   }
   return user;
 }
@@ -58,7 +69,8 @@ export async function getUserJwt(): Promise<string | null> {
   try {
     const result = await account.createJWT();
     return result.jwt;
-  } catch {
+  } catch (error) {
+    console.warn('[LogifyX auth] JWT creation failed:', error instanceof Error ? error.name : 'unknown');
     return null;
   }
 }
