@@ -1,10 +1,12 @@
 import { listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 import { summarizeWallet } from '../_lib/wallet-summary.js';
 
-type Res = { status: (code: number) => Res; json: (body: unknown) => void };
+type Res = { status: (code: number) => Res; setHeader?: (name:string,value:string)=>void; json: (body: unknown) => void };
 type FinanceRow = StoredRecord & { accountId?: string; accountType?: string; entryType?: string; direction?: string; amountKobo?: number; currency?: string; reference?: string; status?: string; createdAt?: string; reason?: string };
 
 export default async function handler(request: Request, response: Res) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Vary','Authorization');
   try {
     await requireAdmin(request);
     if (request.method !== 'GET') { response.status(405).json({ error: 'Method not allowed.' }); return; }
