@@ -381,7 +381,7 @@ export async function refundCapturedProviderReservation(idValue: string, reason:
     const email = String(order.details?.email || order.details?.customerEmail || '').trim();
     const apiKey = process.env.RESEND_API_KEY?.trim();
     const from = process.env.RESEND_FROM_EMAIL?.trim();
-    if (email && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) && apiKey && from) {
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && apiKey && from) {
       const product = String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs'));
       const orderReference = String(order.providerOrderId || id);
       const amount = (order.amountKobo / 100).toLocaleString('en-NG', { style: 'currency', currency: 'NGN' });
