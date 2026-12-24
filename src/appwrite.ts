@@ -35,7 +35,7 @@ export async function signUp(name: string, email: string, password: string): Pro
   try {
     const jwt = await getUserJwt();
     if (jwt) {
-      const response = await fetch('/api/auth/welcome', {
+      const response = await fetch('/api/welcome-email', {
         method: 'POST',
         headers: { Authorization: `Bearer ${jwt}` },
       });
