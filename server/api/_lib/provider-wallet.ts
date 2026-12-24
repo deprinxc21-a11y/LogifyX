@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { getRecord, getTablesDB, TABLES, type StoredRecord } from './appwrite.js';
+import { getRecord, getTablesDB, getUserEmailById, TABLES, type StoredRecord } from './appwrite.js';
 
 const DATABASE_ID = 'logifyx';
 const PROVIDER_TABLE = TABLES.providerOrders;
@@ -212,7 +212,7 @@ export async function releaseProviderReservation(idValue: string, reason: string
     });
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     // Best-effort customer confirmation; wallet credit is already committed.
-    const email = String(order.details?.email || order.details?.customerEmail || '').trim();
+    const email = String(order.details?.email || order.details?.customerEmail || await getUserEmailById(order.userId) || '').trim();
     const apiKey = process.env.RESEND_API_KEY?.trim();
     const from = process.env.RESEND_FROM_EMAIL?.trim();
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && apiKey && from) {
