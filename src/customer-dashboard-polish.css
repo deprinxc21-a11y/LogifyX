@@ -1663,3 +1663,25 @@
 .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-copy>button{margin-top:4px;padding:7px 13px;border:0;border-radius:30px;background:linear-gradient(120deg,#E8C766,#D4AF37);color:#0A1931;font-size:11px;font-weight:850}
 .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-chart{position:absolute;right:18px;bottom:12px;color:rgba(232,199,102,.78);transform:scale(1.25);transform-origin:bottom right}
 @media(max-width:420px){.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo{min-height:105px;padding:13px;gap:10px}.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-facebook{flex-basis:40px;width:40px;height:40px;font-size:31px}.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-copy>b{font-size:16px}.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-boost-promo-chart{right:10px;opacity:.6}}
+
+
+/* Customer dashboard mobile refinement: keep wallet actions clear and compact the quick links. */
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-welcome-wallet .lx-wallet-watermark{z-index:0!important;pointer-events:none!important;opacity:.45!important}
+.lx-customer-dashboard:not(.lx-admin-dashboard) .lx-welcome-wallet .lx-wallet-actions{z-index:3!important}
+@media(max-width:760px){
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid>button{display:grid!important;grid-template-columns:34px minmax(0,1fr)!important;grid-template-rows:auto!important;align-items:center!important;justify-items:start!important;column-gap:10px!important;row-gap:2px!important;min-height:76px!important;padding:10px 11px!important;border:1px solid #E6E8ED!important;border-radius:12px!important;background:#fff!important;box-shadow:0 3px 10px rgba(10,25,49,.035)!important;text-align:left!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid>button>span{grid-column:1;grid-row:1/3;flex:0 0 34px!important;width:34px!important;height:34px!important;border:1px solid rgba(212,175,55,.42)!important;background:#F9EFC7!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid>button>span svg{width:16px!important;height:16px!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid>button>div{grid-column:2;grid-row:1/3;display:grid!important;align-content:center!important;gap:3px!important;width:100%!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid b{font-size:11px!important;line-height:1.2!important;font-weight:800!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid small{display:block!important;color:#707887!important;font-size:9px!important;line-height:1.25!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid>button:hover{transform:none!important}
+}
+@media(max-width:370px){
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid{gap:7px!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid>button{grid-template-columns:30px minmax(0,1fr)!important;min-height:72px!important;padding:9px!important;column-gap:8px!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid>button>span{flex-basis:30px!important;width:30px!important;height:30px!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid b{font-size:10px!important}
+ .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid small{font-size:8px!important}
+}
