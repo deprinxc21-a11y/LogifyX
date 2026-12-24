@@ -197,7 +197,7 @@ export async function releaseProviderReservation(idValue: string, reason: string
         productName: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')),
         customerDescription: `Refund for Order ${String(order.providerOrderId || id)} - ${String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs'))} could not be delivered`,
         refundNotification: { title: 'Your refund has been added', orderId: String(order.providerOrderId || id), product: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')), amountKobo: order.amountKobo, reason: reason.slice(0,240), destination: 'LogifyX wallet', createdAt: now },
-        reference: id, description: reason.slice(0, 240), status: 'successful', createdAt: now,
+        description: reason.slice(0, 240), status: 'successful', createdAt: now,
       }),
       transactionId: tx.$id,
     });
@@ -363,7 +363,7 @@ export async function refundCapturedProviderReservation(idValue: string, reason:
         productName: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')),
         customerDescription: `Refund for Order ${String(order.providerOrderId || id)} - ${String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs'))} could not be delivered`,
         refundNotification: { title: 'Your refund has been added', orderId: String(order.providerOrderId || id), product: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')), amountKobo: order.amountKobo, reason: reason.slice(0,240), destination: 'LogifyX wallet', createdAt: now },
-        reference: id, description: reason.slice(0, 240), status: 'successful', createdAt: now,
+        description: reason.slice(0, 240), status: 'successful', createdAt: now,
       }),
       transactionId: tx.$id,
     });
