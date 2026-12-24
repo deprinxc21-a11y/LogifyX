@@ -40,6 +40,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     }).sort((a:any,b:any)=>String(b.createdAt??'').localeCompare(String(a.createdAt??'')));
     const accounting = summarizeWallet(ledgerRows, providerOrders);
     const reservedKobo = accounting.reservedKobo;
+    const balanceKobo = Number(wallet.balanceKobo)||0;
+    const reconciliationDeltaKobo = accounting.depositsKobo + accounting.adjustmentCreditsKobo - accounting.adjustmentDebitsKobo - (balanceKobo + reservedKobo + accounting.spentKobo - accounting.refundsKobo);
     const now = new Date();
     const monthStart = new Date(now.getFullYear(),now.getMonth(),1).toISOString();
     const completedMarketplaceSpentKobo = marketplaceRows.filter(order=>
@@ -52,7 +54,9 @@ export default async function handler(request: Request, response: ApiResponse) {
     ).reduce((sum,row)=>sum+Math.max(0,Number(row.amountKobo)||0),0);
     const spentThisMonthKobo = completedMarketplaceSpentKobo + providerSpentKobo;
     response.status(200).json({
-      balanceKobo:Number(wallet.balanceKobo)||0, reservedKobo, spentThisMonthKobo,
+      balanceKobo, reservedKobo, spentThisMonthKobo,
+      reconciliationDeltaKobo,
+      reconciliationStatus:reconciliationDeltaKobo===0?'reconciled':'needs_review',
       lifetimeDepositedKobo:accounting.depositsKobo,
       lifetimeSpentKobo:accounting.spentKobo,
       lifetimeRefundedKobo:accounting.refundsKobo,
