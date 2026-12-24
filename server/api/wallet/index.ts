@@ -37,10 +37,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       const marketplace = marketplaceById.get(reference);
       if (provider) {
         const product=String(provider.details?.serviceName??provider.details?.productName??(provider.kind==='smm'?'Boost Socials':provider.kind==='sms'?'Buy Numbers':'Social Logs'));
-        const orderId=String(provider.id);
+        const orderId=String(provider.providerOrderId||provider.id);
         const refund=/provider_finalization_release|provider_cancellation_refund/i.test(String(row.type??'')) || ['refunded','released'].includes(String(provider.status));
         const payment=/provider_finalization_capture/i.test(String(row.type??''));
-        return {...row,orderId,productName:product,customerDescription:refund?`Refund for Order ${orderId} - ${product} could not be delivered`:payment?`Payment for Order ${orderId} - ${product}`:String(row.description??'Wallet transaction'),...(refund?{walletState:'refunded'}:{}),...(provider.kind==='smm'&&provider.status==='captured'&&!supplierComplete(provider)?{walletState:'reserved'}:{}),...(provider.status==='captured'&&(provider.kind==='logs'||supplierComplete(provider))?{walletState:'completed'}:{})};
+        return {...row,orderId,productName:product,customerDescription:refund?`Refund for Order ${orderId} - ${product} could not be delivered`:payment?`Payment for Order ${orderId} - ${product}`:String(row.description??'Wallet transaction'),...(refund?{walletState:'refunded',refundNotification:{title:'Your refund has been added',orderId,product,amountKobo:Math.max(0,Number(row.amountKobo??row.amount)||0),reason:String(provider.releaseReason||provider.failureReason||row.description||'The order could not be delivered.'),destination:'LogifyX wallet',createdAt:String(row.createdAt||provider.updatedAt||'')}}:{}),...(provider.kind==='smm'&&provider.status==='captured'&&!supplierComplete(provider)?{walletState:'reserved'}:{}),...(provider.status==='captured'&&(provider.kind==='logs'||supplierComplete(provider))?{walletState:'completed'}:{})};
       }
       if (marketplace) {
         const product=Array.isArray(marketplace.items)?marketplace.items.map((item:any)=>String(item.name??'Product')).join(', '):'Marketplace order';
