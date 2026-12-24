@@ -23,7 +23,7 @@ export default async function handler(request:Request,response:Res){
   let supplierStatus=String(supplier.status??'unknown').toLowerCase();
   const records=await listRecords<LocalOrder>(TABLES.providerOrders);
   const local=records.find(row=>row.providerOrderId===id&&row.kind===(actualKind==='sms'?'sms':'smm'))??null;
-  let hasCode=false;
+  let hasCode=actualKind==='sms'&&Boolean(supplier.code);
   if(local?.deliveryCiphertext){try{const delivery:any=decryptLogsDelivery(local.deliveryCiphertext);hasCode=Boolean(delivery?.code)}catch{hasCode=true}}
   if(request.method==='GET'){
    response.status(200).json({order:{order_id:String(supplier.order_id??id),kind:actualKind,status:supplier.status??null,service_name:supplier.service_name??supplier.serviceName??supplier.details?.serviceName??null,country_name:supplier.country_name??supplier.countryName??null,price:supplier.price??null,currency:supplier.currency??'NGN',quantity:supplier.quantity??null,category:supplier.category??null,progress:supplier.progress??null,remains:supplier.remains??null,cancel:supplier.cancel===true,refunded:supplier.refunded===true,created_at:supplier.created_at??null,customerOrderId:local?.id??null,customerId:local?.userId??null,customerEmail:local?.details?.email??null,localStatus:local?.status??null,customerRefundAvailable:Boolean(local&&!hasCode&&cancelled(supplierStatus)&&['captured','provider_pending','provider_failed','cancelled','expired','released','refunded'].includes(local.status)),codePresent:hasCode}});
