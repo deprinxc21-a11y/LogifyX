@@ -599,7 +599,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if (!window.confirm(prompt)) return;
     setProviderOrderActionBusy(true);
     try {
-      const result = await api.post('/api/xclusiveplugs-order-action', { kind: providerOrderDetail.kind, id: providerOrderDetail.order_id, action });
+      const endpoint = providerOrderDetail.provider === 'surepluglogs' ? '/api/surepluglogs-order-action' : '/api/xclusiveplugs-order-action';
+      const result = await api.post(endpoint, { kind: providerOrderDetail.kind, id: providerOrderDetail.order_id, action });
       setMessage(result.data?.message || 'Order action result received.');
       await loadProviderOrderDetail(providerOrderDetail.kind, providerOrderDetail.order_id);
       await loadProviderOrders();
