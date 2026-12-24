@@ -33,6 +33,7 @@ import walletAction from '../server/api/wallet/[action].js';
 import wallet from '../server/api/wallet/index.js';
 import walletTopup from '../server/api/wallet/topup/[action].js';
 import surepluglogs from '../server/api/surepluglogs/[action].js';
+import surepluglogsOrderAction from '../server/api/surepluglogs/order-action.js';
 import xclusivePlugs from '../server/api/xclusiveplugs/[action].js';
 import xclusiveWallet from '../server/api/xclusiveplugs/wallet.js';
 import numbersPurchase from '../server/api/numbers/purchase.js';
@@ -110,6 +111,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p.startsWith('/api/admin/ai/'), handler: adminAi },
   { match: (p) => p.startsWith('/api/ai/'), handler: ai },
   { match: (p) => p === '/api/checkout/initialize' || p === '/api/checkout/verify', handler: checkout },
+  { match: (p) => p === '/api/surepluglogs-order-action', handler: surepluglogsOrderAction },
   { match: (p) => p.startsWith('/api/surepluglogs/') && p.split('/').length === 4, handler: surepluglogs },
   { match: (p) => p === '/api/numbers/catalogue', handler: numbersCatalogue },
   { match: (p) => p === '/api/logs-pricing', handler: logsPricing },
