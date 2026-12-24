@@ -64,7 +64,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       transactions, providerOrders:providerOrders.map(row=>({
         id:row.id,kind:row.kind,status:row.status,amountKobo:Number(row.amountKobo)||0,
         createdAt:row.createdAt??null,updatedAt:row.updatedAt??null,
-        description:String(row.details?.serviceName??row.details?.productName??(row.kind==='smm'?'Boost Socials':'Social Logs')),
+        description:String(row.details?.serviceName??row.details?.productName??(row.kind==='smm'?'Boost Socials':row.kind==='sms'?'Buy Numbers':'Social Logs')),
       })),
     });
   } catch (error) {
