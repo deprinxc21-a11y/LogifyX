@@ -30,7 +30,24 @@ export async function signIn(email: string, password: string): Promise<LogifyXUs
 
 export async function signUp(name: string, email: string, password: string): Promise<LogifyXUser> {
   await account.create(ID.unique(), email.trim(), password, name.trim());
-  return signIn(email, password);
+  const user = await signIn(email, password);
+  // Registration must succeed even if the email provider is temporarily unavailable.
+  try {
+    const jwt = await getUserJwt();
+    if (jwt) {
+      const response = await fetch('/api/auth/welcome', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        console.warn('[LogifyX welcome email] Not accepted:', result?.error || response.status);
+      }
+    }
+  } catch (error) {
+    console.warn('[LogifyX welcome email] Request failed:', error);
+  }
+  return user;
 }
 
 export async function signOut(): Promise<void> {
