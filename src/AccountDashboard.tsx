@@ -1617,6 +1617,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {admin && tab === 'emailCentre' && <section style={styles.card}>
         <h2 style={{marginTop:0}}>Email Centre</h2>
         <p style={{color:'#778397'}}>Choose an automated email template, select customers, review the message and confirm before sending. All messages are sent through the configured LogifyX Resend account.</p>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0'}}>
+          <button type="button" style={styles.button} disabled={resendBusy} onClick={()=>void checkResendStatus()}>{resendBusy?'Checking Resend…':'Check Resend configuration'}</button>
+        </div>
+        {resendStatus && <div role="status" style={{margin:'10px 0 16px',padding:12,borderRadius:10,background:resendStatus.configured&&resendStatus.senderDomainVerified?'#edf8f0':'#fff5ed',color:'#172940'}}>
+          <strong>{resendStatus.error || (resendStatus.configured&&resendStatus.senderDomainVerified?'Resend configuration is ready':'Resend configuration needs attention')}</strong>
+          <p style={{margin:'8px 0 0',fontSize:13}}>API key present: {resendStatus.apiKeyPresent?'Yes':'No'} · API key valid: {resendStatus.apiKeyValid===true?'Yes':resendStatus.apiKeyValid===false?'No':'Not checked'}</p>
+          <p style={{margin:'4px 0 0',fontSize:13}}>Sender format valid: {resendStatus.senderFormatValid?'Yes':'No'} · Sender domain: {resendStatus.senderDomain||'Not configured'} · Domain verified: {resendStatus.senderDomainVerified?'Yes':'No'}</p>
+          {resendStatus.message && <p style={{margin:'6px 0 0',fontSize:13}}>{resendStatus.message}</p>}
+        </div>}
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14}}>
           <label>Automated email template<select style={styles.input} value={emailTemplate} onChange={e=>chooseEmailTemplate(e.target.value)}>{Object.entries(emailTemplates).map(([key,value])=><option key={key} value={key}>{value.label}</option>)}<option value="custom">Custom email</option></select></label>
           <label>Search customers<input style={styles.input} value={emailRecipientSearch} onChange={e=>setEmailRecipientSearch(e.target.value)} placeholder="Search name or email"/></label>
