@@ -8,9 +8,9 @@ const terminal=(s:string)=>/^(STATUS_CANCEL|ACCESS_CANCEL|STATUS_CANCELLED|CANCE
 function parse(raw:string){
  const text=raw.trim();let value:any;
  try{value=JSON.parse(text)}catch{value=text}
- if(typeof value==='string')return {token:value.trim(),data:{}};
+ if(typeof value==='string'){const token=value.trim();const sms=token.match(/^STATUS_OK\s*:\s*(.+)$/i);return {token:sms?'STATUS_OK':token,data:sms?{code:sms[1].trim()}:{}};}
  const data=value?.data??value?.result??value;
- if(typeof data==='string')return {token:data.trim(),data:{}};
+ if(typeof data==='string'){const token=data.trim();const sms=token.match(/^STATUS_OK\s*:\s*(.+)$/i);return {token:sms?'STATUS_OK':token,data:sms?{code:sms[1].trim()}:{}};}
  if(data&&typeof data==='object'){
   const token=String(data.status??data.result??data.message??'').trim();
   const code=data.code==null?'':String(data.code);
@@ -42,7 +42,7 @@ export default async function handler(request:Request,response:Res){
   if(local?.deliveryCiphertext){try{delivery=decryptLogsDelivery(local.deliveryCiphertext) as any}catch{delivery={unverified:true}}}
   const current=await call('status',key,activationId);
   const currentStatus=current.token;
-  const hasCode=Boolean(current.data.code||delivery.code||delivery.unverified);
+  const hasCode=Boolean(current.data.code||/^STATUS_OK\s*:/i.test(currentStatus)||delivery.code||delivery.unverified);
   if(request.method==='GET'){
    response.status(200).json({order:{order_id:activationId,provider:'surepluglogs',status:currentStatus,number:current.data.number||delivery.number||null,codePresent:hasCode,localOrderId:local?.id??null,customerId:local?.userId??null,localStatus:local?.status??null,amountKobo:local?.amountKobo??null,serviceName:local?.details?.serviceName??null,countryName:local?.details?.countryName??null,customerRefundAvailable:Boolean(local&&!hasCode&&terminal(currentStatus)&&['captured','provider_pending','provider_failed','released','refunded'].includes(local.status))}});
    return;
@@ -60,7 +60,7 @@ export default async function handler(request:Request,response:Res){
    }
   }
   const verified=await call('status',key,activationId);
-  if(!terminal(verified.token)||verified.data.code){
+  if(!terminal(verified.token)||verified.data.code||/^STATUS_OK\s*:/i.test(verified.token)){
    response.status(202).json({status:verified.token||'pending',refunded:false,message:'Supplier cancellation is not confirmed by the activation status check. Customer funds remain unchanged.'});return;
   }
   if(local.status==='captured')await refundCapturedProviderReservation(local.id,'SurePlugLogs confirmed cancellation/refund for activation '+activationId+'.');
