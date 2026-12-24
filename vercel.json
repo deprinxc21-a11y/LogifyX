@@ -2,10 +2,6 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
-      "source": "/api/auth/welcome",
-      "destination": "/api/auth-welcome"
-    },
-    {
       "source": "/api/admin/numbers/cancel",
       "destination": "/api/admin/numbers-cancel"
     },
