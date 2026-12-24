@@ -33,6 +33,7 @@ export default async function handler(request:Request,response:Res){
  if(request.method!=='GET'&&request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return}
  const url=new URL(request.url);const body:any=request.method==='POST'?await request.json().catch(()=>null):null;
  const activationId=String(request.method==='GET'?url.searchParams.get('id')??'':body?.id??'').trim();
+ if(request.method==='GET'&&!url.searchParams.get('id')){try{const rows=await listRecords<Local>(TABLES.providerOrders);const orders=rows.filter(row=>row.kind==='sms'&&row.details?.provider==='surepluglogs').map(row=>({order_id:row.providerOrderId||row.id,provider:'surepluglogs',localOrderId:row.id,customerId:row.userId,localStatus:row.status,amountKobo:row.amountKobo,serviceName:row.details?.serviceName??null,countryName:row.details?.countryName??null,createdAt:row.createdAt??null,codePresent:Boolean(row.deliveryCiphertext)}));response.status(200).json({orders});return;}catch{response.status(502).json({error:'SurePlugLogs customer orders could not be loaded.'});return}}
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(activationId)){response.status(400).json({error:'A valid SurePlugLogs activation ID is required.'});return}
  const key=process.env.SUREPLUGLOGS_API_KEY?.trim();if(!key){response.status(503).json({error:'SurePlugLogs is not configured.'});return}
  try{
