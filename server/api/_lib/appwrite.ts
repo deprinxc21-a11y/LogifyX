@@ -97,23 +97,41 @@ export async function requireAdmin(request: Request) {
 
 export type StoredRecord = Record<string, any> & { id: string };
 
-function parseRow(row: Record<string, any>): StoredRecord {
-  // Older writers sometimes serialized an already-wrapped { payload: ... }
-  // record, leaving business fields one or more JSON layers deep.
-  let payload: Record<string, any> = {};
-  let candidate: unknown = row.payload;
-  for (let depth = 0; depth < 4 && typeof candidate === 'string'; depth++) {
-    try {
-      const parsed = JSON.parse(candidate);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        payload = { ...payload, ...parsed };
-        candidate = (parsed as Record<string, unknown>).payload;
-      } else break;
-    } catch { break; }
+function mergePayload(base: Record<string, any>, next: Record<string, any>): Record<string, any> {
+  const merged: Record<string, any> = { ...base };
+  for (const [key, value] of Object.entries(next)) {
+    const previous = merged[key];
+    if (value && typeof value === 'object' && !Array.isArray(value) &&
+        previous && typeof previous === 'object' && !Array.isArray(previous)) {
+      merged[key] = mergePayload(previous as Record<string, any>, value as Record<string, any>);
+    } else {
+      merged[key] = value;
+    }
   }
+  return merged;
+}
+
+function unpackPayload(value: unknown, depth = 0): Record<string, any> {
+  if (depth >= 6 || typeof value !== 'string') return {};
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const current = parsed as Record<string, any>;
+    // Unwrap older double-serialized records from the inside out. The outer
+    // wrapper is newer and therefore takes precedence, while nested objects
+    // (such as provider details) retain fields present at either layer.
+    const nested = unpackPayload(current.payload, depth + 1);
+    const own = Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'payload'));
+    return mergePayload(nested, own);
+  } catch {
+    return {};
+  }
+}
+
+function parseRow(row: Record<string, any>): StoredRecord {
+  const payload = unpackPayload(row.payload);
   // Typed Appwrite columns are authoritative when populated. Null database
-  // columns must not erase values kept only in the JSON payload (for example
-  // longer kind labels and provider-specific order details).
+  // columns must not erase values kept only in the JSON payload.
   const columns = Object.fromEntries(
     Object.entries(row).filter(([key, value]) => key !== 'payload' && value !== null && value !== undefined),
   );
@@ -124,7 +142,6 @@ function parseRow(row: Record<string, any>): StoredRecord {
     id: String(row.$id ?? row.id ?? ''),
   };
 }
-
 function rowData(record: Record<string, any>) {
   return {
     payload: JSON.stringify(record),
