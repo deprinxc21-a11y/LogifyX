@@ -2,6 +2,7 @@
 import healthcheck from '../server/api/_healthcheck.js';
 import account from '../server/api/account.js';
 import authRecovery from '../server/api/auth/recovery/[action].js';
+import authWelcome from '../server/api/auth/welcome.js';
 import accountAiSupport from '../server/api/account/ai-support.js';
 import accountDownload from '../server/api/account/download/[...path].js';
 import adminUpload from '../server/api/admin/[upload].js';
@@ -85,6 +86,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p, method) => p === '/api/esimtrade/submit-transfer' && method === 'POST', handler: esimtradePaymentIntent },
   { match: (p) => p === '/api/account', handler: account },
   { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
+  { match: (p) => p === '/api/auth/welcome', handler: authWelcome },
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
   { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 5, handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
