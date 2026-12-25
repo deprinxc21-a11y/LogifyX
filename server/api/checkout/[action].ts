@@ -6,8 +6,9 @@ type Product = StoredRecord & { name: string; price: number; published?: boolean
 type Order = StoredRecord & {
   userId?: string; email: string; amount: number; currency: 'NGN'; items: OrderItem[];
   status: string; fulfillmentStatus: string; paymentMethod: string;
-  transferReference?: string; paymentStatus?: string; deliveredAccounts?: unknown[]; deliveredFiles?: unknown[];
+  transferReference?: string; paymentStatus?: string; deliveredAccounts?: unknown[]; deliveredFiles?: unknown[]; reservedInventoryIds?: string[];
 };
+type InventoryItem = StoredRecord & { productId:number; account:string; password?:string; status:string; orderId?:string };
 
 const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
