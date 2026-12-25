@@ -18,11 +18,9 @@ async function sendEmail(to:string,from:string,key:string,subject:string,html:st
 }
 
 function readyForRetry(status:string,meta:RetryMeta,now:number){
- if(status==='accepted') return false;
- if(status!=='failed'&&status!=='not_configured'&&!(status==='sending'&&meta.state==='sending')) return false;
- const attempts=Number(meta.attempts)||0;
- if(attempts>=RETRY_LIMIT) return false;
- if(status==='sending') return !!meta.startedAt&&now-Date.parse(meta.startedAt)>STALE_MS;
+ if(status==='accepted'||(Number(meta.attempts)||0)>=RETRY_LIMIT) return false;
+ if(meta.state==='sending') return !!meta.startedAt&&now-Date.parse(meta.startedAt)>STALE_MS;
+ if(status!==''&&status!=='pending'&&status!=='failed'&&status!=='not_configured') return false;
  return !meta.nextRetryAt||Date.parse(meta.nextRetryAt)<=now;
 }
 
@@ -47,7 +45,7 @@ export default async function handler(request:Request,response:ApiResponse){
    const meta=(row.emailRetry??{}) as RetryMeta;
    if(!readyForRetry(status,meta,now)) continue;
    inspected++;
-   const attempts=(Number(meta.attempts)||0)+1;
+   const attempts=meta.state==='sending'?Math.max(1,Number(meta.attempts)||1):(Number(meta.attempts)||0)+1;
    const startedAt=new Date().toISOString();
    const claim={state:'sending',attempts,startedAt,nextRetryAt:null,lastError:''};
    try{
@@ -85,7 +83,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const meta=((event==='refund_review'?(refund.reviewEmailRetry??{}):(refund.emailRetry??{}))) as RetryMeta;
     if(!readyForRetry(status,meta,now)) continue;
     inspected++;
-    const attempts=(Number(meta.attempts)||0)+1;
+    const attempts=meta.state==='sending'?Math.max(1,Number(meta.attempts)||1):(Number(meta.attempts)||0)+1;
     const startedAt=new Date().toISOString();
     const claim={state:'sending',attempts,startedAt,nextRetryAt:null,lastError:''};
     try{
