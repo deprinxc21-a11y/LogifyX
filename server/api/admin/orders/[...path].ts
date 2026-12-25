@@ -40,7 +40,22 @@ export default async function handler(request:Request,response:ApiResponse){
       const now=new Date().toISOString();
       const nextRequest={...currentRequest,status:refundAction==='approve'?'approved_pending_payout':'rejected',reviewedAt:now,reviewedBy:admin.email};
       await updateRecord(TABLES.orders,refundReference,{refundRequest:nextRequest,updatedAt:now},undefined,{refundRequest:currentRequest});
-      response.status(200).json({reviewed:true,refundRequest:nextRequest,refundCredited:false,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
+      let reviewEmailStatus='not_configured';
+      const reviewEmail=String(currentRequest.customerEmail||refundOrder.email||'').trim();
+      const reviewKey=process.env.RESEND_API_KEY?.trim(),reviewFrom=process.env.RESEND_FROM_EMAIL?.trim();
+      if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(reviewEmail)&&reviewKey&&reviewFrom){
+        const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
+        const approved=refundAction==='approve';
+        const subject=approved?'Your LogifyX refund request was approved':'Update on your LogifyX refund request';
+        const message=approved?'Your refund request has been approved. The wallet credit has not yet been made; we will notify you again after it is successfully credited.':'Your refund request was reviewed and could not be approved.';
+        try{
+          const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+reviewKey,'Content-Type':'application/json'},body:JSON.stringify({from:reviewFrom,to:[reviewEmail],subject,html:`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940;line-height:1.6"><div style="text-align:center;margin:20px 0"><img src="https://www.logifyx.xyz/logifyx-logo.svg" alt="LogifyX" width="220"></div><h2>${esc(subject)}</h2><p>${esc(message)}</p><p><b>Order:</b> ${esc(refundReference)}</p><p><a href="https://www.logifyx.xyz/">Visit LogifyX</a></p></div>`}),signal:AbortSignal.timeout(12000)});
+          reviewEmailStatus=sent.ok?'accepted':'failed';
+        }catch{reviewEmailStatus='failed';}
+      }
+      const reviewedRequest={...nextRequest,reviewEmailStatus,reviewEmailUpdatedAt:new Date().toISOString()};
+      try{await updateRecord(TABLES.orders,refundReference,{refundRequest:reviewedRequest,updatedAt:new Date().toISOString()});}catch{}
+      response.status(200).json({reviewed:true,refundRequest:reviewedRequest,refundCredited:false,reviewEmailStatus,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
       return;
     }
     const payoutMatch=path.match(/\/api\/admin\/orders\/([^/?]+)\/refund-payout/);
