@@ -8,7 +8,7 @@ const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
 const RETRY_LIMIT=3;
 const STALE_MS=30*60*1000;
-const delayFor=(attempt:number)=>attempt===1?15*60*1000:attempt===2?60*60*1000:6*60*60*1000;
+const delayFor=(attempt:number)=>attempt*24*60*60*1000;
 
 async function sendEmail(to:string,from:string,key:string,subject:string,html:string,idempotencyKey:string){
  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({from,to:[to],subject,html}),signal:AbortSignal.timeout(15000)});
