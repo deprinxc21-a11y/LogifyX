@@ -229,6 +229,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [password, setPassword] = useState('');
   const [notes, setNotes] = useState('');
   const [csv, setCsv] = useState('');
+  const [stockLines, setStockLines] = useState('');
   const [aiQuestion, setAiQuestion] = useState('');
   const [aiAnswer, setAiAnswer] = useState('');
   const [salesInsights, setSalesInsights] = useState('');
@@ -706,6 +707,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Inventory item could not be removed.'); }
     finally { setBusy(false); }
   };
+  const importStockLines = async () => {
+    const lines = stockLines.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+    if (!lines.length || lines.length > 100) { setMessage('Text stock upload must contain 1–100 non-empty lines.'); return; }
+    const items = lines.map(account => ({ productId: Number(productId), account, password: '', notes: '' }));
+    setBusy(true);
+    try {
+      const result = await api.post('/api/admin/inventory', { items });
+      setStockLines('');
+      setMessage(result.data.message || (result.data.added + ' stock item(s) imported.'));
+      await load();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Text stock import failed.'); }
+    finally { setBusy(false); }
+  };
   const importCsv = async () => {
     const rows = csv.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const dataRows = rows[0]?.toLowerCase().includes('productid') ? rows.slice(1) : rows;
@@ -717,7 +731,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setBusy(true);
     try {
       const result = await api.post('/api/admin/inventory', { items });
-      setCsv(''); setMessage(result.data.added + ' accounts imported successfully.'); await load();
+      setCsv(''); setMessage(result.data.message || (result.data.added + ' account(s) imported successfully.')); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : 'CSV import failed.'); }
     finally { setBusy(false); }
   };
@@ -1695,15 +1709,21 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <small>“Accepted” means Resend accepted the message; it is not proof that it reached the inbox.</small>
         </div>}
       </section>}
-      {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
-        <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / username<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="login@example.com" /></label><label>Password<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Account password" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
+      {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Digital inventory & stock</h2><p style={{ color: '#778397' }}>Each credential line is one stock unit. Only the app owner can access this section. Customer-facing product APIs never expose inventory credentials.</p>
+        <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / credential<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="Login, key or credential" /></label><label>Password (optional)<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Separate password if applicable" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
         <button style={{ ...styles.button, marginTop: 14 }} disabled={busy} onClick={() => void saveManual()}><Plus size={15} /> Add account manually</button>
         <hr style={{ border: 0, borderTop: '1px solid #e4e9ef', margin: '24px 0' }} />
-        <h3>Bulk CSV upload</h3><p style={{ color: '#778397', fontSize: 13 }}>Format: productId,account,password,notes — one account per row. Use the product ID shown in the Product dropdown above.</p>
+        <h3>Bulk upload credentials (.txt)</h3><p style={{ color: '#778397', fontSize: 13 }}>Choose a .txt file or paste credentials below. Every non-empty line becomes one unit for the selected product. Maximum 100 per upload. Duplicate entries are skipped and reported.</p>
+        <input type="file" accept=".txt,text/plain" onChange={async e => { const file=e.target.files?.[0]; if(file) setStockLines(await file.text()); e.currentTarget.value=''; }} />
+        <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={stockLines} onChange={e => setStockLines(e.target.value)} placeholder={'credential-or-key-1\ncredential-or-key-2\ncredential-or-key-3'} />
+        <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importStockLines()}><Upload size={15} /> Upload text stock</button>
+        <h3 style={{marginTop:22}}>Bulk CSV upload</h3><p style={{ color: '#778397', fontSize: 13 }}>Format: productId,account,password,notes — one item per row. Password may be blank for a single-line credential.</p>
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={e => void readFile(e.target.files?.[0])} />
-        <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'productId,account,password,notes\n2,user@example.com,Pass123,30-day access'} />
-        <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV accounts</button>
-        <h3 style={{ marginTop: 28 }}>Current stock</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b><div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{item.status === 'available' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'unavailable')}>Mark unavailable</button>}{item.status === 'unavailable' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'available')}>Mark available</button>}{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void removeInventoryItem(item)}>Remove unused stock</button>}</div></div>)}</div>
+        <textarea style={{ ...styles.input, minHeight: 100, fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} placeholder={'productId,account,password,notes\n14,user@example.com,Pass123,PIA VPN'} />
+        <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importCsv()}><Upload size={15} /> Import CSV stock</button>
+        <h3 style={{ marginTop: 28 }}>Stock summary</h3>
+        {inventoryCatalog.filter(p=>inventory.some(item=>item.productId===p.id)).map(p=>{const rows=inventory.filter(item=>item.productId===p.id);const sold=rows.filter(item=>['sold','assigned','delivered'].includes(String(item.status).toLowerCase())).length;const remaining=rows.filter(item=>item.status==='available').length;return <div key={p.id} style={{padding:12,marginBottom:10,border:'1px solid #e4e9ef',borderRadius:10}}><b>{p.name}</b><div style={{display:'flex',gap:16,flexWrap:'wrap',fontSize:13,marginTop:6}}><span>Total uploaded: {rows.length}</span><span>Sold: {sold}</span><span>Remaining: {remaining}</span></div></div>})}
+        <h3 style={{ marginTop: 20 }}>Inventory items</h3><div className="lx-stock-list">{inventory.map(item => <div key={item.id}><span>{inventoryCatalog.find(p => p.id === item.productId)?.name ?? 'Product ' + item.productId}</span><small>{item.account}</small><b className={item.status === 'available' ? 'lx-available' : 'lx-assigned'}>{item.status}</b><small>Uploaded: {item.createdAt ? new Date(item.createdAt).toLocaleString() : '—'}</small>{item.orderId&&<small>Order: {item.orderId}</small>}{item.customerEmail&&<small>Customer: {item.customerEmail}</small>}<div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{item.status === 'available' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'unavailable')}>Mark unavailable</button>}{item.status === 'unavailable' && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12}} onClick={()=>void updateInventoryStatus(item.id,'available')}>Mark available</button>}{['available','unavailable'].includes(item.status) && <button type="button" disabled={busy} style={{...styles.button,padding:'6px 9px',fontSize:12,background:'#fff',color:'#a33',border:'1px solid #e3caca'}} onClick={()=>void removeInventoryItem(item)}>Remove unused stock</button>}</div></div>)}</div>
       </section>}
       {!admin && <section className="lx-customer-care-dashboard">
         <div className="lx-care-copy"><small>Meet Our</small><h2>CUSTOMER CARE</h2><p>for Ads and Promotions • on This Site</p><div className="lx-care-actions">
