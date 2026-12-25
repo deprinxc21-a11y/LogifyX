@@ -746,10 +746,14 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   };
   const importCsv = async () => {
     const rows = csv.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const dataRows = rows[0]?.toLowerCase().includes('productid') ? rows.slice(1) : rows;
+    const hasHeader=Boolean(rows[0]?.toLowerCase().includes('productid'));
+    const firstParts=(rows[0]||'').split(',');
+    const structured=hasHeader||(/^\d+$/.test(firstParts[0]||'')&&firstParts.length>1);
+    const dataRows=hasHeader?rows.slice(1):rows;
     const items = dataRows.map(line => {
+      if(!structured)return {productId:Number(productId),account:line.replace(/^"|"$/g,''),password:'',notes:''};
       const [pid, login, pass, ...rest] = line.split(',');
-      return { productId: Number(pid), account: login?.trim(), password: pass?.trim(), notes: rest.join(',').trim() };
+      return { productId: Number(pid), account: login?.trim().replace(/^"|"$/g,''), password: pass?.trim().replace(/^"|"$/g,''), notes: rest.join(',').trim() };
     });
     if (!items.length || items.length > 100) { setMessage('CSV upload must contain 1–100 account rows.'); return; }
     setBusy(true);
@@ -1737,7 +1741,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / credential<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="Login, key or credential" /></label><label>Password (optional)<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Separate password if applicable" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
         <button style={{ ...styles.button, marginTop: 14 }} disabled={busy} onClick={() => void saveManual()}><Plus size={15} /> Add account manually</button>
         <hr style={{ border: 0, borderTop: '1px solid #e4e9ef', margin: '24px 0' }} />
-        <h3>Upload Stock / Files — multiple files</h3><p style={{color:'#778397',fontSize:13}}>Select multiple PDF, ZIP, TXT, EPUB, DOCX, XLSX, PPTX, JPG, PNG or WEBP files. Each file is stored privately and counts as one stock unit (max 10 MB each).</p><input ref={stockFilesRef} type="file" multiple accept=".pdf,.zip,.txt,.epub,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp" onChange={e=>void uploadStockFiles(e.target.files)}/><button style={{...styles.button,marginTop:10}} disabled={busy} onClick={()=>stockFilesRef.current?.click()}><Upload size={15}/> Select and upload multiple files</button>
+        <h3>Upload Stock / Files — multiple files</h3><p style={{color:'#778397',fontSize:13}}>Select multiple PDF, ZIP, EPUB, DOCX, XLSX, PPTX, JPG, PNG or WEBP files. Each file is stored privately and counts as one stock unit (max 10 MB each).</p><input ref={stockFilesRef} type="file" multiple accept=".pdf,.zip,.epub,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp" onChange={e=>void uploadStockFiles(e.target.files)}/><button style={{...styles.button,marginTop:10}} disabled={busy} onClick={()=>stockFilesRef.current?.click()}><Upload size={15}/> Select and upload multiple files</button>
         <h3 style={{marginTop:22}}>Bulk upload credentials (.txt)</h3><p style={{ color: '#778397', fontSize: 13 }}>Choose a .txt file or paste credentials below. Every non-empty line becomes one unit for the selected product. Maximum 100 per upload. Duplicate entries are skipped and reported.</p>
         <input type="file" accept=".txt,text/plain" onChange={async e => { const file=e.target.files?.[0]; if(file) setStockLines(await file.text()); e.currentTarget.value=''; }} />
         <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={stockLines} onChange={e => setStockLines(e.target.value)} placeholder={'credential-or-key-1\ncredential-or-key-2\ncredential-or-key-3'} />
