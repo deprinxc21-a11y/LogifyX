@@ -1,7 +1,7 @@
 import { getAuthenticatedUser, getRecord, getTablesDB, DATABASE_ID, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
-type Order = StoredRecord & { userId?:string; email?:string; status:string; fulfillmentStatus?:string; amount?:number; items?:Array<{name?:string}>; refundRequest?:Record<string,any> };
+type Order = StoredRecord & { userId?:string; email?:string; status:string; fulfillmentStatus?:string; amount?:number; createdAt?:string; items?:Array<{name?:string}>; refundRequest?:Record<string,any> };
 const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
 
 export default async function handler(request:Request,response:ApiResponse){
