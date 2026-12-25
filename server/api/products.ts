@@ -15,7 +15,7 @@ type ProductRecord = StoredRecord & {
   digitalFileName?: string;
 };
 
-type InventoryRecord = StoredRecord & { productId: number; status: string };
+type InventoryRecord = StoredRecord & { productId: number; status: string; orderId?:string; reservationExpiresAt?:string };
 
 const PRODUCTS: Record<number, Omit<ProductRecord, 'id'>> = {
   1: { name: 'Telegram Premium Gift — 3 Months', price: 0, published: false, oldPrice: 22000, category: 'Telegram Premium', description: 'A three-month Telegram Premium gift plan. Confirm recipient details and availability before fulfilment.', badge: 'Featured', tag: 'PREMIUM GIFT' },
@@ -37,14 +37,20 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 
 export default async function handler(_request: unknown, response: ApiResponse) {
   try {
-    const [saved, inventory] = await Promise.all([
+    const [saved, inventory, orders] = await Promise.all([
       listRecords<ProductRecord>(TABLES.catalogue),
       listRecords<InventoryRecord>(TABLES.inventory),
+      listRecords<StoredRecord>(TABLES.orders),
     ]);
+    const ordersById=new Map(orders.map(order=>[String(order.id),order]));
+    const nowMs=Date.now();
     const overrides = new Map(saved.map(item => [Number(item.id), item]));
     const available = new Map<number, number>();
     for (const item of inventory) {
-      if (item.status === 'available') available.set(item.productId, (available.get(item.productId) ?? 0) + 1);
+      const expired= item.status==='reserved' && Boolean(item.reservationExpiresAt) && Date.parse(String(item.reservationExpiresAt))<=nowMs;
+      const order=expired?ordersById.get(String(item.orderId||'')):undefined;
+      const releasable=expired&&(!order||(order.status!=='paid'&&!order.transferReference&&order.paymentStatus==='awaiting_customer_transfer')||order.status==='payment_rejected');
+      if (item.status === 'available' || releasable) available.set(Number(item.productId), (available.get(Number(item.productId)) ?? 0) + 1);
     }
     const base = Object.entries(PRODUCTS).map(([key, product]) => {
       const id = Number(key);
