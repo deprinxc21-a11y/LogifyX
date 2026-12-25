@@ -205,18 +205,23 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [emailTemplate, setEmailTemplate] = useState('welcome');
   const [emailRecipientSearch, setEmailRecipientSearch] = useState('');
   const [emailSelectedRecipients, setEmailSelectedRecipients] = useState<string[]>([]);
+  const [emailOrderId, setEmailOrderId] = useState('');
   const [emailSubject, setEmailSubject] = useState('Welcome to LogifyX');
   const [emailBody, setEmailBody] = useState('Thank you for joining LogifyX. We are glad to have you with us.');
   const [emailSendBusy, setEmailSendBusy] = useState(false);
   const [emailSendResult, setEmailSendResult] = useState<any>(null);
   const emailTemplates: Record<string,{label:string;subject:string;body:string}> = {
     welcome:{label:'Welcome to LogifyX',subject:'Welcome to LogifyX',body:'Hello {{name}},\n\nWelcome to LogifyX! Your account is ready. Explore our marketplace and enjoy a simple, secure shopping experience.\n\nVisit https://www.logifyx.xyz/\n\nThe LogifyX Team'},
-    order_received:{label:'Order received',subject:'We received your LogifyX order',body:'Hello {{name}},\n\nWe have received your order {{orderId}}. You can check its progress from your LogifyX account.\n\nThank you for choosing LogifyX.'},
-    payment_confirmed:{label:'Payment confirmed',subject:'Your LogifyX payment is confirmed',body:'Hello {{name}},\n\nYour payment has been confirmed. You can sign in to LogifyX to view your order and payment details.'},
+    order_received:{label:'Order received',subject:'We received your LogifyX order',body:'Hello {{name}},\n\nWe have received your order {{orderId}} for {{productName}}.\nOrder amount: {{orderAmount}}\nOrder date: {{orderDate}}\nCurrent status: {{orderStatus}}\n\nYou can check its progress from your LogifyX account. Thank you for choosing LogifyX.'},
+    payment_confirmed:{label:'Payment confirmed',subject:'Your LogifyX payment is confirmed',body:'Hello {{name}},\n\nPayment for order {{orderId}} ({{productName}}) has been confirmed.\nAmount: {{orderAmount}}\n\nSign in to LogifyX to view your order details.'},
+    order_processing:{label:'Order processing',subject:'Your LogifyX order is being processed',body:'Hello {{name}},\n\nYour order {{orderId}} for {{productName}} is now being processed.\nAmount: {{orderAmount}}\nStatus: {{orderStatus}}\n\nWe will keep you updated.'},
+    order_cancelled:{label:'Order cancelled',subject:'An update about your LogifyX order',body:'Hello {{name}},\n\nYour order {{orderId}} for {{productName}} has been cancelled.\nAmount: {{orderAmount}}\nStatus: {{orderStatus}}\n\nPlease sign in to your account to review the order details or contact support if you need help.'},
     order_delivered:{label:'Order delivered',subject:'Your LogifyX order has been delivered',body:'Hello {{name}},\n\nYour LogifyX order has been marked as delivered. Please sign in to view your purchase details.'},
     refund_processed:{label:'Refund processed',subject:'Your LogifyX refund has been processed',body:'Hello {{name}},\n\nYour refund has been processed and returned to your LogifyX wallet. Sign in to view your updated wallet balance and transaction history.'},
     wallet_funded:{label:'Wallet funded',subject:'Your LogifyX wallet has been funded',body:'Hello {{name}},\n\nYour LogifyX wallet funding has been confirmed. Sign in to view your available balance.'},
+    wallet_debit:{label:'Wallet debit / purchase',subject:'A transaction on your LogifyX wallet',body:'Hello {{name}},\n\nA purchase has been charged to your LogifyX wallet for order {{orderId}}.\nProduct: {{productName}}\nAmount: {{orderAmount}}\nStatus: {{orderStatus}}\n\nSign in to view your wallet and order history.'},
     service_update:{label:'Service update',subject:'An update from LogifyX',body:'Hello {{name}},\n\nWe have an update about LogifyX services. Please sign in to your account for the latest information.'},
+    general_notice:{label:'General customer notice',subject:'Important notice from LogifyX',body:'Hello {{name}},\n\nWe are contacting you with an important update from LogifyX.\n\nPlease sign in to your account or contact our support team if you need assistance.\n\nThe LogifyX Team'},
     promotion:{label:'Promotion / announcement',subject:'News and offers from LogifyX',body:'Hello {{name}},\n\nWe have news to share with you from LogifyX. Visit our marketplace to see the latest updates.'}
   };
   const [productId, setProductId] = useState('1');
@@ -876,14 +881,18 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if(selected){setEmailSubject(selected.subject);setEmailBody(selected.body);}
   };
   const toggleEmailRecipient = (id:string) => setEmailSelectedRecipients(current => current.includes(id) ? current.filter(value=>value!==id) : [...current,id]);
+  const selectedEmailOrder = adminOrders.find((order:any) => String(order.id) === emailOrderId);
+  const orderTemplateKeys = ['order_received','payment_confirmed','order_processing','order_cancelled','order_delivered','wallet_debit','refund_processed'];
   const sendCustomerEmails = async () => {
     if(!emailSelectedRecipients.length){setEmailSendResult({error:'Select at least one customer.'});return;}
     if(!emailSubject.trim() || !emailBody.trim()){setEmailSendResult({error:'Enter an email subject and message.'});return;}
+    if(orderTemplateKeys.includes(emailTemplate) && (!selectedEmailOrder || emailSelectedRecipients.length!==1 || selectedEmailOrder.email.toLowerCase() !== appwriteUsers.find((item:any)=>item.id===emailSelectedRecipients[0])?.email?.toLowerCase())){setEmailSendResult({error:'For an order-related email, select exactly one customer and one of that customer’s orders.'});return;}
     const confirmed = window.confirm(`Send “${emailSubject.trim()}” to ${emailSelectedRecipients.length} selected customer(s)? This will send real emails.`);
     if(!confirmed)return;
     setEmailSendBusy(true);setEmailSendResult(null);
     try{
-      const result=await api.post('/api/admin/email-send',{recipientIds:emailSelectedRecipients,template:emailTemplate,subject:emailSubject.trim(),body:emailBody.trim()});
+      const orderDetails = selectedEmailOrder ? { id:selectedEmailOrder.id, email:selectedEmailOrder.email, items:selectedEmailOrder.items, amount:selectedEmailOrder.amount, status:selectedEmailOrder.status, createdAt:selectedEmailOrder.createdAt } : null;
+      const result=await api.post('/api/admin/email-send',{recipientIds:emailSelectedRecipients,template:emailTemplate,subject:emailSubject.trim(),body:emailBody.trim(),orderDetails});
       setEmailSendResult(result.data||{error:'No send result returned.'});
     }catch(error:any){setEmailSendResult(error?.data||{error:error instanceof Error?error.message:'Email sending failed.',status:error?.status,code:error?.code,path:error?.path});}
     finally{setEmailSendBusy(false);}
@@ -1642,9 +1651,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <small style={{display:'block',marginTop:8,color:'#778397'}}>“Accepted” means Resend accepted the message; it does not confirm inbox delivery.</small>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14}}>
-          <label>Automated email template<select style={styles.input} value={emailTemplate} onChange={e=>chooseEmailTemplate(e.target.value)}>{Object.entries(emailTemplates).map(([key,value])=><option key={key} value={key}>{value.label}</option>)}<option value="custom">Custom email</option></select></label>
+          <label>Message type<select style={styles.input} value={emailTemplate} onChange={e=>chooseEmailTemplate(e.target.value)}>{Object.entries(emailTemplates).map(([key,value])=><option key={key} value={key}>{value.label}</option>)}<option value="custom">Custom email</option></select></label>
           <label>Search customers<input style={styles.input} value={emailRecipientSearch} onChange={e=>setEmailRecipientSearch(e.target.value)} placeholder="Search name or email"/></label>
         </div>
+        {orderTemplateKeys.includes(emailTemplate) && <div style={{marginTop:12}}><label>Order number<select style={styles.input} value={emailOrderId} onChange={e=>setEmailOrderId(e.target.value)}><option value=''>Choose an order for the selected customer</option>{adminOrders.filter((order:any)=>emailSelectedRecipients.length===1 && order.email?.toLowerCase()===appwriteUsers.find((item:any)=>item.id===emailSelectedRecipients[0])?.email?.toLowerCase()).map((order:any)=><option key={order.id} value={order.id}>#{order.id} · {(order.items||[]).map((item:any)=>item.name).join(', ')||'Order'} · {naira(Number(order.amount||0))} · {order.status}</option>)}</select></label>{selectedEmailOrder&&<small style={{display:'block',marginTop:6,color:'#64748b'}}>Selected order: #{selectedEmailOrder.id} · {(selectedEmailOrder.items||[]).map((item:any)=>item.name).join(', ')} · {naira(Number(selectedEmailOrder.amount||0))}</small>}</div>}
         <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',margin:'12px 0'}}>
           <b>{emailSelectedRecipients.length} selected</b>
           <button type="button" style={{...styles.button,padding:'8px 12px'}} onClick={()=>setEmailSelectedRecipients(appwriteUsers.filter(item=>item.email&&item.status&&(item.email+' '+item.name).toLowerCase().includes(emailRecipientSearch.trim().toLowerCase())).map(item=>item.id))}>Select filtered active customers</button>
@@ -1660,7 +1670,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div>
         <label style={{display:'block',marginTop:16}}>Email subject<input style={styles.input} maxLength={160} value={emailSubject} onChange={e=>{setEmailTemplate('custom');setEmailSubject(e.target.value)}}/></label>
         <label style={{display:'block',marginTop:12}}>Email message<textarea style={{...styles.input,minHeight:190,lineHeight:1.6}} maxLength={12000} value={emailBody} onChange={e=>{setEmailTemplate('custom');setEmailBody(e.target.value)}}/></label>
-        <p style={{color:'#778397',fontSize:12}}>Personalisation tokens: <code>{'{{name}}'}</code> and <code>{'{{email}}'}</code>. Template drafts can be edited before sending. Sending is limited to 50 recipients per request.</p>
+        <p style={{color:'#778397',fontSize:12}}>Personalisation tokens: <code>{'{{name}}'}</code>, <code>{'{{email}}'}</code>, <code>{'{{orderId}}'}</code>, <code>{'{{productName}}'}</code>, <code>{'{{orderAmount}}'}</code>, <code>{'{{orderStatus}}'}</code> and <code>{'{{orderDate}}'}</code>. Order tokens are populated from the selected order. Template drafts can be edited before sending. Sending is limited to 50 recipients per request.</p>
         <button type="button" style={{...styles.button,marginTop:8}} disabled={emailSendBusy||!emailSelectedRecipients.length} onClick={()=>void sendCustomerEmails()}>{emailSendBusy?'Sending emails…':`Review and send to ${emailSelectedRecipients.length} customer(s)`}</button>
         {emailSendResult&&<div role="status" style={{marginTop:14,padding:14,borderRadius:10,background:emailSendResult.error?'#fff5ed':'#edf8f0',color:'#172940'}}>
           <b>{emailSendResult.error||'Email send completed'}</b>
