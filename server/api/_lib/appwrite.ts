@@ -252,5 +252,5 @@ export async function getUserEmailById(userId: string): Promise<string | null> {
   if (!response.ok) return null;
   const user = await response.json() as { email?: unknown; emailVerification?: unknown };
   const email = typeof user.email === 'string' ? user.email.trim() : '';
-  return user.emailVerification === true && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ? email : null;
+  return user.emailVerification === true && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
