@@ -43,6 +43,61 @@ export default async function handler(request:Request,response:ApiResponse){
       response.status(200).json({reviewed:true,refundRequest:nextRequest,refundCredited:false,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
       return;
     }
+    const payoutMatch=path.match(/\/api\/admin\/orders\/([^/?]+)\/refund-payout/);
+    if(payoutMatch){
+      const orderId=decodeURIComponent(payoutMatch[1]);
+      const order=await getRecord<StoredRecord & {refundRequest?:Record<string,any>;userId?:string;email?:string;amount?:number;paymentStatus?:string;paymentMethod?:string;items?:Array<{name?:string}>}>(TABLES.orders,orderId);
+      if(!order){response.status(404).json({error:'Order not found.'});return;}
+      const refund=order.refundRequest;
+      if(!refund || refund.status!=='approved_pending_payout'){response.status(409).json({error:'Only an approved refund request can be paid.'});return;}
+      if(refund.status==='processed'){response.status(409).json({error:'This refund has already been credited.'});return;}
+      const userId=String(order.userId||refund.customerId||'');
+      const amountKobo=Number(order.amount);
+      if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(userId) || !Number.isSafeInteger(amountKobo) || amountKobo<=0){
+        response.status(409).json({error:'The order is missing a valid customer wallet or refundable amount.'});return;
+      }
+      if(!['paid','approved_manually'].includes(String(order.paymentStatus||''))){
+        response.status(409).json({error:'Payment for this order has not been confirmed. No refund was credited.'});return;
+      }
+      const wallet=await getRecord<StoredRecord & {balanceKobo:number}>(TABLES.wallets,userId);
+      if(!wallet){response.status(409).json({error:'Customer wallet was not found. No refund was credited.'});return;}
+      const now=new Date().toISOString();
+      const db=getTablesDB();
+      const tx=await db.createTransaction({ttl:60});
+      const ledgerId=('mrf_'+orderId).slice(0,36);
+      const nextRefund={...refund,status:'processed',processedAt:now,processedBy:admin.email,amountKobo,destination:'LogifyX wallet',emailStatus:'pending'};
+      try{
+        await db.createRow({databaseId:'logifyx',tableId:TABLES.ledger,rowId:ledgerId,data:{
+          userId,status:'successful',amount:amountKobo,createdAt:now,
+          payload:JSON.stringify({id:ledgerId,userId,type:'marketplace_refund',amountKobo,reference:orderId,orderId,description:'Marketplace order refund credited to LogifyX wallet',status:'successful',createdAt:now,refundNotification:{title:'Your refund has been added',orderId,product:(order.items||[]).map(x=>String(x.name||'')).join(', '),amountKobo,reason:String(refund.reason||'Approved refund'),destination:'LogifyX wallet',createdAt:now}})
+        },transactionId:tx.$id});
+        await db.incrementRowColumn({databaseId:'logifyx',tableId:TABLES.wallets,rowId:userId,column:'balanceKobo',value:amountKobo,transactionId:tx.$id});
+        await updateRecord(TABLES.orders,orderId,{refundRequest:nextRefund,updatedAt:now},tx.$id,{refundRequest:refund});
+        await db.updateTransaction({transactionId:tx.$id,commit:true});
+      }catch(error){
+        try{await db.updateTransaction({transactionId:tx.$id,rollback:true});}catch{}
+        const latest=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,orderId);
+        if(latest?.refundRequest?.status==='processed'){response.status(409).json({error:'This refund has already been processed.'});return;}
+        throw error;
+      }
+      let emailStatus='not_configured';
+      const customerEmail=String(refund.customerEmail||order.email||'').trim();
+      const apiKey=process.env.RESEND_API_KEY?.trim(),from=process.env.RESEND_FROM_EMAIL?.trim();
+      if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)&&apiKey&&from){
+        const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
+        const amount=(amountKobo/100).toLocaleString('en-NG',{style:'currency',currency:'NGN'});
+        const product=(order.items||[]).map(x=>String(x.name||'')).join(', ')||'LogifyX order';
+        const balance=await getRecord<StoredRecord & {balanceKobo:number}>(TABLES.wallets,userId);
+        try{
+          const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[customerEmail],subject:'Your LogifyX refund has been credited',html:`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940;line-height:1.6"><div style="text-align:center;margin:20px 0"><img src="https://www.logifyx.xyz/logifyx-logo.svg" alt="LogifyX" width="220"></div><h2>Your refund has been credited</h2><p>Your approved refund is now in your LogifyX wallet.</p><p><b>Order:</b> ${esc(orderId)}<br><b>Product:</b> ${esc(product)}<br><b>Amount:</b> ${esc(amount)}<br><b>Wallet balance:</b> ${esc(((Number(balance?.balanceKobo)||0)/100).toLocaleString('en-NG',{style:'currency',currency:'NGN'}))}</p><p><b>Destination:</b> LogifyX wallet</p><p><a href="https://www.logifyx.xyz/">Visit LogifyX</a></p></div>`}),signal:AbortSignal.timeout(12000)});
+          emailStatus=sent.ok?'accepted':'failed';
+        }catch{emailStatus='failed';}
+      }
+      const finalRefund={...nextRefund,emailStatus,emailUpdatedAt:new Date().toISOString()};
+      try{await updateRecord(TABLES.orders,orderId,{refundRequest:finalRefund,updatedAt:new Date().toISOString()});}catch{}
+      response.status(200).json({processed:true,amountKobo,destination:'LogifyX wallet',refundRequest:finalRefund,emailStatus});
+      return;
+    }
     const match=path.match(/\/api\/admin\/orders\/([^/?]+)\/(approve|reject)/);
     if(!match){response.status(404).json({error:'Order action not found.'});return;}
     const [,rawReference,action]=match;
