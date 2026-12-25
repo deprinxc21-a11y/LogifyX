@@ -670,7 +670,7 @@ function App() {
           </div>
         </section>
 
-        <section className="shop-section" id="shop">
+        <section className="shop-section lx-catalogue-dark" id="shop">
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
