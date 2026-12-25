@@ -1,4 +1,4 @@
-import { getUserEmailById, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { getRecord, getUserEmailById, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 type RefundOrder = StoredRecord & { userId?:string; items?:Array<{name?:string}>; amount?:number; refundRequest?:Record<string,any> };
@@ -101,7 +101,6 @@ export default async function handler(request:Request,response:ApiResponse){
     }else{
      subject='Your LogifyX refund has been credited';
      const amount=Number(refund.amountKobo||order.amount||0)/100;
-     const walletBalance=Number((await import('../../api/_unused.js').catch(()=>({}))).unused||0);
      message='Your approved refund of '+amount.toLocaleString('en-NG',{style:'currency',currency:'NGN'})+' has been credited to your LogifyX wallet.';
     }
     const html='<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940;line-height:1.6"><h2>'+esc(subject)+'</h2><p>'+esc(message)+'</p><p><b>Order:</b> '+esc(orderId)+'<br><b>Product:</b> '+esc(product)+'</p><p><a href="https://www.logifyx.xyz/">Visit LogifyX</a></p></div>';
