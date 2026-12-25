@@ -113,5 +113,11 @@
       "source": "/business-verification",
       "destination": "/"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/admin-refund-email-retry",
+      "schedule": "*/15 * * * *"
+    }
   ]
 }
