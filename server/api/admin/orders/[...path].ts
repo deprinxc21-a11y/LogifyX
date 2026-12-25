@@ -4,18 +4,26 @@ type Order = StoredRecord & { status: string; paymentStatus?: string; transferRe
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
+type InventoryItem = StoredRecord & {productId:number;account:string;password?:string;notes?:string;status:string;createdAt?:string};
 async function buildFulfilment(order:Order) {
-  const products = await listRecords<Product>(TABLES.catalogue);
-  const productMap = new Map(products.map(p => [Number(p.id), p]));
-  const deliveredFiles: unknown[] = [];
+  const inventory = await listRecords<InventoryItem>(TABLES.inventory);
+  const available = inventory.filter(item=>item.status==='available');
+  const assignments:InventoryItem[]=[];
+  const used=new Set<string>();
   for (const line of order.items) {
-    const product = productMap.get(line.id);
-    if (!product?.digitalFilePath) {
-      return {status:'awaiting_stock' as const,assigned:[],deliveredAccounts:[],deliveredFiles:[]};
-    }
-    deliveredFiles.push({productId:line.id,productName:line.name,fileName:product.digitalFileName||'download',storagePath:product.digitalFilePath});
+    const matching=available.filter(item=>Number(item.productId)===Number(line.id)&&!used.has(item.id));
+    if(matching.length<line.quantity) return {status:'awaiting_stock' as const,assignments:[],deliveredAccounts:[],deliveredFiles:[]};
+    for(const item of matching.slice(0,line.quantity)){assignments.push(item);used.add(item.id);}
   }
-  return {status:'delivered' as const,assigned:[],deliveredAccounts:[],deliveredFiles};
+  const productMap=new Map((await listRecords<Product>(TABLES.catalogue)).map(p=>[Number(p.id),p]));
+  const deliveredAccounts=assignments.map(item=>({
+    productId:Number(item.productId),
+    productName:productMap.get(Number(item.productId))?.name||'Digital product',
+    account:String(item.account||''),
+    password:String(item.password||''),
+    notes:String(item.notes||''),
+  }));
+  return {status:'delivered' as const,assignments,deliveredAccounts,deliveredFiles:[]};
 }
 
 export default async function handler(request:Request,response:ApiResponse){
@@ -134,6 +142,12 @@ export default async function handler(request:Request,response:ApiResponse){
     const now=new Date().toISOString();
     const tx=await getTablesDB().createTransaction();
     try{
+      for(const stock of plan.assignments){
+        await updateRecord(TABLES.inventory,stock.id,{
+          status:'sold',orderId:reference,customerEmail:order.email,
+          assignedToUserId:order.userId||'',soldAt:now,
+        },tx.$id,{status:'available'});
+      }
       await updateRecord(TABLES.orders,reference,{
         status:'paid',
         paymentStatus:'approved_manually',
@@ -141,7 +155,7 @@ export default async function handler(request:Request,response:ApiResponse){
         approvedAt:now,
         approvedBy:admin.email,
         fulfillmentStatus:plan.status,
-        ...(plan.status==='delivered'?{deliveredAccounts:plan.deliveredAccounts,deliveredFiles:plan.deliveredFiles,deliveredAt:now}:{})
+        ...(plan.status==='delivered'?{deliveredAccounts:plan.deliveredAccounts,deliveredFiles:[],deliveredAt:now}:{})
       },tx.$id,{status:order.status,paymentStatus:order.paymentStatus,transferReference:order.transferReference});
       await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
     }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
