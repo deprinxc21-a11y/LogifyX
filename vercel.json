@@ -117,7 +117,7 @@
   "crons": [
     {
       "path": "/api/admin-refund-email-retry",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 3 * * *"
     }
   ]
 }
