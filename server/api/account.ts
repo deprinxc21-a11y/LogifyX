@@ -28,6 +28,7 @@ export default async function handler(request:Request,response:ApiResponse){
     id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
     fulfillmentStatus:hasDelivery?'delivered':(order.fulfillmentStatus||'pending'),
     deliveredAccounts,deliveredFiles:deliveredFiles.map(file=>({productId:file.productId,productName:file.productName,fileName:file.fileName})),
+    ...(order.refundRequest ? {refundRequest:order.refundRequest} : {}),
     createdAt:order.createdAt,
    };
   });
