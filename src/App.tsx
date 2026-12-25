@@ -569,7 +569,7 @@ function App() {
     <div className="site-shell">
 
       <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>
-      <header className="header lx-approved-header">
+      <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
           <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
@@ -734,6 +734,7 @@ function App() {
                   />
                   <kbd>⌕</kbd>
                 </label>
+                <label className="lx-mobile-filter" aria-label="Filter products"><Filter size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option value="All products">Filter products</option>{categories.filter(item=>item.name!=='All products').map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14}/></label>
                 <label className="sort-box">
                   <Filter size={15} />
                   <span>Sort:</span>
@@ -808,7 +809,13 @@ function App() {
         </section>
 
       </main>
-
+      <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+        <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
+        <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
+        <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
+        <button type="button" onClick={()=>{if(accountUser){setAccountInitialTab('orders');setAccountOpen(true);}else{setAuthMode('signin');setAuthOpen(true);}}}><History size={18}/><small>Orders</small></button>
+        <button type="button" onClick={()=>{setAccountInitialTab('dashboard');if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthOpen(true);}}}><UserRound size={18}/><small>Account</small></button>
+      </nav>
 
         <section className="lx-customer-care" id="customer-care">
         <div className="lx-care-heading">
