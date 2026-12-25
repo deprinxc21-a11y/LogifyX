@@ -250,6 +250,8 @@ const quickLinks = [
 
 function App() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState('');
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
@@ -314,11 +316,14 @@ function App() {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
-      if (Array.isArray(data.products)) setProducts(data.products.map((item: Record<string, unknown>) => {
-        const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
-        return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
-      }));
-    }).catch(() => setProducts([]));
+      if (Array.isArray(data.products)) {
+        setProducts(data.products.map((item: Record<string, unknown>) => {
+          const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
+          return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
+        }));
+        setProductsError('');
+      } else setProductsError('The catalogue response was incomplete.');
+    }).catch(() => { setProducts([]); setProductsError('The catalogue could not be loaded. Please refresh to try again.'); }).finally(() => setProductsLoading(false));
   }, []);
 
   useEffect(() => {
@@ -753,7 +758,11 @@ function App() {
                 <span>Showing <b>{filtered.length}</b> of <b>{products.length}</b> products</span>
                 <span>Sort: {sort === 'featured' ? 'Featured' : sort === 'az' ? 'Name A–Z' : sort === 'za' ? 'Name Z–A' : 'Top rated'}</span>
               </div>
-              {filtered.length ? (
+              {productsLoading ? (
+                <div className="empty-state"><Package size={28}/><h3>Loading catalogue…</h3><p>Fetching the latest published products.</p></div>
+              ) : productsError ? (
+                <div className="empty-state"><Package size={28}/><h3>Catalogue unavailable</h3><p>{productsError}</p></div>
+              ) : filtered.length ? (
                 <div className="product-grid">
                   {filtered.map((product, index) => {
                     const Icon = product.icon;
