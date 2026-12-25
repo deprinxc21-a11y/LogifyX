@@ -357,8 +357,7 @@ function App() {
     throw new Error(data?.error || 'The purchase could not be confirmed. Please check your order history before trying again.');
   };
 
-  const handleSignOut = async () => {
-    try {
+  const handleSignOut = async () => {    try {
       await signOut();
       setAccountUser(null);
       // Clear any in-memory Social Logs credentials before another account can use this browser session.
@@ -544,7 +543,7 @@ function App() {
     if (sort === 'za') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
     if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
     return list;
-  }, [category, query, sort]);
+  }, [products, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
   const cartItems = products.filter(p => cart[p.id]);
@@ -717,8 +716,7 @@ function App() {
                 <p>
                   Explore resources designed to move your next project forward.
                 </p>
-                <a href="#shop">
-                  Browse all <ArrowRight size={14} />
+                <a href="#shop">                  Browse all <ArrowRight size={14} />
                 </a>
               </div>
             </aside>
