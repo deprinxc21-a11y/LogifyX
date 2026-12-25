@@ -99,14 +99,23 @@ export default async function handler(request: Request, response: ApiResponse) {
         amount += product.price * quantity * 100;
       }
       if (!Number.isSafeInteger(amount) || amount < 1) { response.status(400).json({ error: 'The order total is invalid.' }); return; }
-      const inventory = await listRecords<InventoryItem>(TABLES.inventory);
+      const [inventory, pendingOrders] = await Promise.all([
+        listRecords<InventoryItem>(TABLES.inventory),
+        listRecords<StoredRecord>(TABLES.orders),
+      ]);
+      const ordersById=new Map(pendingOrders.map(order=>[String(order.id),order]));
       const nowMs=Date.now();
+      const releasable=new Set<string>();
       for(const stock of inventory){
-        if(stock.status==='reserved'&&stock.reservationExpiresAt&&Date.parse(stock.reservationExpiresAt)<=nowMs){
+        if(stock.status!=='reserved'||!stock.reservationExpiresAt||Date.parse(stock.reservationExpiresAt)>nowMs)continue;
+        const linkedOrder=ordersById.get(String(stock.orderId||''));
+        const stillAwaitingTransfer=linkedOrder&&linkedOrder.status!=='paid'&&!linkedOrder.transferReference&&linkedOrder.paymentStatus==='awaiting_customer_transfer';
+        if(!linkedOrder||stillAwaitingTransfer||linkedOrder.status==='payment_rejected'){
+          releasable.add(stock.id);
           try{await updateRecord(TABLES.inventory,stock.id,{status:'available',orderId:'',reservedAt:'',reservationExpiresAt:'',reservedByUserId:''},undefined,{status:'reserved',orderId:stock.orderId});}catch{/* another checkout or approval already changed this reservation */}
         }
       }
-      const refreshedInventory=inventory.filter(stock=>!(stock.status==='reserved'&&stock.reservationExpiresAt&&Date.parse(stock.reservationExpiresAt)<=nowMs));
+      const refreshedInventory=inventory.filter(stock=>!releasable.has(stock.id));
       const selected:InventoryItem[]=[];
       const used=new Set<string>();
       for(const line of items){
@@ -119,7 +128,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       const reference = 'lx' + randomUUID().replace(/-/g, '');
       const now = new Date().toISOString();
-      const reservationExpiresAt=new Date(Date.now()+30*60*1000).toISOString();
+      const reservationExpiresAt=new Date(Date.now()+2*60*60*1000).toISOString();
       const order = {
         id: reference, ...(user ? { userId: user.$id } : {}), email, amount, currency: 'NGN',
         items, status: 'pending', fulfillmentStatus: 'not_started', paymentMethod: 'opay_manual_transfer',
