@@ -160,7 +160,7 @@ export default async function handler(request:Request,response:ApiResponse){
         await updateRecord(TABLES.inventory,stock.id,{
           status:'sold',orderId:reference,customerEmail:order.email,
           assignedToUserId:order.userId||'',soldAt:now,
-        },tx.$id,{status:'available'});
+        },tx.$id,{status:stock.status,orderId:stock.status==='reserved'?reference:stock.orderId});
       }
       await updateRecord(TABLES.orders,reference,{
         status:'paid',
