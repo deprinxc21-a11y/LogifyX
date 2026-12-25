@@ -8,7 +8,7 @@ type Order = StoredRecord & {
   status: string; fulfillmentStatus: string; paymentMethod: string;
   transferReference?: string; paymentStatus?: string; deliveredAccounts?: unknown[]; deliveredFiles?: unknown[]; reservedInventoryIds?: string[];
 };
-type InventoryItem = StoredRecord & { productId:number; account:string; password?:string; status:string; orderId?:string };
+type InventoryItem = StoredRecord & { productId:number; account:string; password?:string; status:string; orderId?:string; reservationExpiresAt?:string };
 
 const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
@@ -100,10 +100,17 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       if (!Number.isSafeInteger(amount) || amount < 1) { response.status(400).json({ error: 'The order total is invalid.' }); return; }
       const inventory = await listRecords<InventoryItem>(TABLES.inventory);
+      const nowMs=Date.now();
+      for(const stock of inventory){
+        if(stock.status==='reserved'&&stock.reservationExpiresAt&&Date.parse(stock.reservationExpiresAt)<=nowMs){
+          try{await updateRecord(TABLES.inventory,stock.id,{status:'available',orderId:'',reservedAt:'',reservationExpiresAt:'',reservedByUserId:''},undefined,{status:'reserved',orderId:stock.orderId});}catch{/* another checkout or approval already changed this reservation */}
+        }
+      }
+      const refreshedInventory=inventory.filter(stock=>!(stock.status==='reserved'&&stock.reservationExpiresAt&&Date.parse(stock.reservationExpiresAt)<=nowMs));
       const selected:InventoryItem[]=[];
       const used=new Set<string>();
       for(const line of items){
-        const candidates=inventory.filter(stock=>Number(stock.productId)===line.id&&stock.status==='available'&&!used.has(stock.id));
+        const candidates=refreshedInventory.filter(stock=>Number(stock.productId)===line.id&&stock.status==='available'&&!used.has(stock.id));
         if(candidates.length<line.quantity){
           response.status(409).json({error:'Insufficient stock for '+line.name+'. Available quantity: '+candidates.length+'. Please update your bag.'});
           return;
