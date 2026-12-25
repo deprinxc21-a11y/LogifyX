@@ -546,6 +546,7 @@ function App() {
         (p.name.toLowerCase().includes(query.toLowerCase()) ||
           p.description.toLowerCase().includes(query.toLowerCase()))
     );
+    if (sort === 'featured') list = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
     if (sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'za') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
     if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
