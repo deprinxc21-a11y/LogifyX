@@ -76,46 +76,55 @@ export default async function handler(request:Request,response:ApiResponse){
    if(results.length>=20) break;
    const refund=order.refundRequest;
    if(!refund) continue;
-   const event=refund.status==='processed'?'refund_payout':refund.status==='rejected'||refund.status==='approved_pending_payout'?'refund_review':'';
-   if(!event) continue;
-   const status=String(event==='refund_review'?refund.reviewEmailStatus??'':refund.emailStatus??'');
-   const meta=(event==='refund_review'?refund.reviewEmailRetry:refund.emailRetry??{}) as RetryMeta;
-   if(!readyForRetry(status,meta,now)) continue;
-   inspected++;
-   const attempts=(Number(meta.attempts)||0)+1;
-   const startedAt=new Date().toISOString();
-   const claim={state:'sending',attempts,startedAt,nextRetryAt:null,lastError:''};
-   const orderId=String(order.id);
-   try{
-    const nextRefund={...refund,...(event==='refund_review'?{reviewEmailRetry:claim}:{emailRetry:claim})};
-    await updateRecord(TABLES.orders,orderId,{refundRequest:nextRefund,updatedAt:startedAt});
-    const userId=String(refund.customerId||order.userId||'');
-    const to=await getUserEmailById(userId);
-    if(!to) throw new Error('Customer does not have a verified email address.');
-    const product=(order.items||[]).map(item=>String(item?.name||'')).filter(Boolean).join(', ')||'LogifyX order';
-    let subject='',message='';
-    if(event==='refund_review'){
-     const approved=refund.status==='approved_pending_payout';
-     subject=approved?'Your LogifyX refund request was approved':'Update on your LogifyX refund request';
-     message=approved?'Your refund request has been approved. The wallet credit has not yet been made; we will notify you again after it is successfully credited.':'Your refund request was reviewed and could not be approved.';
-    }else{
-     subject='Your LogifyX refund has been credited';
-     const amount=Number(refund.amountKobo||order.amount||0)/100;
-     message='Your approved refund of '+amount.toLocaleString('en-NG',{style:'currency',currency:'NGN'})+' has been credited to your LogifyX wallet.';
+   const events:Array<'refund_review'|'refund_payout'>=[];
+   if(['approved_pending_payout','rejected','processed'].includes(String(refund.status||''))) events.push('refund_review');
+   if(refund.status==='processed') events.push('refund_payout');
+   for(const event of events){
+    if(results.length>=20) break;
+    const status=String(event==='refund_review'?refund.reviewEmailStatus??'':refund.emailStatus??'');
+    const meta=((event==='refund_review'?(refund.reviewEmailRetry??{}):(refund.emailRetry??{}))) as RetryMeta;
+    if(!readyForRetry(status,meta,now)) continue;
+    inspected++;
+    const attempts=(Number(meta.attempts)||0)+1;
+    const startedAt=new Date().toISOString();
+    const claim={state:'sending',attempts,startedAt,nextRetryAt:null,lastError:''};
+    try{
+     const claimedRefund={...refund,...(event==='refund_review'?{reviewEmailRetry:claim}:{emailRetry:claim})};
+     await updateRecord(TABLES.orders,String(order.id),{refundRequest:claimedRefund,updatedAt:startedAt});
+     const userId=String(refund.customerId||order.userId||'');
+     const to=await getUserEmailById(userId);
+     if(!to) throw new Error('Customer does not have a verified email address.');
+     const product=(order.items||[]).map(item=>String(item?.name||'')).filter(Boolean).join(', ')||'LogifyX order';
+     let subject='',message='';
+     if(event==='refund_review'){
+      const approved=refund.status==='approved_pending_payout'||refund.status==='processed';
+      subject=approved?'Your LogifyX refund request was approved':'Update on your LogifyX refund request';
+      message=approved?'Your refund request has been approved. The wallet credit will be confirmed separately after it is successfully processed.':'Your refund request was reviewed and could not be approved.';
+     }else{
+      subject='Your LogifyX refund has been credited';
+      const amount=Number(refund.amountKobo||order.amount||0)/100;
+      message='Your approved refund of '+amount.toLocaleString('en-NG',{style:'currency',currency:'NGN'})+' has been credited to your LogifyX wallet.';
+     }
+     const html='<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940;line-height:1.6"><h2>'+esc(subject)+'</h2><p>'+esc(message)+'</p><p><b>Order:</b> '+esc(String(order.id))+'<br><b>Product:</b> '+esc(product)+'</p><p><a href="https://www.logifyx.xyz/">Visit LogifyX</a></p></div>';
+     await sendEmail(to,from,apiKey,subject,html,'logifyx-'+event+'-'+String(order.id)+'-'+attempts);
+     const done={...claim,state:'accepted',completedAt:new Date().toISOString()};
+     const latest=await getRecord<RefundOrder>(TABLES.orders,String(order.id));
+     const latestRefund=latest?.refundRequest||refund;
+     const finalRefund={...latestRefund,...(event==='refund_review'?{reviewEmailStatus:'accepted',reviewEmailUpdatedAt:new Date().toISOString(),reviewEmailRetry:done}:{emailStatus:'accepted',emailUpdatedAt:new Date().toISOString(),emailRetry:done})};
+     await updateRecord(TABLES.orders,String(order.id),{refundRequest:finalRefund,updatedAt:new Date().toISOString()});
+     results.push({event,reference:String(order.id),status:'accepted'});
+    }catch(error){
+     const message=error instanceof Error?error.message:'Notification retry failed.';
+     const nextRetryAt=attempts<RETRY_LIMIT?new Date(Date.now()+delayFor(attempts)).toISOString():null;
+     const failed={...claim,state:'failed',lastError:message.slice(0,300),nextRetryAt};
+     try{
+      const latest=await getRecord<RefundOrder>(TABLES.orders,String(order.id));
+      const latestRefund=latest?.refundRequest||refund;
+      const finalRefund={...latestRefund,...(event==='refund_review'?{reviewEmailStatus:'failed',reviewEmailUpdatedAt:new Date().toISOString(),reviewEmailRetry:failed}:{emailStatus:'failed',emailUpdatedAt:new Date().toISOString(),emailRetry:failed})};
+      await updateRecord(TABLES.orders,String(order.id),{refundRequest:finalRefund,updatedAt:new Date().toISOString()});
+     }catch{}
+     results.push({event,reference:String(order.id),status:'failed'});
     }
-    const html='<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940;line-height:1.6"><h2>'+esc(subject)+'</h2><p>'+esc(message)+'</p><p><b>Order:</b> '+esc(orderId)+'<br><b>Product:</b> '+esc(product)+'</p><p><a href="https://www.logifyx.xyz/">Visit LogifyX</a></p></div>';
-    await sendEmail(to,from,apiKey,subject,html,'logifyx-'+event+'-'+orderId+'-'+attempts);
-    const done={...claim,state:'accepted',completedAt:new Date().toISOString()};
-    const finalRefund={...refund,...(event==='refund_review'?{reviewEmailStatus:'accepted',reviewEmailUpdatedAt:new Date().toISOString(),reviewEmailRetry:done}:{emailStatus:'accepted',emailUpdatedAt:new Date().toISOString(),emailRetry:done})};
-    await updateRecord(TABLES.orders,orderId,{refundRequest:finalRefund,updatedAt:new Date().toISOString()});
-    results.push({event,reference:orderId,status:'accepted'});
-   }catch(error){
-    const message=error instanceof Error?error.message:'Notification retry failed.';
-    const nextRetryAt=attempts<RETRY_LIMIT?new Date(Date.now()+delayFor(attempts)).toISOString():null;
-    const failed={...claim,state:'failed',lastError:message.slice(0,300),nextRetryAt};
-    const finalRefund={...refund,...(event==='refund_review'?{reviewEmailStatus:'failed',reviewEmailUpdatedAt:new Date().toISOString(),reviewEmailRetry:failed}:{emailStatus:'failed',emailUpdatedAt:new Date().toISOString(),emailRetry:failed})};
-    try{await updateRecord(TABLES.orders,orderId,{refundRequest:finalRefund,updatedAt:new Date().toISOString()});}catch{}
-    results.push({event,reference:orderId,status:'failed'});
    }
   }
   response.status(200).json({inspected,retried:results.length,accepted:results.filter(x=>x.status==='accepted').length,failed:results.filter(x=>x.status==='failed').length,results});
