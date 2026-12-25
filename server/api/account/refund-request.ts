@@ -50,21 +50,21 @@ export default async function handler(request:Request,response:ApiResponse){
    if(latest?.refundRequest){response.status(409).json({error:'A refund request already exists for this order.',refundRequest:latest.refundRequest});return;}
    throw error;
   }
-  let emailStatus:'sent'|'not_configured'|'failed'='not_configured';
+  let emailStatus:'accepted'|'not_configured'|'failed'='not_configured';
   const email=String(user.email||order.email||'').trim();
   const apiKey=process.env.RESEND_API_KEY?.trim(),from=process.env.RESEND_FROM_EMAIL?.trim();
   if(user.emailVerification===true && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && apiKey && from){
    const product=(order.items||[]).map(item=>String(item?.name||'')).filter(Boolean).join(', ')||'LogifyX order';
    try{
     const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[email],subject:'We received your LogifyX refund request',html:`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940;line-height:1.6"><div style="text-align:center;margin:20px 0"><img src="https://www.logifyx.xyz/logifyx-logo.svg" alt="LogifyX" width="240" style="max-width:100%;height:auto"></div><h2>Refund request received</h2><p>We have received your refund request and linked it to the order below. Our team will review it and update you.</p><p><b>Order:</b> ${escapeHtml(orderId)}<br><b>Product:</b> ${escapeHtml(product)}<br><b>Current order status:</b> ${escapeHtml(status)}</p><p><b>Your reason:</b><br>${escapeHtml(reason)}</p><p><b>Important:</b> This email confirms receipt only. It does not mean the refund has been approved or credited.</p><p><a href="https://www.logifyx.xyz/">Visit LogifyX</a></p></div>`}),signal:AbortSignal.timeout(12000)});
-    emailStatus=sent.ok?'sent':'failed';
+    emailStatus=sent.ok?'accepted':'failed';
    }catch{emailStatus='failed';}
   }
   try{
    const current=await getRecord<StoredRecord>(TABLES.ledger,ledgerId);
    if(current) await db.updateRow({databaseId:'logifyx',tableId:TABLES.ledger,rowId:ledgerId,data:{userId:user.$id,status:'pending',amount:0,createdAt:now,payload:JSON.stringify({...current,emailStatus,emailUpdatedAt:new Date().toISOString()})}});
   }catch{/* request is safely stored even if notification history update fails */}
-  response.status(201).json({submitted:true,orderId,refundRequest:requestRecord,emailStatus,message:emailStatus==='sent'?'Your request was submitted and the confirmation email was accepted by Resend.':'Your request was submitted. Email confirmation could not be sent, but your request is safely recorded.'});
+  response.status(201).json({submitted:true,orderId,refundRequest:requestRecord,emailStatus,message:emailStatus==='accepted'?'Your request was submitted and the confirmation email was accepted by Resend.':'Your request was submitted. Email confirmation could not be sent, but your request is safely recorded.'});
  }catch(error){
   const message=error instanceof Error?error.message:'Refund request could not be submitted.';
   const code=/Authentication required/i.test(message)?401:/conflict|already exists/i.test(message)?409:500;
