@@ -37,6 +37,7 @@ import {
   LifeBuoy,
   MessageCircle,
   Globe,
+  Home,
   Radio,
   Shield,
   Clock3,
@@ -264,6 +265,7 @@ function App() {
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
   const [initialSupportMessage, setInitialSupportMessage] = useState('');
@@ -682,7 +684,7 @@ function App() {
               </p>
             </div>
             <div className="catalog-note">
-              THE CATALOGUE <b>08 LISTINGS</b>
+              THE CATALOGUE <b>{String(products.length).padStart(2, '0')} LISTINGS</b>
             </div>
           </div>
           <div className="shop-layout">
@@ -728,7 +730,7 @@ function App() {
                     id="product-search"
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    placeholder="Search subscriptions and services..."
+                    placeholder="Search products..."
                   />
                   <kbd>⌕</kbd>
                 </label>
@@ -746,47 +748,37 @@ function App() {
                   <ChevronDown size={14} />
                 </label>
               </div>
-              <div className="results-line">
-                <span>
-                  SHOWING <b>{filtered.length.toString().padStart(2, '0')}</b>{' '}
-                  PRODUCTS
-                </span>
-                <span>{category.toUpperCase()}</span>
-
+              <div className="results-line lx-catalogue-results">
+                <span>Showing <b>{filtered.length}</b> of <b>{products.length}</b> products</span>
+                <span>Sort: {sort === 'featured' ? 'Featured' : sort === 'az' ? 'Name A–Z' : sort === 'za' ? 'Name Z–A' : 'Top rated'}</span>
               </div>
               {filtered.length ? (
                 <div className="product-grid">
                   {filtered.map((product, index) => {
                     const Icon = product.icon;
+                    const stock = Math.max(0, Number(product.availableStock) || 0);
+                    const discount = product.oldPrice && product.oldPrice > product.price ? Math.round((product.oldPrice - product.price) / product.oldPrice * 100) : 0;
                     return (
-                      <article className="product-card" key={product.id}>
-                        <div
-                          className={'product-visual visual-' + product.tone}
-                        >
-                          <span className="product-tag">{product.tag}</span>
-                          {product.badge && (
-                            <span className="product-badge">
-                              {product.badge}
-                            </span>
-                          )}
-                          {product.imageUrl ? <img src={product.imageUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} /> : <div className="visual-symbol">
-                            <Icon size={43} strokeWidth={1.15} />
-                          </div>}
-                          <span className="visual-index">
-                            LX / 0{index + 1}
-                          </span>
+                      <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
+                        <div className="lx-product-image-box">
+                          {product.badge && <span className="product-badge lx-product-admin-badge">{product.badge}</span>}
+                          {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>}
                         </div>
-                        <div className="product-info">
-                          <div className="product-category">
-                            {product.category.toUpperCase()}{' '}
-                            <span>
-                              <Star size={12} fill="currentColor" />{' '}
-                              {product.rating}
-                            </span>
-                          </div>
+                        <div className="product-info lx-catalogue-info">
+                          <div className="product-category">{product.category.toUpperCase()}</div>
                           <h3>{product.name}</h3>
-                          <p>{product.description}</p>
-                          <div className="product-bottom lx-product-bottom"><button type="button" className="lx-view-details" onClick={() => setSelectedProduct(product)} aria-label={`View details for ${product.name}`}>View details <ArrowRight size={14}/></button></div>
+                          <p className="lx-product-description">{product.description}</p>
+                          {Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
+                          <div className="lx-product-pricing">
+                            <strong>{money(product.price)}</strong>
+                            {product.oldPrice && product.oldPrice > product.price && <><del>{money(product.oldPrice)}</del><span className="lx-discount">{discount}% OFF</span></>}
+                          </div>
+                          <div className={'lx-stock-label '+(stock===0?'is-out':stock<=3?'is-low':'is-available')}>
+                            {stock===0?'Out of Stock':stock<=3?'Only '+stock+' left':stock+' available'}
+                          </div>
+                          <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();setSelectedProduct(product);}}>
+                            {stock<1?'Out of Stock':'Buy Now'}
+                          </button>
                         </div>
                       </article>
                     );
@@ -950,7 +942,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'dashboard' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
