@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, getRecord, getTablesDB, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, DATABASE_ID, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 type Order = StoredRecord & { userId?:string; email?:string; status:string; fulfillmentStatus?:string; amount?:number; items?:Array<{name?:string}>; refundRequest?:Record<string,any> };
@@ -25,11 +25,11 @@ export default async function handler(request:Request,response:ApiResponse){
   if(order.refundRequest){response.status(409).json({error:'A refund request already exists for this order.',refundRequest:order.refundRequest});return;}
   const now=new Date().toISOString();
   const requestRecord={status:'submitted',reason:reason.slice(0,1000),requestedAt:now,customerId:user.$id,customerEmail:String(user.email||order.email||'')};
-  const ledgerId=('r'+orderId).slice(0,36);
+  const ledgerId=('rr_'+orderId).slice(0,36);
   const db=getTablesDB();
   const tx=await db.createTransaction({ttl:60});
   try{
-   await db.createRow({databaseId:'logifyx',tableId:TABLES.ledger,rowId:ledgerId,data:{
+   await db.createRow({databaseId:DATABASE_ID,tableId:TABLES.ledger,rowId:ledgerId,data:{
     userId:user.$id,status:'pending',amount:0,createdAt:now,
     payload:JSON.stringify({id:ledgerId,userId:user.$id,type:'refund_request',entryType:'refund_request',status:'pending',amount:0,reference:orderId,orderId,customerEmail:requestRecord.customerEmail,reason:requestRecord.reason,createdAt:now,refundRequest:requestRecord})
    },transactionId:tx.$id});
