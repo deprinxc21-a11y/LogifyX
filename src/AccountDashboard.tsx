@@ -8,7 +8,7 @@ import './customer-dashboard-polish.css';
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
-type DeliveredFile = { productId: number; productName: string; fileName: string };
+type DeliveredFile = { itemId?: string; productId: number; productName: string; fileName: string };
 type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string; paymentMethod?: string; paymentStatus?: string; transferReference?: string; refundRequest?: { status?: string; requestedAt?: string; reason?: string } };
 type Inventory = { id: string; productId: number; account: string; notes: string; status: string; createdAt: string; orderId?: string; customerEmail?: string };
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
@@ -257,6 +257,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [managedProducts, setManagedProducts] = useState<Array<{ id: number; name: string; category: string; price: number; description: string; imageUrl: string; oldPrice?: number; badge?: string; tag?: string; published: boolean; featured: boolean }>>([]);
   const [editProduct, setEditProduct] = useState({ id: 'new', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false });
   const fileRef = useRef<HTMLInputElement>(null);
+  const stockFilesRef = useRef<HTMLInputElement>(null);
   const inventoryCatalog = [...catalog, ...managedProducts.filter(product => !catalog.some(item => item.id === product.id)).map(product => ({ id: product.id, name: product.name }))];
 
   const manageCustomerBoostCancellation = async (order:any) => {
@@ -707,6 +708,29 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Inventory item could not be removed.'); }
     finally { setBusy(false); }
   };
+  const uploadStockFiles = async (fileList?: FileList | null) => {
+    const files=Array.from(fileList||[]);
+    if(!files.length)return;
+    if(files.length>100){setMessage('Select no more than 100 stock files at once.');return;}
+    const allowed=new Set(['application/pdf','application/zip','application/x-zip-compressed','application/octet-stream','text/plain','application/epub+zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','image/jpeg','image/png','image/webp']);
+    setBusy(true);
+    try{
+      const items=[];
+      for(const file of files){
+        const ext=file.name.toLowerCase().split('.').pop()||'';
+        const mime=file.type||(ext==='pdf'?'application/pdf':ext==='zip'?'application/zip':ext==='txt'?'text/plain':ext==='png'?'image/png':['jpg','jpeg'].includes(ext)?'image/jpeg':ext==='webp'?'image/webp':'application/octet-stream');
+        if(!allowed.has(mime)||file.size>10*1024*1024)throw new Error(file.name+': unsupported file type or larger than 10 MB.');
+        const base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read '+file.name));reader.readAsDataURL(file);});
+        const uploaded=await api.post('/api/admin/digital-file',{fileName:file.name,contentType:mime,base64});
+        items.push({productId:Number(productId),account:file.name,password:'',notes:'',filePath:uploaded.data.path,fileName:uploaded.data.fileName,fileMimeType:mime,contentHash:uploaded.data.contentHash});
+      }
+      const result=await api.post('/api/admin/inventory',{items});
+      setMessage(result.data.message||((result.data.added||0)+' file(s) added to stock.'));
+      if(stockFilesRef.current)stockFilesRef.current.value='';
+      await load();
+    }catch(error){setMessage(error instanceof Error?error.message:'Stock files could not be uploaded.');}
+    finally{setBusy(false);}
+  };
   const importStockLines = async () => {
     const lines = stockLines.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
     if (!lines.length || lines.length > 100) { setMessage('Text stock upload must contain 1–100 non-empty lines.'); return; }
@@ -856,8 +880,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Digital file upload failed.'); }
     finally { setFileBusy(false); }
   };
-  const downloadPurchasedFile = async (reference: string, productId: number) => {
-    try { const blob = await api.download(`/api/account/download/${encodeURIComponent(reference)}/${productId}`); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `logifyx-${reference}-${productId}`; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000); }
+  const downloadPurchasedFile = async (reference: string, productId: number, itemId?: string, fileName?: string) => {
+    try { const key = itemId || String(productId); const blob = await api.download(`/api/account/download/${encodeURIComponent(reference)}/${encodeURIComponent(key)}`); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = fileName || ('logifyx-'+reference+'-'+productId); document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000); }
     catch (e) { setMessage(e instanceof Error ? e.message : 'Download could not be started.'); }
   };
   const saveProduct = async () => {
@@ -1247,7 +1271,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </article>) : <p style={{color:'#778397'}}>No Boost Socials orders yet.</p>}
         <button type="button" style={{...styles.button,marginTop:12,background:'#fff',color:'#14243a',border:'1px solid #d8e0e9'}} onClick={async()=>{try{const result=await api.get('/api/xclusiveplugs/boost-orders');setCustomerBoostOrders(Array.isArray(result.data?.orders)?result.data.orders:[]);}catch{setMessage('Boost Socials order history could not be refreshed.');}}}><RefreshCw size={15}/> Refresh Boost Socials</button>
       </section>}
-      {!admin && tab === 'products' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>My purchases</h2>{delivered.length || orders.some(order => (order.deliveredFiles ?? []).length) ? <>{delivered.map((item, index) => <div key={item.orderId + index} className="lx-credential"><b>{item.productName}</b><small>{productDetails(item.productId)?.category || 'Digital product'} · Order {item.orderId}</small><p style={{ color: '#778397', marginBottom: 0 }}>Your purchase has been delivered. For your security, sensitive access details are not displayed in this dashboard. Contact support if you need assistance.</p></div>)}{orders.flatMap(order => (order.deliveredFiles ?? []).map(file => ({ ...file, orderId: order.id }))).map((file, index) => <div key={file.orderId + '-file-' + index} className="lx-credential"><b>{file.productName}</b><small>{productDetails(file.productId)?.category || 'Digital product'} · {file.fileName} · Order {file.orderId}</small>{productDetails(file.productId)?.description && <p className="lx-product-description">{productDetails(file.productId)?.description}</p>}<button style={styles.button} onClick={() => void downloadPurchasedFile(file.orderId, file.productId)}><Package size={14} /> Download purchase</button></div>)}</> : <p style={{ color: '#778397' }}>Your delivered purchases will appear here after successful payment and fulfilment.</p>}</section>}
+      {!admin && tab === 'products' && <section style={styles.card}><h2 style={{ marginTop: 0 }}>My purchases</h2>{delivered.length || orders.some(order => (order.deliveredFiles ?? []).length) ? <>{delivered.map((item, index) => <div key={item.orderId + index} className="lx-credential"><b>{item.productName}</b><small>{productDetails(item.productId)?.category || 'Digital product'} · Order {item.orderId}</small><p style={{ color: '#778397', marginBottom: 0 }}>Your purchase has been delivered. For your security, sensitive access details are not displayed in this dashboard. Contact support if you need assistance.</p></div>)}{orders.flatMap(order => (order.deliveredFiles ?? []).map(file => ({ ...file, orderId: order.id }))).map((file, index) => <div key={file.orderId + '-file-' + index} className="lx-credential"><b>{file.productName}</b><small>{productDetails(file.productId)?.category || 'Digital product'} · {file.fileName} · Order {file.orderId}</small>{productDetails(file.productId)?.description && <p className="lx-product-description">{productDetails(file.productId)?.description}</p>}<button style={styles.button} onClick={() => void downloadPurchasedFile(file.orderId, file.productId, file.itemId, file.fileName)}><Package size={14} /> Download purchase</button></div>)}</> : <p style={{ color: '#778397' }}>Your delivered purchases will appear here after successful payment and fulfilment.</p>}</section>}
       {!admin && tab === 'support' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>LogifyX Customer Support</h2><p style={{ color: '#778397' }}>Ask about products, payments, orders or downloads. Answers use the current catalogue and your own signed-in order records.</p>
         <p style={{ color: '#778397', marginTop: -6 }}>Email us directly: <a href="mailto:support@logifyx.xyz" style={{ color: '#B58D35', fontWeight: 700 }}>support@logifyx.xyz</a></p>
@@ -1713,7 +1737,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-grid"><label>Product<select style={styles.input} value={productId} onChange={e => setProductId(e.target.value)}>{inventoryCatalog.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}</select></label><label>Account / credential<input style={styles.input} value={account} onChange={e => setAccount(e.target.value)} placeholder="Login, key or credential" /></label><label>Password (optional)<input style={styles.input} value={password} onChange={e => setPassword(e.target.value)} placeholder="Separate password if applicable" /></label><label>Notes / instructions<input style={styles.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional details" /></label></div>
         <button style={{ ...styles.button, marginTop: 14 }} disabled={busy} onClick={() => void saveManual()}><Plus size={15} /> Add account manually</button>
         <hr style={{ border: 0, borderTop: '1px solid #e4e9ef', margin: '24px 0' }} />
-        <h3>Bulk upload credentials (.txt)</h3><p style={{ color: '#778397', fontSize: 13 }}>Choose a .txt file or paste credentials below. Every non-empty line becomes one unit for the selected product. Maximum 100 per upload. Duplicate entries are skipped and reported.</p>
+        <h3>Upload Stock / Files — multiple files</h3><p style={{color:'#778397',fontSize:13}}>Select multiple PDF, ZIP, TXT, EPUB, DOCX, XLSX, PPTX, JPG, PNG or WEBP files. Each file is stored privately and counts as one stock unit (max 10 MB each).</p><input ref={stockFilesRef} type="file" multiple accept=".pdf,.zip,.txt,.epub,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp" onChange={e=>void uploadStockFiles(e.target.files)}/><button style={{...styles.button,marginTop:10}} disabled={busy} onClick={()=>stockFilesRef.current?.click()}><Upload size={15}/> Select and upload multiple files</button>
+        <h3 style={{marginTop:22}}>Bulk upload credentials (.txt)</h3><p style={{ color: '#778397', fontSize: 13 }}>Choose a .txt file or paste credentials below. Every non-empty line becomes one unit for the selected product. Maximum 100 per upload. Duplicate entries are skipped and reported.</p>
         <input type="file" accept=".txt,text/plain" onChange={async e => { const file=e.target.files?.[0]; if(file) setStockLines(await file.text()); e.currentTarget.value=''; }} />
         <textarea style={{ ...styles.input, minHeight: 120, fontFamily: 'monospace' }} value={stockLines} onChange={e => setStockLines(e.target.value)} placeholder={'credential-or-key-1\ncredential-or-key-2\ncredential-or-key-3'} />
         <button style={{ ...styles.button, marginTop: 10 }} disabled={busy} onClick={() => void importStockLines()}><Upload size={15} /> Upload text stock</button>
