@@ -4,7 +4,7 @@ type Order = StoredRecord & { status: string; paymentStatus?: string; transferRe
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
-type InventoryItem = StoredRecord & {productId:number;account:string;password?:string;notes?:string;status:string;createdAt?:string;orderId?:string};
+type InventoryItem = StoredRecord & {productId:number;account:string;password?:string;notes?:string;status:string;createdAt?:string;orderId?:string;filePath?:string;fileName?:string;fileMimeType?:string};
 async function buildFulfilment(order:Order) {
   const inventory = await listRecords<InventoryItem>(TABLES.inventory);
   const totalQuantity=order.items.reduce((sum,line)=>sum+Number(line.quantity||0),0);
@@ -20,14 +20,20 @@ async function buildFulfilment(order:Order) {
   }
   if(assignments.length!==totalQuantity) return {status:'awaiting_stock' as const,assignments:[],deliveredAccounts:[],deliveredFiles:[]};
   const productMap=new Map((await listRecords<Product>(TABLES.catalogue)).map(p=>[Number(p.id),p]));
-  const deliveredAccounts=assignments.map(item=>({
+  const deliveredAccounts=assignments.filter(item=>!item.filePath).map(item=>({
     productId:Number(item.productId),
     productName:productMap.get(Number(item.productId))?.name||'Digital product',
     account:String(item.account||''),
     password:String(item.password||''),
     notes:String(item.notes||''),
   }));
-  return {status:'delivered' as const,assignments,deliveredAccounts,deliveredFiles:[]};
+  const deliveredFiles=assignments.filter(item=>Boolean(item.filePath)).map(item=>({
+    itemId:item.id,productId:Number(item.productId),
+    productName:productMap.get(Number(item.productId))?.name||'Digital product',
+    fileName:String(item.fileName||item.account||'download'),
+    storagePath:String(item.filePath),
+  }));
+  return {status:'delivered' as const,assignments,deliveredAccounts,deliveredFiles};
 }
 
 export default async function handler(request:Request,response:ApiResponse){
@@ -163,7 +169,7 @@ export default async function handler(request:Request,response:ApiResponse){
         approvedAt:now,
         approvedBy:admin.email,
         fulfillmentStatus:plan.status,
-        ...(plan.status==='delivered'?{deliveredAccounts:plan.deliveredAccounts,deliveredFiles:[],deliveredAt:now}:{})
+        ...(plan.status==='delivered'?{deliveredAccounts:plan.deliveredAccounts,deliveredFiles:plan.deliveredFiles,deliveredAt:now}:{})
       },tx.$id,{status:order.status,paymentStatus:order.paymentStatus,transferReference:order.transferReference});
       await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
     }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
