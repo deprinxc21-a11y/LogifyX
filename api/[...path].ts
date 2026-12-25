@@ -1,6 +1,7 @@
 // Single Vercel API function: dispatch all LogifyX endpoints below.
 import healthcheck from '../server/api/_healthcheck.js';
 import account from '../server/api/account.js';
+import accountRefundRequest from '../server/api/account/refund-request.js';
 import authRecovery from '../server/api/auth/recovery/[action].js';
 import authWelcome from '../server/api/auth/welcome.js';
 import accountAiSupport from '../server/api/account/ai-support.js';
@@ -85,6 +86,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/esimtrade/orders', handler: esimtradeOrders },
   { match: (p, method) => p === '/api/esimtrade/payment-intent' && method === 'POST', handler: esimtradePaymentIntent },
   { match: (p, method) => p === '/api/esimtrade/submit-transfer' && method === 'POST', handler: esimtradePaymentIntent },
+  { match: (p, method) => p === '/api/account/refund-request' && method === 'POST', handler: accountRefundRequest },
   { match: (p) => p === '/api/account', handler: account },
   { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
   { match: (p) => p === '/api/auth/welcome', handler: authWelcome },
