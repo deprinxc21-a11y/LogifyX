@@ -400,6 +400,22 @@ function App() {
         ? signUp(authName, authEmail, authPassword)
         : signIn(authEmail, authPassword);
       const user = await Promise.race([authRequest, timeout]);
+      if (mode === 'signup') {
+        // Send the welcome email only after Appwrite has successfully created
+        // the account and issued the authenticated session/JWT. Email failure
+        // must never undo or block a successful registration.
+        void api.post('/api/auth/welcome', {}).then(({ data }) => {
+          console.info('[LogifyX welcome email] Provider accepted registration email', {
+            status: data?.status,
+            providerMessageIdPresent: Boolean(data?.providerMessageId),
+          });
+        }).catch((emailError) => {
+          console.warn('[LogifyX welcome email] Registration succeeded but email could not be sent', {
+            status: (emailError as { status?: number })?.status,
+            code: (emailError as { code?: string })?.code,
+          });
+        });
+      }
       setAccountUser(user);
       setAuthOpen(false);
       setAuthPassword('');
