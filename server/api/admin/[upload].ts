@@ -1,4 +1,5 @@
 import { ID, Permission, Role } from 'node-appwrite';
+import { createHash } from 'node:crypto';
 import { InputFile } from 'node-appwrite/file';
 import { getStorage, requireAdmin, STORAGE_BUCKET_ID, APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID } from '../_lib/appwrite.js';
 
@@ -10,7 +11,7 @@ const DIGITAL_TYPES = new Set([
   'application/octet-stream', 'text/plain', 'application/epub+zip',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'image/jpeg', 'image/png', 'image/webp',
 ]);
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -56,7 +57,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (imageUrl.protocol !== 'https:') throw new Error('Appwrite could not construct a public HTTPS image URL.');
       response.status(200).json({ imageUrl: publicImageUrl, path, fileName: file.name });
     } else {
-      response.status(200).json({ path, fileName: fileName || file.name });
+      response.status(200).json({ path, fileName: fileName || file.name, contentHash: createHash('sha256').update(buffer).digest('hex'), contentType });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The file upload could not be completed.';
