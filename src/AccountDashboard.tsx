@@ -200,6 +200,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [resendStatus, setResendStatus] = useState<any>(null);
+  const [resendTestStatus, setResendTestStatus] = useState<any>(null);
   const [resendBusy, setResendBusy] = useState(false);
   const [emailTemplate, setEmailTemplate] = useState('welcome');
   const [emailRecipientSearch, setEmailRecipientSearch] = useState('');
@@ -858,12 +859,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
 
   const sendResendTest = async () => {
     setResendBusy(true);
-    setResendStatus(null);
+    setResendTestStatus(null);
     try {
       const result = await api.post('/api/admin/resend-test', {});
-      setResendStatus(result.data ?? { error: 'No test result returned.' });
+      setResendTestStatus(result.data ?? { error: 'No test result returned.' });
     } catch (error: any) {
-      setResendStatus(error?.data ?? { error: error instanceof Error ? error.message : 'Resend test could not be completed.', status: error?.status, code: error?.code, path: error?.path });
+      setResendTestStatus(error?.data ?? { error: error instanceof Error ? error.message : 'Resend test could not be completed.', status: error?.status, code: error?.code, path: error?.path });
     } finally {
       setResendBusy(false);
     }
@@ -1626,6 +1627,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <p style={{margin:'4px 0 0',fontSize:13}}>Sender format valid: {resendStatus.senderFormatValid?'Yes':'No'} · Sender domain: {resendStatus.senderDomain||'Not configured'} · Domain verified: {resendStatus.senderDomainVerified?'Yes':'No'}</p>
           {resendStatus.message && <p style={{margin:'6px 0 0',fontSize:13}}>{resendStatus.message}</p>}
         </div>}
+        <div style={{margin:'14px 0',padding:14,border:'1px solid #e5eaf0',borderRadius:12}}>
+          <h3 style={{margin:'0 0 6px'}}>Send test email</h3>
+          <p style={{color:'#778397',margin:'0 0 10px'}}>Send a test message to deprinxc27@gmail.com. This does not create an order, issue a refund, or change any wallet balance.</p>
+          <button type="button" style={styles.button} disabled={resendBusy} onClick={()=>void sendResendTest()}>{resendBusy?'Sending test email…':'Send test email'}</button>
+          {resendTestStatus && <div role="status" style={{marginTop:12,padding:12,borderRadius:10,background:resendTestStatus.sent?'#edf8f0':'#fff5ed',color:'#172940'}}>
+            <strong>{resendTestStatus.sent?'Resend accepted the test email':resendTestStatus.error||'Test result'}</strong>
+            {resendTestStatus.message && <p>{resendTestStatus.message}</p>}
+            {resendTestStatus.providerStatus && <small>Provider HTTP status: {resendTestStatus.providerStatus}</small>}
+            {resendTestStatus.providerMessageId && <p><small>Message reference: {resendTestStatus.providerMessageId}</small></p>}
+            {resendTestStatus.status && <small>HTTP status: {resendTestStatus.status}</small>}
+            {resendTestStatus.path && <small> · Endpoint: {resendTestStatus.path}</small>}
+          </div>}
+          <small style={{display:'block',marginTop:8,color:'#778397'}}>“Accepted” means Resend accepted the message; it does not confirm inbox delivery.</small>
+        </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:14}}>
           <label>Automated email template<select style={styles.input} value={emailTemplate} onChange={e=>chooseEmailTemplate(e.target.value)}>{Object.entries(emailTemplates).map(([key,value])=><option key={key} value={key}>{value.label}</option>)}<option value="custom">Custom email</option></select></label>
           <label>Search customers<input style={styles.input} value={emailRecipientSearch} onChange={e=>setEmailRecipientSearch(e.target.value)} placeholder="Search name or email"/></label>
@@ -1652,17 +1667,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           {emailSendResult.sent!==undefined&&<p>Accepted: {emailSendResult.sent} · Failed: {emailSendResult.failed||0}</p>}
           {Array.isArray(emailSendResult.results)&&emailSendResult.results.map((item:any)=><div key={item.email} style={{fontSize:13,marginTop:5}}>{item.email} — {item.sent?'Accepted by Resend':item.error||'Failed'}</div>)}
           <small>“Accepted” means Resend accepted the message; it is not proof that it reached the inbox.</small>
-        </div>}
-      </section>}
-      {tab === 'admin' && admin && <section style={{...styles.card,marginBottom:18}}>
-        <h2 style={{marginTop:0}}>Refund email delivery test</h2>
-        <p style={{color:'#778397'}}>Send a test message to deprinxc27@gmail.com. This does not create an order, issue a refund, or change any wallet balance.</p>
-        <button type="button" style={styles.button} disabled={resendBusy} onClick={()=>void sendResendTest()}>{resendBusy?'Checking and sending…':'Send test email'}</button>
-        {resendStatus && <div role="status" style={{marginTop:12,padding:12,borderRadius:10,background:resendStatus.sent?'#edf8f0':'#fff5ed',color:'#172940'}}>
-          <strong>{resendStatus.sent?'Resend accepted the test email':resendStatus.error||'Test result'}</strong>
-          {resendStatus.message && <p>{resendStatus.message}</p>}
-          {resendStatus.providerStatus && <small>Provider HTTP status: {resendStatus.providerStatus}</small>}
-          {resendStatus.providerMessageId && <p><small>Message reference: {resendStatus.providerMessageId}</small></p>}
         </div>}
       </section>}
       {tab === 'admin' && admin && <section style={styles.card}><h2 style={{ marginTop: 0 }}>Inventory management</h2><p style={{ color: '#778397' }}>Add accounts manually or import a CSV file. Only the app owner can access this section.</p>
