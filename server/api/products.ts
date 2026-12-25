@@ -51,7 +51,7 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       const override = overrides.get(id);
       return {
         imageUrl: '',
-        rating: 4.8,
+        rating: 0,
         featured: false,
         ...product,
         ...(override ?? {}),
@@ -61,7 +61,7 @@ export default async function handler(_request: unknown, response: ApiResponse) 
     });
     const custom = saved.filter(item => !PRODUCTS[Number(item.id)]).map(item => ({
       imageUrl: '',
-      rating: 4.8,
+      rating: 0,
       featured: false,
       ...item,
       id: Number(item.id),
