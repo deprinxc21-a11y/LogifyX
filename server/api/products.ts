@@ -67,7 +67,8 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       id: Number(item.id),
       availableStock: available.get(Number(item.id)) ?? 0,
     }));
-    response.status(200).json({ products: [...base, ...custom].filter(product => product.published !== false) });
+    const publicProducts = [...base, ...custom].filter(product => product.published !== false).map(({ digitalFilePath, digitalFileName, ...product }) => product);
+    response.status(200).json({ products: publicProducts });
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : 'Could not load products.' });
   }
