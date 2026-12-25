@@ -52,12 +52,20 @@ export default async function handler(request:Request,response:ApiResponse){
    records.push({id:'inv_'+key,record:{productId,account:account||fileName,password,notes,status:'available',createdAt:new Date().toISOString(),...(filePath?{filePath,fileName,fileMimeType,contentHash}:{})}});
   }
   let added=0;
-  for(const item of records){
-   try{await createRecord(TABLES.inventory,item.id,item.record);added++;}
-   catch(error){
-    // A deterministic row ID makes concurrent duplicate uploads collide safely.
+  if(records.length){
+   const db=getTablesDB();
+   const tx=await db.createTransaction({ttl:60});
+   try{
+    for(const item of records)await createRecord(TABLES.inventory,item.id,item.record,tx.$id);
+    await db.updateTransaction({transactionId:tx.$id,commit:true});
+    added=records.length;
+   }catch(error){
+    try{await db.updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
     const message=error instanceof Error?error.message:'';
-    if(/already exists|duplicate|conflict/i.test(message)){duplicates.push(item.id);continue;}
+    if(/already exists|duplicate|conflict/i.test(message)){
+     response.status(409).json({error:'A duplicate stock item was uploaded concurrently. No new stock was saved; refresh inventory and retry.',duplicateCount:1});
+     return;
+    }
     throw error;
    }
   }
