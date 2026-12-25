@@ -557,14 +557,19 @@ function App() {
   const subtotal = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
 
   const addToCart = (id: number) => {
+    const product=products.find(item=>item.id===id);
+    const stock=Math.max(0,Number(product?.availableStock)||0);
+    if(!product||stock<1){setNotice('This product is out of stock.');return;}
+    if((cart[id]||0)>=stock){setNotice('Only '+stock+' unit(s) are currently available.');return;}
     setCart(current => ({ ...current, [id]: (current[id] || 0) + 1 }));
     setNotice('Added to your bag');
     window.setTimeout(() => setNotice(''), 1800);
   };
 
   const changeQty = (id: number, amount: number) => {
+    const stock=Math.max(0,Number(products.find(item=>item.id===id)?.availableStock)||0);
     setCart(current => {
-      const next = { ...current, [id]: (current[id] || 0) + amount };
+      const next = { ...current, [id]: Math.min(stock,(current[id] || 0) + amount) };
       if (next[id] <= 0) delete next[id];
       return next;
     });
