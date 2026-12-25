@@ -1,4 +1,4 @@
-import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
+import { getRecord, getTablesDB, getUserEmailById, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
 type Order = StoredRecord & { status: string; paymentStatus?: string; transferReference?: string; fulfillmentStatus: string; email: string; items: Array<{id:number;name:string;quantity:number;unitPrice:number}> };
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
@@ -41,7 +41,7 @@ export default async function handler(request:Request,response:ApiResponse){
       const nextRequest={...currentRequest,status:refundAction==='approve'?'approved_pending_payout':'rejected',reviewedAt:now,reviewedBy:admin.email};
       await updateRecord(TABLES.orders,refundReference,{refundRequest:nextRequest,updatedAt:now},undefined,{refundRequest:currentRequest});
       let reviewEmailStatus='not_configured';
-      const reviewEmail=String(currentRequest.customerEmail||refundOrder.email||'').trim();
+      const reviewEmail=await getUserEmailById(String(currentRequest.customerId||refundOrder.userId||''))||'';
       const reviewKey=process.env.RESEND_API_KEY?.trim(),reviewFrom=process.env.RESEND_FROM_EMAIL?.trim();
       if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reviewEmail)&&reviewKey&&reviewFrom){
         const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
@@ -96,7 +96,7 @@ export default async function handler(request:Request,response:ApiResponse){
         throw error;
       }
       let emailStatus='not_configured';
-      const customerEmail=String(refund.customerEmail||order.email||'').trim();
+      const customerEmail=await getUserEmailById(userId)||'';
       const apiKey=process.env.RESEND_API_KEY?.trim(),from=process.env.RESEND_FROM_EMAIL?.trim();
       if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)&&apiKey&&from){
         const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
