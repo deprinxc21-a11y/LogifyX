@@ -43,7 +43,7 @@ export default async function handler(request:Request,response:ApiResponse){
       let reviewEmailStatus='not_configured';
       const reviewEmail=String(currentRequest.customerEmail||refundOrder.email||'').trim();
       const reviewKey=process.env.RESEND_API_KEY?.trim(),reviewFrom=process.env.RESEND_FROM_EMAIL?.trim();
-      if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(reviewEmail)&&reviewKey&&reviewFrom){
+      if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reviewEmail)&&reviewKey&&reviewFrom){
         const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
         const approved=refundAction==='approve';
         const subject=approved?'Your LogifyX refund request was approved':'Update on your LogifyX refund request';
