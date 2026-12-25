@@ -720,9 +720,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const ext=file.name.toLowerCase().split('.').pop()||'';
         const mime=file.type||(ext==='pdf'?'application/pdf':ext==='zip'?'application/zip':ext==='txt'?'text/plain':ext==='png'?'image/png':['jpg','jpeg'].includes(ext)?'image/jpeg':ext==='webp'?'image/webp':'application/octet-stream');
         if(!allowed.has(mime)||file.size>10*1024*1024)throw new Error(file.name+': unsupported file type or larger than 10 MB.');
-        const base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read '+file.name));reader.readAsDataURL(file);});
-        const uploaded=await api.post('/api/admin/digital-file',{fileName:file.name,contentType:mime,base64});
-        items.push({productId:Number(productId),account:file.name,password:'',notes:'',filePath:uploaded.data.path,fileName:uploaded.data.fileName,fileMimeType:mime,contentHash:uploaded.data.contentHash});
+        const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+        const contentHash=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,'0')).join('');
+        const uploaded=await profileStorage.createFile({
+          bucketId:'logifyx_product_images',fileId:ID.unique(),file,
+          permissions:[Permission.read(Role.user(user.userId))]
+        });
+        items.push({productId:Number(productId),account:file.name,password:'',notes:'',filePath:'logifyx_product_images:'+uploaded.$id,fileName:uploaded.name||file.name,fileMimeType:mime,contentHash});
       }
       const result=await api.post('/api/admin/inventory',{items});
       setMessage(result.data.message||((result.data.added||0)+' file(s) added to stock.'));
