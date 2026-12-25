@@ -13,7 +13,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const body:any=await request.json();
   const orderId=String(body?.orderId??'').trim();
   const reason=String(body?.reason??'').trim();
-  if(!/^[A-Za-z0-9._-]{1,80}$/.test(orderId)){response.status(400).json({error:'A valid order reference is required.'});return;}
+  if(!/^[A-Za-z0-9._-]{1,35}$/.test(orderId)){response.status(400).json({error:'A valid order reference is required.'});return;}
   if(reason.length<10||reason.length>1000){response.status(400).json({error:'Please explain the refund request in 10–1,000 characters.'});return;}
   const order=await getRecord<Order>(TABLES.orders,orderId);
   if(!order || (order.userId!==user.$id && !(user.emailVerification===true && order.email?.toLowerCase()===String(user.email||'').toLowerCase()))){response.status(404).json({error:'Order not found for this account.'});return;}
