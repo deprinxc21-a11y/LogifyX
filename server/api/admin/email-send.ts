@@ -40,9 +40,16 @@ export default async function handler(request:Request,response:ApiResponse) {
         email=String(customer.email??'').trim();
         name=String(customer.name??'Customer').trim()||'Customer';
         if(!validEmail.test(email)){results.push({email:email||id,sent:false,error:'Customer has no valid email address.'});continue;}
-        const personalised=message.replace(/\{\{\s*name\s*\}\}/gi,name).replace(/\{\{\s*email\s*\}\}/gi,email);
+        const order=body?.orderDetails && String(body.orderDetails.email??'').trim().toLowerCase()===email.toLowerCase() ? body.orderDetails : null;
+        if(['order_received','payment_confirmed','order_processing','order_cancelled','order_delivered','wallet_debit','refund_processed'].includes(String(body?.template||'')) && !order){results.push({email,sent:false,error:'Choose a valid order belonging to this customer.'});continue;}
+        const productName=Array.isArray(order?.items)?order.items.map((item:any)=>String(item?.name??'')).filter(Boolean).join(', '):'';
+        const orderAmount=order ? '₦'+Math.round(Number(order.amount||0)/100).toLocaleString('en-NG') : '';
+        const tokens:Record<string,string>={name,email,orderId:order?String(order.id??''):'',productName,orderAmount,orderStatus:order?String(order.status??''):'',orderDate:order?.createdAt?new Date(order.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'}):''};
+        const personalise=(value:string)=>value.replace(/\{\{\s*(name|email|orderId|productName|orderAmount|orderStatus|orderDate)\s*\}\}/gi,(_match,key:string)=>tokens[key]??'');
+        const personalised=personalise(message);
+        const personalisedSubject=personalise(subject);
         const html='<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:28px;color:#172940;line-height:1.65"><div style="font-weight:800;letter-spacing:2px;color:#b58d47;font-size:18px;margin-bottom:22px">LOGIFYX</div><div style="white-space:pre-wrap">'+escapeHtml(personalised)+'</div><hr style="border:0;border-top:1px solid #e7eaf0;margin:28px 0"><p style="font-size:12px;color:#788397">You are receiving this email because you have a LogifyX customer account.</p><a href="https://www.logifyx.xyz/" style="color:#9a742d">Visit LogifyX</a></div>';
-        const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[email],subject,html}),signal:AbortSignal.timeout(15000)});
+        const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[email],subject:personalisedSubject,html}),signal:AbortSignal.timeout(15000)});
         const payload:any=await sent.json().catch(()=>null);
         if(!sent.ok){results.push({email,sent:false,error:String(payload?.message??payload?.error??'Resend rejected this message.')});continue;}
         results.push({email,sent:true,providerMessageId:String(payload?.id??'')});
