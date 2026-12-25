@@ -254,7 +254,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [digitalFilePath, setDigitalFilePath] = useState('');
   const [digitalFileName, setDigitalFileName] = useState('');
   const [managedProducts, setManagedProducts] = useState<Array<{ id: number; name: string; category: string; price: number; description: string; imageUrl: string; oldPrice?: number; badge?: string; tag?: string; published: boolean; featured: boolean }>>([]);
-  const [editProduct, setEditProduct] = useState({ id: '9', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false });
+  const [editProduct, setEditProduct] = useState({ id: 'new', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false });
   const fileRef = useRef<HTMLInputElement>(null);
   const inventoryCatalog = [...catalog, ...managedProducts.filter(product => !catalog.some(item => item.id === product.id)).map(product => ({ id: product.id, name: product.name }))];
 
@@ -850,10 +850,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if (!editProduct.name.trim() || !editProduct.category.trim() || !Number.isFinite(Number(editProduct.price)) || Number(editProduct.price) < 0 || (editProduct.published && Number(editProduct.price) <= 0)) { setMessage('Enter a product name and category. Set a price before publishing; hidden drafts may remain at ₦0.'); return; }
     setBusy(true);
     try {
-      await api.post('/api/admin/products', { ...editProduct, id: Number(editProduct.id), price: Number(editProduct.price), oldPrice: Number(editProduct.oldPrice) || 0, digitalFilePath, digitalFileName });
+      const productId = editProduct.id === 'new' ? Math.max(13, ...managedProducts.map(p => Number(p.id) || 0)) + 1 : Number(editProduct.id);
+      await api.post('/api/admin/products', { ...editProduct, id: productId, price: Number(editProduct.price), oldPrice: Number(editProduct.oldPrice) || 0, digitalFilePath, digitalFileName });
       const refreshed = await api.get('/api/admin/products'); setManagedProducts(refreshed.data.products ?? []);
-      setMessage('Product saved. The public marketplace and checkout now use the updated listing.');
-      setEditProduct({ id: String(Math.max(13, ...managedProducts.map(p => p.id)) + 1), name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false }); setDigitalFilePath(''); setDigitalFileName('');
+      setMessage('Product saved. Its listing is now stored with a unique product ID.');
+      setEditProduct({ id: 'new', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false }); setDigitalFilePath(''); setDigitalFileName('');
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save product.'); }
     finally { setBusy(false); }
   };
@@ -1296,7 +1297,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
         <p style={{ color: '#778397' }}>Create new listings or edit an existing product. Drafts can stay hidden at ₦0 until you set a price. Publish only after confirming you can lawfully and reliably supply the product. Use a public HTTPS image link for the product image.</p>
         <div className="lx-admin-grid">
-          <label>Product ID<input style={styles.input} value={editProduct.id} onChange={e => setEditProduct(p => ({ ...p, id: e.target.value }))} /></label>
+          <label>Product ID<input style={styles.input} value={editProduct.id === 'new' ? 'Assigned automatically on save' : editProduct.id} disabled={editProduct.id === 'new'} onChange={e => setEditProduct(p => ({ ...p, id: e.target.value }))} /></label>
           <label>Product name<input style={styles.input} value={editProduct.name} onChange={e => setEditProduct(p => ({ ...p, name: e.target.value }))} /></label>
           <label>Category<input style={styles.input} value={editProduct.category} onChange={e => setEditProduct(p => ({ ...p, category: e.target.value }))} /></label>
           <label>Price (₦)<input type="number" min="0" style={styles.input} value={editProduct.price} onChange={e => setEditProduct(p => ({ ...p, price: e.target.value }))} /></label>
