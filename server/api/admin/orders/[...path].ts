@@ -28,6 +28,21 @@ export default async function handler(request:Request,response:ApiResponse){
       return;
     }
     if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
+    const refundMatch=path.match(/\/api\/admin\/orders\/([^/?]+)\/refund-(approve|reject)/);
+    if(refundMatch){
+      const [,rawRefundReference,refundAction]=refundMatch;
+      const refundReference=decodeURIComponent(rawRefundReference);
+      const refundOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference);
+      if(!refundOrder){response.status(404).json({error:'Order not found.'});return;}
+      const currentRequest=refundOrder.refundRequest;
+      if(!currentRequest){response.status(404).json({error:'No refund request exists for this order.'});return;}
+      if(currentRequest.status!=='submitted'){response.status(409).json({error:'This refund request has already been reviewed.',refundRequest:currentRequest});return;}
+      const now=new Date().toISOString();
+      const nextRequest={...currentRequest,status:refundAction==='approve'?'approved_pending_payout':'rejected',reviewedAt:now,reviewedBy:admin.email};
+      await updateRecord(TABLES.orders,refundReference,{refundRequest:nextRequest,updatedAt:now},undefined,{refundRequest:currentRequest});
+      response.status(200).json({reviewed:true,refundRequest:nextRequest,refundCredited:false,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
+      return;
+    }
     const match=path.match(/\/api\/admin\/orders\/([^/?]+)\/(approve|reject)/);
     if(!match){response.status(404).json({error:'Order action not found.'});return;}
     const [,rawReference,action]=match;
