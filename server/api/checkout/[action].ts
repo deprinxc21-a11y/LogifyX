@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, listRecords, TABLES, updateRecord, getTablesDB, type StoredRecord } from '../_lib/appwrite.js';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
@@ -98,15 +98,42 @@ export default async function handler(request: Request, response: ApiResponse) {
         amount += product.price * quantity * 100;
       }
       if (!Number.isSafeInteger(amount) || amount < 1) { response.status(400).json({ error: 'The order total is invalid.' }); return; }
+      const inventory = await listRecords<InventoryItem>(TABLES.inventory);
+      const selected:InventoryItem[]=[];
+      const used=new Set<string>();
+      for(const line of items){
+        const candidates=inventory.filter(stock=>Number(stock.productId)===line.id&&stock.status==='available'&&!used.has(stock.id));
+        if(candidates.length<line.quantity){
+          response.status(409).json({error:'Insufficient stock for '+line.name+'. Available quantity: '+candidates.length+'. Please update your bag.'});
+          return;
+        }
+        for(const stock of candidates.slice(0,line.quantity)){selected.push(stock);used.add(stock.id);}
+      }
       const reference = 'lx' + randomUUID().replace(/-/g, '');
       const now = new Date().toISOString();
+      const reservationExpiresAt=new Date(Date.now()+30*60*1000).toISOString();
       const order = {
         id: reference, ...(user ? { userId: user.$id } : {}), email, amount, currency: 'NGN',
         items, status: 'pending', fulfillmentStatus: 'not_started', paymentMethod: 'opay_manual_transfer',
         paymentStatus: 'awaiting_customer_transfer', createdAt: now,
+        reservedInventoryIds:selected.map(stock=>stock.id),reservationExpiresAt,
       };
-      await createRecord(TABLES.orders, reference, order);
-      response.status(200).json({ reference, amount, currency: 'NGN', bank: BANK, paymentStatus: order.paymentStatus });
+      const db=getTablesDB();
+      const tx=await db.createTransaction({ttl:60});
+      try{
+        for(const stock of selected){
+          await updateRecord(TABLES.inventory,stock.id,{
+            status:'reserved',orderId:reference,reservedAt:now,reservationExpiresAt,
+            reservedByUserId:user?.$id||'',
+          },tx.$id,{status:'available'});
+        }
+        await createRecord(TABLES.orders,reference,order,tx.$id);
+        await db.updateTransaction({transactionId:tx.$id,commit:true});
+      }catch(error){
+        try{await db.updateTransaction({transactionId:tx.$id,rollback:true});}catch{}
+        throw error;
+      }
+      response.status(200).json({ reference, amount, currency: 'NGN', bank: BANK, paymentStatus: order.paymentStatus, reservationExpiresAt });
       return;
     }
 
