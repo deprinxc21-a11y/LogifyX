@@ -66,6 +66,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       updatedAt: new Date().toISOString(),
     };
     const existing = await getRecord<Product>(TABLES.catalogue, String(id));
+    if (!existing && id <= 13) {
+      response.status(400).json({ error: 'Product IDs 1–13 are reserved for the built-in catalogue. New products must use an unused ID above 13.' });
+      return;
+    }
     if (existing) {
       const { updateRecord } = await import('../_lib/appwrite.js');
       await updateRecord(TABLES.catalogue, String(id), record);
