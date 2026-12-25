@@ -83,7 +83,7 @@ export default async function handler(request:Request,response:ApiResponse){
       let emailStatus='not_configured';
       const customerEmail=String(refund.customerEmail||order.email||'').trim();
       const apiKey=process.env.RESEND_API_KEY?.trim(),from=process.env.RESEND_FROM_EMAIL?.trim();
-      if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)&&apiKey&&from){
+      if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)&&apiKey&&from){
         const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
         const amount=(amountKobo/100).toLocaleString('en-NG',{style:'currency',currency:'NGN'});
         const product=(order.items||[]).map(x=>String(x.name||'')).join(', ')||'LogifyX order';
