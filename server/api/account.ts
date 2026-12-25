@@ -1,6 +1,6 @@
 import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
-type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{productId:number;productName:string;fileName:string;storagePath:string}>};
+type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{itemId?:string;productId:number;productName:string;fileName:string;storagePath:string}>};
 const equalQuery=(attribute:string,value:string)=>JSON.stringify({method:'equal',attribute,values:[value]});
 export default async function handler(request:Request,response:ApiResponse){
  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
@@ -27,7 +27,7 @@ export default async function handler(request:Request,response:ApiResponse){
    return {
     id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
     fulfillmentStatus:hasDelivery?'delivered':(order.fulfillmentStatus||'pending'),
-    deliveredAccounts,deliveredFiles:deliveredFiles.map(file=>({productId:file.productId,productName:file.productName,fileName:file.fileName})),
+    deliveredAccounts,deliveredFiles:deliveredFiles.map(file=>({itemId:file.itemId,productId:file.productId,productName:file.productName,fileName:file.fileName})),
     ...(order.refundRequest ? {refundRequest:order.refundRequest} : {}),
     createdAt:order.createdAt,
    };
