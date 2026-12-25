@@ -982,6 +982,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div>
       </aside>}
       <div className={admin ? "lx-admin-content" : ""}>
+      {admin && tab === 'dashboard' && <section className="lx-admin-panel" style={{marginBottom:18}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div><h2 style={{margin:0}}>Refund requests</h2><p style={{margin:'5px 0 0',color:'#64748b'}}>Review requests submitted against cancelled or failed orders.</p></div><button type="button" style={styles.button} onClick={()=>void load()}>Refresh</button></div>
+        {adminOrders.filter(order=>order.refundRequest).length===0 ? <p style={{color:'#64748b',marginTop:14}}>No customer refund requests are currently recorded.</p> : adminOrders.filter(order=>order.refundRequest).map(order=>{const request=order.refundRequest||{};const reviewed=request.status!=='submitted';return <article key={order.id} style={{border:'1px solid #e5eaf0',borderRadius:12,padding:14,marginTop:12}}>
+          <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}><b>Order {order.id} · {order.items?.map(item=>item.name).join(', ')||'Marketplace order'}</b><strong>{naira(order.amount)}</strong></div>
+          <small style={{display:'block',color:'#64748b',marginTop:5}}>Customer: {request.customerEmail||order.email||'Email unavailable'} · Submitted: {request.requestedAt?new Date(request.requestedAt).toLocaleString():'Date unavailable'}</small>
+          <p style={{margin:'10px 0',whiteSpace:'pre-wrap'}}>{request.reason||'No reason supplied.'}</p>
+          <div style={{fontSize:12,fontWeight:800,color:request.status==='rejected'?'#a33b32':request.status==='approved_pending_payout'?'#16734a':'#9a7428'}}>STATUS: {String(request.status||'submitted').replaceAll('_',' ').toUpperCase()}</div>
+          {!reviewed && <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}>
+            <button type="button" disabled={busy} style={{...styles.button,background:'#16734a'}} onClick={async()=>{if(!window.confirm('Approve this refund request for payout review? This will NOT credit the customer wallet.'))return;setBusy(true);try{const result=await api.post('/api/admin/orders/'+encodeURIComponent(order.id)+'/refund-approve',{});setMessage(result.data?.message||'Refund request approved for payout review.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not approve refund request.');}finally{setBusy(false);}}}>Approve request</button>
+            <button type="button" disabled={busy} style={{...styles.button,background:'#a33b32'}} onClick={async()=>{if(!window.confirm('Reject this refund request?'))return;setBusy(true);try{const result=await api.post('/api/admin/orders/'+encodeURIComponent(order.id)+'/refund-reject',{});setMessage(result.data?.message||'Refund request rejected.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Could not reject refund request.');}finally{setBusy(false);}}}>Reject request</button>
+          </div>}
+          {request.status==='approved_pending_payout' && <small style={{display:'block',marginTop:10,color:'#9a7428'}}>Approved only — wallet payout has not been processed.</small>}
+        </article>})}
+      </section>}
       {admin && tab === 'dashboard' && <section className="lx-admin-home">
         <header className="lx-admin-overview-header">
           <button type="button" className="lx-admin-sidebar-toggle" onClick={() => setAdminSidebarOpen(open => !open)} aria-label="Toggle navigation"><Menu size={21}/></button>
