@@ -733,7 +733,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       }
       inventoryAttempted=true;
       const result=await api.post('/api/admin/inventory',{items});
-      const duplicateIndexes=new Set((result.data.duplicates||[]).map((value:string)=>Number(String(value).match(/Row (\\d+)/)?.[1])-1).filter((index:number)=>Number.isInteger(index)&&index>=0));
+      const duplicateIndexes=new Set((result.data.duplicates||[]).map((value:string)=>Number(String(value).match(/Row (\d+)/)?.[1])-1).filter((index:number)=>Number.isInteger(index)&&index>=0));
       await Promise.all([...duplicateIndexes].map(index=>profileStorage.deleteFile({bucketId:'logifyx_product_images',fileId:uploadedFileIds[index]}).catch(()=>{})));
       setMessage(result.data.message||((result.data.added||0)+' file(s) added to stock.'));
       if(stockFilesRef.current)stockFilesRef.current.value='';
