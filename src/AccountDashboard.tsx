@@ -714,6 +714,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if(files.length>100){setMessage('Select no more than 100 stock files at once.');return;}
     const allowed=new Set(['application/pdf','application/zip','application/x-zip-compressed','application/octet-stream','text/plain','application/epub+zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','image/jpeg','image/png','image/webp']);
     setBusy(true);
+    const uploadedFileIds:string[]=[];
+    let inventoryAttempted=false;
     try{
       const items=[];
       for(const file of files){
@@ -726,13 +728,17 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           bucketId:'logifyx_product_images',fileId:ID.unique(),file,
           permissions:[Permission.read(Role.user(user.userId))]
         });
+        uploadedFileIds.push(uploaded.$id);
         items.push({productId:Number(productId),account:file.name,password:'',notes:'',filePath:'logifyx_product_images:'+uploaded.$id,fileName:uploaded.name||file.name,fileMimeType:mime,contentHash});
       }
+      inventoryAttempted=true;
       const result=await api.post('/api/admin/inventory',{items});
+      const duplicateIndexes=new Set((result.data.duplicates||[]).map((value:string)=>Number(String(value).match(/Row (\\d+)/)?.[1])-1).filter((index:number)=>Number.isInteger(index)&&index>=0));
+      await Promise.all([...duplicateIndexes].map(index=>profileStorage.deleteFile({bucketId:'logifyx_product_images',fileId:uploadedFileIds[index]}).catch(()=>{})));
       setMessage(result.data.message||((result.data.added||0)+' file(s) added to stock.'));
       if(stockFilesRef.current)stockFilesRef.current.value='';
       await load();
-    }catch(error){setMessage(error instanceof Error?error.message:'Stock files could not be uploaded.');}
+    }catch(error){if(!inventoryAttempted)await Promise.all(uploadedFileIds.map(fileId=>profileStorage.deleteFile({bucketId:'logifyx_product_images',fileId}).catch(()=>{})));setMessage(error instanceof Error?error.message:'Stock files could not be uploaded.');}
     finally{setBusy(false);}
   };
   const importStockLines = async () => {
