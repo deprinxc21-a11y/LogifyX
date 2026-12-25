@@ -1,13 +1,16 @@
 import { getRecord, getTablesDB, getUserEmailById, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
-type Order = StoredRecord & { status: string; paymentStatus?: string; transferReference?: string; fulfillmentStatus: string; email: string; items: Array<{id:number;name:string;quantity:number;unitPrice:number}> };
+type Order = StoredRecord & { status: string; paymentStatus?: string; transferReference?: string; fulfillmentStatus: string; email: string; userId?:string; items: Array<{id:number;name:string;quantity:number;unitPrice:number}>; reservedInventoryIds?:string[] };
 type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string };
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
-type InventoryItem = StoredRecord & {productId:number;account:string;password?:string;notes?:string;status:string;createdAt?:string};
+type InventoryItem = StoredRecord & {productId:number;account:string;password?:string;notes?:string;status:string;createdAt?:string;orderId?:string};
 async function buildFulfilment(order:Order) {
   const inventory = await listRecords<InventoryItem>(TABLES.inventory);
-  const available = inventory.filter(item=>item.status==='available');
+  const totalQuantity=order.items.reduce((sum,line)=>sum+Number(line.quantity||0),0);
+  const reservedIds=Array.isArray(order.reservedInventoryIds)?order.reservedInventoryIds:[];
+  const reserved=reservedIds.length?inventory.filter(item=>reservedIds.includes(item.id)&&item.status==='reserved'&&item.orderId===order.id):[];
+  const available = reservedIds.length?reserved:inventory.filter(item=>item.status==='available');
   const assignments:InventoryItem[]=[];
   const used=new Set<string>();
   for (const line of order.items) {
@@ -15,6 +18,7 @@ async function buildFulfilment(order:Order) {
     if(matching.length<line.quantity) return {status:'awaiting_stock' as const,assignments:[],deliveredAccounts:[],deliveredFiles:[]};
     for(const item of matching.slice(0,line.quantity)){assignments.push(item);used.add(item.id);}
   }
+  if(assignments.length!==totalQuantity) return {status:'awaiting_stock' as const,assignments:[],deliveredAccounts:[],deliveredFiles:[]};
   const productMap=new Map((await listRecords<Product>(TABLES.catalogue)).map(p=>[Number(p.id),p]));
   const deliveredAccounts=assignments.map(item=>({
     productId:Number(item.productId),
@@ -131,10 +135,14 @@ export default async function handler(request:Request,response:ApiResponse){
       if(order.status==='paid'){response.status(409).json({error:'A paid order cannot be rejected.'});return;}
       const tx=await getTablesDB().createTransaction();
       try{
+        const reserved=await listRecords<InventoryItem>(TABLES.inventory);
+        for(const stock of reserved.filter(item=>item.status==='reserved'&&item.orderId===reference)){
+          await updateRecord(TABLES.inventory,stock.id,{status:'available',orderId:'',reservationExpiresAt:'',reservedAt:''},tx.$id,{status:'reserved',orderId:reference});
+        }
         await updateRecord(TABLES.orders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:new Date().toISOString()},tx.$id,{status:order.status,paymentStatus:order.paymentStatus});
         await getTablesDB().updateTransaction({transactionId:tx.$id,commit:true});
       }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
-      response.status(200).json({rejected:true});return;
+      response.status(200).json({rejected:true,stockReleased:true});return;
     }
     if(order.status==='paid'){response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:order.fulfillmentStatus});return;}
     if(order.paymentStatus!=='awaiting_verification'||!order.transferReference){response.status(409).json({error:'Customer has not submitted a transfer reference.'});return;}
