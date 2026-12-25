@@ -4,7 +4,7 @@ type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>voi
 type RefundOrder = StoredRecord & { userId?:string; items?:Array<{name?:string}>; amount?:number; refundRequest?:Record<string,any> };
 type RetryMeta = { state?:string; attempts?:number; startedAt?:string; nextRetryAt?:string; lastError?:string };
 
-const validEmail=/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const esc=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));
 const RETRY_LIMIT=3;
 const STALE_MS=30*60*1000;
