@@ -11,7 +11,7 @@ type Order = StoredRecord & {
   email: string;
   status: string;
   items: Array<{ id: number; quantity: number }>;
-  deliveredFiles?: Array<{ productId: number; fileName: string; storagePath: string }>;
+  deliveredFiles?: Array<{ itemId?:string; productId: number; fileName: string; storagePath: string }>;
 };
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -20,18 +20,19 @@ export default async function handler(request: Request, response: ApiResponse) {
     const user = await getAuthenticatedUser(request);
     const parts = new URL(request.url).pathname.split('/').filter(Boolean);
     const reference = decodeURIComponent(parts[parts.length - 2] ?? '');
-    const productId = Number(parts[parts.length - 1]);
-    if (!reference || !Number.isInteger(productId) || productId < 1) {
+    const downloadKey = decodeURIComponent(parts[parts.length - 1] ?? '');
+    const productId = Number(downloadKey);
+    if (!reference || !downloadKey || ( !Number.isInteger(productId) || productId < 1) && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(downloadKey)) {
       response.status(400).json({ error: 'Invalid download request.' }); return;
     }
     const order = await getRecord<Order>(TABLES.orders, reference);
     if (!order || order.status !== 'paid') { response.status(404).json({ error: 'A paid order for this download could not be found.' }); return; }
     const ownsOrder = order.userId === user.$id || (user.emailVerification === true && order.email?.toLowerCase() === user.email?.toLowerCase());
     if (!ownsOrder) { response.status(403).json({ error: 'This purchase does not belong to your account.' }); return; }
-    if (!order.items?.some(item => Number(item.id) === productId)) {
+    const delivered = order.deliveredFiles?.find(file => file.itemId ? file.itemId === downloadKey : Number(file.productId) === productId);
+    if (!delivered || !order.items?.some(item => Number(item.id) === Number(delivered.productId))) {
       response.status(403).json({ error: 'This product is not part of the order.' }); return;
     }
-    const delivered = order.deliveredFiles?.find(file => Number(file.productId) === productId);
     if (!delivered?.storagePath) { response.status(404).json({ error: 'The digital download is not attached to this order yet.' }); return; }
     const [bucketId, fileId] = delivered.storagePath.split(':');
     if (bucketId !== STORAGE_BUCKET_ID || !fileId || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(fileId)) {
