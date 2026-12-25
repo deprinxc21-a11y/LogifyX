@@ -10,7 +10,7 @@ type AccountUser = { userId: string; email?: string; name?: string; role?: strin
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
 type DeliveredFile = { productId: number; productName: string; fileName: string };
 type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string; paymentMethod?: string; paymentStatus?: string; transferReference?: string; refundRequest?: { status?: string; requestedAt?: string; reason?: string } };
-type Inventory = { id: string; productId: number; account: string; notes: string; status: string; createdAt: string };
+type Inventory = { id: string; productId: number; account: string; notes: string; status: string; createdAt: string; orderId?: string; customerEmail?: string };
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
 type WalletTopupRequest = { id: string; userId: string; email?: string; amountKobo: number; transferReference?: string; status: string; createdAt: string; paymentMethod?: string };
 type SupportTicket = { id: string; customerEmail: string; status: string; messages: Array<{ sender: string; body: string; createdAt: string }>; createdAt: string; updatedAt: string };
@@ -679,7 +679,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     catch { setMessage('Copy is unavailable in this browser. Select and copy the text instead.'); }
   };
   const saveManual = async () => {
-    if (!account.trim() || !password.trim()) { setMessage('Enter both the account/login and password.'); return; }
+    if (!account.trim()) { setMessage('Enter an account, credential or key.'); return; }
     setBusy(true);
     try {
       await api.post('/api/admin/inventory', { items: [{ productId: Number(productId), account, password, notes }] });
