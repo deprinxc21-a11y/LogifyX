@@ -732,7 +732,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally{setBusy(false);}
   };
   const importStockLines = async () => {
-    const lines = stockLines.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+    const lines = stockLines.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     if (!lines.length || lines.length > 100) { setMessage('Text stock upload must contain 1–100 non-empty lines.'); return; }
     const items = lines.map(account => ({ productId: Number(productId), account, password: '', notes: '' }));
     setBusy(true);
