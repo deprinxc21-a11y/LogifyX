@@ -3,6 +3,7 @@ import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
 import StorefrontManagementCentre from './StorefrontManagementCentre';
+import StorefrontManagementCentre from './StorefrontManagementCentre';
 import ServicePanel from './ServicePanel';
 import {
   ArrowRight,
@@ -296,6 +297,9 @@ function App() {
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
+  const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
+  const [adminAllowed, setAdminAllowed] = useState(false);
+  const [adminAccessLoading, setAdminAccessLoading] = useState(true);
 
   useEffect(() => {
     const routeTitles: Record<string, string> = {
@@ -306,6 +310,7 @@ function App() {
     };
     const syncRoute = () => {
       setSocialLogsPage(window.location.pathname === '/social-logs');
+      setAdminRoute(window.location.pathname === '/admin');
       const title = routeTitles[window.location.pathname];
       if (title) setActiveQuickLink(quickLinks.find(item => item.title === title) ?? null);
       else setActiveQuickLink(null);
@@ -349,6 +354,22 @@ function App() {
   const moveBanner = (direction: -1 | 1) => {
     setActiveBanner(current => (current + direction + homepageBanners.length) % homepageBanners.length);
   };
+
+  useEffect(() => {
+    if (!adminRoute) return;
+    let active = true;
+    setAdminAccessLoading(true);
+    setAdminAllowed(false);
+    if (!accountUser) {
+      setAdminAccessLoading(false);
+      return () => { active = false; };
+    }
+    api.get('/api/admin/access')
+      .then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); })
+      .catch(() => { if (active) setAdminAllowed(false); })
+      .finally(() => { if (active) setAdminAccessLoading(false); });
+    return () => { active = false; };
+  }, [adminRoute, accountUser?.userId]);
 
   const openAccount = async () => {
     if (accountUser) { setAccountOpen(true); return; }
@@ -599,6 +620,40 @@ function App() {
       return next;
     });
   };
+
+  if (adminRoute) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#071326', color: '#172b49', padding: 'clamp(16px, 3vw, 36px)' }}>
+        <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20, color: '#fff' }}>
+            <strong style={{ letterSpacing: 1 }}>LOGIFYX · ADMINISTRATION</strong>
+            <a href='/' style={{ color: '#f2c66d', fontWeight: 700, textDecoration: 'none' }}>← Return to storefront</a>
+          </div>
+          {adminAccessLoading ? (
+            <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 28 }}>Verifying administrator access…</section>
+          ) : adminAllowed ? (
+            <StorefrontManagementCentre />
+          ) : (
+            <section style={{ maxWidth: 520, margin: '8vh auto', background: '#fff', borderRadius: 16, padding: 28, boxShadow: '0 18px 60px #0003' }}>
+              <h1 style={{ marginTop: 0, color: '#102746' }}>Administrator access</h1>
+              <p style={{ color: '#526176', lineHeight: 1.6 }}>Sign in with your LogifyX administrator account. The server verifies administrator access; a customer account alone cannot open this centre.</p>
+              {!accountUser ? (
+                <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  <label style={{ display: 'grid', gap: 6 }}>Email address<input type='email' autoComplete='username' value={authEmail} onChange={event => setAuthEmail(event.target.value)} required /></label>
+                  <label style={{ display: 'grid', gap: 6 }}>Password<input type='password' autoComplete='current-password' value={authPassword} onChange={event => setAuthPassword(event.target.value)} required /></label>
+                  {authError && <p role='alert' style={{ color: '#b42318' }}>{authError}</p>}
+                  <button type='submit' disabled={authBusy} className='button button-gold'>{authBusy ? 'Signing in…' : 'Sign in securely'}</button>
+                </form>
+              ) : (
+                <p role='alert' style={{ color: '#b42318' }}>This signed-in account is not authorised to access the management centre.</p>
+              )}
+              <button type='button' onClick={() => { setAdminAccessLoading(true); api.get('/api/admin/access').then(({ data }) => setAdminAllowed(data?.allowed === true)).catch(() => setAdminAllowed(false)).finally(() => setAdminAccessLoading(false)); }} style={{ marginTop: 12, padding: '10px 14px', border: '1px solid #d6deea', borderRadius: 9, background: '#fff', cursor: 'pointer' }}>Check access again</button>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="site-shell">
