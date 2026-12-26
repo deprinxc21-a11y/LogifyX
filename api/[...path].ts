@@ -193,12 +193,6 @@ export default async function handler(incoming: VercelRequest, response: any) {
 
     const host = headers.get('host') || 'localhost';
     const url = new URL(incoming.url || '/api', `https://${host}`);
-    const request = new Request(url, {
-      method,
-      headers,
-      ...(body !== undefined ? { body } : {}),
-    });
-
     let path = url.pathname || '/';
     // Vercel rewrites /api/admin/* through /api/admin-api/* to avoid the platform's
     // reserved Admin path namespace. Normalize it before matching our own routes.
@@ -206,6 +200,14 @@ export default async function handler(incoming: VercelRequest, response: any) {
       path = path.replace(/^\/api\/admin-api(?=\/|$)/, '/api/admin');
     }
     while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+    // Pass the normalized path to handlers as well as using it for route matching.
+    // Several handlers inspect request.url to resolve resource IDs and actions.
+    url.pathname = path;
+    const request = new Request(url, {
+      method,
+      headers,
+      ...(body !== undefined ? { body } : {}),
+    });
     const route = routes.find((item) => item.match(path, method));
     if (!route) {
       response.status(404).json({ error: 'API endpoint not found.' });
