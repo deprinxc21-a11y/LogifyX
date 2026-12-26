@@ -10,6 +10,8 @@ type ProductRecord = StoredRecord & {
   oldPrice?: number;
   badge?: string;
   tag?: string;
+  duration?:string;
+  warranty?:string;
   featured?: boolean;
   digitalFilePath?: string;
   digitalFileName?: string;
