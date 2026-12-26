@@ -582,8 +582,8 @@ function App() {
   return (
     <div className="site-shell">
 
-      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>
-      <header className="header lx-approved-header lx-catalogue-header">
+      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>}
+      {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
           <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
@@ -595,19 +595,19 @@ function App() {
         </nav>
         <div className="header-actions">
           <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>
-          <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>
-          <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
+          {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
+          {catalogueAppearance.showAccountLink!==false && <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
             <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
-          </button>
+          </button>}
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>
-      </header>
+      </header>}
       <main>
         <section className="storefront-overview" id="home">
-          <div className="approved-hero">
+          {catalogueAppearance.showHero!==false && <div className="approved-hero">
             <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO</div>
-              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>Your Trusted Digital Marketplace</h2>
-              <p>Get the best digital services, fast, secure<br/> and reliable — all in one place.</p>
+              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>{catalogueAppearance.heroTitle || 'Your Trusted Digital Marketplace'}</h2>
+              <p>{catalogueAppearance.heroSubtitle || 'Get the best digital services, fast, secure and reliable — all in one place.'}</p>
               
     
             </div>
@@ -616,9 +616,9 @@ function App() {
               <div className="hero-cart"><ShoppingBag size={150}/><span className="hero-app app-instagram">◎</span><span className="hero-app app-facebook">f</span><span className="hero-app app-google">G</span><span className="hero-app app-discord">◉</span><span className="hero-app app-mail"><Package size={27}/></span></div>
               <div className="hero-deal-seal">✦<b>BEST<br/>DEALS</b><small>ALWAYS</small></div>
             </div>
-          </div>
-          <div className="hero-dots"><b/><i/><i/></div>
-          {homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
+          </div>}
+          {catalogueAppearance.showHero!==false && <div className="hero-dots"><b/><i/><i/></div>}
+          {catalogueAppearance.showFeaturedOffers!==false && homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
             <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFERS</h2><span aria-hidden="true"/></div>
             <div className="lx-slider-v2-viewport">
               <div className="lx-slider-v2-track" style={{ transform: `translate3d(-${activeBanner * 100}%,0,0)` }}>
@@ -647,13 +647,13 @@ function App() {
             }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}{(Array.isArray(catalogueAppearance.quickLinks)?catalogueAppearance.quickLinks:[]).filter((link:any)=>link&&link.enabled!==false&&link.name&&link.url).map((link:any)=><a className="lx-quick-card" key={link.id||link.name} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.icon||"✦"}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
           </section>}
           
-          <div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
+          {catalogueAppearance.showExtraServices!==false && <><div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
             <a href="/website-design" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/website-design'); setActiveQuickLink(quickLinks.find(item => item.title === 'Website Design')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-creative"><Globe/></span><b>Website Design</b><small>Custom Websites • Landing Pages</small></a>
             <a href="/online-store" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/online-store'); setActiveQuickLink(quickLinks.find(item => item.title === 'Online Store Setup')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-productivity"><ShoppingBag/></span><b>Online Store Setup</b><small>E-commerce • WhatsApp Store</small></a>
             <a href="/business-verification" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/business-verification'); setActiveQuickLink(quickLinks.find(item => item.title === 'Business Verification')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-streaming"><BadgeCheck/></span><b>Business Verification</b><small>Verified Badge • CAC Check</small></a>
-          </div>       </section>
-        <section className="trust-strip lx-approved-features" id="benefits">
+          </div></>}       </section>
+        {catalogueAppearance.showTrustStrip!==false && <section className="trust-strip lx-approved-features" id="benefits">
           <div>
             <ShieldCheck />
             <span>
@@ -682,7 +682,7 @@ function App() {
               <small>We're here to help</small>
             </span>
           </div>
-        </section>
+        </section>}
 
         <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'} ${catalogueAppearance.showSearch===false?'lx-hide-search':''} ${catalogueAppearance.showCategories===false?'lx-hide-categories':''}`} id="shop" style={{
           '--lx-catalogue-columns': catalogueAppearance.desktopColumns ?? 4,
