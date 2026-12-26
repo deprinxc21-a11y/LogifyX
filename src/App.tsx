@@ -681,7 +681,7 @@ function App() {
             <a href="/business-verification" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/business-verification'); setActiveQuickLink(quickLinks.find(item => item.title === 'Business Verification')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-streaming"><BadgeCheck/></span><b>Business Verification</b><small>Verified Badge • CAC Check</small></a>
           </div></>}
           </div>       </section>
-        {catalogueAppearance.showTrustStrip!==false && <section className="trust-strip lx-approved-features" id="benefits">
+        <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices","trustStrip"]).indexOf("trustStrip")}}>{catalogueAppearance.showTrustStrip!==false && <section className="trust-strip lx-approved-features" id="benefits">
           <div>
             <ShieldCheck />
             <span>
@@ -710,7 +710,7 @@ function App() {
               <small>We're here to help</small>
             </span>
           </div>
-        </section>}
+        </section>}</div>
 
         <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'} ${catalogueAppearance.showSearch===false?'lx-hide-search':''} ${catalogueAppearance.showCategories===false?'lx-hide-categories':''}`} id="shop" style={{
           '--lx-catalogue-columns': catalogueAppearance.desktopColumns ?? 4,
