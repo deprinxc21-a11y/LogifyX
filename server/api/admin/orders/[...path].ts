@@ -5,12 +5,16 @@ type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
 type InventoryItem = StoredRecord & {productId:number;account:string;password?:string;notes?:string;status:string;createdAt?:string;orderId?:string;filePath?:string;fileName?:string;fileMimeType?:string};
-async function buildFulfilment(order:Order) {
+async function buildFulfilment(order:Order,allowAvailableStock=false) {
   const inventory = await listRecords<InventoryItem>(TABLES.inventory);
   const totalQuantity=order.items.reduce((sum,line)=>sum+Number(line.quantity||0),0);
   const reservedIds=Array.isArray(order.reservedInventoryIds)?order.reservedInventoryIds:[];
   const reserved=reservedIds.length?inventory.filter(item=>reservedIds.includes(item.id)&&item.status==='reserved'&&item.orderId===order.id):[];
-  const available = reservedIds.length?reserved:inventory.filter(item=>item.status==='available');
+  // Initial approval must use only stock reserved for this order. A paid order
+  // awaiting stock may later be retried with newly imported available stock.
+  const available = allowAvailableStock
+    ? [...reserved,...inventory.filter(item=>item.status==='available')]
+    : reservedIds.length?reserved:inventory.filter(item=>item.status==='available');
   const assignments:InventoryItem[]=[];
   const used=new Set<string>();
   for (const line of order.items) {
@@ -150,7 +154,38 @@ export default async function handler(request:Request,response:ApiResponse){
       }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
       response.status(200).json({rejected:true,stockReleased:true});return;
     }
-    if(order.status==='paid'){response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:order.fulfillmentStatus});return;}
+    if(order.status==='paid'){
+      if(order.paymentStatus!=='approved_manually'||order.fulfillmentStatus!=='awaiting_stock'){
+        response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:order.fulfillmentStatus});return;
+      }
+      const retryPlan=await buildFulfilment(order,true);
+      if(retryPlan.status!=='delivered'){
+        response.status(409).json({error:'This order is paid but there is still not enough available stock to complete delivery.',fulfillmentStatus:'awaiting_stock'});return;
+      }
+      const retryNow=new Date().toISOString();
+      const retryTx=await getTablesDB().createTransaction();
+      try{
+        for(const stock of retryPlan.assignments){
+          await updateRecord(TABLES.inventory,stock.id,{
+            status:'sold',orderId:reference,customerEmail:order.email,
+            assignedToUserId:order.userId||'',soldAt:retryNow,
+          },retryTx.$id,{status:stock.status,orderId:stock.status==='reserved'?reference:stock.orderId});
+        }
+        await updateRecord(TABLES.orders,reference,{
+          fulfillmentStatus:'delivered',
+          deliveredAccounts:retryPlan.deliveredAccounts,
+          deliveredFiles:retryPlan.deliveredFiles,
+          deliveredAt:retryNow,
+          fulfillmentRetriedAt:retryNow,
+          fulfillmentRetriedBy:admin.email,
+        },retryTx.$id,{status:'paid',paymentStatus:'approved_manually',fulfillmentStatus:'awaiting_stock'});
+        await getTablesDB().updateTransaction({transactionId:retryTx.$id,commit:true});
+      }catch(error){
+        try{await getTablesDB().updateTransaction({transactionId:retryTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+        throw error;
+      }
+      response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:'delivered',fulfillmentRetried:true});return;
+    }
     if(order.paymentStatus!=='awaiting_verification'||!order.transferReference){response.status(409).json({error:'Customer has not submitted a transfer reference.'});return;}
     const plan=await buildFulfilment(order);
     const now=new Date().toISOString();
