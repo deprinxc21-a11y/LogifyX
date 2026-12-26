@@ -26,7 +26,7 @@ export default async function handler(request: Request, response: Response) {
     if (request.method === 'GET') {
       const row = await getRecord('logifyx_banners', ID);
       let settings = defaults;
-      if (row && typeof row.payload === 'string') { try { const parsed = JSON.parse(row.payload); if (parsed?.settings) settings = clean(parsed.settings); } catch {} }
+      if (row?.settings && typeof row.settings === 'object') settings = clean(row.settings);
       response.status(200).json({ settings }); return;
     }
     if (request.method !== 'POST') { response.status(405).json({ error:'Method not allowed.' }); return; }
