@@ -15,6 +15,64 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 
 async function fulfil(reference: string, order: Order) {
   if (order.fulfillmentStatus === 'delivered') return 'delivered';
+  const inventory = await listRecords<InventoryItem>(TABLES.inventory);
+  const reservedIds = Array.isArray(order.reservedInventoryIds) ? order.reservedInventoryIds : [];
+  if (reservedIds.length) {
+    const byId = new Map(inventory.map(item => [item.id, item]));
+    const reserved = reservedIds.map(id => byId.get(id));
+    if (reserved.some(item => !item || item.status !== 'reserved' || item.orderId !== reference)) {
+      await updateRecord(TABLES.orders, reference, { fulfillmentStatus: 'fulfillment_review' });
+      return 'fulfillment_review';
+    }
+    const expected = order.items.reduce((sum, line) => sum + line.quantity, 0);
+    if (reserved.length !== expected) {
+      await updateRecord(TABLES.orders, reference, { fulfillmentStatus: 'fulfillment_review' });
+      return 'fulfillment_review';
+    }
+    const products = await listRecords<Product>(TABLES.catalogue);
+    const productMap = new Map(products.map(product => [Number(product.id), product]));
+    const deliveredAccounts: unknown[] = [];
+    const deliveredFiles: unknown[] = [];
+    const used = new Set<string>();
+    for (const line of order.items) {
+      const matching = reserved.filter(item => Number(item!.productId) === line.id);
+      if (matching.length !== line.quantity || matching.some(item => used.has(item!.id))) {
+        await updateRecord(TABLES.orders, reference, { fulfillmentStatus: 'fulfillment_review' });
+        return 'fulfillment_review';
+      }
+      const product = productMap.get(line.id);
+      for (const item of matching) {
+        used.add(item!.id);
+        if (typeof item!.filePath === 'string' && item!.filePath.includes(':')) {
+          deliveredFiles.push({ productId: line.id, productName: line.name, fileName: item!.fileName || product?.digitalFileName || 'download', storagePath: item!.filePath });
+        } else {
+          deliveredAccounts.push({ productId: line.id, productName: line.name, account: item!.account || '', password: item!.password || '', notes: item!.notes || '' });
+        }
+      }
+    }
+    if (used.size !== reserved.length) {
+      await updateRecord(TABLES.orders, reference, { fulfillmentStatus: 'fulfillment_review' });
+      return 'fulfillment_review';
+    }
+    const db = getTablesDB();
+    const tx = await db.createTransaction({ ttl: 60 });
+    try {
+      for (const item of reserved) {
+        await updateRecord(TABLES.inventory, item!.id, {
+          status: 'delivered', customerEmail: order.email, deliveredAt: new Date().toISOString(),
+        }, tx.$id, { status: 'reserved', orderId: reference });
+      }
+      await updateRecord(TABLES.orders, reference, {
+        fulfillmentStatus: 'delivered', deliveredAccounts, deliveredFiles, deliveredAt: new Date().toISOString(),
+      }, tx.$id, { status: 'paid' });
+      await db.updateTransaction({ transactionId: tx.$id, commit: true });
+      return 'delivered';
+    } catch (error) {
+      try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch { /* transaction may already be closed */ }
+      throw error;
+    }
+  }
+  // Legacy orders without reserved inventory keep their existing product-file delivery path.
   const products = await listRecords<Product>(TABLES.catalogue);
   const productMap = new Map(products.map(p => [Number(p.id), p]));
   const deliveredFiles: unknown[] = [];
@@ -49,7 +107,11 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(200).json({ rejected: true });
         return;
       }
-      if (order.status === 'paid') { response.status(200).json({ approved: true, alreadyApproved: true, fulfillmentStatus: order.fulfillmentStatus }); return; }
+      if (order.status === 'paid') {
+        const fulfillmentStatus = order.fulfillmentStatus === 'delivered' ? 'delivered' : await fulfil(order.id, order);
+        response.status(200).json({ approved: true, alreadyApproved: true, fulfillmentStatus });
+        return;
+      }
       if (order.paymentStatus !== 'awaiting_verification' || !order.transferReference) {
         response.status(409).json({ error: 'Customer has not submitted a transfer reference.' }); return;
       }
