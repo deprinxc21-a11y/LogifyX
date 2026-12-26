@@ -4,6 +4,7 @@ import { signOut, account as appwriteAccount, client } from './appwrite';
 import { Storage, ID, Permission, Role } from 'appwrite';
 import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search, UserRound } from 'lucide-react';
 import './customer-dashboard-polish.css';
+import StorefrontManagementCentre from './StorefrontManagementCentre';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
@@ -1354,29 +1355,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h3>Saved Banners</h3>
         {banners.length?banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt="Homepage banner"/><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>):<div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
-      {tab === 'catalogueAppearance' && admin && <section style={styles.card}>
-        <h2 style={{marginTop:0}}>Catalogue Manager</h2>
-        <p style={{color:'#778397'}}>Customize how published products appear to customers. These settings affect presentation only; prices, stock, orders and payments remain unchanged.</p>
-        <div className="lx-admin-grid">
-          <label>Catalogue background<select style={styles.input} value={catalogueAppearance.background} onChange={e=>setCatalogueAppearance(p=>({...p,background:e.target.value}))}><option value="white">White</option><option value="light">Light grey</option><option value="dark">Dark</option></select></label>
-          <label>Product card size<select style={styles.input} value={catalogueAppearance.cardSize} onChange={e=>setCatalogueAppearance(p=>({...p,cardSize:e.target.value}))}><option value="compact">Compact</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-          <label>Desktop columns<select style={styles.input} value={catalogueAppearance.desktopColumns} onChange={e=>setCatalogueAppearance(p=>({...p,desktopColumns:Number(e.target.value)}))}><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>
-          <label>Mobile columns<select style={styles.input} value={catalogueAppearance.mobileColumns} onChange={e=>setCatalogueAppearance(p=>({...p,mobileColumns:Number(e.target.value)}))}><option value="1">1 column</option><option value="2">2 columns</option></select></label>
-          <label>Card shape<select style={styles.input} value={catalogueAppearance.cardStyle} onChange={e=>setCatalogueAppearance(p=>({...p,cardStyle:e.target.value}))}><option value="rounded">Rounded</option><option value="square">Square</option><option value="bordered">Strong border</option></select></label>
-          <label>Product image size<select style={styles.input} value={catalogueAppearance.imageSize} onChange={e=>setCatalogueAppearance(p=>({...p,imageSize:e.target.value}))}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-          <label>Product layout<select style={styles.input} value={catalogueAppearance.layout} onChange={e=>setCatalogueAppearance(p=>({...p,layout:e.target.value}))}><option value="grid">Grid</option><option value="list">List</option></select></label>
-          <label>Buy button colour<select style={styles.input} value={catalogueAppearance.buttonColor} onChange={e=>setCatalogueAppearance(p=>({...p,buttonColor:e.target.value}))}><option value="green">Green</option><option value="gold">Gold</option><option value="navy">Navy</option></select></label>
-        </div>
-        <div style={{display:'flex',gap:18,flexWrap:'wrap',margin:'18px 0',color:'#34445a'}}>
-          {([['showDescription','Show product descriptions'],['showRatings','Show ratings'],['showBadges','Show product badges']] as const).map(([key,label])=><label key={key} style={{display:'inline-flex',alignItems:'center',gap:8}}><input type="checkbox" checked={catalogueAppearance[key]} onChange={e=>setCatalogueAppearance(p=>({...p,[key]:e.target.checked}))}/>{label}</label>)}
-        </div>
-        <div className={`lx-appearance-preview lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor}`}>
-          <div className="lx-appearance-preview-head"><b>Live preview</b><span>Sample product · visual preview only</span></div>
-          <div className="lx-appearance-preview-card"><div className="lx-appearance-preview-image">LOGIFYX</div><div><small>PREMIUM TOOLS</small><strong>Sample Digital Product</strong><p>Compact product details shown here.</p><b>₦8,500</b><button type="button" disabled>Buy Now</button></div></div>
-        </div>
-        <button type="button" style={{...styles.button,marginTop:18}} disabled={catalogueAppearanceBusy} onClick={()=>void saveCatalogueAppearance()}>{catalogueAppearanceBusy?'Saving…':'Save Catalogue Settings'}</button>
-        {message && <p role="status" style={{marginTop:10,color:'#18794e'}}>{message}</p>}
-      </section>}
+      {tab === 'catalogueAppearance' && admin && <StorefrontManagementCentre />}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
         <p style={{ color: '#778397' }}>Create new listings or edit an existing product. Drafts can stay hidden at ₦0 until you set a price. Publish only after confirming you can lawfully and reliably supply the product. Use a public HTTPS image link for the product image.</p>
