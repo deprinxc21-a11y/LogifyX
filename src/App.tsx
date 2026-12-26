@@ -765,7 +765,7 @@ function App() {
                   />
                   <kbd>⌕</kbd>
                 </label>
-                <label className="lx-mobile-filter" aria-label="Filter products"><Filter size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option value="All products">Filter products</option>{categories.filter(item=>item.name!=='All products').map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14}/></label>
+                <label className="lx-mobile-filter" aria-label="Filter products" style={{display:catalogueAppearance.showCategories===false?"none":undefined}}><Filter size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option value="All products">Filter products</option>{categories.filter(item=>item.name!=='All products').map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14}/></label>
                 <label className="sort-box">
                   <Filter size={15} />
                   <span>Sort:</span>
@@ -867,7 +867,7 @@ function App() {
           <button type="button" onClick={() => { setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}><i className="lx-care-chat-icon"><Headphones size={30}/><em></em></i><span><b>Chat with Us</b><small>Talk to our care team</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
         </div>
       </section>
-      <footer id="footer" className="lx-site-footer">
+      {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
             <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
@@ -891,7 +891,7 @@ function App() {
           </nav>
         </div>
         <div className="lx-footer-bottom"><span>© 2026 LOGIFYX. ALL RIGHTS RESERVED.</span></div>
-      </footer>
+      </footer>}
 
       {activeQuickLink && (
         <ServicePanel
