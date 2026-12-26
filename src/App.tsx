@@ -645,7 +645,7 @@ function App() {
               gridTemplateColumns:catalogueAppearance.quickLinksLayout==='grid-5'?'repeat(5,minmax(0,1fr))':'repeat(4,minmax(0,1fr))',
               overflowX:catalogueAppearance.quickLinksLayout==='horizontal'?'auto':undefined,
               gap:Number(catalogueAppearance.quickLinksGap??12),
-            }}>{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} style={{
+            }}>{quickLinks.filter(item => !(Array.isArray(catalogueAppearance.hiddenBuiltInQuickLinks) && catalogueAppearance.hiddenBuiltInQuickLinks.includes(item.title))).map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} style={{
               flex:catalogueAppearance.quickLinksLayout==='horizontal'?'0 0 220px':undefined,
               minHeight:catalogueAppearance.quickLinksSize==='large'?100:catalogueAppearance.quickLinksSize==='small'?64:80,
               borderRadius:catalogueAppearance.quickLinksShape==='circle'?999:catalogueAppearance.quickLinksShape==='pill'?999:catalogueAppearance.quickLinksShape==='square'?4:Number(catalogueAppearance.quickLinksRadius??14),
