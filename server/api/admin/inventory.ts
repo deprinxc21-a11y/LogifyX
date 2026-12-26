@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createRecord, listRecords, requireAdmin, TABLES, updateRecord, getTablesDB, getStorage, DATABASE_ID, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, listRecords, getRecord, requireAdmin, TABLES, updateRecord, getTablesDB, getStorage, DATABASE_ID, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 type Inventory=StoredRecord & {productId:number;account:string;password:string;notes:string;status:string;createdAt:string};
 const fingerprint=(productId:number,account:string,password:string,contentHash='')=>createHash('sha256').update([productId,contentHash?('file:'+contentHash):account.trim().toLowerCase(),password.trim()].join('\u0000')).digest('hex').slice(0,32);
@@ -19,7 +19,17 @@ export default async function handler(request:Request,response:ApiResponse){
    const current=items.find(item=>item.id===id);
    if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
    if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be changed here.'});return;}
-   await updateRecord(TABLES.inventory,id,{status:body.status},undefined,{status:current.status});
+   const db=getTablesDB();
+   const statusTx=await db.createTransaction({ttl:60});
+   try{
+    await updateRecord(TABLES.inventory,id,{status:body.status},statusTx.$id,{status:current.status});
+    await db.updateTransaction({transactionId:statusTx.$id,commit:true});
+   }catch(error){
+    try{await db.updateTransaction({transactionId:statusTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+    const latest=await getRecord<Inventory>(TABLES.inventory,id);
+    if(!latest||latest.status!==current.status){response.status(409).json({error:'This stock item changed while you were updating it. Refresh inventory and try again.'});return;}
+    throw error;
+   }
    response.status(200).json({updated:true,status:body.status});return;
   }
   if(body.action==='delete'){
@@ -29,7 +39,16 @@ export default async function handler(request:Request,response:ApiResponse){
    const current=items.find(item=>item.id===id);
    if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
    if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be deleted.'});return;}
-   await getTablesDB().deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id});
+   const deleteTx=await db.createTransaction({ttl:60});
+   try{
+    await db.deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id,transactionId:deleteTx.$id});
+    await db.updateTransaction({transactionId:deleteTx.$id,commit:true});
+   }catch(error){
+    try{await db.updateTransaction({transactionId:deleteTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+    const latest=await getRecord<Inventory>(TABLES.inventory,id);
+    if(!latest||!['available','unavailable'].includes(String(latest.status))){response.status(409).json({error:'This stock item changed while you were deleting it. Refresh inventory and try again.'});return;}
+    throw error;
+   }
    response.status(200).json({deleted:true});return;
   }
   if(body.action){response.status(400).json({error:'Unsupported inventory action.'});return;}
