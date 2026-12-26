@@ -608,6 +608,7 @@ function App() {
             <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO</div>
               <h1>LOGIFY<span className="hero-x">X</span></h1><h2>{catalogueAppearance.heroTitle || 'Your Trusted Digital Marketplace'}</h2>
               <p>{catalogueAppearance.heroSubtitle || 'Get the best digital services, fast, secure and reliable — all in one place.'}</p>
+              <button type="button" className="button button-gold" onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{catalogueAppearance.heroButtonText || 'Explore catalogue'} <ArrowRight size={16}/></button>
               
     
             </div>
