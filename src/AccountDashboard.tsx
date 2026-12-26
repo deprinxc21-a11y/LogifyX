@@ -407,15 +407,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
     const order = adminOrders.find(item => item.id === reference);
     if (!order) return;
+    const retryingFulfilment = order.status === 'paid' && order.fulfillmentStatus === 'awaiting_stock';
     const confirmation = action === 'approve'
-      ? 'Have you personally confirmed the exact payment has arrived in your OPay account? Only approve after checking your OPay transaction history.'
+      ? retryingFulfilment
+        ? 'Payment is already approved. Retry delivery using newly available inventory for this order?'
+        : 'Have you personally confirmed the exact payment has arrived in your OPay account? Only approve after checking your OPay transaction history.'
       : 'Reject this payment submission?';
     if (!window.confirm(confirmation)) return;
     setBusy(true);
     try {
       const result = await api.post(`/api/admin/orders/${encodeURIComponent(reference)}/${action}`, {});
       setMessage(action === 'approve'
-        ? (result.data.fulfillmentStatus === 'delivered' ? 'Payment approved and order fulfilled.' : 'Payment approved. Order is awaiting stock.')
+        ? (retryingFulfilment
+          ? (result.data.fulfillmentStatus === 'delivered' ? 'Order fulfilment completed using newly available stock.' : 'Order remains awaiting stock.')
+          : (result.data.fulfillmentStatus === 'delivered' ? 'Payment approved and order fulfilled.' : 'Payment approved. Order is awaiting stock.'))
         : 'Payment submission rejected.');
       await load();
     } catch (e) {
@@ -1666,7 +1671,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <button disabled={busy} style={styles.button} onClick={() => void reviewOrder(order.id, 'approve')}>Confirm funds & approve</button>
             <button disabled={busy} style={{ ...styles.button, background: '#fff', color: '#a33', border: '1px solid #e3caca' }} onClick={() => void reviewOrder(order.id, 'reject')}>Reject</button>
           </div>}
-          {order.status === 'paid' && <small style={{ color: '#16804a', fontWeight: 700 }}>APPROVED · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>}
+          {order.status === 'paid' && <><small style={{ color: '#16804a', fontWeight: 700 }}>APPROVED · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>{order.fulfillmentStatus === 'awaiting_stock' && <button disabled={busy} style={{...styles.button,marginTop:10}} onClick={() => void reviewOrder(order.id,'approve')}>Retry fulfilment with available stock</button>}</>}
         </div>) : <p style={{ color: '#778397' }}>No OPay orders have been created yet.</p>}
       </section>}
       {tab === 'esimPayments' && admin && <section style={styles.card}>
