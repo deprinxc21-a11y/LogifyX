@@ -684,7 +684,19 @@ function App() {
           </div>
         </section>
 
-        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'}`} id="shop" style={{ '--lx-catalogue-columns': catalogueAppearance.desktopColumns, '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns } as React.CSSProperties}>
+        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'}`} id="shop" style={{
+          '--lx-catalogue-columns': catalogueAppearance.desktopColumns ?? 4,
+          '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns ?? 2,
+          '--lx-store-page-bg': catalogueAppearance.pageBackground || '#071326',
+          '--lx-store-card-bg': catalogueAppearance.cardBackground || '#ffffff',
+          '--lx-store-card-border': catalogueAppearance.cardBorder || '#e5eaf1',
+          '--lx-store-product-name': catalogueAppearance.productName || '#172b49',
+          '--lx-store-description': catalogueAppearance.descriptionColor || '#667085',
+          '--lx-store-buy-bg': catalogueAppearance.buyBackground || '#16834a',
+          '--lx-store-buy-text': catalogueAppearance.buyText || '#ffffff',
+          '--lx-store-card-radius': (catalogueAppearance.cardRadius ?? 16) + 'px',
+          '--lx-store-card-gap': (catalogueAppearance.cardGap ?? 14) + 'px'
+        } as React.CSSProperties}>
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
