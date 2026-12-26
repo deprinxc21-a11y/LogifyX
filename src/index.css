@@ -2407,3 +2407,40 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 .lx-appearance-preview-card p{font-size:12px;color:#64748b}
 .lx-appearance-preview-card button{display:block;margin-top:8px;padding:7px 12px;border:0;border-radius:7px;background:#079447;color:#fff;font-weight:700}
 @media(max-width:760px){.lx-catalogue-dark .product-grid{grid-template-columns:repeat(var(--lx-catalogue-mobile-columns,2),minmax(0,1fr));gap:9px}.lx-catalogue-dark .lx-catalogue-info{padding:9px}.lx-catalogue-dark .lx-product-image-box{min-height:100px}.lx-catalogue-dark .lx-product-buy{min-height:36px;font-size:11px}.lx-catalogue-dark.lx-catalogue-layout-list .lx-catalogue-card{grid-template-columns:100px 1fr}}
+
+
+/* Admin navigation clarity: grouped sections, mobile drawer backdrop, and
+   explicit separation from the customer-only bottom navigation. */
+.lx-admin-dashboard .lx-admin-nav-group-label {
+  margin: 18px 18px 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,.13);
+  color: #c3ccda;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .13em;
+  line-height: 1.4;
+}
+.lx-admin-dashboard .lx-admin-nav-group-label:first-of-type {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: 0;
+}
+.lx-admin-dashboard .lx-admin-sidebar-backdrop { display: none; }
+@media(max-width:760px) {
+  .lx-admin-dashboard .lx-admin-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 119;
+    width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    padding: 0;
+    border: 0;
+    border-radius: 0 !important;
+    background: rgba(5,13,27,.56);
+  }
+  .lx-admin-dashboard .lx-admin-shell { z-index: 120 !important; }
+  .lx-admin-dashboard .lx-admin-shell.is-closed { pointer-events: none; }
+}
