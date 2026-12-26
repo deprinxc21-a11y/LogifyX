@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createRecord, listRecords, requireAdmin, TABLES, updateRecord, getTablesDB, DATABASE_ID, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, listRecords, requireAdmin, TABLES, updateRecord, getTablesDB, getStorage, DATABASE_ID, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 type Inventory=StoredRecord & {productId:number;account:string;password:string;notes:string;status:string;createdAt:string};
 const fingerprint=(productId:number,account:string,password:string,contentHash='')=>createHash('sha256').update([productId,contentHash?('file:'+contentHash):account.trim().toLowerCase(),password.trim()].join('\u0000')).digest('hex').slice(0,32);
@@ -46,6 +46,23 @@ export default async function handler(request:Request,response:ApiResponse){
    const productId=Number(raw.productId),filePath=typeof raw.filePath==='string'?raw.filePath.trim():'',fileName=typeof raw.fileName==='string'?raw.fileName.trim().slice(0,140):'',fileMimeType=typeof raw.fileMimeType==='string'?raw.fileMimeType.slice(0,120):'',contentHash=typeof raw.contentHash==='string'?raw.contentHash.trim().toLowerCase():'',account=typeof raw.account==='string'?raw.account.trim():'',password=typeof raw.password==='string'?raw.password.trim():'',notes=typeof raw.notes==='string'?raw.notes.trim():'';
    const fileMatch=filePath.match(/^([^:]+):([A-Za-z0-9][A-Za-z0-9._-]{0,35})$/);
    if(!validIds.has(productId)||(!account&&!filePath)||account.length>2000||password.length>500||notes.length>2000||(filePath&&(!fileMatch||fileMatch[1]!==STORAGE_BUCKET_ID||!fileName||!/^[a-f0-9]{64}$/.test(contentHash)))){response.status(400).json({error:'Each stock item needs a valid product ID and either a credential line or a valid private uploaded file.'});return;}
+   if(filePath){
+    const fileId=fileMatch![2];
+    const storage=getStorage();
+    const storedFile=await storage.getFile({bucketId:STORAGE_BUCKET_ID,fileId});
+    if(Number(storedFile.sizeOriginal)>3*1024*1024||storedFile.name!==fileName||(fileMimeType&&storedFile.mimeType!==fileMimeType)){
+     response.status(400).json({error:'The uploaded digital file metadata does not match this stock record.'});return;
+    }
+    const permissions=Array.isArray(storedFile.$permissions)?storedFile.$permissions as string[]:[];
+    if(permissions.some(permission=>/^read\(\"any\"\)$/.test(permission))){
+     response.status(400).json({error:'Digital stock files must remain private. This file has public read access.'});return;
+    }
+    const downloaded=await storage.getFileDownload({bucketId:STORAGE_BUCKET_ID,fileId});
+    const actualHash=createHash('sha256').update(Buffer.from(downloaded as ArrayBuffer)).digest('hex');
+    if(actualHash!==contentHash){
+     response.status(400).json({error:'The uploaded digital file failed its integrity check. Re-upload the file before adding it to stock.'});return;
+    }
+   }
    const key=fingerprint(productId,account||fileName,password,contentHash);
    if(known.has(key)||batch.has(key)){duplicates.push('Row '+(index+1));continue;}
    batch.add(key);
