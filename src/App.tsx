@@ -669,7 +669,7 @@ function App() {
                 borderRadius:catalogueAppearance.quickLinksShape==='circle'?999:catalogueAppearance.quickLinksShape==='pill'?999:catalogueAppearance.quickLinksShape==='square'?4:Number(catalogueAppearance.quickLinksRadius??14),
                 background:catalogueAppearance.quickLinksBackground||undefined,color:catalogueAppearance.quickLinksText||undefined,
                 borderColor:catalogueAppearance.quickLinksBorder||undefined,
-              }} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.icon||"✦"}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
+              }} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.imageUrl&&/^https:\/\//i.test(String(link.imageUrl))?<img src={link.imageUrl} alt="" loading="lazy" style={{width:28,height:28,objectFit:"contain",borderRadius:6}}/>:(link.icon||"✦")}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
           </section>}
           </div>
           <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("extraServices")}}>
