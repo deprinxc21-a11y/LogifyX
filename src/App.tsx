@@ -684,7 +684,7 @@ function App() {
           </div>
         </section>
 
-        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'}`} id="shop" style={{
+        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'} ${catalogueAppearance.showSearch===false?'lx-hide-search':''} ${catalogueAppearance.showCategories===false?'lx-hide-categories':''}`} id="shop" style={{
           '--lx-catalogue-columns': catalogueAppearance.desktopColumns ?? 4,
           '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns ?? 2,
           '--lx-store-page-bg': catalogueAppearance.pageBackground || '#071326',
@@ -697,6 +697,11 @@ function App() {
           '--lx-store-card-radius': (catalogueAppearance.cardRadius ?? 16) + 'px',
           '--lx-store-card-gap': (catalogueAppearance.cardGap ?? 14) + 'px'
         } as React.CSSProperties}>
+          {!catalogueAppearance.storeEnabled ? (
+            <div className="empty-state"><Package size={28}/><h3>Store temporarily unavailable</h3><p>{catalogueAppearance.maintenanceMessage || "Our store is being updated. Please check back shortly."}</p></div>
+          ) : !catalogueAppearance.catalogueEnabled ? (
+            <div className="empty-state"><Package size={28}/><h3>Catalogue temporarily unavailable</h3><p>{catalogueAppearance.maintenanceMessage || "The catalogue is temporarily unavailable."}</p></div>
+          ) : <>
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
@@ -714,7 +719,7 @@ function App() {
             </div>
           </div>
           <div className="shop-layout">
-            <aside className="sidebar">
+            <aside className="sidebar" style={{display:catalogueAppearance.showCategories===false?"none":undefined}}>
               <div className="side-title">
                 SHOP BY CATEGORIES <span>+</span>
               </div>
@@ -750,7 +755,7 @@ function App() {
             </aside>
             <div className="catalog">
               <div className="catalog-toolbar">
-                <label className="search-box">
+                <label className="search-box" style={{display:catalogueAppearance.showSearch===false?"none":undefined}}>
                   <Search size={18} />
                   <input
                     id="product-search"
@@ -776,7 +781,7 @@ function App() {
                 </label>
               </div>
               <div className="results-line lx-catalogue-results">
-                <span>Showing <b>{filtered.length}</b> of <b>{products.length}</b> products</span>
+                <span>Showing <b>{filtered.length}</b> of <b>{publishedProducts.length}</b> products</span>
                 <span>Sort: {sort === 'featured' ? 'Featured' : sort === 'az' ? 'Name A–Z' : sort === 'za' ? 'Name Z–A' : 'Top rated'}</span>
               </div>
               {productsLoading ? (
@@ -792,21 +797,21 @@ function App() {
                     return (
                       <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
                         <div className="lx-product-image-box">
-                          {product.badge && <span className="product-badge lx-product-admin-badge">{product.badge}</span>}
+                          {catalogueAppearance.showBadges!==false && product.badge && <span className="product-badge lx-product-admin-badge">{product.badge}</span>}
                           {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>}
                         </div>
                         <div className="product-info lx-catalogue-info">
-                          <div className="product-category">{product.category.toUpperCase()}</div>
+                          {catalogueAppearance.showCategory!==false && <div className="product-category">{product.category.toUpperCase()}</div>}
                           <h3>{product.name}</h3>
-                          <p className="lx-product-description">{product.description}</p>
-                          {Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
-                          <div className="lx-product-pricing">
+                          {catalogueAppearance.showDescription!==false && <p className="lx-product-description">{product.description}</p>}
+                          {catalogueAppearance.showRatings!==false && Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
+                          <div className="lx-product-pricing" style={{display:catalogueAppearance.showPrice===false?"none":undefined}}>
                             <strong>{money(product.price)}</strong>
-                            {product.oldPrice && product.oldPrice > product.price && <><del>{money(product.oldPrice)}</del><span className="lx-discount">{discount}% OFF</span></>}
+                            {catalogueAppearance.showOldPrice!==false && product.oldPrice && product.oldPrice > product.price && <><del>{money(product.oldPrice)}</del><span className="lx-discount">{discount}% OFF</span></>}
                           </div>
-                          <div className={'lx-stock-label '+(stock===0?'is-out':stock<=3?'is-low':'is-available')}>
-                            {stock===0?'Out of Stock':stock<=3?'Only '+stock+' left':stock+' available'}
-                          </div>
+                          {catalogueAppearance.showQuantity!==false && catalogueAppearance.stockDisplay!=='hidden' && <div className={'lx-stock-label '+(stock===0?'is-out':stock<=Number(catalogueAppearance.lowStockLevel||3)?'is-low':'is-available')}>
+                            {stock===0?(catalogueAppearance.outOfStockText||'Out of Stock'):catalogueAppearance.stockDisplay==='in-stock'?'In Stock':catalogueAppearance.stockDisplay==='low-stock'?(stock<=Number(catalogueAppearance.lowStockLevel||3)?'Only '+stock+' left':'In Stock'):stock+' available'}
+                          </div>}
                           <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();setSelectedProduct(product);}}>
                             {stock<1?'Out of Stock':'Buy Now'}
                           </button>
@@ -836,6 +841,8 @@ function App() {
               </div>
             </div>
           </div>
+          </>}
+
         </section>
 
       </main>
