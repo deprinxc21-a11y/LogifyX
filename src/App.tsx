@@ -956,9 +956,9 @@ function App() {
         <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
           <section className="lx-service-panel lx-product-panel" role="dialog" aria-modal="true" aria-labelledby="lx-product-title" onClick={event => event.stopPropagation()}>
             <button className="lx-panel-close" type="button" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X size={20}/></button>
-            <span className="lx-panel-eyebrow">PRODUCT DETAILS</span><h2 id="lx-product-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p>
-            <div className="lx-product-price">{money(selectedProduct.price)}{selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>
-            {selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">Out of stock</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); setCartOpen(true); }}>Add to cart <ShoppingBag size={16}/></button>}
+            <span className="lx-panel-eyebrow">PRODUCT DETAILS</span>{catalogueAppearance.showProductName!==false && <h2 id="lx-product-title">{selectedProduct.name}</h2>}{catalogueAppearance.showDescription!==false && <p>{selectedProduct.description}</p>}
+            {catalogueAppearance.showPrice!==false && <div className="lx-product-price">{money(selectedProduct.price)}{catalogueAppearance.showOldPrice!==false && selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>}
+            {catalogueAppearance.showBuyButton!==false && (selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">{catalogueAppearance.outOfStockText||'Out of stock'}</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); setCartOpen(true); }}>{catalogueAppearance.buyButtonText||'Add to cart'} <ShoppingBag size={16}/></button>)}
           </section>
         </div>
       )}
