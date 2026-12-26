@@ -88,9 +88,30 @@ export default async function handler(request:Request,response:ApiResponse){
           reviewEmailStatus=sent.ok?'accepted':'failed';
         }catch{reviewEmailStatus='failed';}
       }
-      const reviewedRequest={...nextRequest,reviewEmailStatus,reviewEmailUpdatedAt:new Date().toISOString()};
-      try{await updateRecord(TABLES.orders,refundReference,{refundRequest:reviewedRequest,updatedAt:new Date().toISOString()});}catch{}
-      response.status(200).json({reviewed:true,refundRequest:reviewedRequest,refundCredited:false,reviewEmailStatus,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
+      // Persist email metadata without overwriting a payout that may have
+      // completed while the email request was in flight. Merge into the latest
+      // refund state and commit against that exact state transactionally.
+      let responseRefundRequest=nextRequest;
+      try{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference);
+        const latestRequest=latestOrder?.refundRequest;
+        if(latestRequest){
+          responseRefundRequest={...latestRequest,reviewEmailStatus,reviewEmailUpdatedAt:new Date().toISOString()};
+          const emailMetaDb=getTablesDB();
+          const emailMetaTx=await emailMetaDb.createTransaction({ttl:60});
+          try{
+            await updateRecord(TABLES.orders,refundReference,{refundRequest:responseRefundRequest,updatedAt:new Date().toISOString()},emailMetaTx.$id,{refundRequest:latestRequest});
+            await emailMetaDb.updateTransaction({transactionId:emailMetaTx.$id,commit:true});
+          }catch(error){
+            try{await emailMetaDb.updateTransaction({transactionId:emailMetaTx.$id,rollback:true});}catch{}
+            throw error;
+          }
+        }
+      }catch{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference).catch(()=>null);
+        responseRefundRequest=latestOrder?.refundRequest||nextRequest;
+      }
+      response.status(200).json({reviewed:true,refundRequest:responseRefundRequest,refundCredited:responseRefundRequest.status==='processed',reviewEmailStatus,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
       return;
     }
     const payoutMatch=path.match(/\/api\/admin\/orders\/([^/?]+)\/refund-payout/);
