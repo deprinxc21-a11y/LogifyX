@@ -86,6 +86,10 @@
       "destination": "/api/numbers-cancel"
     },
     {
+      "source": "/api/admin/:path*",
+      "destination": "/api/admin-router?route=:path*"
+    },
+    {
       "source": "/social-logs",
       "destination": "/"
     },
