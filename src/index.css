@@ -2466,3 +2466,12 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 .lx-catalogue-dark .lx-catalogue-info p { color:var(--lx-store-description,#667085)!important; }
 .lx-catalogue-dark .lx-product-buy { background:var(--lx-store-buy-bg,#16834a)!important;color:var(--lx-store-buy-text,#fff)!important; }
 .lx-catalogue-dark .product-grid { gap:var(--lx-store-card-gap,14px)!important; }
+
+
+/* Storefront Management Centre: live card sizing controls */
+.lx-catalogue-dark .lx-catalogue-card{min-height:var(--lx-store-card-min-height,330px)!important;border-radius:var(--lx-store-card-radius,16px)!important}
+.lx-catalogue-dark .lx-product-image-box{height:var(--lx-store-image-height,150px)!important;aspect-ratio:var(--lx-store-image-ratio,1 / 1);min-height:0!important}
+.lx-catalogue-dark .lx-product-image-box img{object-fit:contain!important}
+.lx-catalogue-dark .lx-catalogue-info{padding:var(--lx-store-card-padding,14px)!important}
+.lx-catalogue-dark .lx-catalogue-info h3{font-size:var(--lx-store-title-size,15px)!important}
+.lx-catalogue-dark .lx-product-buy{border-radius:var(--lx-store-card-radius,9px)!important}
