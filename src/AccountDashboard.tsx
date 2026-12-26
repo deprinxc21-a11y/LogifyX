@@ -1034,7 +1034,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {[
           ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
           ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Users'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
-          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Catalogue Manager'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
+          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Storefront Management Centre'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
           ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['__label__','','PAYMENTS & FINANCE'],['payments','▣','OPay Orders'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
           ['__label__','','CONFIGURATION'],['logsPrice','◇','Price Controls']
