@@ -605,7 +605,8 @@ function App() {
         </div>
       </header>}
       <main>
-        <section className="storefront-overview" id="home">
+        <section className="storefront-overview" id="home" style={{display:"flex",flexDirection:"column"}}>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
           {catalogueAppearance.showHero!==false && <div className="approved-hero">
             <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO</div>
               <h1>LOGIFY<span className="hero-x">X</span></h1><h2>{catalogueAppearance.heroTitle || 'Your Trusted Digital Marketplace'}</h2>
@@ -621,6 +622,8 @@ function App() {
             </div>
           </div>}
           {catalogueAppearance.showHero!==false && <div className="hero-dots"><b/><i/><i/></div>}
+          </div>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("featured")}}>
           {catalogueAppearance.showFeaturedOffers!==false && homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
             <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFERS</h2><span aria-hidden="true"/></div>
             <div className="lx-slider-v2-viewport">
@@ -638,6 +641,8 @@ function App() {
               </>}
             </div>
           </section>}
+          </div>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("quickLinks")}}>
           {catalogueAppearance.showQuickLinks!==false && catalogueAppearance.quickLinksEnabled!==false && <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
             <div className="lx-quick-grid" style={{
@@ -666,13 +671,16 @@ function App() {
                 borderColor:catalogueAppearance.quickLinksBorder||undefined,
               }} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.icon||"✦"}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
           </section>}
+          </div>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("extraServices")}}>
           
           {catalogueAppearance.showExtraServices!==false && <><div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
             <a href="/website-design" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/website-design'); setActiveQuickLink(quickLinks.find(item => item.title === 'Website Design')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-creative"><Globe/></span><b>Website Design</b><small>Custom Websites • Landing Pages</small></a>
             <a href="/online-store" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/online-store'); setActiveQuickLink(quickLinks.find(item => item.title === 'Online Store Setup')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-productivity"><ShoppingBag/></span><b>Online Store Setup</b><small>E-commerce • WhatsApp Store</small></a>
             <a href="/business-verification" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/business-verification'); setActiveQuickLink(quickLinks.find(item => item.title === 'Business Verification')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-streaming"><BadgeCheck/></span><b>Business Verification</b><small>Verified Badge • CAC Check</small></a>
-          </div></>}       </section>
+          </div></>}
+          </div>       </section>
         {catalogueAppearance.showTrustStrip!==false && <section className="trust-strip lx-approved-features" id="benefits">
           <div>
             <ShieldCheck />
