@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PRODUCTS } from '../products.js';
 import { createRecord, getRecord, listRecords, TABLES, updateRecord, getTablesDB, type StoredRecord } from '../_lib/appwrite.js';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
@@ -30,7 +31,8 @@ async function fulfil(reference: string, order: Order) {
       return 'fulfillment_review';
     }
     const products = await listRecords<Product>(TABLES.catalogue);
-    const productMap = new Map(products.map(product => [Number(product.id), product]));
+    const productMap = new Map<number, Product>(Object.entries(PRODUCTS).map(([id, product]) => [Number(id), { id, ...product } as Product]));
+    for (const product of products) productMap.set(Number(product.id), product);
     const deliveredAccounts: unknown[] = [];
     const deliveredFiles: unknown[] = [];
     const used = new Set<string>();
@@ -155,12 +157,14 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       const disabledProducts = new Set(Array.isArray(storefront.disabledProductIds) ? storefront.disabledProductIds.map(String) : []);
       const disabledCategories = new Set(Array.isArray(storefront.disabledCategories) ? storefront.disabledCategories.map((value: unknown) => String(value).trim().toLowerCase()) : []);
-      const products = await listRecords<Product>(TABLES.catalogue);
+      const savedProducts = await listRecords<Product>(TABLES.catalogue);
+      const productMap = new Map<number, Product>(Object.entries(PRODUCTS).map(([id, product]) => [Number(id), { id, ...product } as Product]));
+      for (const product of savedProducts) productMap.set(Number(product.id), product);
       const items: OrderItem[] = [];
       let amount = 0;
       for (const raw of body.items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
-        const product = products.find(p => Number(p.id) === id);
+        const product = productMap.get(id);
         if (!product || product.published === false || disabledProducts.has(String(id)) || disabledCategories.has(String(product.category || '').trim().toLowerCase()) || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
