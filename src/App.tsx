@@ -539,21 +539,22 @@ function App() {
     }
   };
 
-  const categories = useMemo(() => [{ name: 'All products', icon: ShoppingBag, count: String(products.length).padStart(2, '0') }, ...Array.from(new Set(products.map(p => p.category))).map(name => ({ name, icon: Box, count: String(products.filter(p => p.category === name).length).padStart(2, '0') }))], [products]);
+  const publishedProducts = useMemo(() => products.filter(product => product && product.published !== false), [products]);
+  const categories = useMemo(() => [{ name: 'All products', icon: ShoppingBag, count: String(publishedProducts.length).padStart(2, '0') }, ...Array.from(new Set(publishedProducts.map(p => p.category).filter(Boolean))).map(name => ({ name, icon: Box, count: String(publishedProducts.filter(p => p.category === name).length).padStart(2, '0') }))], [publishedProducts]);
 
   const filtered = useMemo(() => {
-    let list = products.filter(
-      p => p.published !== false &&
-        (category === 'All products' || p.category === category) &&
-        (p.name.toLowerCase().includes(query.toLowerCase()) ||
-          p.description.toLowerCase().includes(query.toLowerCase()))
+    const term = String(query || '').trim().toLocaleLowerCase();
+    let list = publishedProducts.filter(p =>
+      (category === 'All products' || p.category === category) &&
+      (!term || String(p.name || '').toLocaleLowerCase().includes(term) ||
+        String(p.description || '').toLocaleLowerCase().includes(term))
     );
     if (sort === 'featured') list = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
     if (sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'za') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
-    if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
+    if (sort === 'rating') list = [...list].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     return list;
-  }, [products, category, query, sort]);
+  }, [publishedProducts, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
   const cartItems = products.filter(p => cart[p.id]);
@@ -697,7 +698,7 @@ function App() {
               </p>
             </div>
             <div className="catalog-note">
-              THE CATALOGUE <b>{String(products.length).padStart(2, '0')} LISTINGS</b>
+              THE CATALOGUE <b>{String(publishedProducts.length).padStart(2, '0')} LISTINGS</b>
             </div>
           </div>
           <div className="shop-layout">
