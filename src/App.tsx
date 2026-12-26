@@ -860,7 +860,7 @@ function App() {
                 <div className="empty-state">
                   <Search size={28} />
                   <h3>No matching products</h3>
-                  <p>Try another search or choose a different category.</p>
+                  <p>{catalogueAppearance.emptyCatalogueMessage || 'Try another search or choose a different category.'}</p>
                   <button
                     onClick={() => {
                       setQuery('');
