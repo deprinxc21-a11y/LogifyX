@@ -19,7 +19,7 @@
     },
     {
       "source": "/api/admin/numbers/cancel",
-      "destination": "/api/admin/numbers-cancel"
+      "destination": "/api/admin-api/numbers/cancel"
     },
     {
       "source": "/api/xclusiveplugs/wallet",
@@ -99,11 +99,11 @@
     },
     {
       "source": "/api/admin/xclusiveplugs/boost-reconciliation",
-      "destination": "/api/admin/boost-reconciliation"
+      "destination": "/api/admin-api/boost-reconciliation"
     },
     {
       "source": "/api/admin/xclusiveplugs/logs-reconciliation",
-      "destination": "/api/admin/logs-reconciliation"
+      "destination": "/api/admin-api/logs-reconciliation"
     },
     {
       "source": "/api/admin/:path*",
