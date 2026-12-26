@@ -38,7 +38,7 @@ export default function StorefrontManagementCentre(){
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
  const [linkDraft,setLinkDraft]=useState({name:'',icon:'✦',url:''});
- useEffect(()=>{let live=true;Promise.all([api.get('/api/admin/catalogue-appearance'),api.get('/api/products')]).then(([s,p])=>{if(!live)return;setSettings({...defaults,...(s.data?.settings||{})});setProducts(Array.isArray(p.data?.products)?p.data.products:[]);}).catch(()=>{if(live)setNotice('Some storefront data could not be loaded. Refresh to retry.');});return()=>{live=false};},[]);
+ useEffect(()=>{let live=true;Promise.all([api.get('/api/admin/catalogue-appearance'),api.get('/api/admin/products')]).then(([s,p])=>{if(!live)return;setSettings({...defaults,...(s.data?.settings||{})});setProducts(Array.isArray(p.data?.products)?p.data.products:[]);}).catch(()=>{if(live)setNotice('Some storefront data could not be loaded. Refresh to retry.');});return()=>{live=false};},[]);
  const set=(key:string,value:any)=>setSettings((old:Settings)=>({...old,[key]:value}));
  const save=async()=>{setBusy(true);setNotice('');try{await api.post('/api/admin/catalogue-appearance',{settings});setNotice('Storefront settings saved. The customer website will load the saved configuration.');}catch(e){setNotice(e instanceof Error?e.message:'Could not save storefront settings.');}finally{setBusy(false);}};
  const visibleProducts=useMemo(()=>products.filter(p=>p!==null).slice(0,4),[products]);
