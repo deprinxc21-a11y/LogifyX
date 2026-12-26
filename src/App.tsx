@@ -578,7 +578,7 @@ function App() {
   }, [publishedProducts, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-  const cartItems = products.filter(p => cart[p.id]);
+  const cartItems = publishedProducts.filter(p => cart[p.id]);
   const subtotal = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
 
   const addToCart = (id: number) => {
@@ -1165,6 +1165,7 @@ function App() {
           </aside>
         </div>
       )}
+      {adminAllowed && !adminPanelOpen && <button type="button" onClick={() => setAdminPanelOpen(true)} style={{position:'fixed',right:14,bottom:82,zIndex:9999,border:0,borderRadius:999,padding:'11px 15px',background:'#0b1d36',color:'#f5c451',boxShadow:'0 8px 28px rgba(0,0,0,.24)',fontWeight:850}}>Storefront Admin</button>}
       {adminPanelOpen && adminAllowed && <div role="dialog" aria-modal="true" aria-label="Storefront Management Centre" style={{position:'fixed',inset:0,zIndex:10000,overflowY:'auto',background:'rgba(4,12,24,.82)',padding:'max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom))'}}>
         <div style={{maxWidth:1500,margin:'0 auto',background:'#fff',borderRadius:16,padding:12,minHeight:'calc(100vh - 32px)'}}>
           <div style={{display:'flex',justifyContent:'flex-end',position:'sticky',top:0,zIndex:2,paddingBottom:10,background:'#fff'}}><button type="button" onClick={() => setAdminPanelOpen(false)} style={{border:0,borderRadius:8,padding:'10px 16px',background:'#0b1d36',color:'#fff',fontWeight:800}}>Close Management Centre</button></div>
