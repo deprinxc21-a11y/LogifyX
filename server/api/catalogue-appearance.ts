@@ -5,9 +5,7 @@ export default async function handler(_request: Request, response: Response) {
   try {
     const row = await getRecord<StoredRecord>('logifyx_banners', 'catalogue-appearance');
     let settings = defaults;
-    if (row && typeof row.payload === 'string') {
-      try { const parsed = JSON.parse(row.payload); if (parsed && typeof parsed === 'object' && parsed.settings) settings = { ...defaults, ...parsed.settings }; } catch {}
-    }
+    if (row && row.settings && typeof row.settings === 'object') settings = { ...defaults, ...row.settings };
     response.status(200).json({ settings });
   } catch {
     response.status(200).json({ settings: defaults });
