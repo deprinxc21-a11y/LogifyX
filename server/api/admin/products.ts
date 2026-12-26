@@ -2,7 +2,7 @@ import { createRecord, getRecord, listRecords, requireAdmin, TABLES, type Stored
 
 type Product = StoredRecord & {
   name: string; category: string; price: number; description: string;
-  imageUrl?: string; oldPrice?: number; badge?: string; tag?: string;
+  imageUrl?: string; oldPrice?: number; badge?: string; tag?: string; duration?:string; warranty?:string;
   published?: boolean; featured?: boolean; digitalFilePath?: string; digitalFileName?: string;
 };
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
@@ -60,6 +60,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       oldPrice: Number(input.oldPrice) || 0,
       badge: typeof input.badge === 'string' ? input.badge.slice(0, 50) : '',
       tag: typeof input.tag === 'string' ? input.tag.slice(0, 50) : 'DIGITAL PRODUCT',
+      duration: typeof input.duration === 'string' ? input.duration.trim().slice(0, 100) : '',
+      warranty: typeof input.warranty === 'string' ? input.warranty.trim().slice(0, 300) : '',
       published, featured: input.featured === true,
       digitalFilePath: typeof input.digitalFilePath === 'string' ? input.digitalFilePath.slice(0, 200) : '',
       digitalFileName: typeof input.digitalFileName === 'string' ? input.digitalFileName.slice(0, 140) : '',
