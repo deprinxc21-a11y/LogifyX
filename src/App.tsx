@@ -542,7 +542,7 @@ function App() {
   };
 
   const publishedProducts = useMemo(() => products.filter(product => product && product.published !== false && (catalogueAppearance.showOutOfStock !== false || Number(product.availableStock || 0) > 0)), [products, catalogueAppearance.showOutOfStock]);
-  const categories = useMemo(() => [{ name: 'All products', icon: ShoppingBag, count: String(publishedProducts.length).padStart(2, '0') }, ...Array.from(new Set(publishedProducts.map(p => p.category).filter(Boolean))).map(name => ({ name, icon: Box, count: String(publishedProducts.filter(p => p.category === name).length).padStart(2, '0') }))], [publishedProducts]);
+  const categories = useMemo(() => { const names = Array.from(new Set(publishedProducts.map(p => p.category).filter(Boolean))); const preferred = Array.isArray(catalogueAppearance.categoryOrder) ? catalogueAppearance.categoryOrder.map(String) : String(catalogueAppearance.categoryOrder || '').split(',').map((name:string) => name.trim()).filter(Boolean); names.sort((a,b) => { const ai=preferred.findIndex((name:string)=>name.toLowerCase()===String(a).toLowerCase()); const bi=preferred.findIndex((name:string)=>name.toLowerCase()===String(b).toLowerCase()); return (ai<0?Number.MAX_SAFE_INTEGER:ai)-(bi<0?Number.MAX_SAFE_INTEGER:bi) || String(a).localeCompare(String(b)); }); return [{ name: 'All products', icon: ShoppingBag, count: String(publishedProducts.length).padStart(2, '0') }, ...names.map(name => ({ name, icon: Box, count: String(publishedProducts.filter(p => p.category === name).length).padStart(2, '0') }))]; }, [publishedProducts, catalogueAppearance.categoryOrder]);
 
   const filtered = useMemo(() => {
     const term = String(query || '').trim().toLocaleLowerCase();
