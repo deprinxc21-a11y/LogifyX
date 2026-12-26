@@ -29,7 +29,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     const base64 = typeof body.base64 === 'string' ? body.base64 : '';
     const isImage = kind === 'product-image';
     const allowed = isImage ? IMAGE_TYPES : DIGITAL_TYPES;
-    const maxBytes = isImage ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+    const maxBytes = isImage ? 5 * 1024 * 1024 : 3 * 1024 * 1024;
     if (!allowed.has(contentType) || !base64 || base64.length > Math.ceil(maxBytes * 4 / 3) + 8 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
       response.status(400).json({ error: isImage ? 'Choose a JPG, PNG, WEBP or GIF image under 5 MB.' : 'Choose a PDF, ZIP, TXT, EPUB or Office document up to 10 MB.' });
       return;
