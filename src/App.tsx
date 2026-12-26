@@ -881,7 +881,7 @@ function App() {
             <a href="#categories">Services</a>
             <a href="#shop">Marketplace</a>
             <a href="#social-logs">LogifyX Catalogue</a>
-          </nav>}
+          </nav>
           <nav className="lx-footer-links" aria-label="Customer care">
             <h3>Customer care</h3>
             <a href="#customer-care">Get support</a>
