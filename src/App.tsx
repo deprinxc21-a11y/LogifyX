@@ -3,7 +3,6 @@ import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
 import StorefrontManagementCentre from './StorefrontManagementCentre';
-import StorefrontManagementCentre from './StorefrontManagementCentre';
 import ServicePanel from './ServicePanel';
 import {
   ArrowRight,
@@ -298,7 +297,6 @@ function App() {
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
   const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
-  const [adminAllowed, setAdminAllowed] = useState(false);
   const [adminAccessLoading, setAdminAccessLoading] = useState(true);
 
   useEffect(() => {
@@ -340,10 +338,19 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    if (!accountUser) { setAdminAllowed(false); setAdminPanelOpen(false); return () => { active = false; }; }
-    api.get('/api/admin/access').then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); }).catch(() => { if (active) setAdminAllowed(false); });
+    if (adminRoute) setAdminAccessLoading(true);
+    if (!accountUser) {
+      setAdminAllowed(false);
+      setAdminPanelOpen(false);
+      if (adminRoute) setAdminAccessLoading(false);
+      return () => { active = false; };
+    }
+    api.get('/api/admin/access')
+      .then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); })
+      .catch(() => { if (active) setAdminAllowed(false); })
+      .finally(() => { if (active && adminRoute) setAdminAccessLoading(false); });
     return () => { active = false; };
-  }, [accountUser?.userId]);
+  }, [accountUser?.userId, adminRoute]);
 
   useEffect(() => {
     if (homepageBanners.length < 2) { setActiveBanner(0); return; }
@@ -354,22 +361,6 @@ function App() {
   const moveBanner = (direction: -1 | 1) => {
     setActiveBanner(current => (current + direction + homepageBanners.length) % homepageBanners.length);
   };
-
-  useEffect(() => {
-    if (!adminRoute) return;
-    let active = true;
-    setAdminAccessLoading(true);
-    setAdminAllowed(false);
-    if (!accountUser) {
-      setAdminAccessLoading(false);
-      return () => { active = false; };
-    }
-    api.get('/api/admin/access')
-      .then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); })
-      .catch(() => { if (active) setAdminAllowed(false); })
-      .finally(() => { if (active) setAdminAccessLoading(false); });
-    return () => { active = false; };
-  }, [adminRoute, accountUser?.userId]);
 
   const openAccount = async () => {
     if (accountUser) { setAccountOpen(true); return; }
