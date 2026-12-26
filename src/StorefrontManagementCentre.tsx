@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api } from './api';
 
-type Product = { id:number; name:string; category?:string; description?:string; price?:number; oldPrice?:number; badge?:string; availableStock?:number; imageUrl?:string };
+type Product = { id:number; name:string; category?:string; description?:string; price?:number; oldPrice?:number; badge?:string; availableStock?:number; imageUrl?:string; duration?:string; warranty?:string; rating?:number; featured?:boolean; published?:boolean };
 type Settings = Record<string, any>;
 const defaults:Settings = {
   storeEnabled:true, catalogueEnabled:true, showOutOfStock:true, stockDisplay:'exact', lowStockLevel:3,
@@ -59,7 +59,17 @@ export default function StorefrontManagementCentre(){
  const deleteBanner=async(id:string)=>{if(!window.confirm('Delete this homepage banner?'))return;setBannerBusy(true);try{await api.post('/api/admin/banners',{action:'delete',id});setBanners(old=>old.filter(x=>x.id!==id));setNotice('Homepage banner deleted.');}catch(e){setNotice(e instanceof Error?e.message:'Banner could not be deleted.');}finally{setBannerBusy(false);}};
  const set=(key:string,value:any)=>setSettings((old:Settings)=>({...old,[key]:value}));
  const save=async()=>{setBusy(true);setNotice('');try{await api.post('/api/admin/catalogue-appearance',{settings});setNotice('Storefront settings saved. The customer website will load the saved configuration.');}catch(e){setNotice(e instanceof Error?e.message:'Could not save storefront settings.');}finally{setBusy(false);}};
- const visibleProducts=useMemo(()=>products.filter(p=>p!==null).slice(0,4),[products]);
+ const visibleProducts=useMemo(()=>{
+   const disabledIds=(settings.disabledProductIds||[]).map(String);
+   const disabledCategories=(settings.disabledCategories||[]).map((x:string)=>String(x).toLowerCase());
+   const eligible=products.filter(p=>p!==null&&p.published!==false&&!disabledIds.includes(String(p.id))&&!(p.category&&disabledCategories.includes(String(p.category).toLowerCase()))&&(settings.showOutOfStock!==false||Number(p.availableStock||0)>0));
+   const ordered=[...eligible];
+   if(settings.sort==='az')ordered.sort((a,b)=>a.name.localeCompare(b.name));
+   else if(settings.sort==='za')ordered.sort((a,b)=>b.name.localeCompare(a.name));
+   else if(settings.sort==='rating')ordered.sort((a,b)=>Number(b.rating||0)-Number(a.rating||0));
+   else ordered.sort((a,b)=>Number(Boolean(b.featured))-Number(Boolean(a.featured)));
+   return ordered.slice(0,4);
+  },[products,settings.disabledProductIds,settings.disabledCategories,settings.showOutOfStock,settings.sort]);
  const toggle=(key:string,label:string)=><label key={key} style={{display:'flex',alignItems:'center',gap:9,padding:'10px 12px',border:'1px solid #e7ebf1',borderRadius:10,background:'#fff',fontSize:13}}><input type="checkbox" checked={settings[key]!==false} onChange={e=>set(key,e.target.checked)}/>{label}</label>;
  const textField=(key:string,label:string,placeholder='')=><label style={fieldStyle}>{label}<input style={inputStyle} value={settings[key]??''} placeholder={placeholder} onChange={e=>set(key,e.target.value)}/></label>;
  const select=(key:string,label:string,opts:string[])=><label style={fieldStyle}>{label}<select style={inputStyle} value={settings[key]??opts[0]} onChange={e=>set(key,e.target.value)}>{opts.map(v=><option key={v} value={v}>{v.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}</option>)}</select></label>;
