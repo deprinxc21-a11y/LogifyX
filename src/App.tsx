@@ -252,6 +252,7 @@ function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
+  const [catalogueAppearance, setCatalogueAppearance] = useState({"background":"white","cardSize":"compact","desktopColumns":3,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
@@ -314,6 +315,7 @@ function App() {
 
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
+    api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) setCatalogueAppearance(current => ({ ...current, ...data.settings })); }).catch(() => {});
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) {
@@ -681,7 +683,7 @@ function App() {
           </div>
         </section>
 
-        <section className="shop-section lx-catalogue-dark" id="shop">
+        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'}`} id="shop" style={{ '--lx-catalogue-columns': catalogueAppearance.desktopColumns, '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns } as React.CSSProperties}>
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
