@@ -1,6 +1,7 @@
 import { ID, Permission, Role } from 'node-appwrite';
+import { createHash } from 'node:crypto';
 import { InputFile } from 'node-appwrite/file';
-import { getStorage, requireAdmin, STORAGE_BUCKET_ID } from '../_lib/appwrite.js';
+import { getStorage, requireAdmin, STORAGE_BUCKET_ID, APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
@@ -10,7 +11,7 @@ const DIGITAL_TYPES = new Set([
   'application/octet-stream', 'text/plain', 'application/epub+zip',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'image/jpeg', 'image/png', 'image/webp',
 ]);
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -46,10 +47,17 @@ export default async function handler(request: Request, response: ApiResponse) {
     });
     const path = `${STORAGE_BUCKET_ID}:${file.$id}`;
     if (isImage) {
-      const url = getStorage().getFileView({ bucketId: STORAGE_BUCKET_ID, fileId: file.$id });
-      response.status(200).json({ imageUrl: url, path, fileName: file.name });
+      // Build the public file-view URL from the configured Appwrite endpoint.
+      // This avoids SDK URL-object serialization differences between versions.
+      const imageUrl = new URL(
+        `${APPWRITE_ENDPOINT!.replace(/\/+$/, '')}/storage/buckets/${encodeURIComponent(STORAGE_BUCKET_ID)}/files/${encodeURIComponent(file.$id)}/view`,
+      );
+      imageUrl.searchParams.set('project', APPWRITE_PROJECT_ID!);
+      const publicImageUrl = imageUrl.toString();
+      if (imageUrl.protocol !== 'https:') throw new Error('Appwrite could not construct a public HTTPS image URL.');
+      response.status(200).json({ imageUrl: publicImageUrl, path, fileName: file.name });
     } else {
-      response.status(200).json({ path, fileName: fileName || file.name });
+      response.status(200).json({ path, fileName: fileName || file.name, contentHash: createHash('sha256').update(buffer).digest('hex'), contentType });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The file upload could not be completed.';

@@ -1,9 +1,12 @@
 import { Query, Users } from 'node-appwrite';
 import { getAdminClient, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { summarizeWallet } from '../_lib/wallet-summary.js';
 
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name:string,value:string)=>void; json: (body: unknown) => void };
 
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Vary','Authorization');
   try {
     const admin = await requireAdmin(request);
     const usersApi = new Users(getAdminClient());
@@ -17,14 +20,23 @@ export default async function handler(request: Request, response: ApiResponse) {
         users.push(...page.users);
         if (users.length >= page.total || page.users.length < 100) break;
       }
-      const wallets = await listRecords<StoredRecord>(TABLES.wallets);
+      const [wallets, ledgerRows, providerRows] = await Promise.all([
+        listRecords<StoredRecord>(TABLES.wallets),
+        listRecords<StoredRecord>(TABLES.ledger),
+        listRecords<StoredRecord>(TABLES.providerOrders),
+      ]);
       const walletByUser = new Map(wallets.map(wallet => [wallet.userId, Number(wallet.balanceKobo) || 0]));
+      const ledgerByUser = new Map<string, StoredRecord[]>();
+      const providerByUser = new Map<string, StoredRecord[]>();
+      for (const row of ledgerRows) { const key=String(row.userId||''); if(key){const rows=ledgerByUser.get(key)||[];rows.push(row);ledgerByUser.set(key,rows);} }
+      for (const row of providerRows) { const key=String(row.userId||''); if(key){const rows=providerByUser.get(key)||[];rows.push(row);providerByUser.set(key,rows);} }
       const result = users
         .filter(user => !search || String(user.email || '').toLowerCase().includes(search) || String(user.name || '').toLowerCase().includes(search) || user.$id.toLowerCase().includes(search))
         .map(user => ({
           id: user.$id, email: user.email || '', name: user.name || '',
           status: Boolean(user.status), registration: user.registration || null,
           lastSignIn: user.accessedAt || null, walletBalanceKobo: walletByUser.get(user.$id) || 0,
+          ...(() => { const summary=summarizeWallet(ledgerByUser.get(user.$id)||[],providerByUser.get(user.$id)||[]); const balance=walletByUser.get(user.$id)||0; const delta=summary.depositsKobo+summary.adjustmentCreditsKobo-summary.adjustmentDebitsKobo-(balance+summary.reservedKobo+summary.spentKobo-summary.refundsKobo); return {...summary,reconciliationDeltaKobo:delta,reconciliationStatus:delta===0?'reconciled':'needs_review'}; })(),
           phone: user.phone || '',
         }));
       response.status(200).json({ users: result, total: pageSafeTotal(users.length) });

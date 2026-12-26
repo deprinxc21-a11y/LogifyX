@@ -1,26 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { createRecord, getRecord, listRecords, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getRecord, listRecords, TABLES, updateRecord, getTablesDB, type StoredRecord } from '../_lib/appwrite.js';
 
 type OrderItem = { id: number; name: string; quantity: number; unitPrice: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
 type Order = StoredRecord & {
   userId?: string; email: string; amount: number; currency: 'NGN'; items: OrderItem[];
   status: string; fulfillmentStatus: string; paymentMethod: string;
-  transferReference?: string; paymentStatus?: string; deliveredAccounts?: unknown[]; deliveredFiles?: unknown[];
+  transferReference?: string; paymentStatus?: string; deliveredAccounts?: unknown[]; deliveredFiles?: unknown[]; reservedInventoryIds?: string[];
 };
+type InventoryItem = StoredRecord & { productId:number; account:string; password?:string; status:string; orderId?:string; reservationExpiresAt?:string };
 
 const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
-const BASE_PRODUCTS: Record<number, { name: string; price: number; published: boolean }> = {
-  1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true },
-  2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, published: true },
-  3: { name: 'Telegram Premium Gift — 12 Months', price: 55000, published: true },
-  4: { name: 'Canva Pro — 30-Day Subscription', price: 7500, published: true },
-  5: { name: 'CapCut Pro — 30-Day Subscription', price: 8000, published: true },
-  6: { name: 'Spotify Premium — 30-Day Plan', price: 6500, published: true },
-  7: { name: 'YouTube Premium — 30-Day Plan', price: 8500, published: true },
-  8: { name: 'Microsoft 365 Personal — 30 Days', price: 12000, published: true },
-};
-
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
 async function fulfil(reference: string, order: Order) {
@@ -101,7 +91,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       let amount = 0;
       for (const raw of body.items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
-        const product = products.find(p => Number(p.id) === id) ?? (BASE_PRODUCTS[id] ? { id: String(id), ...BASE_PRODUCTS[id] } as Product : undefined);
+        const product = products.find(p => Number(p.id) === id);
         if (!product || product.published === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
@@ -109,15 +99,58 @@ export default async function handler(request: Request, response: ApiResponse) {
         amount += product.price * quantity * 100;
       }
       if (!Number.isSafeInteger(amount) || amount < 1) { response.status(400).json({ error: 'The order total is invalid.' }); return; }
+      const [inventory, pendingOrders] = await Promise.all([
+        listRecords<InventoryItem>(TABLES.inventory),
+        listRecords<StoredRecord>(TABLES.orders),
+      ]);
+      const ordersById=new Map(pendingOrders.map(order=>[String(order.id),order]));
+      const nowMs=Date.now();
+      const releasable=new Set<string>();
+      for(const stock of inventory){
+        if(stock.status!=='reserved'||!stock.reservationExpiresAt||Date.parse(stock.reservationExpiresAt)>nowMs)continue;
+        const linkedOrder=ordersById.get(String(stock.orderId||''));
+        const stillAwaitingTransfer=linkedOrder&&linkedOrder.status!=='paid'&&!linkedOrder.transferReference&&linkedOrder.paymentStatus==='awaiting_customer_transfer';
+        if(!linkedOrder||stillAwaitingTransfer||linkedOrder.status==='payment_rejected'){
+          releasable.add(stock.id);
+          try{await updateRecord(TABLES.inventory,stock.id,{status:'available',orderId:'',reservedAt:'',reservationExpiresAt:'',reservedByUserId:''},undefined,{status:'reserved',orderId:stock.orderId});}catch{/* another checkout or approval already changed this reservation */}
+        }
+      }
+      const refreshedInventory=inventory.filter(stock=>!releasable.has(stock.id));
+      const selected:InventoryItem[]=[];
+      const used=new Set<string>();
+      for(const line of items){
+        const candidates=refreshedInventory.filter(stock=>Number(stock.productId)===line.id&&stock.status==='available'&&!used.has(stock.id));
+        if(candidates.length<line.quantity){
+          response.status(409).json({error:'Insufficient stock for '+line.name+'. Available quantity: '+candidates.length+'. Please update your bag.'});
+          return;
+        }
+        for(const stock of candidates.slice(0,line.quantity)){selected.push(stock);used.add(stock.id);}
+      }
       const reference = 'lx' + randomUUID().replace(/-/g, '');
       const now = new Date().toISOString();
+      const reservationExpiresAt=new Date(Date.now()+2*60*60*1000).toISOString();
       const order = {
         id: reference, ...(user ? { userId: user.$id } : {}), email, amount, currency: 'NGN',
         items, status: 'pending', fulfillmentStatus: 'not_started', paymentMethod: 'opay_manual_transfer',
         paymentStatus: 'awaiting_customer_transfer', createdAt: now,
+        reservedInventoryIds:selected.map(stock=>stock.id),reservationExpiresAt,
       };
-      await createRecord(TABLES.orders, reference, order);
-      response.status(200).json({ reference, amount, currency: 'NGN', bank: BANK, paymentStatus: order.paymentStatus });
+      const db=getTablesDB();
+      const tx=await db.createTransaction({ttl:60});
+      try{
+        for(const stock of selected){
+          await updateRecord(TABLES.inventory,stock.id,{
+            status:'reserved',orderId:reference,reservedAt:now,reservationExpiresAt,
+            reservedByUserId:user?.$id||'',
+          },tx.$id,{status:'available'});
+        }
+        await createRecord(TABLES.orders,reference,order,tx.$id);
+        await db.updateTransaction({transactionId:tx.$id,commit:true});
+      }catch(error){
+        try{await db.updateTransaction({transactionId:tx.$id,rollback:true});}catch{}
+        throw error;
+      }
+      response.status(200).json({ reference, amount, currency: 'NGN', bank: BANK, paymentStatus: order.paymentStatus, reservationExpiresAt });
       return;
     }
 

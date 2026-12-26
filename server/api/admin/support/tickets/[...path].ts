@@ -9,7 +9,7 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(200).json({tickets:tickets.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))});return;
   }
   if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
-  const match=(request.url||'').match(/\/api\/admin\/support\/tickets\/([^/?]+)\/reply/);
+  const match=(request.url||'').match(/\/api\/admin(?:-api)?\/support\/tickets\/([^/?]+)\/reply/);
   if(!match){response.status(404).json({error:'Support route not found.'});return;}
   const id=decodeURIComponent(match[1]),body=await request.json() as {message?:unknown};
   const message=typeof body.message==='string'?body.message.trim():'';

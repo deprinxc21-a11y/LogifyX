@@ -1,8 +1,11 @@
 import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
-type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
-type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{productId:number;productName:string;fileName:string;storagePath:string}>};
+type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
+type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{itemId?:string;productId:number;productName:string;fileName:string;storagePath:string}>};
 const equalQuery=(attribute:string,value:string)=>JSON.stringify({method:'equal',attribute,values:[value]});
 export default async function handler(request:Request,response:ApiResponse){
+ response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+ response.setHeader?.('Pragma','no-cache');
+ response.setHeader?.('Vary','Authorization');
  try{
   const user=await getAuthenticatedUser(request);
   // Fetch the signed-in user's orders in Appwrite, rather than scanning the entire table.
@@ -17,12 +20,18 @@ export default async function handler(request:Request,response:ApiResponse){
     if(order.email?.toLowerCase()===email.toLowerCase() && !ownOrders.some(existing=>existing.id===order.id) && !legacyOrders.some(existing=>existing.id===order.id)) legacyOrders.push(order);
    }
   }
-  const orders=[...ownOrders,...legacyOrders].map(order=>({
-   id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
-   fulfillmentStatus:order.fulfillmentStatus,deliveredAccounts:order.status==='paid'?(order.deliveredAccounts??[]):[],
-   deliveredFiles:order.status==='paid'?(order.deliveredFiles??[]).map(file=>({productId:file.productId,productName:file.productName,fileName:file.fileName})):[],
-   createdAt:order.createdAt,
-  }));
+  const orders=[...ownOrders,...legacyOrders].map(order=>{
+   const deliveredAccounts=order.status==='paid'?(order.deliveredAccounts??[]):[];
+   const deliveredFiles=order.status==='paid'?(order.deliveredFiles??[]):[];
+   const hasDelivery=deliveredAccounts.length>0 || deliveredFiles.length>0;
+   return {
+    id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
+    fulfillmentStatus:hasDelivery?'delivered':(order.fulfillmentStatus||'pending'),
+    deliveredAccounts,deliveredFiles:deliveredFiles.map(file=>({itemId:file.itemId,productId:file.productId,productName:file.productName,fileName:file.fileName})),
+    ...(order.refundRequest ? {refundRequest:order.refundRequest} : {}),
+    createdAt:order.createdAt,
+   };
+  });
   response.status(200).json({orders,email:user.email??''});
  }catch(error){
   const message=error instanceof Error?error.message:'Account data could not be loaded.';

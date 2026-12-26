@@ -35,7 +35,9 @@ import {
   Instagram,
   History,
   LifeBuoy,
+  MessageCircle,
   Globe,
+  Home,
   Radio,
   Shield,
   Clock3,
@@ -241,10 +243,16 @@ const quickLinks = [
   { title: 'Temporary SMS', description: 'Receive temporary SMS codes', icon: Radio, detail: 'Choose a supported country and service to request a temporary SMS number.' },
   { title: 'Rentals', description: 'Rent virtual services on demand', icon: Clock3, detail: 'Explore longer-term virtual number rental options.' },
   { title: 'Proxies', description: 'Secure proxies for browsing', icon: Shield, detail: 'Explore proxy locations and connection options.' },
+  { title: 'Website Design', description: 'Custom Websites • Landing Pages', icon: Globe, detail: 'Explore LogifyX website design services for business websites and landing pages. Contact our team to discuss your project, requirements and quotation.' },
+  { title: 'Online Store Setup', description: 'E-commerce • WhatsApp Store', icon: ShoppingBag, detail: 'Explore LogifyX online store setup for e-commerce and WhatsApp storefronts. Contact our team to discuss your products, store requirements and quotation.' },
+  { title: 'Business Verification', description: 'Verified Badge • CAC Check', icon: BadgeCheck, detail: 'Explore LogifyX business verification assistance, verified badge guidance and CAC checks. Contact our team to discuss eligibility and requirements.' },
 ];
 
 function App() {
-  const [products, setProducts] = useState<Product[]>(defaultProducts);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState('');
+  const [catalogueAppearance, setCatalogueAppearance] = useState({"background":"white","cardSize":"compact","desktopColumns":3,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
@@ -260,8 +268,10 @@ function App() {
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
+  const [initialSupportMessage, setInitialSupportMessage] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authName, setAuthName] = useState('');
@@ -271,6 +281,8 @@ function App() {
   const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
   const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const authSubmitLock = useRef(false);
   const [recoveryMode, setRecoveryMode] = useState<'request' | 'complete' | null>(null);
   const [recoveryTokenId, setRecoveryTokenId] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -281,9 +293,20 @@ function App() {
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
 
   useEffect(() => {
-    const syncRoute = () => setSocialLogsPage(window.location.pathname === '/social-logs');
+    const routeTitles: Record<string, string> = {
+      '/social-logs': 'Social Logs',
+      '/website-design': 'Website Design',
+      '/online-store': 'Online Store Setup',
+      '/business-verification': 'Business Verification',
+    };
+    const syncRoute = () => {
+      setSocialLogsPage(window.location.pathname === '/social-logs');
+      const title = routeTitles[window.location.pathname];
+      if (title) setActiveQuickLink(quickLinks.find(item => item.title === title) ?? null);
+      else setActiveQuickLink(null);
+    };
     window.addEventListener('popstate', syncRoute);
-    if (window.location.pathname === '/social-logs') setActiveQuickLink(quickLinks.find(item => item.title === 'Social Logs') ?? null);
+    syncRoute();
     return () => window.removeEventListener('popstate', syncRoute);
   }, []);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -292,20 +315,28 @@ function App() {
 
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
+    api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) setCatalogueAppearance(current => ({ ...current, ...data.settings })); }).catch(() => {});
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
-      if (Array.isArray(data.products)) setProducts(data.products.map((item: Record<string, unknown>) => {
-        const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
-        return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
-      }));
-    }).catch(() => setProducts(defaultProducts));
+      if (Array.isArray(data.products)) {
+        setProducts(data.products.map((item: Record<string, unknown>) => {
+          const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
+          return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
+        }));
+        setProductsError('');
+      } else setProductsError('The catalogue response was incomplete.');
+    }).catch(() => { setProducts([]); setProductsError('The catalogue could not be loaded. Please refresh to try again.'); }).finally(() => setProductsLoading(false));
   }, []);
 
   useEffect(() => {
-    if (homepageBanners.length < 2) return;
+    if (homepageBanners.length < 2) { setActiveBanner(0); return; }
     const timer = window.setInterval(() => setActiveBanner(current => (current + 1) % homepageBanners.length), 5000);
     return () => window.clearInterval(timer);
   }, [homepageBanners.length]);
+
+  const moveBanner = (direction: -1 | 1) => {
+    setActiveBanner(current => (current + direction + homepageBanners.length) % homepageBanners.length);
+  };
 
   const openAccount = async () => {
     if (accountUser) { setAccountOpen(true); return; }
@@ -335,8 +366,7 @@ function App() {
     throw new Error(data?.error || 'The purchase could not be confirmed. Please check your order history before trying again.');
   };
 
-  const handleSignOut = async () => {
-    try {
+  const handleSignOut = async () => {    try {
       await signOut();
       setAccountUser(null);
       // Clear any in-memory Social Logs credentials before another account can use this browser session.
@@ -363,20 +393,64 @@ function App() {
       .catch(() => setNotice('We could not confirm this payment yet. Please try again shortly.'))
       .finally(() => window.history.replaceState({}, '', window.location.pathname + window.location.hash));
   }, []);
-  const submitAuth = async (event: React.FormEvent) => {    event.preventDefault();
+  const submitAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (authSubmitLock.current) return;
+    authSubmitLock.current = true;
     setAuthBusy(true);
+    setAuthError('');
+    const mode = authMode;
+    const timeout = new Promise<never>((_, reject) => {
+      window.setTimeout(() => reject(Object.assign(new Error('Authentication timed out. Check your connection and try again.'), { code: 'AUTH_TIMEOUT' })), 20000);
+    });
     try {
-      const user = authMode === 'signup'
-        ? await signUp(authName, authEmail, authPassword)
-        : await signIn(authEmail, authPassword);
+      const authRequest = mode === 'signup'
+        ? signUp(authName, authEmail, authPassword)
+        : signIn(authEmail, authPassword);
+      const user = await Promise.race([authRequest, timeout]);
+      if (mode === 'signup') {
+        // Send the welcome email only after Appwrite has successfully created
+        // the account and issued the authenticated session/JWT. Email failure
+        // must never undo or block a successful registration.
+        void api.post('/api/auth/welcome', {}).then(({ data }) => {
+          console.info('[LogifyX welcome email] Provider accepted registration email', {
+            status: data?.status,
+            providerMessageIdPresent: Boolean(data?.providerMessageId),
+          });
+        }).catch((emailError) => {
+          console.warn('[LogifyX welcome email] Registration succeeded but email could not be sent', {
+            status: (emailError as { status?: number })?.status,
+            code: (emailError as { code?: string })?.code,
+          });
+        });
+      }
       setAccountUser(user);
       setAuthOpen(false);
       setAuthPassword('');
+      setAuthError('');
       setAccountOpen(true);
-      setNotice(authMode === 'signup' ? 'Your LogifyX account has been created.' : 'You are signed in.');
+      setNotice(mode === 'signup' ? 'Your LogifyX account has been created.' : 'You are signed in.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Authentication failed. Please check your details.');
+      const err = error as { message?: string; code?: number | string; type?: string; response?: unknown };
+      console.error('[LogifyX auth] Sign-in request failed', { mode, code: err?.code, type: err?.type, message: err?.message, response: err?.response });
+      const code = String(err?.type || err?.code || '').toLowerCase();
+      const raw = String(err?.message || '').toLowerCase();
+      let message = 'We could not sign you in. Please try again.';
+      if (code.includes('invalid_credentials') || code.includes('user_invalid_credentials') || code === '401' || raw.includes('invalid credentials') || raw.includes('invalid password')) {
+        message = 'Incorrect email or password. Check your details and try again.';
+      } else if (code === 'auth_timeout' || raw.includes('timed out') || raw.includes('timeout')) {
+        message = 'Network is taking too long. Check your connection and try again.';
+      } else if (raw.includes('network') || raw.includes('failed to fetch') || raw.includes('load failed')) {
+        message = 'Network error. Check your connection and try again.';
+      } else if (Number(err?.code) >= 500 || raw.includes('service unavailable')) {
+        message = 'Login service is temporarily unavailable. Please try again shortly.';
+      } else if (err?.message && !/appwrite|request failed|general_/i.test(err.message)) {
+        message = err.message;
+      }
+      setAuthError(message);
+      setNotice(message);
     } finally {
+      authSubmitLock.current = false;
       setAuthBusy(false);
     }
   };
@@ -474,25 +548,31 @@ function App() {
         (p.name.toLowerCase().includes(query.toLowerCase()) ||
           p.description.toLowerCase().includes(query.toLowerCase()))
     );
+    if (sort === 'featured') list = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
     if (sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'za') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
     if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
     return list;
-  }, [category, query, sort]);
+  }, [products, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
   const cartItems = products.filter(p => cart[p.id]);
   const subtotal = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
 
   const addToCart = (id: number) => {
+    const product=products.find(item=>item.id===id);
+    const stock=Math.max(0,Number(product?.availableStock)||0);
+    if(!product||stock<1){setNotice('This product is out of stock.');return;}
+    if((cart[id]||0)>=stock){setNotice('Only '+stock+' unit(s) are currently available.');return;}
     setCart(current => ({ ...current, [id]: (current[id] || 0) + 1 }));
     setNotice('Added to your bag');
     window.setTimeout(() => setNotice(''), 1800);
   };
 
   const changeQty = (id: number, amount: number) => {
+    const stock=Math.max(0,Number(products.find(item=>item.id===id)?.availableStock)||0);
     setCart(current => {
-      const next = { ...current, [id]: (current[id] || 0) + amount };
+      const next = { ...current, [id]: Math.min(stock,(current[id] || 0) + amount) };
       if (next[id] <= 0) delete next[id];
       return next;
     });
@@ -502,7 +582,7 @@ function App() {
     <div className="site-shell">
 
       <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>
-      <header className="header lx-approved-header">
+      <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
           <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
@@ -528,7 +608,7 @@ function App() {
               <h1>LOGIFY<span className="hero-x">X</span></h1><h2>Your Trusted Digital Marketplace</h2>
               <p>Get the best digital services, fast, secure<br/> and reliable — all in one place.</p>
               
-              <a className="welcome-cta" href="#shop">Shop Now <ArrowRight size={18}/></a>
+    
             </div>
             <div className="approved-hero-art" aria-label="Digital shopping illustration">
               <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div>
@@ -537,14 +617,22 @@ function App() {
             </div>
           </div>
           <div className="hero-dots"><b/><i/><i/></div>
-          {homepageBanners.length > 0 && <section className="lx-ad-slider" aria-label="LogifyX promotions">
-            <div className="lx-ad-track" style={{ transform: `translateX(-${activeBanner * 100}%)` }}>
-              {homepageBanners.map((banner, index) => <a className="lx-ad-slide" key={banner.id} href={banner.destinationUrl || '#categories'} aria-label={banner.title} style={{ background: ['linear-gradient(115deg,#08183f,#1a3c82 65%,#c18b20)','linear-gradient(115deg,#13204a,#5a337d 65%,#b68a2b)','linear-gradient(115deg,#071c39,#14606b 65%,#c18b20)','linear-gradient(115deg,#101b45,#7a3b4e 65%,#d49a25)'][index % 4] }}>
-                {banner.imageUrl && <img src={banner.imageUrl} alt={banner.alt || banner.title} />}
-                <div className="lx-ad-copy"><span>LOGIFYX FEATURED OFFER</span><h2>{banner.title}</h2>{banner.description && <p>{banner.description}</p>}<b>{banner.buttonText || 'Explore now'} <ArrowRight size={16}/></b></div>
-              </a>)}
+          {homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
+            <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFERS</h2><span aria-hidden="true"/></div>
+            <div className="lx-slider-v2-viewport">
+              <div className="lx-slider-v2-track" style={{ transform: `translate3d(-${activeBanner * 100}%,0,0)` }}>
+                {homepageBanners.map((banner, index) => <a className="lx-slider-v2-slide" key={banner.id} href={banner.destinationUrl || "#customer-care"} aria-label={`Open ${banner.title || "LogifyX featured offer"}`} aria-hidden={index !== activeBanner} tabIndex={index === activeBanner ? 0 : -1}>
+                  <img src={banner.imageUrl.startsWith("/") ? new URL(banner.imageUrl, window.location.origin).href : banner.imageUrl} alt={banner.alt || banner.title || "LogifyX featured offer"} loading={index === activeBanner ? "eager" : "lazy"} decoding="async" />
+                </a>)}
+              </div>
+              {homepageBanners.length > 1 && <>
+                <button type="button" className="lx-slider-v2-arrow lx-slider-v2-prev" aria-label="Previous banner" onClick={() => moveBanner(-1)}>‹</button>
+                <button type="button" className="lx-slider-v2-arrow lx-slider-v2-next" aria-label="Next banner" onClick={() => moveBanner(1)}>›</button>
+                <div className="lx-slider-v2-dots" aria-label="Choose featured banner">
+                  {homepageBanners.map((banner, index) => <button type="button" key={banner.id} aria-label={`Show banner ${index + 1}`} aria-current={index === activeBanner ? "true" : undefined} className={index === activeBanner ? "is-active" : ""} onClick={() => setActiveBanner(index)} />)}
+                </div>
+              </>}
             </div>
-            {homepageBanners.length > 1 && <><button className="lx-ad-arrow prev" onClick={() => setActiveBanner(i => (i - 1 + homepageBanners.length) % homepageBanners.length)} aria-label="Previous banner">‹</button><button className="lx-ad-arrow next" onClick={() => setActiveBanner(i => (i + 1) % homepageBanners.length)} aria-label="Next banner">›</button><div className="lx-ad-dots">{homepageBanners.map((banner,i)=><button key={banner.id} className={i===activeBanner?'active':''} onClick={()=>setActiveBanner(i)} aria-label={`Show banner ${i+1}`}/>)}</div></>}
           </section>}
           <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
@@ -558,12 +646,11 @@ function App() {
             }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
           </section>
           
-          <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
+          <div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
-            <button onClick={() => {setCategory("Creative tools");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Creative Tools</b><small>Canva Pro · CapCut Pro</small></button>
-            <button onClick={() => {setCategory("Productivity");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Code2/></span><b>Productivity</b><small>Microsoft 365</small></button>
-            <button onClick={() => {setCategory("Streaming");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Headphones/></span><b>Streaming</b><small>Spotify · YouTube</small></button>
-            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Premium Gifts</b><small>Telegram Premium</small></button>
+            <a href="/website-design" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/website-design'); setActiveQuickLink(quickLinks.find(item => item.title === 'Website Design')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-creative"><Globe/></span><b>Website Design</b><small>Custom Websites • Landing Pages</small></a>
+            <a href="/online-store" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/online-store'); setActiveQuickLink(quickLinks.find(item => item.title === 'Online Store Setup')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-productivity"><ShoppingBag/></span><b>Online Store Setup</b><small>E-commerce • WhatsApp Store</small></a>
+            <a href="/business-verification" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/business-verification'); setActiveQuickLink(quickLinks.find(item => item.title === 'Business Verification')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-streaming"><BadgeCheck/></span><b>Business Verification</b><small>Verified Badge • CAC Check</small></a>
           </div>       </section>
         <section className="trust-strip lx-approved-features" id="benefits">
           <div>
@@ -596,7 +683,7 @@ function App() {
           </div>
         </section>
 
-        <section className="shop-section" id="shop">
+        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'}`} id="shop" style={{ '--lx-catalogue-columns': catalogueAppearance.desktopColumns, '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns } as React.CSSProperties}>
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
@@ -610,7 +697,7 @@ function App() {
               </p>
             </div>
             <div className="catalog-note">
-              THE CATALOGUE <b>08 LISTINGS</b>
+              THE CATALOGUE <b>{String(products.length).padStart(2, '0')} LISTINGS</b>
             </div>
           </div>
           <div className="shop-layout">
@@ -644,8 +731,7 @@ function App() {
                 <p>
                   Explore resources designed to move your next project forward.
                 </p>
-                <a href="#shop">
-                  Browse all <ArrowRight size={14} />
+                <a href="#shop">                  Browse all <ArrowRight size={14} />
                 </a>
               </div>
             </aside>
@@ -657,10 +743,11 @@ function App() {
                     id="product-search"
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    placeholder="Search subscriptions and services..."
+                    placeholder="Search products..."
                   />
                   <kbd>⌕</kbd>
                 </label>
+                <label className="lx-mobile-filter" aria-label="Filter products"><Filter size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option value="All products">Filter products</option>{categories.filter(item=>item.name!=='All products').map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14}/></label>
                 <label className="sort-box">
                   <Filter size={15} />
                   <span>Sort:</span>
@@ -675,47 +762,41 @@ function App() {
                   <ChevronDown size={14} />
                 </label>
               </div>
-              <div className="results-line">
-                <span>
-                  SHOWING <b>{filtered.length.toString().padStart(2, '0')}</b>{' '}
-                  PRODUCTS
-                </span>
-                <span>{category.toUpperCase()}</span>
-
+              <div className="results-line lx-catalogue-results">
+                <span>Showing <b>{filtered.length}</b> of <b>{products.length}</b> products</span>
+                <span>Sort: {sort === 'featured' ? 'Featured' : sort === 'az' ? 'Name A–Z' : sort === 'za' ? 'Name Z–A' : 'Top rated'}</span>
               </div>
-              {filtered.length ? (
+              {productsLoading ? (
+                <div className="empty-state"><Package size={28}/><h3>Loading catalogue…</h3><p>Fetching the latest published products.</p></div>
+              ) : productsError ? (
+                <div className="empty-state"><Package size={28}/><h3>Catalogue unavailable</h3><p>{productsError}</p></div>
+              ) : filtered.length ? (
                 <div className="product-grid">
                   {filtered.map((product, index) => {
                     const Icon = product.icon;
+                    const stock = Math.max(0, Number(product.availableStock) || 0);
+                    const discount = product.oldPrice && product.oldPrice > product.price ? Math.round((product.oldPrice - product.price) / product.oldPrice * 100) : 0;
                     return (
-                      <article className="product-card" key={product.id}>
-                        <div
-                          className={'product-visual visual-' + product.tone}
-                        >
-                          <span className="product-tag">{product.tag}</span>
-                          {product.badge && (
-                            <span className="product-badge">
-                              {product.badge}
-                            </span>
-                          )}
-                          {product.imageUrl ? <img src={product.imageUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} /> : <div className="visual-symbol">
-                            <Icon size={43} strokeWidth={1.15} />
-                          </div>}
-                          <span className="visual-index">
-                            LX / 0{index + 1}
-                          </span>
+                      <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
+                        <div className="lx-product-image-box">
+                          {product.badge && <span className="product-badge lx-product-admin-badge">{product.badge}</span>}
+                          {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>}
                         </div>
-                        <div className="product-info">
-                          <div className="product-category">
-                            {product.category.toUpperCase()}{' '}
-                            <span>
-                              <Star size={12} fill="currentColor" />{' '}
-                              {product.rating}
-                            </span>
-                          </div>
+                        <div className="product-info lx-catalogue-info">
+                          <div className="product-category">{product.category.toUpperCase()}</div>
                           <h3>{product.name}</h3>
-                          <p>{product.description}</p>
-                          <div className="product-bottom lx-product-bottom"><button type="button" className="lx-view-details" onClick={() => setSelectedProduct(product)} aria-label={`View details for ${product.name}`}>View details <ArrowRight size={14}/></button></div>
+                          <p className="lx-product-description">{product.description}</p>
+                          {Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
+                          <div className="lx-product-pricing">
+                            <strong>{money(product.price)}</strong>
+                            {product.oldPrice && product.oldPrice > product.price && <><del>{money(product.oldPrice)}</del><span className="lx-discount">{discount}% OFF</span></>}
+                          </div>
+                          <div className={'lx-stock-label '+(stock===0?'is-out':stock<=3?'is-low':'is-available')}>
+                            {stock===0?'Out of Stock':stock<=3?'Only '+stock+' left':stock+' available'}
+                          </div>
+                          <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();setSelectedProduct(product);}}>
+                            {stock<1?'Out of Stock':'Buy Now'}
+                          </button>
                         </div>
                       </article>
                     );
@@ -745,41 +826,56 @@ function App() {
         </section>
 
       </main>
+      <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+        <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
+        <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
+        <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
+        <button type="button" onClick={()=>{if(accountUser){setAccountInitialTab('orders');setAccountOpen(true);}else{setAuthMode('signin');setAuthOpen(true);}}}><History size={18}/><small>Orders</small></button>
+        <button type="button" onClick={()=>{setAccountInitialTab('dashboard');if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthOpen(true);}}}><UserRound size={18}/><small>Account</small></button>
+      </nav>
 
-
-        <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Learn more about LogifyX',detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'Ask our team a question',detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
+        <section className="lx-customer-care" id="customer-care">
+        <div className="lx-care-heading">
+          <div className="lx-care-ornament" aria-hidden="true"><span></span><i><Headphones size={28}/></i><span></span></div>
+          <h2>Customer Care - Ads and Promotions</h2>
+          <p>Need help with an ad, a promotion, or your order? Our team is here to<br className="lx-care-desktop-break"/> make shopping, selling and support on LogifyX simple and stress-free.</p>
+        </div>
+        <div className="lx-care-actions">
+          <button type="button" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}><i><LifeBuoy size={30}/></i><span><b>Get Help</b><small>Instant support &amp; answers</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Guides, ads & promotions',detail:'Learn more about LogifyX, our services, advertising and promotions. Explore the marketplace or contact our team for guidance.'})}><i><BookOpen size={30}/></i><span><b>Learn About</b><small>Guides, ads &amp; promotions</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'FAQs and quick replies',detail:'Browse answers to common questions or send your question to the LogifyX support team. Sign in to continue to account support.'})}><i><MessageCircle size={30}/></i><span><b>Ask Questions</b><small>FAQs and quick replies</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => { setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}><i className="lx-care-chat-icon"><Headphones size={30}/><em></em></i><span><b>Chat with Us</b><small>Talk to our care team</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+        </div>
+      </section>
       <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
-            <a className="brand footer-brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-              <span className="brand-mark">L<span>.</span></span>
-              <span className="brand-word">LOGIFY<span>X</span><small>DIGITAL MARKETPLACE</small></span>
+            <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+              <img src="/logifyx-logo.svg" alt="LogifyX" />
             </a>
             <p>Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.</p>
-            <span className="lx-footer-location">Built for customers in Nigeria <b>·</b> Prices in ₦ Naira</span>
           </div>
-          <nav className="lx-footer-links" aria-label="Shop links">
+          <nav className="lx-footer-links" aria-label="Explore">
             <h3>Explore</h3>
             <a href="#home">Home</a>
             <a href="#categories">Services</a>
             <a href="#shop">Marketplace</a>
             <a href="#social-logs">LogifyX Catalogue</a>
           </nav>
-          <nav className="lx-footer-links" aria-label="Customer support links">
+          <nav className="lx-footer-links" aria-label="Customer care">
             <h3>Customer care</h3>
             <a href="#customer-care">Get support</a>
+             <a href="mailto:support@logifyx.xyz">support@logifyx.xyz</a>
             <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Contact our team</a>
             <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
           </nav>
         </div>
-        <div className="lx-footer-bottom">
-          <span>© 2026 LogifyX. All rights reserved.</span>
-          <span>Secure shopping <b>·</b> Made for what’s next ✳</span>
-        </div>
+        <div className="lx-footer-bottom"><span>© 2026 LOGIFYX. ALL RIGHTS RESERVED.</span></div>
       </footer>
 
       {activeQuickLink && (
         <ServicePanel
+          key={activeQuickLink.title}
           isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
           isLoggedIn={Boolean(accountUser)}
           onPurchaseLogs={purchaseSocialLog}
@@ -791,7 +887,8 @@ function App() {
             if (accountUser) { setWalletTab(false); setSupportTab(false); setAccountOpen(true); }
             else { setAuthMode('signin'); setAuthOpen(true); }
           }}
-          onSupport={() => {
+          onSupport={(serviceType) => {
+            if (serviceType) setInitialSupportMessage('Hello LogifyX team, I am interested in ' + activeQuickLink.title + ': ' + serviceType + '. Please share the requirements and quotation.');
             setActiveQuickLink(null); setWalletTab(false); setSupportTab(true);
             if (accountUser) setAccountOpen(true);
             else { setAuthMode('signin'); setAuthOpen(true); }
@@ -831,15 +928,16 @@ function App() {
             ) : (
               <>
                 <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  {authError && <p role="alert" aria-live="assertive" style={{ margin: 0, padding: '11px 13px', borderRadius: 10, border: '1px solid #f0c4c4', background: '#fff4f4', color: '#a32626', fontSize: 13, lineHeight: 1.45 }}>{authError}</p>}
                   {authMode === 'signup' && <input required autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} placeholder="Full name" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />}
-                  <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-                  <div className="lx-password-field"><input required type={showAuthPassword ? 'text' : 'password'} {...(authMode === 'signup' ? { minLength: 8 } : {})} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder={authMode === 'signin' ? "Password" : "Password (at least 8 characters)"} /><button type="button" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} onClick={() => setShowAuthPassword(value => !value)}>{showAuthPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
+                  <input required type="email" autoComplete="email" value={authEmail} onChange={event => { setAuthError(''); setAuthEmail(event.target.value); }} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                  <div className="lx-password-field"><input required type={showAuthPassword ? 'text' : 'password'} {...(authMode === 'signup' ? { minLength: 8 } : {})} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => { setAuthError(''); setAuthPassword(event.target.value); }} placeholder={authMode === 'signin' ? "Password" : "Password (at least 8 characters)"} /><button type="button" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} onClick={() => setShowAuthPassword(value => !value)}>{showAuthPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
                   {authMode === 'signin' && <button type="button" onClick={() => setRecoveryMode('request')} style={{ justifySelf: 'end', border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>Forgot password?</button>}
                   <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
                 </form>
                 <p style={{ textAlign: 'center', color: '#68778b', fontSize: 13, margin: '18px 0 0' }}>
                   {authMode === 'signin' ? 'New to LogifyX?' : 'Already have an account?'}{' '}
-                  <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
+                  <button type="button" onClick={() => { setAuthError(''); setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); }} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
                 </p>
               </>
             )}
@@ -868,7 +966,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}

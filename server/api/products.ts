@@ -15,17 +15,17 @@ type ProductRecord = StoredRecord & {
   digitalFileName?: string;
 };
 
-type InventoryRecord = StoredRecord & { productId: number; status: string };
+type InventoryRecord = StoredRecord & { productId: number; status: string; orderId?:string; reservationExpiresAt?:string };
 
 const PRODUCTS: Record<number, Omit<ProductRecord, 'id'>> = {
-  1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, oldPrice: 22000, category: 'Telegram Premium', description: 'A three-month Telegram Premium gift plan. Confirm recipient details and availability before fulfilment.', badge: 'Featured', tag: 'PREMIUM GIFT' },
-  2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, oldPrice: 39000, category: 'Telegram Premium', description: 'A six-month Telegram Premium gift plan for a recipient username you provide.', badge: 'Popular', tag: 'PREMIUM GIFT' },
-  3: { name: 'Telegram Premium Gift — 12 Months', price: 55000, oldPrice: 65000, category: 'Telegram Premium', description: 'A twelve-month Telegram Premium gift plan. Availability is confirmed before fulfilment.', badge: 'Best value', tag: 'ANNUAL PLAN' },
-  4: { name: 'Canva Pro — 30-Day Subscription', price: 7500, category: 'Creative tools', description: 'A sample 30-day Canva Pro subscription listing for design and content workflows.', badge: 'Creative pick', tag: 'CREATIVE TOOLS' },
-  5: { name: 'CapCut Pro — 30-Day Subscription', price: 8000, category: 'Creative tools', description: 'A sample 30-day CapCut Pro subscription listing for video editing workflows.', tag: 'VIDEO TOOLS' },
-  6: { name: 'Spotify Premium — 30-Day Plan', price: 6500, category: 'Streaming', description: 'A sample 30-day Spotify Premium subscription listing. Confirm current availability before fulfilment.', tag: 'STREAMING' },
-  7: { name: 'YouTube Premium — 30-Day Plan', price: 8500, category: 'Streaming', description: 'A sample 30-day YouTube Premium subscription listing. Confirm current availability before fulfilment.', tag: 'STREAMING' },
-  8: { name: 'Microsoft 365 Personal — 30 Days', price: 12000, category: 'Productivity', description: 'A sample 30-day Microsoft 365 Personal subscription listing for productivity tools.', badge: 'Work essentials', tag: 'PRODUCTIVITY' },
+  1: { name: 'Telegram Premium Gift — 3 Months', price: 0, published: false, oldPrice: 22000, category: 'Telegram Premium', description: 'A three-month Telegram Premium gift plan. Confirm recipient details and availability before fulfilment.', badge: 'Featured', tag: 'PREMIUM GIFT' },
+  2: { name: 'Telegram Premium Gift — 6 Months', price: 0, published: false, oldPrice: 39000, category: 'Telegram Premium', description: 'A six-month Telegram Premium gift plan for a recipient username you provide.', badge: 'Popular', tag: 'PREMIUM GIFT' },
+  3: { name: 'Telegram Premium Gift — 12 Months', price: 0, published: false, oldPrice: 65000, category: 'Telegram Premium', description: 'A twelve-month Telegram Premium gift plan. Availability is confirmed before fulfilment.', badge: 'Best value', tag: 'ANNUAL PLAN' },
+  4: { name: 'Canva Pro — 30-Day Subscription', price: 0, published: false, category: 'Creative tools', description: 'A sample 30-day Canva Pro subscription listing for design and content workflows.', badge: 'Creative pick', tag: 'CREATIVE TOOLS' },
+  5: { name: 'CapCut Pro — 30-Day Subscription', price: 0, published: false, category: 'Creative tools', description: 'A sample 30-day CapCut Pro subscription listing for video editing workflows.', tag: 'VIDEO TOOLS' },
+  6: { name: 'Spotify Premium — 30-Day Plan', price: 0, published: false, category: 'Streaming', description: 'A sample 30-day Spotify Premium subscription listing. Confirm current availability before fulfilment.', tag: 'STREAMING' },
+  7: { name: 'YouTube Premium — 30-Day Plan', price: 0, published: false, category: 'Streaming', description: 'A sample 30-day YouTube Premium subscription listing. Confirm current availability before fulfilment.', tag: 'STREAMING' },
+  8: { name: 'Microsoft 365 Personal — 30 Days', price: 0, published: false, category: 'Productivity', description: 'A sample 30-day Microsoft 365 Personal subscription listing for productivity tools.', badge: 'Work essentials', tag: 'PRODUCTIVITY' },
   9: { name: 'Foreign X Account — 7–10 Years Old, 30+ Followers', price: 0, category: 'X/Twitter accounts', description: 'Reference label supplied: foreign X account, 7–10 years old, with 30+ followers. Availability and permitted transfer method must be confirmed.', tag: 'DRAFT LISTING', published: false },
   10: { name: 'Fresh Facebook Account — All Countries', price: 0, category: 'Facebook accounts', description: 'Reference label supplied: fresh Facebook accounts for all countries. Details, availability and permitted transfer method must be confirmed.', tag: 'DRAFT LISTING', published: false },
   11: { name: 'X/Twitter Account — Below 50 Followers', price: 0, category: 'X/Twitter accounts', description: 'Reference label supplied: X/Twitter accounts below 50 followers. Account age, country and availability were not specified.', tag: 'DRAFT LISTING', published: false },
@@ -37,21 +37,27 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 
 export default async function handler(_request: unknown, response: ApiResponse) {
   try {
-    const [saved, inventory] = await Promise.all([
+    const [saved, inventory, orders] = await Promise.all([
       listRecords<ProductRecord>(TABLES.catalogue),
       listRecords<InventoryRecord>(TABLES.inventory),
+      listRecords<StoredRecord>(TABLES.orders),
     ]);
+    const ordersById=new Map(orders.map(order=>[String(order.id),order]));
+    const nowMs=Date.now();
     const overrides = new Map(saved.map(item => [Number(item.id), item]));
     const available = new Map<number, number>();
     for (const item of inventory) {
-      if (item.status === 'available') available.set(item.productId, (available.get(item.productId) ?? 0) + 1);
+      const expired= item.status==='reserved' && Boolean(item.reservationExpiresAt) && Date.parse(String(item.reservationExpiresAt))<=nowMs;
+      const order=expired?ordersById.get(String(item.orderId||'')):undefined;
+      const releasable=expired&&(!order||(order.status!=='paid'&&!order.transferReference&&order.paymentStatus==='awaiting_customer_transfer')||order.status==='payment_rejected');
+      if (item.status === 'available' || releasable) available.set(Number(item.productId), (available.get(Number(item.productId)) ?? 0) + 1);
     }
     const base = Object.entries(PRODUCTS).map(([key, product]) => {
       const id = Number(key);
       const override = overrides.get(id);
       return {
         imageUrl: '',
-        rating: 4.8,
+        rating: 0,
         featured: false,
         ...product,
         ...(override ?? {}),
@@ -61,13 +67,14 @@ export default async function handler(_request: unknown, response: ApiResponse) 
     });
     const custom = saved.filter(item => !PRODUCTS[Number(item.id)]).map(item => ({
       imageUrl: '',
-      rating: 4.8,
+      rating: 0,
       featured: false,
       ...item,
       id: Number(item.id),
       availableStock: available.get(Number(item.id)) ?? 0,
     }));
-    response.status(200).json({ products: [...base, ...custom].filter(product => product.published !== false) });
+    const publicProducts = [...base, ...custom].filter(product => product.published !== false).map(({ digitalFilePath, digitalFileName, ...product }) => product);
+    response.status(200).json({ products: publicProducts });
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : 'Could not load products.' });
   }

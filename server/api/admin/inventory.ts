@@ -1,12 +1,14 @@
-import { createRecord, listRecords, requireAdmin, TABLES, updateRecord, getTablesDB, DATABASE_ID, type StoredRecord } from '../_lib/appwrite.js';
+import { createHash } from 'node:crypto';
+import { createRecord, listRecords, requireAdmin, TABLES, updateRecord, getTablesDB, DATABASE_ID, STORAGE_BUCKET_ID, type StoredRecord } from '../_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;json:(body:unknown)=>void};
 type Inventory=StoredRecord & {productId:number;account:string;password:string;notes:string;status:string;createdAt:string};
+const fingerprint=(productId:number,account:string,password:string,contentHash='')=>createHash('sha256').update([productId,contentHash?('file:'+contentHash):account.trim().toLowerCase(),password.trim()].join('\u0000')).digest('hex').slice(0,32);
 export default async function handler(request:Request,response:ApiResponse){
  try{
   await requireAdmin(request);
   if(request.method==='GET'){
    const items=await listRecords<Inventory>(TABLES.inventory);
-   response.status(200).json({items:items.map(item=>({id:item.id,productId:item.productId,account:item.account,notes:item.notes,status:item.status,createdAt:item.createdAt}))});return;
+   response.status(200).json({items:items.map(item=>({id:item.id,productId:item.productId,account:item.account,notes:item.notes,status:item.status,createdAt:item.createdAt,orderId:item.orderId||'',customerEmail:item.customerEmail||''}))});return;
   }
   if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
   const body=await request.json() as {action?:string;id?:string;status?:string;items?:Array<Record<string,unknown>>};
@@ -22,7 +24,7 @@ export default async function handler(request:Request,response:ApiResponse){
   }
   if(body.action==='delete'){
    const id=typeof body.id==='string'?body.id.trim():'';
-   if(!id){response.status(400).json({error:'A valid inventory item ID is required.'});return;}
+   if(!id){response.status(400).json({error:'A valid item ID is required.'});return;}
    const items=await listRecords<Inventory>(TABLES.inventory);
    const current=items.find(item=>item.id===id);
    if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
@@ -31,16 +33,42 @@ export default async function handler(request:Request,response:ApiResponse){
    response.status(200).json({deleted:true});return;
   }
   if(body.action){response.status(400).json({error:'Unsupported inventory action.'});return;}
-  if(!Array.isArray(body.items)||body.items.length<1||body.items.length>100){response.status(400).json({error:'Add between 1 and 100 inventory accounts at a time.'});return;}
+  if(!Array.isArray(body.items)||body.items.length<1||body.items.length>100){response.status(400).json({error:'Add between 1 and 100 inventory items at a time.'});return;}
   const catalogue=await listRecords<StoredRecord>(TABLES.catalogue);
   const validIds=new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,...catalogue.map(p=>Number(p.id))]);
-  const records=body.items.map(raw=>{
-   const productId=Number(raw.productId),account=typeof raw.account==='string'?raw.account.trim():'',password=typeof raw.password==='string'?raw.password.trim():'',notes=typeof raw.notes==='string'?raw.notes.trim():'';
-   if(!validIds.has(productId)||!account||!password||account.length>500||password.length>500||notes.length>2000)return null;
-   return {productId,account,password,notes,status:'available',createdAt:new Date().toISOString()};
-  });
-  if(records.some(x=>!x)){response.status(400).json({error:'Each row needs a valid product ID, account/login and password.'});return;}
-  for(const item of records) await createRecord(TABLES.inventory,crypto.randomUUID(),item!);
-  response.status(200).json({added:records.length});
+  const existing=await listRecords<Inventory>(TABLES.inventory);
+  const known=new Set(existing.map(item=>fingerprint(Number(item.productId),String(item.account||''),String(item.password||''),String(item.contentHash||''))));
+  const batch=new Set<string>();
+  const records:Array<{id:string;record:Record<string,unknown>}>=[];
+  const duplicates:string[]=[];
+  for(let index=0;index<body.items.length;index++){
+   const raw=body.items[index];
+   const productId=Number(raw.productId),filePath=typeof raw.filePath==='string'?raw.filePath.trim():'',fileName=typeof raw.fileName==='string'?raw.fileName.trim().slice(0,140):'',fileMimeType=typeof raw.fileMimeType==='string'?raw.fileMimeType.slice(0,120):'',contentHash=typeof raw.contentHash==='string'?raw.contentHash.trim().toLowerCase():'',account=typeof raw.account==='string'?raw.account.trim():'',password=typeof raw.password==='string'?raw.password.trim():'',notes=typeof raw.notes==='string'?raw.notes.trim():'';
+   const fileMatch=filePath.match(/^([^:]+):([A-Za-z0-9][A-Za-z0-9._-]{0,35})$/);
+   if(!validIds.has(productId)||(!account&&!filePath)||account.length>2000||password.length>500||notes.length>2000||(filePath&&(!fileMatch||fileMatch[1]!==STORAGE_BUCKET_ID||!fileName||!/^[a-f0-9]{64}$/.test(contentHash)))){response.status(400).json({error:'Each stock item needs a valid product ID and either a credential line or a valid private uploaded file.'});return;}
+   const key=fingerprint(productId,account||fileName,password,contentHash);
+   if(known.has(key)||batch.has(key)){duplicates.push('Row '+(index+1));continue;}
+   batch.add(key);
+   records.push({id:'inv_'+key,record:{productId,account:account||fileName,password,notes,status:'available',createdAt:new Date().toISOString(),...(filePath?{filePath,fileName,fileMimeType,contentHash}:{})}});
+  }
+  let added=0;
+  if(records.length){
+   const db=getTablesDB();
+   const tx=await db.createTransaction({ttl:60});
+   try{
+    for(const item of records)await createRecord(TABLES.inventory,item.id,item.record,tx.$id);
+    await db.updateTransaction({transactionId:tx.$id,commit:true});
+    added=records.length;
+   }catch(error){
+    try{await db.updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
+    const message=error instanceof Error?error.message:'';
+    if(/already exists|duplicate|conflict/i.test(message)){
+     response.status(409).json({error:'A duplicate stock item was uploaded concurrently. No new stock was saved; refresh inventory and retry.',duplicateCount:1});
+     return;
+    }
+    throw error;
+   }
+  }
+  response.status(200).json({added,duplicateCount:duplicates.length,duplicates,message:duplicates.length?added+' added; '+duplicates.length+' duplicate item(s) skipped.':'All '+added+' inventory item(s) added.'});
  }catch(error){const msg=error instanceof Error?error.message:'Could not save inventory.';response.status(msg.includes('Administrator')?403:msg.includes('Authentication')?401:500).json({error:msg});}
 }

@@ -1,9 +1,10 @@
+import { getRecord, TABLES } from '../_lib/appwrite.js';
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 const SERVER_ID = '1';
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 const money = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
-const retailPrice = (value: unknown) => { const cost=money(value); const margin=Math.max(0,Math.min(99.99,money(process.env.NUMBERS_MARGIN_PERCENT ?? process.env.NUMBERS_MARKUP_PERCENT ?? 30))); return cost>0 ? Math.ceil(cost/(1-margin/100)) : 0; };
+const retailPrice = (value: unknown, markup: number) => { const cost=money(value); return cost>0 ? Math.ceil(cost*(1+markup/100)) : 0; };
 const failure = (reason: string, message: string, extra: Record<string, unknown> = {}) => ({ available: false, reason, message, servers: [], alternatives: [], ...extra });
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -13,6 +14,27 @@ export default async function handler(request: Request, response: ApiResponse) {
   const country = url.searchParams.get('country')?.trim() || '';
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
+  if(url.searchParams.get('serverId')==='2'||url.searchParams.get('server')==='logifyx:2'){
+    const countries:Record<string,string>={'345':'United Kingdom','346':'Hong Kong','348':'Canada','350':'United States','352':'United States','353':'United States'};
+    const countryId=country;const countryName=countries[countryId];const apiKey=process.env.SUREPLUGLOGS_API_KEY?.trim();
+    if(!countryName){response.status(200).json(failure('NO_STOCK','This country is not supported on Server 2.'));return;}
+    const rules:Record<string,Record<string,number>>={'United States':{'*':1215,'Whatsapp':1890,'WhatsApp':1890,'WhatsApp PREMIUM':4050,'Whatsapp Premium 2':4050,'WhatsApp STRONG':7155,'Telegram':2700,'Signal':1350,'Signal 2':1350,'Alibaba':1620,'AliExpress':1620},Canada:{Whatsapp:1890,WhatsApp:1890},'Hong Kong':{Reddit:1620,Telegram:4725,Whatsapp:13230,WhatsApp:13230},'United Kingdom':{Telegram:3240,TikTok:1620,Whatsapp:5265,WhatsApp:5265}};
+    if(!apiKey){response.status(200).json(failure('PROVIDER_DOWN','Number provider is not configured.'));return;}
+    try{
+      const endpoint=new URL('https://surepluglogs.com/api/v1/services');endpoint.searchParams.set('api_key',apiKey);endpoint.searchParams.set('country',countryId);
+      const upstream=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(12000)});const raw=await upstream.text();let data:any;try{data=JSON.parse(raw)}catch{data=null}
+      if(!upstream.ok||!data||typeof data!=='object')throw new Error('catalogue unavailable');
+      const source=data.data&&typeof data.data==='object'?data.data:data;const serviceName=String(source[service]||'');
+      if(!serviceName){response.status(200).json(failure('NO_STOCK','This service is not listed for the selected country.',{country:countryName,service}));return;}
+      const price=rules[countryName]?.[serviceName]??rules[countryName]?.[serviceName.trim()]??rules[countryName]?.['*'];
+      if(!Number.isFinite(price)||Number(price)<=0){response.status(200).json(failure('PRICING_UNAVAILABLE','Pricing is not configured for this service.',{country:countryName,service:serviceName}));return;}
+      response.status(200).json({available:true,reason:null,country:countryName,countryId,service:serviceName,serviceId:service,servers:[{id:'logifyx:2',provider:'logifyx',name:'LogifyX Server 2',serverId:2,available:true,enabled:true,stock:null,stockStatus:'confirmed_at_purchase',price:Number(price),currency:'NGN',speed:'Instant',successRate:null}],selectedServerId:'logifyx:2',count:null,price:Number(price),currency:'NGN',stockStatus:'confirmed_at_purchase',alternatives:[]});
+    }catch{response.status(502).json(failure('PROVIDER_DOWN','Server 2 services could not be checked right now. Please retry.'));}
+    return;
+  }
+  const marginRecord = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers').catch(() => null);
+  const marginPercent = marginRecord?.scope === 'numbers_margin' ? Number(marginRecord.marginPercent) : 35;
+  if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) { response.status(200).json(failure('PRICING_NOT_CONFIGURED', 'Number pricing is being configured. Please try again later.')); return; }
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) { response.status(200).json(failure('PROVIDER_DOWN', 'Number provider is not configured. Please try again later.')); return; }
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` };
@@ -28,12 +50,12 @@ export default async function handler(request: Request, response: ApiResponse) {
     return payload;
   };
   try {
-    const countriesPayload: any = await getJson('/numbers/countries?server_id=' + SERVER_ID);
+    const countriesPayload: any = await getJson('/numbers/countries');
     const countries = Array.isArray(countriesPayload?.data) ? countriesPayload.data : [];
     const countryRow = countries.find((row: any) => String(row.id) === country || normalize(row.short) === normalize(country) || normalize(row.name) === normalize(country));
     if (!countryRow) { response.status(200).json(failure('NO_STOCK', 'This country is not currently supported by the number provider.', { country, service })); return; }
 
-    const servicesPayload: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)));
+    const servicesPayload: any = await getJson('/numbers/services?country_id=' + encodeURIComponent(String(countryRow.id)));
     const serviceRows = Array.isArray(servicesPayload?.data) ? servicesPayload.data : [];
     const serviceRow = serviceRows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
     if (!serviceRow) {
@@ -45,11 +67,11 @@ export default async function handler(request: Request, response: ApiResponse) {
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'This service is not listed for the selected country right now.', {
@@ -73,7 +95,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip an unavailable alternative; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
@@ -97,7 +119,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
@@ -111,7 +133,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(200).json(failure('PROVIDER_DOWN', 'The provider returned an invalid live price. Please try again later.'));
       return;
     }
-    const customerPrice = retailPrice(providerPrice);
+    const customerPrice = retailPrice(providerPrice, marginPercent);
     response.status(200).json({
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
@@ -126,8 +148,9 @@ export default async function handler(request: Request, response: ApiResponse) {
     const message = String(error?.message || '');
     const code = String(error?.code || '').toUpperCase();
     const lowBalance = /insufficient|low.?balance|wallet.*(low|insufficient)|balance.*(low|insufficient)|not enough balance/i.test(message) || ['LOW_BALANCE','INSUFFICIENT_BALANCE'].includes(code);
-    response.status(200).json(failure(lowBalance ? 'LOW_BALANCE' : 'PROVIDER_DOWN',
-      lowBalance ? 'This service is temporarily unavailable. Please try another server or try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
-      { retryable: !lowBalance }));
+    console.error('[LogifyX number availability]', { message, code, status: Number(error?.status)||0 });
+    response.status(lowBalance ? 200 : 502).json(failure(lowBalance ? 'LOW_BALANCE' : (code || 'PROVIDER_DOWN'),
+      lowBalance ? 'The provider wallet cannot cover this request. Please try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
+      { retryable: !lowBalance, providerStatus: Number(error?.status)||null, providerCode: code || null }));
   }
 }

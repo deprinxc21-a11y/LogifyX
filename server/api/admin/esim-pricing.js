@@ -1,7 +1,6 @@
 import { createRecord, getRecord, requireAdmin, updateRecord, TABLES } from '../_lib/appwrite.js';
 
 const SETTINGS_ID = 'esim_pricing_settings';
-const DEFAULT_MARGIN_PERCENT = 25;
 const FX_URL = 'https://open.er-api.com/v6/latest/USD';
 
 async function getLiveRate() {
@@ -31,7 +30,7 @@ export default async function handler(request: Request, response: any) {
       const hasOverride = Number.isFinite(override) && override > 0;
       return response.status(200).json({
         settings: {
-          marginPercent: Number(saved?.marginPercent ?? DEFAULT_MARGIN_PERCENT),
+          marginPercent: saved?.kind === 'esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent)) ? Number(saved.marginPercent) : null,
           exchangeRateOverrideNgnPerUsd: hasOverride ? override : null,
           exchangeRateNgnPerUsd: hasOverride ? override : live?.rate ?? null,
           exchangeRateMode: hasOverride ? 'manual_override' : 'live_reference',
@@ -47,8 +46,8 @@ export default async function handler(request: Request, response: any) {
 
     const body = await request.json() as Record<string, unknown>;
     const margin = Number(body.marginPercent);
-    if (!Number.isFinite(margin) || margin < 0 || margin > 100) {
-      return response.status(400).json({ error: 'Profit margin must be between 0% and 100%.' });
+    if (!Number.isFinite(margin) || margin < 0 || margin > 99.99) {
+      return response.status(400).json({ error: 'Profit margin must be between 0% and 99.99%.' });
     }
     let override: number | null = null;
     if (body.exchangeRateOverrideNgnPerUsd !== null && body.exchangeRateOverrideNgnPerUsd !== '') {
@@ -64,7 +63,7 @@ export default async function handler(request: Request, response: any) {
       updatedBy: admin.email,
     };
     if (saved) await updateRecord(TABLES.providerOrders, SETTINGS_ID, patch);
-    else await createRecord(TABLES.providerOrders, SETTINGS_ID, { ...patch, type: 'esim_pricing_settings' });
+    else await createRecord(TABLES.providerOrders, SETTINGS_ID, { ...patch, kind: 'esim_pricing_settings' });
     return response.status(200).json({ ok: true, settings: patch });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'eSIM pricing settings could not be saved.';

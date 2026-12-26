@@ -2,6 +2,102 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
+      "source": "/api/admin/support/tickets",
+      "destination": "/api/admin-router?route=support/tickets"
+    },
+    {
+      "source": "/api/admin/support/tickets/:ticketId/reply",
+      "destination": "/api/admin-router?route=support/tickets/:ticketId/reply"
+    },
+    {
+      "source": "/api/admin/ai/:action",
+      "destination": "/api/admin-router?route=ai/:action"
+    },
+    {
+      "source": "/api/admin/orders/:orderId/:action",
+      "destination": "/api/admin-router?route=orders/:orderId/:action"
+    },
+    {
+      "source": "/api/admin/wallet-topups/:reference/:action",
+      "destination": "/api/admin-router?route=wallet-topups/:reference/:action"
+    },
+    {
+      "source": "/api/admin/numbers/cancel",
+      "destination": "/api/admin-router?route=numbers/cancel"
+    },
+    {
+      "source": "/api/admin/xclusiveplugs/boost-reconciliation",
+      "destination": "/api/admin-router?route=xclusiveplugs/boost-reconciliation"
+    },
+    {
+      "source": "/api/admin/xclusiveplugs/logs-reconciliation",
+      "destination": "/api/admin-router?route=xclusiveplugs/logs-reconciliation"
+    },
+    {
+      "source": "/api/auth/welcome",
+      "destination": "/api/auth-welcome"
+    },
+    {
+      "source": "/api/admin/resend-test",
+      "destination": "/api/admin-resend-test"
+    },
+    {
+      "source": "/api/xclusiveplugs/wallet",
+      "destination": "/api/xclusiveplugs-wallet"
+    },
+    {
+      "source": "/api/surepluglogs/balance",
+      "destination": "/api/surepluglogs-balance"
+    },
+    {
+      "source": "/api/xclusiveplugs/boost-orders",
+      "destination": "/api/xclusiveplugs-boost-orders"
+    },
+    {
+      "source": "/api/xclusiveplugs/boost-purchase",
+      "destination": "/api/xclusiveplugs-boost-purchase"
+    },
+    {
+      "source": "/api/xclusiveplugs/boost-cancel",
+      "destination": "/api/xclusiveplugs-boost-cancel"
+    },
+    {
+      "source": "/api/xclusiveplugs/boost-quote",
+      "destination": "/api/xclusiveplugs-boost-quote"
+    },
+    {
+      "source": "/api/xclusiveplugs/smm-services",
+      "destination": "/api/xclusiveplugs-smm-services"
+    },
+    {
+      "source": "/api/xclusiveplugs/smm-categories",
+      "destination": "/api/xclusiveplugs-smm-categories"
+    },
+    {
+      "source": "/api/xclusiveplugs/sms-services",
+      "destination": "/api/xclusiveplugs-sms-services"
+    },
+    {
+      "source": "/api/xclusiveplugs/sms-countries",
+      "destination": "/api/xclusiveplugs-sms-countries"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-purchase",
+      "destination": "/api/xclusiveplugs-logs-purchase"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-orders",
+      "destination": "/api/xclusiveplugs-logs-orders"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-parent-categories",
+      "destination": "/api/xclusiveplugs-logs-parent-categories"
+    },
+    {
+      "source": "/api/xclusiveplugs/logs-categories",
+      "destination": "/api/xclusiveplugs-logs-categories"
+    },
+    {
       "source": "/api/numbers/availability",
       "destination": "/api/numbers-availability"
     },
@@ -14,16 +110,34 @@
       "destination": "/api/numbers-check"
     },
     {
-      "source": "/api/admin/xclusiveplugs/boost-reconciliation",
-      "destination": "/api/admin/boost-reconciliation"
+      "source": "/api/numbers/orders",
+      "destination": "/api/numbers-orders"
     },
     {
-      "source": "/api/admin/xclusiveplugs/logs-reconciliation",
-      "destination": "/api/admin/logs-reconciliation"
+      "source": "/api/numbers/cancel",
+      "destination": "/api/numbers-cancel"
     },
     {
       "source": "/social-logs",
       "destination": "/"
+    },
+    {
+      "source": "/website-design",
+      "destination": "/"
+    },
+    {
+      "source": "/online-store",
+      "destination": "/"
+    },
+    {
+      "source": "/business-verification",
+      "destination": "/"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/admin-refund-email-retry",
+      "schedule": "0 3 * * *"
     }
   ]
 }
