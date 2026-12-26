@@ -317,7 +317,7 @@ function App() {
 
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
-    api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) setCatalogueAppearance(current => ({ ...current, ...data.settings })); }).catch(() => {});
+    api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) { setCatalogueAppearance(current => ({ ...current, ...data.settings })); if (['featured','az','za','rating'].includes(data.settings.sort)) setSort(data.settings.sort); } }).catch(() => {});
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) {
@@ -714,6 +714,7 @@ function App() {
 
         <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'} ${catalogueAppearance.showSearch===false?'lx-hide-search':''} ${catalogueAppearance.showCategories===false?'lx-hide-categories':''}`} id="shop" style={{
           '--lx-catalogue-columns': catalogueAppearance.desktopColumns ?? 4,
+          '--lx-catalogue-tablet-columns': catalogueAppearance.tabletColumns ?? 3,
           '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns ?? 2,
           '--lx-store-page-bg': catalogueAppearance.pageBackground || '#071326',
           '--lx-store-card-bg': catalogueAppearance.cardBackground || '#ffffff',
