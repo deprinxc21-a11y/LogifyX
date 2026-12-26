@@ -1,4 +1,4 @@
-import { listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
+import { getRecord, listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
 
 type ProductRecord = StoredRecord & {
   name?: string;
@@ -37,10 +37,11 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 
 export default async function handler(_request: unknown, response: ApiResponse) {
   try {
-    const [saved, inventory, orders] = await Promise.all([
+    const [saved, inventory, orders, appearance] = await Promise.all([
       listRecords<ProductRecord>(TABLES.catalogue),
       listRecords<InventoryRecord>(TABLES.inventory),
       listRecords<StoredRecord>(TABLES.orders),
+      getRecord<StoredRecord>('logifyx_banners', 'catalogue-appearance'),
     ]);
     const ordersById=new Map(orders.map(order=>[String(order.id),order]));
     const nowMs=Date.now();
@@ -73,7 +74,12 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       id: Number(item.id),
       availableStock: available.get(Number(item.id)) ?? 0,
     }));
-    const publicProducts = [...base, ...custom].filter(product => product.published !== false).map(({ digitalFilePath, digitalFileName, ...product }) => product);
+    const settings = appearance?.settings && typeof appearance.settings === 'object' ? appearance.settings as Record<string, unknown> : {};
+    const disabledIds = new Set(Array.isArray(settings.disabledProductIds) ? settings.disabledProductIds.map(String) : []);
+    const disabledCategories = new Set(Array.isArray(settings.disabledCategories) ? settings.disabledCategories.map(value => String(value).trim().toLowerCase()) : []);
+    const publicProducts = settings.storeEnabled === false || settings.catalogueEnabled === false ? [] : [...base, ...custom]
+      .filter(product => product.published !== false && !disabledIds.has(String(product.id)) && !(product.category && disabledCategories.has(String(product.category).trim().toLowerCase())) && (settings.showOutOfStock === false ? Number(product.availableStock || 0) > 0 : true))
+      .map(({ digitalFilePath, digitalFileName, ...product }) => product);
     response.status(200).json({ products: publicProducts });
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : 'Could not load products.' });
