@@ -2328,6 +2328,7 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 .lx-mobile-filter{display:none;align-items:center;gap:6px;padding:0 10px;min-height:44px}
 .lx-mobile-filter select{border:0;outline:0;max-width:115px;font-size:12px}
 .lx-store-bottom-nav{display:none}
+@media(min-width:761px) and (max-width:1099px){.lx-catalogue-dark .product-grid{grid-template-columns:repeat(var(--lx-catalogue-tablet-columns,3),minmax(0,1fr))!important}}
 @media(min-width:1100px){.lx-catalogue-dark .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:760px){
   .lx-catalogue-header{padding-left:12px!important;padding-right:12px!important}
