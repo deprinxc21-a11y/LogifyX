@@ -44,7 +44,7 @@ async function fulfil(reference: string, order: Order) {
       for (const item of matching) {
         used.add(item!.id);
         if (typeof item!.filePath === 'string' && item!.filePath.includes(':')) {
-          deliveredFiles.push({ productId: line.id, productName: line.name, fileName: item!.fileName || product?.digitalFileName || 'download', storagePath: item!.filePath });
+          deliveredFiles.push({ itemId: item!.id, productId: line.id, productName: line.name, fileName: item!.fileName || product?.digitalFileName || 'download', storagePath: item!.filePath });
         } else {
           deliveredAccounts.push({ productId: line.id, productName: line.name, account: item!.account || '', password: item!.password || '', notes: item!.notes || '' });
         }
@@ -59,7 +59,7 @@ async function fulfil(reference: string, order: Order) {
     try {
       for (const item of reserved) {
         await updateRecord(TABLES.inventory, item!.id, {
-          status: 'delivered', customerEmail: order.email, deliveredAt: new Date().toISOString(),
+          status: 'sold', customerEmail: order.email, soldAt: new Date().toISOString(),
         }, tx.$id, { status: 'reserved', orderId: reference });
       }
       await updateRecord(TABLES.orders, reference, {
