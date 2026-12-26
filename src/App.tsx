@@ -539,7 +539,7 @@ function App() {
     }
   };
 
-  const publishedProducts = useMemo(() => products.filter(product => product && product.published !== false), [products]);
+  const publishedProducts = useMemo(() => products.filter(product => product && product.published !== false && (catalogueAppearance.showOutOfStock !== false || Number(product.availableStock || 0) > 0)), [products, catalogueAppearance.showOutOfStock]);
   const categories = useMemo(() => [{ name: 'All products', icon: ShoppingBag, count: String(publishedProducts.length).padStart(2, '0') }, ...Array.from(new Set(publishedProducts.map(p => p.category).filter(Boolean))).map(name => ({ name, icon: Box, count: String(publishedProducts.filter(p => p.category === name).length).padStart(2, '0') }))], [publishedProducts]);
 
   const filtered = useMemo(() => {
@@ -846,7 +846,7 @@ function App() {
         </section>
 
       </main>
-      <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      {catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
         <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
@@ -881,7 +881,7 @@ function App() {
             <a href="#categories">Services</a>
             <a href="#shop">Marketplace</a>
             <a href="#social-logs">LogifyX Catalogue</a>
-          </nav>
+          </nav>}
           <nav className="lx-footer-links" aria-label="Customer care">
             <h3>Customer care</h3>
             <a href="#customer-care">Get support</a>
