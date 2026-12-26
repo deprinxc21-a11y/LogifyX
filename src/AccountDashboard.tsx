@@ -257,8 +257,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [fileBusy, setFileBusy] = useState(false);
   const [digitalFilePath, setDigitalFilePath] = useState('');
   const [digitalFileName, setDigitalFileName] = useState('');
-  const [managedProducts, setManagedProducts] = useState<Array<{ id: number; name: string; category: string; price: number; description: string; imageUrl: string; oldPrice?: number; badge?: string; tag?: string; published: boolean; featured: boolean }>>([]);
-  const [editProduct, setEditProduct] = useState({ id: 'new', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false });
+  const [managedProducts, setManagedProducts] = useState<Array<{ id: number; name: string; category: string; price: number; description: string; imageUrl: string; oldPrice?: number; badge?: string; tag?: string; duration?:string; warranty?:string; published: boolean; featured: boolean }>>([]);
+  const [editProduct, setEditProduct] = useState({ id: 'new', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', duration:'', warranty:'', published: true, featured: false });
   const fileRef = useRef<HTMLInputElement>(null);
   const stockFilesRef = useRef<HTMLInputElement>(null);
   const inventoryCatalog = [...catalog, ...managedProducts.filter(product => !catalog.some(item => item.id === product.id)).map(product => ({ id: product.id, name: product.name }))];
@@ -911,7 +911,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       await api.post('/api/admin/products', { ...editProduct, id: productId, price: Number(editProduct.price), oldPrice: Number(editProduct.oldPrice) || 0, digitalFilePath, digitalFileName });
       const refreshed = await api.get('/api/admin/products'); setManagedProducts(refreshed.data.products ?? []);
       setMessage('Product saved. Its listing is now stored with a unique product ID.');
-      setEditProduct({ id: 'new', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', published: true, featured: false }); setDigitalFilePath(''); setDigitalFileName('');
+      setEditProduct({ id: 'new', name: '', category: 'Business', price: '', description: '', imageUrl: '', oldPrice: '', badge: '', tag: 'DIGITAL PRODUCT', duration:'', warranty:'', published: true, featured: false }); setDigitalFilePath(''); setDigitalFileName('');
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save product.'); }
     finally { setBusy(false); }
   };
@@ -1366,6 +1366,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <label>Price (₦)<input type="number" min="0" style={styles.input} value={editProduct.price} onChange={e => setEditProduct(p => ({ ...p, price: e.target.value }))} /></label>
           <label>Old price (₦)<input type="number" min="0" style={styles.input} value={editProduct.oldPrice} onChange={e => setEditProduct(p => ({ ...p, oldPrice: e.target.value }))} /></label>
           <label>Badge<input style={styles.input} value={editProduct.badge} onChange={e => setEditProduct(p => ({ ...p, badge: e.target.value }))} placeholder="Bestseller / New" /></label>
+          <label>Duration / validity<input style={styles.input} value={editProduct.duration||''} onChange={e => setEditProduct(p => ({ ...p, duration: e.target.value }))} placeholder="e.g. 30 days, 3 months" /></label>
+          <label>Warranty / support note<input style={styles.input} value={editProduct.warranty||''} onChange={e => setEditProduct(p => ({ ...p, warranty: e.target.value }))} placeholder="e.g. 7-day replacement warranty" /></label>
           <label>Product image<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ ...styles.input, padding: 9 }} disabled={imageBusy} onChange={e => void uploadProductImage(e.target.files?.[0])} /><small style={{ color: '#778397' }}>JPG, PNG, WEBP or GIF · maximum 5 MB</small></label>
           <label>Digital product file<input type="file" accept=".pdf,.zip,.txt,.epub,.docx,.xlsx,.pptx" style={{ ...styles.input, padding: 9 }} disabled={fileBusy} onChange={e => void uploadDigitalFile(e.target.files?.[0])} /><small style={{ color: '#778397' }}>PDF, ZIP, TXT, EPUB or Office document · maximum 10 MB</small>{digitalFileName && <small style={{ display: 'block', color: '#16804a' }}>Uploaded: {digitalFileName}</small>}</label>
           <label>Product tag<input style={styles.input} value={editProduct.tag} onChange={e => setEditProduct(p => ({ ...p, tag: e.target.value }))} /></label>
