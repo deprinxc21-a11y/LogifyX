@@ -2352,3 +2352,24 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
   .lx-store-bottom-nav small{font-size:10px}
   body{padding-bottom:62px}
 }
+
+
+/* Catalogue product cards: white product panels for clear visibility */
+.lx-catalogue-dark .lx-catalogue-card{
+  background:#fff!important;
+  border:1px solid #e3e8ef!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.16)!important;
+}
+.lx-catalogue-dark .lx-catalogue-info{
+  background:#fff!important;
+  color:#142943!important;
+}
+.lx-catalogue-dark .lx-catalogue-info .product-category{color:#64748b!important}
+.lx-catalogue-dark .lx-catalogue-info h3{color:#142943!important}
+.lx-catalogue-dark .lx-catalogue-info .lx-product-description{color:#58677a!important}
+.lx-catalogue-dark .lx-catalogue-info .lx-stock-label{color:#526174!important}
+.lx-catalogue-dark .lx-catalogue-info .lx-stock-label.is-available{color:#168447!important}
+.lx-catalogue-dark .lx-catalogue-info .lx-stock-label.is-low{color:#a66a08!important}
+.lx-catalogue-dark .lx-catalogue-info .lx-stock-label.is-out{color:#c24141!important}
+.lx-catalogue-dark .lx-catalogue-info .lx-product-pricing del{color:#7b8797!important}
+.lx-catalogue-dark .lx-catalogue-info .lx-discount{background:#e6f8ed!important;color:#167342!important}
