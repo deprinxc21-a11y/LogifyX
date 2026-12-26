@@ -2,23 +2,28 @@ import { getRecord, requireAdmin, getTablesDB, DATABASE_ID } from '../_lib/appwr
 type Response = { status: (code: number) => Response; json: (body: unknown) => void };
 const ID = 'catalogue-appearance';
 const defaults = { background:'white', cardSize:'compact', desktopColumns:3, mobileColumns:2, cardStyle:'rounded', imageSize:'medium', layout:'grid', showDescription:true, showRatings:true, showBadges:true, buttonColor:'green' };
-function clean(input: any) {
-  const value = input && typeof input === 'object' ? input : {};
-  const oneOf = (key:string, values:string[], fallback:string) => values.includes(String(value[key])) ? String(value[key]) : fallback;
-  const integer = (key:string, values:number[], fallback:number) => values.includes(Number(value[key])) ? Number(value[key]) : fallback;
-  return {
-    background:oneOf('background',['white','light','dark'],defaults.background),
-    cardSize:oneOf('cardSize',['compact','medium','large'],defaults.cardSize),
-    desktopColumns:integer('desktopColumns',[2,3,4],defaults.desktopColumns),
-    mobileColumns:integer('mobileColumns',[1,2],defaults.mobileColumns),
-    cardStyle:oneOf('cardStyle',['rounded','square','bordered'],defaults.cardStyle),
-    imageSize:oneOf('imageSize',['small','medium','large'],defaults.imageSize),
-    layout:oneOf('layout',['grid','list'],defaults.layout),
-    showDescription:value.showDescription !== false,
-    showRatings:value.showRatings !== false,
-    showBadges:value.showBadges !== false,
-    buttonColor:oneOf('buttonColor',['green','gold','navy'],defaults.buttonColor),
+function clean(input: unknown) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return defaults;
+  const safe = (value: unknown, depth = 0): unknown => {
+    if (depth > 5) return undefined;
+    if (value === null || typeof value === 'boolean') return value;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+    if (typeof value === 'string') return value.slice(0, 1000);
+    if (Array.isArray(value)) return value.slice(0, 100).map(item => safe(item, depth + 1)).filter(item => item !== undefined);
+    if (typeof value === 'object') {
+      const result: Record<string, unknown> = {};
+      for (const [key, item] of Object.entries(value as Record<string, unknown>).slice(0, 150)) {
+        if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,60}$/.test(key) || ['__proto__','constructor','prototype'].includes(key)) continue;
+        const cleaned = safe(item, depth + 1);
+        if (cleaned !== undefined) result[key] = cleaned;
+      }
+      return result;
+    }
+    return undefined;
   };
+  const cleaned = safe(input) as Record<string, unknown> | undefined;
+  if (!cleaned || JSON.stringify(cleaned).length > 30000) throw new Error('Storefront settings are too large. Reduce the number of settings and try again.');
+  return { ...defaults, ...cleaned };
 }
 export default async function handler(request: Request, response: Response) {
   try {
