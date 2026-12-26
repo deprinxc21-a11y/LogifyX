@@ -54,7 +54,7 @@ export default async function handler(request:Request,response:ApiResponse){
      response.status(400).json({error:'The uploaded digital file metadata does not match this stock record.'});return;
     }
     const permissions=Array.isArray(storedFile.$permissions)?storedFile.$permissions as string[]:[];
-    if(permissions.some(permission=>/^read\(\"any\"\)$/.test(permission))){
+    if(permissions.some(permission => permission.trim() === 'read("any")')){
      response.status(400).json({error:'Digital stock files must remain private. This file has public read access.'});return;
     }
     const downloaded=await storage.getFileDownload({bucketId:STORAGE_BUCKET_ID,fileId});
