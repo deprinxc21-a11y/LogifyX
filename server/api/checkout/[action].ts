@@ -86,13 +86,20 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) {
         response.status(400).json({ error: 'Your shopping bag is empty or too large.' }); return;
       }
+      const storefrontRow = await getRecord<StoredRecord>('logifyx_banners', 'catalogue-appearance');
+      const storefront = storefrontRow?.settings && typeof storefrontRow.settings === 'object' ? storefrontRow.settings as Record<string, unknown> : {};
+      if (storefront.storeEnabled === false || storefront.catalogueEnabled === false) {
+        response.status(503).json({ error: String(storefront.maintenanceMessage || 'The LogifyX catalogue is temporarily unavailable. Please try again later.') }); return;
+      }
+      const disabledProducts = new Set(Array.isArray(storefront.disabledProductIds) ? storefront.disabledProductIds.map(String) : []);
+      const disabledCategories = new Set(Array.isArray(storefront.disabledCategories) ? storefront.disabledCategories.map((value: unknown) => String(value).trim().toLowerCase()) : []);
       const products = await listRecords<Product>(TABLES.catalogue);
       const items: OrderItem[] = [];
       let amount = 0;
       for (const raw of body.items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
         const product = products.find(p => Number(p.id) === id);
-        if (!product || product.published === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!product || product.published === false || disabledProducts.has(String(id)) || disabledCategories.has(String(product.category || '').trim().toLowerCase()) || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
         items.push({ id, name: product.name, quantity, unitPrice: product.price });
