@@ -61,7 +61,20 @@ export default async function handler(request:Request,response:ApiResponse){
       if(currentRequest.status!=='submitted'){response.status(409).json({error:'This refund request has already been reviewed.',refundRequest:currentRequest});return;}
       const now=new Date().toISOString();
       const nextRequest={...currentRequest,status:refundAction==='approve'?'approved_pending_payout':'rejected',reviewedAt:now,reviewedBy:admin.email};
-      await updateRecord(TABLES.orders,refundReference,{refundRequest:nextRequest,updatedAt:now},undefined,{refundRequest:currentRequest});
+      // Serialize competing approve/reject requests against the same refund state.
+      const reviewDb=getTablesDB();
+      const reviewTx=await reviewDb.createTransaction({ttl:60});
+      try{
+        await updateRecord(TABLES.orders,refundReference,{refundRequest:nextRequest,updatedAt:now},reviewTx.$id,{refundRequest:currentRequest});
+        await reviewDb.updateTransaction({transactionId:reviewTx.$id,commit:true});
+      }catch(error){
+        try{await reviewDb.updateTransaction({transactionId:reviewTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+        const latest=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference);
+        if(latest?.refundRequest?.status!=='submitted'){
+          response.status(409).json({error:'This refund request has already been reviewed.',refundRequest:latest?.refundRequest||null});return;
+        }
+        throw error;
+      }
       let reviewEmailStatus='not_configured';
       const reviewEmail=await getUserEmailById(String(currentRequest.customerId||refundOrder.userId||''))||'';
       const reviewKey=process.env.RESEND_API_KEY?.trim(),reviewFrom=process.env.RESEND_FROM_EMAIL?.trim();
