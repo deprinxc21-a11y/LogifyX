@@ -37,7 +37,7 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 
 export default async function handler(_request: unknown, response: ApiResponse) {
   try {
-    const [saved, inventory, orders] = await Promise.all([
+    const [saved, inventory, orders, storefrontRow] = await Promise.all([
       listRecords<ProductRecord>(TABLES.catalogue),
       listRecords<InventoryRecord>(TABLES.inventory),
       listRecords<StoredRecord>(TABLES.orders),
