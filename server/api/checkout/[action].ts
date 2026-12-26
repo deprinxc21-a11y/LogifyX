@@ -76,21 +76,33 @@ async function fulfil(reference: string, order: Order) {
   }
   // Legacy orders without reserved inventory keep their existing product-file delivery path.
   const products = await listRecords<Product>(TABLES.catalogue);
-  const productMap = new Map(products.map(p => [Number(p.id), p]));
+  const productMap = new Map<number, Product>(Object.entries(PRODUCTS).map(([id, product]) => [Number(id), { id, ...product } as Product]));
+  for (const product of products) productMap.set(Number(product.id), product);
   const deliveredFiles: unknown[] = [];
   for (const line of order.items) {
     const product = productMap.get(line.id);
     const path = typeof product?.digitalFilePath === 'string' ? product.digitalFilePath : '';
     if (!path) {
-      await updateRecord(TABLES.orders, reference, { fulfillmentStatus: 'awaiting_stock' });
+      await updateRecord(TABLES.orders, reference, { fulfillmentStatus: 'awaiting_stock' }, undefined, { status: 'paid' });
       return 'awaiting_stock';
     }
     deliveredFiles.push({ productId: line.id, productName: line.name, fileName: product?.digitalFileName || 'download', storagePath: path });
   }
-  await updateRecord(TABLES.orders, reference, {
-    fulfillmentStatus: 'delivered', deliveredAccounts: [], deliveredFiles, deliveredAt: new Date().toISOString(),
-  });
-  return 'delivered';
+  // Commit the legacy delivery result and order state atomically. Concurrent approval/retry
+  // requests target the same order row; Appwrite rejects a conflicting transaction commit,
+  // preventing two requests from independently completing the same delivery.
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await updateRecord(TABLES.orders, reference, {
+      fulfillmentStatus: 'delivered', deliveredAccounts: [], deliveredFiles, deliveredAt: new Date().toISOString(),
+    }, tx.$id, { status: 'paid' });
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return 'delivered';
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch { /* transaction may already be closed */ }
+    throw error;
+  }
 }
 
 export default async function handler(request: Request, response: ApiResponse) {
