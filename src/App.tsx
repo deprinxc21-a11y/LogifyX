@@ -597,6 +597,7 @@ function App() {
         </nav>
         <div className="header-actions">
           <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>
+          {catalogueAppearance.showSearch!==false && <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>}
           {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
           {catalogueAppearance.showAccountLink!==false && <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
             <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
@@ -722,6 +723,14 @@ function App() {
           '--lx-store-product-name': catalogueAppearance.productName || '#172b49',
           '--lx-store-description': catalogueAppearance.descriptionColor || '#667085',
           '--lx-store-price': catalogueAppearance.priceColor || '#16834a',
+          '--lx-store-header-bg': catalogueAppearance.headerBackground || '#07111f',
+          '--lx-store-header-text': catalogueAppearance.headerText || '#f8fafc',
+          '--lx-store-search-bg': catalogueAppearance.searchBackground || '#101d2e',
+          '--lx-store-category-active': catalogueAppearance.categoryActive || '#d9a52f',
+          '--lx-store-category-inactive': catalogueAppearance.categoryInactive || '#142338',
+          '--lx-store-out-bg': catalogueAppearance.outOfStockBackground || '#e7eaf0',
+          '--lx-store-badge-bg': catalogueAppearance.badgeBackground || '#f6ca58',
+          '--lx-store-footer-bg': catalogueAppearance.footerBackground || '#071a35',
           '--lx-store-buy-bg': catalogueAppearance.buyBackground || '#16834a',
           '--lx-store-buy-text': catalogueAppearance.buyText || '#ffffff',
           '--lx-store-card-radius': (catalogueAppearance.cardRadius ?? 16) + 'px',
