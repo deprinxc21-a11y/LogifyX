@@ -39,6 +39,7 @@ export default async function handler(request:Request,response:ApiResponse){
    const current=items.find(item=>item.id===id);
    if(!current){response.status(404).json({error:'Inventory item not found.'});return;}
    if(!['available','unavailable'].includes(String(current.status))){response.status(409).json({error:'Assigned or sold inventory cannot be deleted.'});return;}
+   const db=getTablesDB();
    const deleteTx=await db.createTransaction({ttl:60});
    try{
     await db.deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id,transactionId:deleteTx.$id});
