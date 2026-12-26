@@ -91,7 +91,7 @@ export default async function handler(request:Request,response:ApiResponse){
       // Persist email metadata without overwriting a payout that may have
       // completed while the email request was in flight. Merge into the latest
       // refund state and commit against that exact state transactionally.
-      let responseRefundRequest=nextRequest;
+      let responseRefundRequest: Record<string, any> = nextRequest;
       try{
         const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference);
         const latestRequest=latestOrder?.refundRequest;
