@@ -820,7 +820,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   };
   useEffect(() => { if (admin && (tab === 'banners' || tab === 'dashboard')) api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
   useEffect(() => { if (admin && tab === 'catalogueAppearance') api.get('/api/admin/catalogue-appearance').then(({data}) => { if (data?.settings) setCatalogueAppearance(current => ({...current, ...data.settings})); }).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load catalogue appearance.')); }, [admin, tab]);
-  const saveCatalogueAppearance = async () => { setCatalogueAppearanceBusy(true); setMessage(''); try { await api.post('/api/admin/catalogue-appearance', {settings: catalogueAppearance}); setMessage('Catalogue appearance saved. The storefront will use these settings.'); } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save catalogue appearance.'); } finally { setCatalogueAppearanceBusy(false); } };
+  const saveCatalogueAppearance = async () => { setCatalogueAppearanceBusy(true); setMessage(''); try { await api.post('/api/admin/catalogue-appearance', {settings: catalogueAppearance}); setMessage('Catalogue settings saved. The storefront will use these settings.'); } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save catalogue appearance.'); } finally { setCatalogueAppearanceBusy(false); } };
   const uploadBannerImage = async (selectedFile?: File) => {
     if (!selectedFile) return;
     if (!selectedFile.type.startsWith('image/') || selectedFile.size > 5 * 1024 * 1024) { setBannerUploadError('Choose an image under 5 MB.'); return; }
@@ -1033,7 +1033,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {[
           ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
           ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Users'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
-          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Catalogue Appearance'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
+          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Catalogue Manager'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
           ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['__label__','','PAYMENTS & FINANCE'],['payments','▣','OPay Orders'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
           ['__label__','','CONFIGURATION'],['logsPrice','◇','Price Controls']
@@ -1355,7 +1355,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {banners.length?banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt="Homepage banner"/><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>):<div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'catalogueAppearance' && admin && <section style={styles.card}>
-        <h2 style={{marginTop:0}}>Catalogue Appearance Manager</h2>
+        <h2 style={{marginTop:0}}>Catalogue Manager</h2>
         <p style={{color:'#778397'}}>Customize how published products appear to customers. These settings affect presentation only; prices, stock, orders and payments remain unchanged.</p>
         <div className="lx-admin-grid">
           <label>Catalogue background<select style={styles.input} value={catalogueAppearance.background} onChange={e=>setCatalogueAppearance(p=>({...p,background:e.target.value}))}><option value="white">White</option><option value="light">Light grey</option><option value="dark">Dark</option></select></label>
@@ -1374,7 +1374,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <div className="lx-appearance-preview-head"><b>Live preview</b><span>Sample product · visual preview only</span></div>
           <div className="lx-appearance-preview-card"><div className="lx-appearance-preview-image">LOGIFYX</div><div><small>PREMIUM TOOLS</small><strong>Sample Digital Product</strong><p>Compact product details shown here.</p><b>₦8,500</b><button type="button" disabled>Buy Now</button></div></div>
         </div>
-        <button type="button" style={{...styles.button,marginTop:18}} disabled={catalogueAppearanceBusy} onClick={()=>void saveCatalogueAppearance()}>{catalogueAppearanceBusy?'Saving…':'Save Catalogue Appearance'}</button>
+        <button type="button" style={{...styles.button,marginTop:18}} disabled={catalogueAppearanceBusy} onClick={()=>void saveCatalogueAppearance()}>{catalogueAppearanceBusy?'Saving…':'Save Catalogue Settings'}</button>
         {message && <p role="status" style={{marginTop:10,color:'#18794e'}}>{message}</p>}
       </section>}
       {tab === 'storefront' && admin && <section style={styles.card}>
