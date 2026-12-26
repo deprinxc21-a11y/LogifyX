@@ -252,7 +252,7 @@ function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
-  const [catalogueAppearance, setCatalogueAppearance] = useState({"background":"white","cardSize":"compact","desktopColumns":3,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
+  const [catalogueAppearance, setCatalogueAppearance] = useState<Record<string, any>>({"background":"white","cardSize":"compact","desktopColumns":4,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
