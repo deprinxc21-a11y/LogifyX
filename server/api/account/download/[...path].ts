@@ -41,7 +41,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     const storage = getStorage();
     const metadata = await storage.getFile({ bucketId, fileId });
     const permissions = Array.isArray(metadata.$permissions) ? metadata.$permissions as string[] : [];
-    if (permissions.some(permission => /^read\\(\\\"any\\\"\\)$/.test(permission))) {
+    if (permissions.some(permission => permission.trim() === 'read("any")')) {
       response.status(403).json({ error: 'This digital file is not private. Contact LogifyX support before downloading.' }); return;
     }
     const binary = await storage.getFileDownload({ bucketId, fileId });
