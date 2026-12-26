@@ -900,7 +900,8 @@ function App() {
             <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
               <img src="/logifyx-logo.svg" alt="LogifyX" />
             </a>
-            <p>Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.</p>
+            <p>{catalogueAppearance.footerDescription || 'Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.'}</p>
+            {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.some((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||'')))&&<nav className="lx-footer-links" aria-label="Social media">{catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>}
           </div>
           <nav className="lx-footer-links" aria-label="Explore">
             <h3>Explore</h3>
@@ -917,7 +918,7 @@ function App() {
             <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
           </nav>
         </div>
-        <div className="lx-footer-bottom"><span>© 2026 LOGIFYX. ALL RIGHTS RESERVED.</span></div>
+        <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
       </footer>}
 
       {activeQuickLink && (
