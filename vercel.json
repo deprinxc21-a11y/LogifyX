@@ -2,12 +2,28 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
-      "source": "/api/admin/support/tickets/:path*",
-      "destination": "/api/admin-api/support/tickets/:path*"
+      "source": "/api/admin/support/tickets",
+      "destination": "/api/admin-support-tickets"
     },
     {
-      "source": "/api/admin/support/tickets",
-      "destination": "/api/admin-api/support/tickets"
+      "source": "/api/admin/support/tickets/:ticketId/reply",
+      "destination": "/api/admin-support-ticket-reply?ticketId=:ticketId"
+    },
+    {
+      "source": "/api/admin/orders/:orderId/:action",
+      "destination": "/api/admin-order-action?orderId=:orderId&action=:action"
+    },
+    {
+      "source": "/api/admin/wallet-topups/:reference/:action",
+      "destination": "/api/admin-wallet-topup-action?reference=:reference&action=:action"
+    },
+    {
+      "source": "/api/admin/ai/:path*",
+      "destination": "/api/admin-ai"
+    },
+    {
+      "source": "/api/admin/support/tickets/:path*",
+      "destination": "/api/admin-api/support/tickets/:path*"
     },
     {
       "source": "/api/auth/welcome",
