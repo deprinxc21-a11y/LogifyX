@@ -62,6 +62,8 @@ type Product = {
   imageUrl?: string;
   published?: boolean;
   availableStock?: number;
+  duration?: string;
+  warranty?: string;
 };
 
 const defaultProducts: Product[] = [
@@ -825,7 +827,9 @@ function App() {
                         </div>
                         <div className="product-info lx-catalogue-info">
                           {catalogueAppearance.showCategory!==false && <div className="product-category">{product.category.toUpperCase()}</div>}
-                          <h3>{product.name}</h3>
+                          {catalogueAppearance.showProductName!==false && <h3>{product.name}</h3>}
+                          {catalogueAppearance.showDuration!==false && product.duration && <div className="lx-product-duration">{product.duration}</div>}
+                          {catalogueAppearance.showWarranty!==false && product.warranty && <div className="lx-product-warranty">{product.warranty}</div>}
                           {catalogueAppearance.showDescription!==false && <p className="lx-product-description">{product.description}</p>}
                           {catalogueAppearance.showRatings!==false && Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
                           <div className="lx-product-pricing" style={{display:catalogueAppearance.showPrice===false?"none":undefined}}>
