@@ -695,7 +695,12 @@ function App() {
           '--lx-store-buy-bg': catalogueAppearance.buyBackground || '#16834a',
           '--lx-store-buy-text': catalogueAppearance.buyText || '#ffffff',
           '--lx-store-card-radius': (catalogueAppearance.cardRadius ?? 16) + 'px',
-          '--lx-store-card-gap': (catalogueAppearance.cardGap ?? 14) + 'px'
+          '--lx-store-card-gap': (catalogueAppearance.cardGap ?? 14) + 'px',
+          '--lx-store-card-padding': (catalogueAppearance.cardPadding ?? 14) + 'px',
+          '--lx-store-image-height': (catalogueAppearance.imageHeight ?? 150) + 'px',
+          '--lx-store-title-size': (catalogueAppearance.productTitleSize ?? 15) + 'px',
+          '--lx-store-card-min-height': catalogueAppearance.cardHeight === 'short' ? '280px' : catalogueAppearance.cardHeight === 'tall' ? '390px' : '330px',
+          '--lx-store-image-ratio': catalogueAppearance.imageRatio === '16:9' ? '16 / 9' : catalogueAppearance.imageRatio === '4:3' ? '4 / 3' : catalogueAppearance.imageRatio === 'wide' ? '2 / 1' : '1 / 1'
         } as React.CSSProperties}>
           {!catalogueAppearance.storeEnabled ? (
             <div className="empty-state"><Package size={28}/><h3>Store temporarily unavailable</h3><p>{catalogueAppearance.maintenanceMessage || "Our store is being updated. Please check back shortly."}</p></div>
@@ -813,7 +818,7 @@ function App() {
                             {stock===0?(catalogueAppearance.outOfStockText||'Out of Stock'):catalogueAppearance.stockDisplay==='in-stock'?'In Stock':catalogueAppearance.stockDisplay==='low-stock'?(stock<=Number(catalogueAppearance.lowStockLevel||3)?'Only '+stock+' left':'In Stock'):stock+' available'}
                           </div>}
                           <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();setSelectedProduct(product);}}>
-                            {stock<1?'Out of Stock':'Buy Now'}
+                            {stock<1?(catalogueAppearance.outOfStockText||'Out of Stock'):(catalogueAppearance.buyButtonText||'Buy Now')}
                           </button>
                         </div>
                       </article>
