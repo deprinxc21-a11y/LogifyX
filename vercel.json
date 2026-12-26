@@ -2,12 +2,36 @@
   "buildCommand": "npx tsc --project tsconfig.server-api.build.json && npm run build",
   "rewrites": [
     {
-      "source": "/api/admin/support/tickets/:path*",
-      "destination": "/api/admin-api/support/tickets/:path*"
+      "source": "/api/admin/support/tickets",
+      "destination": "/api/admin-router?route=support/tickets"
     },
     {
-      "source": "/api/admin/support/tickets",
-      "destination": "/api/admin-api/support/tickets"
+      "source": "/api/admin/support/tickets/:ticketId/reply",
+      "destination": "/api/admin-router?route=support/tickets/:ticketId/reply"
+    },
+    {
+      "source": "/api/admin/ai/:action",
+      "destination": "/api/admin-router?route=ai/:action"
+    },
+    {
+      "source": "/api/admin/orders/:orderId/:action",
+      "destination": "/api/admin-router?route=orders/:orderId/:action"
+    },
+    {
+      "source": "/api/admin/wallet-topups/:reference/:action",
+      "destination": "/api/admin-router?route=wallet-topups/:reference/:action"
+    },
+    {
+      "source": "/api/admin/numbers/cancel",
+      "destination": "/api/admin-router?route=numbers/cancel"
+    },
+    {
+      "source": "/api/admin/xclusiveplugs/boost-reconciliation",
+      "destination": "/api/admin-router?route=xclusiveplugs/boost-reconciliation"
+    },
+    {
+      "source": "/api/admin/xclusiveplugs/logs-reconciliation",
+      "destination": "/api/admin-router?route=xclusiveplugs/logs-reconciliation"
     },
     {
       "source": "/api/auth/welcome",
@@ -16,10 +40,6 @@
     {
       "source": "/api/admin/resend-test",
       "destination": "/api/admin-resend-test"
-    },
-    {
-      "source": "/api/admin/numbers/cancel",
-      "destination": "/api/admin-api/numbers/cancel"
     },
     {
       "source": "/api/xclusiveplugs/wallet",
@@ -96,18 +116,6 @@
     {
       "source": "/api/numbers/cancel",
       "destination": "/api/numbers-cancel"
-    },
-    {
-      "source": "/api/admin/xclusiveplugs/boost-reconciliation",
-      "destination": "/api/admin-api/boost-reconciliation"
-    },
-    {
-      "source": "/api/admin/xclusiveplugs/logs-reconciliation",
-      "destination": "/api/admin-api/logs-reconciliation"
-    },
-    {
-      "source": "/api/admin/:path*",
-      "destination": "/api/admin-api/:path*"
     },
     {
       "source": "/social-logs",

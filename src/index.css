@@ -2444,3 +2444,7 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
   .lx-admin-dashboard .lx-admin-shell { z-index: 120 !important; }
   .lx-admin-dashboard .lx-admin-shell.is-closed { pointer-events: none; }
 }
+
+
+/* Admin navigation is sidebar-only on every screen size. */
+.lx-admin-dashboard .lx-mobile-bottom-nav { display: none !important; }

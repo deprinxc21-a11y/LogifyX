@@ -117,6 +117,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p, method) => (p === '/api/admin/numbers/cancel' || p === '/api/admin/numbers-cancel') && (method === 'GET' || method === 'POST'), handler: adminNumbersCancel },
   { match: (p, method) => p === '/api/admin/wallet-topups' && method === 'GET', handler: adminWalletTopups },
   { match: (p, method) => p === '/api/admin/wallet-topups' && (method === 'GET' || method === 'POST'), handler: adminWalletTopups },
+  { match: (p, method) => p.startsWith('/api/admin/wallet-topups/') && p.split('/').length === 6 && (method === 'GET' || method === 'POST'), handler: adminWalletTopups },
   { match: (p) => p.startsWith('/api/admin/orders/') && (p.endsWith('/approve') || p.endsWith('/reject') || p.endsWith('/refund-approve') || p.endsWith('/refund-reject') || p.endsWith('/refund-payout')) && p.split('/').length === 6, handler: adminOrderAction },
   { match: (p) => p === '/api/admin/support/tickets', handler: adminSupport },
   { match: (p) => p.startsWith('/api/admin/support/tickets/') && p.endsWith('/reply') && p.split('/').length === 7, handler: adminSupportReply },

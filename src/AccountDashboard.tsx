@@ -820,7 +820,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   };
   useEffect(() => { if (admin && (tab === 'banners' || tab === 'dashboard')) api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
   useEffect(() => { if (admin && tab === 'catalogueAppearance') api.get('/api/admin/catalogue-appearance').then(({data}) => { if (data?.settings) setCatalogueAppearance(current => ({...current, ...data.settings})); }).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load catalogue appearance.')); }, [admin, tab]);
-  const saveCatalogueAppearance = async () => { setCatalogueAppearanceBusy(true); setMessage(''); try { await api.post('/api/admin/catalogue-appearance', {settings: catalogueAppearance}); setMessage('Catalogue appearance saved. The storefront will use these settings.'); } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save catalogue appearance.'); } finally { setCatalogueAppearanceBusy(false); } };
+  const saveCatalogueAppearance = async () => { setCatalogueAppearanceBusy(true); setMessage(''); try { await api.post('/api/admin/catalogue-appearance', {settings: catalogueAppearance}); setMessage('Catalogue settings saved. The storefront will use these settings.'); } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save catalogue appearance.'); } finally { setCatalogueAppearanceBusy(false); } };
   const uploadBannerImage = async (selectedFile?: File) => {
     if (!selectedFile) return;
     if (!selectedFile.type.startsWith('image/') || selectedFile.size > 5 * 1024 * 1024) { setBannerUploadError('Choose an image under 5 MB.'); return; }
@@ -1033,7 +1033,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {[
           ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
           ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Users'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
-          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Catalogue Appearance'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
+          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Catalogue Manager'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
           ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['__label__','','PAYMENTS & FINANCE'],['payments','▣','OPay Orders'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
           ['__label__','','CONFIGURATION'],['logsPrice','◇','Price Controls']
@@ -1316,7 +1316,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {adminSupportTickets.length ? adminSupportTickets.map(ticket => <div key={ticket.id} className="lx-credential" style={{ marginBottom: 16 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><b>{ticket.customerEmail || 'Customer'}</b><small>{ticket.status.toUpperCase()} · {new Date(ticket.updatedAt || ticket.createdAt).toLocaleString()}</small></div>{ticket.messages.map((item, index) => <div key={index} style={{ background: item.sender === 'support' ? '#eef5ff' : '#f7f8fa', padding: 12, borderRadius: 10, marginTop: 8 }}><small>{item.sender === 'support' ? 'You / Support' : 'Customer'} · {new Date(item.createdAt).toLocaleString()}</small><p style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>{item.body}</p></div>)}<textarea style={{ ...styles.input, minHeight: 76 }} value={adminReply} maxLength={1000} onChange={e => setAdminReply(e.target.value)} placeholder="Type your reply to this customer…" /><button style={{ ...styles.button, marginTop: 8 }} disabled={busy} onClick={() => void replyToSupportTicket(ticket.id)}><Send size={14} /> Send reply</button></div>) : <p style={{ color: '#778397' }}>No customer messages have arrived yet.</p>}
       </section>}
       {tab === 'marketing' && admin && <section style={styles.card}>
-        <h2 style={{ marginTop: 0 }}>AI Marketing Assistant</h2><p style={{ color: '#778397' }}>Generate promotional copy from actual published product details. Review drafts before posting.</p>
+        <h2 style={{ marginTop: 0 }}>Marketing Assistant</h2><p style={{ color: '#778397' }}>Create editable campaign copy from published product details using built-in templates. Drafts are never posted automatically.</p>
         <label>Product<select style={styles.input} value={marketingProductId} onChange={e => setMarketingProductId(e.target.value)}>{managedProducts.filter(p => p.published).map(p => <option key={p.id} value={p.id}>{p.name} · ₦{Number(p.price).toLocaleString('en-NG')}</option>)}</select></label>
         <div className="lx-admin-grid"><label>Platform<select style={styles.input} value={marketingChannel} onChange={e => setMarketingChannel(e.target.value)}><option>Facebook</option><option>Instagram</option><option>WhatsApp</option><option>TikTok</option><option>Email</option></select></label><label>Campaign goal<select style={styles.input} value={marketingGoal} onChange={e => setMarketingGoal(e.target.value)}><option>Product awareness</option><option>Drive sales</option><option>Product launch</option><option>Engagement</option></select></label><label>Tone<select style={styles.input} value={marketingTone} onChange={e => setMarketingTone(e.target.value)}><option>Engaging and professional</option><option>Luxury and premium</option><option>Friendly and simple</option><option>Bold and energetic</option></select></label></div>
         <label>Offer or discount (optional)<input style={styles.input} value={marketingOffer} maxLength={300} onChange={e => setMarketingOffer(e.target.value)} placeholder="Only enter an offer you are actually running." /></label>
@@ -1331,8 +1331,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {aiAnswer && <div className="lx-ai-answer"><b>LogifyX Assistant</b><p>{aiAnswer}</p></div>}
       </section>}
       {tab === 'sales' && admin && <section style={styles.card}>
-        <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><BarChart3 color="#b58d47" /> AI Stock Forecast Assistant</h2>
-        <p style={{ color: '#778397' }}>Owner-only stock planning based on paid orders and available inventory. It highlights restock priorities; it will not invent time-based demand forecasts when historical dated sales data is unavailable. Customer credentials are never sent to the AI analysis.</p>
+        <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><BarChart3 color="#b58d47" /> Stock Forecast & Restock Planner</h2>
+        <p style={{ color: '#778397' }}>Owner-only stock planning based on confirmed paid orders and available inventory. It highlights restock priorities and does not invent demand when dated sales history is unavailable. This review is read-only.</p>
         <button style={{ ...styles.button, display: 'inline-flex', gap: 8, alignItems: 'center' }} disabled={aiBusy} onClick={() => void loadSalesInsights()}><Bot size={15} /> {aiBusy ? 'Analysing…' : 'Forecast stock and restock priorities'}</button>
         {salesInsights && <div className="lx-ai-answer"><b>Owner insights</b><p style={{ whiteSpace: 'pre-wrap' }}>{salesInsights}</p></div>}
       </section>}
@@ -1355,7 +1355,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {banners.length?banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt="Homepage banner"/><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>):<div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'catalogueAppearance' && admin && <section style={styles.card}>
-        <h2 style={{marginTop:0}}>Catalogue Appearance Manager</h2>
+        <h2 style={{marginTop:0}}>Catalogue Manager</h2>
         <p style={{color:'#778397'}}>Customize how published products appear to customers. These settings affect presentation only; prices, stock, orders and payments remain unchanged.</p>
         <div className="lx-admin-grid">
           <label>Catalogue background<select style={styles.input} value={catalogueAppearance.background} onChange={e=>setCatalogueAppearance(p=>({...p,background:e.target.value}))}><option value="white">White</option><option value="light">Light grey</option><option value="dark">Dark</option></select></label>
@@ -1374,7 +1374,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <div className="lx-appearance-preview-head"><b>Live preview</b><span>Sample product · visual preview only</span></div>
           <div className="lx-appearance-preview-card"><div className="lx-appearance-preview-image">LOGIFYX</div><div><small>PREMIUM TOOLS</small><strong>Sample Digital Product</strong><p>Compact product details shown here.</p><b>₦8,500</b><button type="button" disabled>Buy Now</button></div></div>
         </div>
-        <button type="button" style={{...styles.button,marginTop:18}} disabled={catalogueAppearanceBusy} onClick={()=>void saveCatalogueAppearance()}>{catalogueAppearanceBusy?'Saving…':'Save Catalogue Appearance'}</button>
+        <button type="button" style={{...styles.button,marginTop:18}} disabled={catalogueAppearanceBusy} onClick={()=>void saveCatalogueAppearance()}>{catalogueAppearanceBusy?'Saving…':'Save Catalogue Settings'}</button>
         {message && <p role="status" style={{marginTop:10,color:'#18794e'}}>{message}</p>}
       </section>}
       {tab === 'storefront' && admin && <section style={styles.card}>
@@ -1397,8 +1397,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <label style={{ display: 'inline-flex', gap: 8, margin: '14px 0' }}><input type="checkbox" checked={editProduct.featured} onChange={e => setEditProduct(p => ({ ...p, featured: e.target.checked }))} /> Featured product</label>
         <button style={{ ...styles.button, display: 'block', marginBottom: 22 }} disabled={busy || imageBusy || fileBusy} onClick={() => void saveProduct()}><Plus size={15} /> Save product</button>
         <div style={{ borderTop: '1px solid #e5eaf0', marginTop: 26, paddingTop: 20 }}>
-          <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Bot color="#b58d47" /> AI Product Description Writer</h3>
-          <p style={{ color: '#778397' }}>Fill in the product name and category above, then add factual details about what buyers receive. The AI will draft listing copy for you to review.</p>
+          <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Bot color="#b58d47" /> Product Description Writer</h3>
+          <p style={{ color: '#778397' }}>Fill in the product name and category above, then add factual details about what buyers receive. The built-in writing assistant creates a draft from the facts you provide. Review it before saving.</p>
           <label style={{ display: 'block', fontWeight: 700, fontSize: 13 }}>What is included? (facts only)<textarea style={{ ...styles.input, minHeight: 86 }} value={copyDetails} maxLength={1500} onChange={e => setCopyDetails(e.target.value)} placeholder="List the files, templates, formats or services actually included." /></label>
           <label style={{ display: 'block', marginTop: 10, fontWeight: 700, fontSize: 13 }}>Writing tone<select style={styles.input} value={copyTone} onChange={e => setCopyTone(e.target.value)}><option>Professional and persuasive</option><option>Luxury and premium</option><option>Friendly and simple</option><option>Bold and energetic</option></select></label>
           <button style={{ ...styles.button, marginTop: 12 }} disabled={aiBusy} onClick={() => void generateProductCopy()}><Bot size={15} /> {aiBusy ? 'Writing…' : 'Generate product description'}</button>
