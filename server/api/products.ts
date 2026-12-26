@@ -20,7 +20,7 @@ type ProductRecord = StoredRecord & {
 
 type InventoryRecord = StoredRecord & { productId: number; status: string; orderId?:string; reservationExpiresAt?:string };
 
-const PRODUCTS: Record<number, Omit<ProductRecord, 'id'>> = {
+export const PRODUCTS: Record<number, Omit<ProductRecord, 'id'>> = {
   1: { name: 'Telegram Premium Gift — 3 Months', price: 18000, published: true, oldPrice: 22000, category: 'Telegram Premium', description: 'A three-month Telegram Premium gift plan. Confirm recipient details and availability before fulfilment.', badge: 'Featured', tag: 'PREMIUM GIFT', rating: 4.8 },
   2: { name: 'Telegram Premium Gift — 6 Months', price: 32000, published: true, oldPrice: 39000, category: 'Telegram Premium', description: 'A six-month Telegram Premium gift plan for a recipient username you provide.', badge: 'Popular', tag: 'PREMIUM GIFT', rating: 4.8 },
   3: { name: 'Telegram Premium Gift — 12 Months', price: 55000, published: true, oldPrice: 65000, category: 'Telegram Premium', description: 'A twelve-month Telegram Premium gift plan. Availability is confirmed before fulfilment.', badge: 'Best value', tag: 'ANNUAL PLAN', rating: 4.8 },
