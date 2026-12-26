@@ -852,7 +852,7 @@ function App() {
         <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
         <button type="button" onClick={()=>{if(accountUser){setAccountInitialTab('orders');setAccountOpen(true);}else{setAuthMode('signin');setAuthOpen(true);}}}><History size={18}/><small>Orders</small></button>
         <button type="button" onClick={()=>{setAccountInitialTab('dashboard');if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthOpen(true);}}}><UserRound size={18}/><small>Account</small></button>
-      </nav>
+      </nav>}
 
         <section className="lx-customer-care" id="customer-care">
         <div className="lx-care-heading">
