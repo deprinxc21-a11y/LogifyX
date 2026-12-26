@@ -756,22 +756,22 @@ function App() {
               <div className="side-title">
                 SHOP BY CATEGORIES <span>+</span>
               </div>
-              {categories.map(item => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.name}
-                    className={
-                      category === item.name ? 'category active' : 'category'
-                    }
-                    onClick={() => setCategory(item.name)}
-                  >
-                    <Icon size={17} />
-                    <span>{item.name}</span>
-                    <small>{item.count}</small>
-                  </button>
-                );
-              })}
+              <div className={`lx-category-options lx-category-layout-${['chips','grid','list','horizontal-scroll'].includes(catalogueAppearance.categoryLayout) ? catalogueAppearance.categoryLayout : 'list'}`}>
+                {categories.map(item => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.name}
+                      className={category === item.name ? 'category active' : 'category'}
+                      onClick={() => setCategory(item.name)}
+                    >
+                      <Icon size={17} />
+                      <span>{item.name}</span>
+                      <small>{item.count}</small>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="sidebar-promo">
                 <div className="promo-star">✳</div>
                 <b>
