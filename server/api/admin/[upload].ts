@@ -57,7 +57,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (imageUrl.protocol !== 'https:') throw new Error('Appwrite could not construct a public HTTPS image URL.');
       response.status(200).json({ imageUrl: publicImageUrl, path, fileName: file.name });
     } else {
-      response.status(200).json({ path, fileName: fileName || file.name, contentHash: createHash('sha256').update(buffer).digest('hex'), contentType });
+      response.status(200).json({ path, fileName: file.name, contentHash: createHash('sha256').update(buffer).digest('hex'), contentType });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The file upload could not be completed.';
