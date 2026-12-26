@@ -721,6 +721,7 @@ function App() {
           '--lx-store-card-border': catalogueAppearance.cardBorder || '#e5eaf1',
           '--lx-store-product-name': catalogueAppearance.productName || '#172b49',
           '--lx-store-description': catalogueAppearance.descriptionColor || '#667085',
+          '--lx-store-price': catalogueAppearance.priceColor || '#16834a',
           '--lx-store-buy-bg': catalogueAppearance.buyBackground || '#16834a',
           '--lx-store-buy-text': catalogueAppearance.buyText || '#ffffff',
           '--lx-store-card-radius': (catalogueAppearance.cardRadius ?? 16) + 'px',
