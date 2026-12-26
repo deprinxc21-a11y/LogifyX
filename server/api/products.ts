@@ -41,7 +41,12 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       listRecords<ProductRecord>(TABLES.catalogue),
       listRecords<InventoryRecord>(TABLES.inventory),
       listRecords<StoredRecord>(TABLES.orders),
+      getRecord<StoredRecord>('logifyx_banners', 'catalogue-appearance'),
     ]);
+    const storefront = storefrontRow?.settings && typeof storefrontRow.settings === 'object' ? storefrontRow.settings as Record<string, unknown> : {};
+    const disabledProducts = new Set(Array.isArray(storefront.disabledProductIds) ? storefront.disabledProductIds.map(String) : []);
+    const disabledCategories = new Set(Array.isArray(storefront.disabledCategories) ? storefront.disabledCategories.map((value: unknown) => String(value).trim().toLowerCase()) : []);
+    const storeAvailable = storefront.storeEnabled !== false && storefront.catalogueEnabled !== false;
     const ordersById=new Map(orders.map(order=>[String(order.id),order]));
     const nowMs=Date.now();
     const overrides = new Map(saved.map(item => [Number(item.id), item]));
@@ -73,7 +78,7 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       id: Number(item.id),
       availableStock: available.get(Number(item.id)) ?? 0,
     }));
-    const publicProducts = [...base, ...custom].filter(product => product.published !== false).map(({ digitalFilePath, digitalFileName, ...product }) => product);
+    const publicProducts = storeAvailable ? [...base, ...custom].filter(product => product.published !== false && !disabledProducts.has(String(product.id)) && !disabledCategories.has(String(product.category || '').trim().toLowerCase())).map(({ digitalFilePath, digitalFileName, ...product }) => product) : [];
     response.status(200).json({ products: publicProducts });
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : 'Could not load products.' });
