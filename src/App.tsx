@@ -541,7 +541,7 @@ function App() {
     }
   };
 
-  const publishedProducts = useMemo(() => products.filter(product => product && product.published !== false && (catalogueAppearance.showOutOfStock !== false || Number(product.availableStock || 0) > 0)), [products, catalogueAppearance.showOutOfStock]);
+  const publishedProducts = useMemo(() => products.filter(product => product && product.published !== false), [products]);
   const categories = useMemo(() => { const names = Array.from(new Set(publishedProducts.map(p => p.category).filter(Boolean))); const preferred = Array.isArray(catalogueAppearance.categoryOrder) ? catalogueAppearance.categoryOrder.map(String) : String(catalogueAppearance.categoryOrder || '').split(',').map((name:string) => name.trim()).filter(Boolean); names.sort((a,b) => { const ai=preferred.findIndex((name:string)=>name.toLowerCase()===String(a).toLowerCase()); const bi=preferred.findIndex((name:string)=>name.toLowerCase()===String(b).toLowerCase()); return (ai<0?Number.MAX_SAFE_INTEGER:ai)-(bi<0?Number.MAX_SAFE_INTEGER:bi) || String(a).localeCompare(String(b)); }); return [{ name: 'All products', icon: ShoppingBag, count: String(publishedProducts.length).padStart(2, '0') }, ...names.map(name => ({ name, icon: Box, count: String(publishedProducts.filter(p => p.category === name).length).padStart(2, '0') }))]; }, [publishedProducts, catalogueAppearance.categoryOrder]);
 
   const filtered = useMemo(() => {
@@ -862,7 +862,7 @@ function App() {
                           {catalogueAppearance.showQuantity!==false && catalogueAppearance.stockDisplay!=='hidden' && <div className={'lx-stock-label '+(stock===0?'is-out':stock<=Number(catalogueAppearance.lowStockLevel||3)?'is-low':'is-available')}>
                             {stock===0?(catalogueAppearance.outOfStockText||'Out of Stock'):catalogueAppearance.stockDisplay==='in-stock'?'In Stock':catalogueAppearance.stockDisplay==='low-stock'?(stock<=Number(catalogueAppearance.lowStockLevel||3)?'Only '+stock+' left':'In Stock'):stock+' available'}
                           </div>}
-                          {catalogueAppearance.showBuyButton!==false && <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();setSelectedProduct(product);}}>
+                          {catalogueAppearance.showBuyButton!==false && <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();if(stock>0)setSelectedProduct(product);}}>
                             {stock<1?(catalogueAppearance.notifyMeText||catalogueAppearance.outOfStockText||'Out of Stock'):(catalogueAppearance.buyButtonText||'Buy Now')}
                           </button>}
                         </div>
