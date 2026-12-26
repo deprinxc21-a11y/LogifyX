@@ -2473,7 +2473,7 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 .lx-catalogue-dark .lx-category-options .category.active{background:var(--lx-store-category-active,#d9a52f)!important;color:#172b49!important}
 .lx-catalogue-dark .lx-product-admin-badge{background:var(--lx-store-badge-bg,#f6ca58)!important}
 .lx-catalogue-dark .lx-product-buy:disabled{background:var(--lx-store-out-bg,#e7eaf0)!important}
-#footer.site-footer{background:var(--lx-store-footer-bg,#071a35)!important}
+#footer.lx-site-footer{background:var(--lx-store-footer-bg,#071a35)!important}
 .lx-catalogue-dark .lx-product-buy { background:var(--lx-store-buy-bg,#16834a)!important;color:var(--lx-store-buy-text,#fff)!important; }
 .lx-catalogue-dark .product-grid { gap:var(--lx-store-card-gap,14px)!important; }
 
