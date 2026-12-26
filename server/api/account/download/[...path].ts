@@ -26,7 +26,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(400).json({ error: 'Invalid download request.' }); return;
     }
     const order = await getRecord<Order>(TABLES.orders, reference);
-    if (!order || order.status !== 'paid') { response.status(404).json({ error: 'A paid order for this download could not be found.' }); return; }
+    if (!order || order.status !== 'paid' || order.fulfillmentStatus !== 'delivered') { response.status(404).json({ error: 'A paid and delivered order for this download could not be found.' }); return; }
     const ownsOrder = order.userId === user.$id || (user.emailVerification === true && order.email?.toLowerCase() === user.email?.toLowerCase());
     if (!ownsOrder) { response.status(403).json({ error: 'This purchase does not belong to your account.' }); return; }
     const delivered = order.deliveredFiles?.find(file => file.itemId ? file.itemId === downloadKey : Number(file.productId) === productId);
@@ -40,6 +40,10 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
     const storage = getStorage();
     const metadata = await storage.getFile({ bucketId, fileId });
+    const permissions = Array.isArray(metadata.$permissions) ? metadata.$permissions as string[] : [];
+    if (permissions.some(permission => /^read\\(\\\"any\\\"\\)$/.test(permission))) {
+      response.status(403).json({ error: 'This digital file is not private. Contact LogifyX support before downloading.' }); return;
+    }
     const binary = await storage.getFileDownload({ bucketId, fileId });
     const filename = (delivered.fileName || metadata.name || 'download').replace(/[\r\n"\\]/g, '_');
     response.setHeader('Content-Type', metadata.mimeType || 'application/octet-stream');
