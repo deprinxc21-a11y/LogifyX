@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api } from './api';
 
 type Product = { id:number; name:string; category?:string; description?:string; price?:number; oldPrice?:number; badge?:string; availableStock?:number; imageUrl?:string };
@@ -28,7 +28,7 @@ const groups = [
   ['Store Settings','Store Settings','Default sorting, maintenance notice and customer-facing messages.'],
   ['Live Preview','Live Preview','Preview the current settings with real published products.']
 ] as const;
-const fieldStyle:React.CSSProperties={display:'grid',gap:6,fontSize:13,fontWeight:650,color:'#34445a'};
+const fieldStyle:CSSProperties={display:'grid',gap:6,fontSize:13,fontWeight:650,color:'#34445a'};
 const inputStyle:React.CSSProperties={width:'100%',minHeight:40,border:'1px solid #dce3ec',borderRadius:9,padding:'8px 10px',background:'#fff',color:'#172b49',font:'inherit'};
 export default function StorefrontManagementCentre(){
  const [section,setSection]=useState('Homepage');
