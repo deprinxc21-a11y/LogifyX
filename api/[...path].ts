@@ -8,6 +8,7 @@ import accountAiSupport from '../server/api/account/ai-support.js';
 import accountDownload from '../server/api/account/download/[...path].js';
 import adminUpload from '../server/api/admin/[upload].js';
 import resendStatus from '../server/api/admin/resend-status.js';
+import adminResendTest from '../server/api/admin/resend-test.js';
 import adminAccess from '../server/api/admin/access.js';
 import adminBanners from '../server/api/admin/banners.js';
 import adminCatalogueAppearance from '../server/api/admin/catalogue-appearance.js';
@@ -96,6 +97,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 5, handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
   { match: (p) => p === '/api/admin/resend-status', handler: resendStatus },
+  { match: (p, method) => p === '/api/admin/resend-test' && method === 'POST', handler: adminResendTest },
   { match: (p) => p === '/api/admin/banners', handler: adminBanners },
   { match: (p) => p === '/api/admin/catalogue-appearance', handler: adminCatalogueAppearance },
   { match: (p) => p === '/api/catalogue-appearance', handler: catalogueAppearance },
