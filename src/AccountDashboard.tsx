@@ -1026,13 +1026,18 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <article><span><ShoppingBag size={21}/></span><div><small>TOTAL ORDERS</small><b>{orders.length.toLocaleString('en-NG')}</b></div></article>
         <article><span><Check size={21}/></span><div><small>DELIVERED PRODUCTS</small><b>{orders.reduce((total,order)=>total+(order.deliveredAccounts?.length||0)+(order.deliveredFiles?.length||0),0).toLocaleString('en-NG')}</b></div></article>
       </section><section className="lx-customer-account-overview"><div className="lx-customer-overview-heading"><h2>ACCOUNT OVERVIEW</h2><button type="button" onClick={()=>navigateToTab('profile')}>View All <span>›</span></button></div><nav aria-label="Account overview"><button className="active" type="button" onClick={()=>navigateToTab('wallet')}><Wallet size={17}/> Wallet</button><button type="button" onClick={()=>navigateToTab('orders')}><History size={17}/> Order history</button><button type="button" onClick={()=>navigateToTab('products')}><Package size={17}/> My products</button></nav></section></>}
+      {admin && adminSidebarOpen && <button type="button" className="lx-admin-sidebar-backdrop" aria-label="Close admin navigation" onClick={()=>setAdminSidebarOpen(false)} />}
       {admin && <aside className={`lx-admin-shell ${adminSidebarOpen?'is-open':'is-closed'}`}>
         <div className="lx-admin-brand"><span className="lx-admin-brand-mark">A</span><span><b>Admin</b><small>Control Panel</small></span></div>
         <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
-          ['dashboard','▦','Dashboard'],['emailCentre','✉','Email Centre'],['users','♧','Users'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
-          ['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['banners','▧','Advertisement Banners'],['catalogueAppearance','▦','Catalogue Appearance'],['storefront','▤','Storefront'],['admin','◇','Inventory'],['supportInbox','☏','Support'],['logsPrice','◇','Price Controls'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury']
-        ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
+          ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
+          ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Users'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
+          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Catalogue Appearance'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],
+          ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
+          ['__label__','','PAYMENTS & FINANCE'],['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],
+          ['__label__','','CONFIGURATION'],['logsPrice','◇','Price Controls']
+        ].map(([key,icon,title])=>key==='__label__' ? <div key={title} className="lx-admin-nav-group-label">{title}</div> : <button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
         <div className="lx-admin-sidebar-bottom">
           <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>⇥ Log out</button>
           <div className="lx-admin-profile"><span className="lx-admin-profile-avatar">AD</span><span><b>Super Admin</b><small>deprinxz1@gmail.com</small></span></div>
