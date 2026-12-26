@@ -86,13 +86,22 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) {
         response.status(400).json({ error: 'Your shopping bag is empty or too large.' }); return;
       }
-      const products = await listRecords<Product>(TABLES.catalogue);
+      const [products, appearance] = await Promise.all([
+        listRecords<Product>(TABLES.catalogue),
+        getRecord<StoredRecord>('logifyx_banners', 'catalogue-appearance'),
+      ]);
+      const settings = appearance?.settings && typeof appearance.settings === 'object' ? appearance.settings as Record<string, unknown> : {};
+      const disabledIds = new Set(Array.isArray(settings.disabledProductIds) ? settings.disabledProductIds.map(String) : []);
+      const disabledCategories = new Set(Array.isArray(settings.disabledCategories) ? settings.disabledCategories.map(value => String(value).trim().toLowerCase()) : []);
+      if (settings.storeEnabled === false || settings.catalogueEnabled === false) {
+        response.status(409).json({ error: 'The LogifyX storefront is temporarily unavailable. Please check back shortly.' }); return;
+      }
       const items: OrderItem[] = [];
       let amount = 0;
       for (const raw of body.items as Array<Record<string, unknown>>) {
         const id = Number(raw.id), quantity = Number(raw.quantity);
         const product = products.find(p => Number(p.id) === id);
-        if (!product || product.published === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
+        if (!product || product.published === false || disabledIds.has(String(id)) || (product.category && disabledCategories.has(String(product.category).trim().toLowerCase())) || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !Number.isFinite(product.price) || product.price <= 0) {
           response.status(400).json({ error: 'A product or quantity in your bag is invalid.' }); return;
         }
         items.push({ id, name: product.name, quantity, unitPrice: product.price });
@@ -162,7 +171,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       const order = await getRecord<Order>(TABLES.orders, reference);
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
-      if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
       if (order.userId) {
         const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
         if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
@@ -170,6 +178,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         // If a guest later signs in, still reject malformed or expired bearer tokens.
         await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
       }
+      if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
       await updateRecord(TABLES.orders, reference, {
         transferReference, paymentStatus: 'awaiting_verification',
         transferSubmittedAt: new Date().toISOString(),

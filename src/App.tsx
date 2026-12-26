@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
+import StorefrontManagementCentre from './StorefrontManagementCentre';
 import ServicePanel from './ServicePanel';
 import {
   ArrowRight,
@@ -62,6 +63,8 @@ type Product = {
   imageUrl?: string;
   published?: boolean;
   availableStock?: number;
+  duration?: string;
+  warranty?: string;
 };
 
 const defaultProducts: Product[] = [
@@ -252,7 +255,7 @@ function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
-  const [catalogueAppearance, setCatalogueAppearance] = useState({"background":"white","cardSize":"compact","desktopColumns":3,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
+  const [catalogueAppearance, setCatalogueAppearance] = useState<Record<string, any>>({"background":"white","cardSize":"compact","desktopColumns":4,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
@@ -267,6 +270,8 @@ function App() {
   const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
+  const [adminAllowed, setAdminAllowed] = useState(false);
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
@@ -291,6 +296,8 @@ function App() {
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
+  const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
+  const [adminAccessLoading, setAdminAccessLoading] = useState(true);
 
   useEffect(() => {
     const routeTitles: Record<string, string> = {
@@ -301,6 +308,7 @@ function App() {
     };
     const syncRoute = () => {
       setSocialLogsPage(window.location.pathname === '/social-logs');
+      setAdminRoute(window.location.pathname === '/admin');
       const title = routeTitles[window.location.pathname];
       if (title) setActiveQuickLink(quickLinks.find(item => item.title === title) ?? null);
       else setActiveQuickLink(null);
@@ -315,7 +323,7 @@ function App() {
 
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
-    api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) setCatalogueAppearance(current => ({ ...current, ...data.settings })); }).catch(() => {});
+    api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) { setCatalogueAppearance(current => ({ ...current, ...data.settings })); if (['featured','az','za','rating'].includes(data.settings.sort)) setSort(data.settings.sort); } }).catch(() => {});
     getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) {
@@ -327,6 +335,22 @@ function App() {
       } else setProductsError('The catalogue response was incomplete.');
     }).catch(() => { setProducts([]); setProductsError('The catalogue could not be loaded. Please refresh to try again.'); }).finally(() => setProductsLoading(false));
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (adminRoute) setAdminAccessLoading(true);
+    if (!accountUser) {
+      setAdminAllowed(false);
+      setAdminPanelOpen(false);
+      if (adminRoute) setAdminAccessLoading(false);
+      return () => { active = false; };
+    }
+    api.get('/api/admin/access')
+      .then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); })
+      .catch(() => { if (active) setAdminAllowed(false); })
+      .finally(() => { if (active && adminRoute) setAdminAccessLoading(false); });
+    return () => { active = false; };
+  }, [accountUser?.userId, adminRoute]);
 
   useEffect(() => {
     if (homepageBanners.length < 2) { setActiveBanner(0); return; }
@@ -539,24 +563,34 @@ function App() {
     }
   };
 
-  const categories = useMemo(() => [{ name: 'All products', icon: ShoppingBag, count: String(products.length).padStart(2, '0') }, ...Array.from(new Set(products.map(p => p.category))).map(name => ({ name, icon: Box, count: String(products.filter(p => p.category === name).length).padStart(2, '0') }))], [products]);
+  const publishedProducts = useMemo(() => {
+     const disabledIds = (catalogueAppearance.disabledProductIds || []).map(String);
+     const disabledCategories = (catalogueAppearance.disabledCategories || []).map((value: string) => String(value).trim().toLowerCase());
+     return products.filter(product => product &&
+       product.published !== false &&
+       !disabledIds.includes(String(product.id)) &&
+       !(product.category && disabledCategories.includes(String(product.category).trim().toLowerCase())) &&
+       (catalogueAppearance.showOutOfStock !== false || Number(product.availableStock || 0) > 0)
+     );
+   }, [products, catalogueAppearance.disabledProductIds, catalogueAppearance.disabledCategories, catalogueAppearance.showOutOfStock]);
+  const categories = useMemo(() => { const names = Array.from(new Set(publishedProducts.map(p => p.category).filter(Boolean))); const preferred = Array.isArray(catalogueAppearance.categoryOrder) ? catalogueAppearance.categoryOrder.map(String) : String(catalogueAppearance.categoryOrder || '').split(',').map((name:string) => name.trim()).filter(Boolean); names.sort((a,b) => { const ai=preferred.findIndex((name:string)=>name.toLowerCase()===String(a).toLowerCase()); const bi=preferred.findIndex((name:string)=>name.toLowerCase()===String(b).toLowerCase()); return (ai<0?Number.MAX_SAFE_INTEGER:ai)-(bi<0?Number.MAX_SAFE_INTEGER:bi) || String(a).localeCompare(String(b)); }); return [{ name: 'All products', icon: ShoppingBag, count: String(publishedProducts.length).padStart(2, '0') }, ...names.map(name => ({ name, icon: Box, count: String(publishedProducts.filter(p => p.category === name).length).padStart(2, '0') }))]; }, [publishedProducts, catalogueAppearance.categoryOrder]);
 
   const filtered = useMemo(() => {
-    let list = products.filter(
-      p => p.published !== false &&
-        (category === 'All products' || p.category === category) &&
-        (p.name.toLowerCase().includes(query.toLowerCase()) ||
-          p.description.toLowerCase().includes(query.toLowerCase()))
+    const term = String(query || '').trim().toLocaleLowerCase();
+    let list = publishedProducts.filter(p =>
+      (category === 'All products' || p.category === category) &&
+      (!term || String(p.name || '').toLocaleLowerCase().includes(term) ||
+        String(p.description || '').toLocaleLowerCase().includes(term))
     );
     if (sort === 'featured') list = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
     if (sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'za') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
-    if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
+    if (sort === 'rating') list = [...list].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     return list;
-  }, [products, category, query, sort]);
+  }, [publishedProducts, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-  const cartItems = products.filter(p => cart[p.id]);
+  const cartItems = publishedProducts.filter(p => cart[p.id]);
   const subtotal = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
 
   const addToCart = (id: number) => {
@@ -578,11 +612,45 @@ function App() {
     });
   };
 
+  if (adminRoute) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#071326', color: '#172b49', padding: 'clamp(16px, 3vw, 36px)' }}>
+        <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20, color: '#fff' }}>
+            <strong style={{ letterSpacing: 1 }}>LOGIFYX · ADMINISTRATION</strong>
+            <a href='/' style={{ color: '#f2c66d', fontWeight: 700, textDecoration: 'none' }}>← Return to storefront</a>
+          </div>
+          {adminAccessLoading ? (
+            <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 28 }}>Verifying administrator access…</section>
+          ) : adminAllowed ? (
+            <StorefrontManagementCentre />
+          ) : (
+            <section style={{ maxWidth: 520, margin: '8vh auto', background: '#fff', borderRadius: 16, padding: 28, boxShadow: '0 18px 60px #0003' }}>
+              <h1 style={{ marginTop: 0, color: '#102746' }}>Administrator access</h1>
+              <p style={{ color: '#526176', lineHeight: 1.6 }}>Sign in with your LogifyX administrator account. The server verifies administrator access; a customer account alone cannot open this centre.</p>
+              {!accountUser ? (
+                <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  <label style={{ display: 'grid', gap: 6 }}>Email address<input type='email' autoComplete='username' value={authEmail} onChange={event => setAuthEmail(event.target.value)} required /></label>
+                  <label style={{ display: 'grid', gap: 6 }}>Password<input type='password' autoComplete='current-password' value={authPassword} onChange={event => setAuthPassword(event.target.value)} required /></label>
+                  {authError && <p role='alert' style={{ color: '#b42318' }}>{authError}</p>}
+                  <button type='submit' disabled={authBusy} className='button button-gold'>{authBusy ? 'Signing in…' : 'Sign in securely'}</button>
+                </form>
+              ) : (
+                <p role='alert' style={{ color: '#b42318' }}>This signed-in account is not authorised to access the management centre.</p>
+              )}
+              <button type='button' onClick={() => { setAdminAccessLoading(true); api.get('/api/admin/access').then(({ data }) => setAdminAllowed(data?.allowed === true)).catch(() => setAdminAllowed(false)).finally(() => setAdminAccessLoading(false)); }} style={{ marginTop: 12, padding: '10px 14px', border: '1px solid #d6deea', borderRadius: 9, background: '#fff', cursor: 'pointer' }}>Check access again</button>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="site-shell">
 
-      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>
-      <header className="header lx-approved-header lx-catalogue-header">
+      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button onClick={() => setAdminPanelOpen(true)}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>}
+      {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
           <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
@@ -593,20 +661,22 @@ function App() {
           <a href="#footer" onClick={() => setMobileOpen(false)}>Contact</a>
         </nav>
         <div className="header-actions">
-          <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>
-          <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>
-          <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
+          {catalogueAppearance.showSearch!==false && <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>}
+          {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
+          {catalogueAppearance.showAccountLink!==false && <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
             <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
-          </button>
+          </button>}
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>
-      </header>
+      </header>}
       <main>
-        <section className="storefront-overview" id="home">
-          <div className="approved-hero">
+        <section className="storefront-overview" id="home" style={{display:"flex",flexDirection:"column"}}>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
+          {catalogueAppearance.showHero!==false && <div className="approved-hero">
             <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO</div>
-              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>Your Trusted Digital Marketplace</h2>
-              <p>Get the best digital services, fast, secure<br/> and reliable — all in one place.</p>
+              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>{catalogueAppearance.heroTitle || 'Your Trusted Digital Marketplace'}</h2>
+              <p>{catalogueAppearance.heroSubtitle || 'Get the best digital services, fast, secure and reliable — all in one place.'}</p>
+              <button type="button" className="button button-gold" onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{catalogueAppearance.heroButtonText || 'Explore catalogue'} <ArrowRight size={16}/></button>
               
     
             </div>
@@ -615,9 +685,11 @@ function App() {
               <div className="hero-cart"><ShoppingBag size={150}/><span className="hero-app app-instagram">◎</span><span className="hero-app app-facebook">f</span><span className="hero-app app-google">G</span><span className="hero-app app-discord">◉</span><span className="hero-app app-mail"><Package size={27}/></span></div>
               <div className="hero-deal-seal">✦<b>BEST<br/>DEALS</b><small>ALWAYS</small></div>
             </div>
+          </div>}
+          {catalogueAppearance.showHero!==false && <div className="hero-dots"><b/><i/><i/></div>}
           </div>
-          <div className="hero-dots"><b/><i/><i/></div>
-          {homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("featured")}}>
+          {catalogueAppearance.showFeaturedOffers!==false && homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
             <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFERS</h2><span aria-hidden="true"/></div>
             <div className="lx-slider-v2-viewport">
               <div className="lx-slider-v2-track" style={{ transform: `translate3d(-${activeBanner * 100}%,0,0)` }}>
@@ -634,25 +706,49 @@ function App() {
               </>}
             </div>
           </section>}
-          <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
+          </div>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("quickLinks")}}>
+          {catalogueAppearance.showQuickLinks!==false && catalogueAppearance.quickLinksEnabled!==false && <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
-            <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
+            <div className="lx-quick-grid" style={{
+              display:catalogueAppearance.quickLinksLayout==='horizontal'?'flex':'grid',
+              gridTemplateColumns:catalogueAppearance.quickLinksLayout==='grid-5'?'repeat(5,minmax(0,1fr))':'repeat(4,minmax(0,1fr))',
+              overflowX:catalogueAppearance.quickLinksLayout==='horizontal'?'auto':undefined,
+              gap:Number(catalogueAppearance.quickLinksGap??12),
+            }}>{quickLinks.filter(item => !(Array.isArray(catalogueAppearance.hiddenBuiltInQuickLinks) && catalogueAppearance.hiddenBuiltInQuickLinks.includes(item.title))).map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} style={{
+              flex:catalogueAppearance.quickLinksLayout==='horizontal'?'0 0 220px':undefined,
+              minHeight:catalogueAppearance.quickLinksSize==='large'?100:catalogueAppearance.quickLinksSize==='small'?64:80,
+              borderRadius:catalogueAppearance.quickLinksShape==='circle'?999:catalogueAppearance.quickLinksShape==='pill'?999:catalogueAppearance.quickLinksShape==='square'?4:Number(catalogueAppearance.quickLinksRadius??14),
+              background:catalogueAppearance.quickLinksBackground||undefined,color:catalogueAppearance.quickLinksText||undefined,
+              borderColor:catalogueAppearance.quickLinksBorder||undefined,
+              fontSize:Number(catalogueAppearance.quickLinksTextSize??13),
+            }} onClick={() => {
               if (item.title === 'Social Logs') { window.history.pushState({}, '', '/social-logs'); setSocialLogsPage(true); setActiveQuickLink(item); window.scrollTo({ top: 0, behavior: 'instant' }); return; }
               if (['Number History','Order History','Account History'].includes(item.title)) {
                 if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); }
                 return;
               }
               setActiveQuickLink(item);
-            }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
-          </section>
+            }}><span className="lx-quick-icon"><Icon size={Number(catalogueAppearance.quickLinksIconSize??19)}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}{(Array.isArray(catalogueAppearance.quickLinks)?catalogueAppearance.quickLinks:[]).filter((link:any)=>link&&link.enabled!==false&&link.name&&link.url).map((link:any)=><a className="lx-quick-card" key={link.id||link.name} style={{
+                flex:catalogueAppearance.quickLinksLayout==='horizontal'?'0 0 220px':undefined,
+                minHeight:catalogueAppearance.quickLinksSize==='large'?100:catalogueAppearance.quickLinksSize==='small'?64:80,
+                borderRadius:catalogueAppearance.quickLinksShape==='circle'?999:catalogueAppearance.quickLinksShape==='pill'?999:catalogueAppearance.quickLinksShape==='square'?4:Number(catalogueAppearance.quickLinksRadius??14),
+                background:catalogueAppearance.quickLinksBackground||undefined,color:catalogueAppearance.quickLinksText||undefined,
+                borderColor:catalogueAppearance.quickLinksBorder||undefined,
+                fontSize:Number(catalogueAppearance.quickLinksTextSize??13),
+              }} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.imageUrl&&/^https:\/\//i.test(String(link.imageUrl))?<img src={link.imageUrl} alt="" loading="lazy" style={{width:Number(catalogueAppearance.quickLinksIconSize??28),height:Number(catalogueAppearance.quickLinksIconSize??28),objectFit:"contain",borderRadius:6}}/>:(link.icon||"✦")}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
+          </section>}
+          </div>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("extraServices")}}>
           
-          <div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
+          {catalogueAppearance.showExtraServices!==false && <><div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
             <a href="/website-design" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/website-design'); setActiveQuickLink(quickLinks.find(item => item.title === 'Website Design')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-creative"><Globe/></span><b>Website Design</b><small>Custom Websites • Landing Pages</small></a>
             <a href="/online-store" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/online-store'); setActiveQuickLink(quickLinks.find(item => item.title === 'Online Store Setup')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-productivity"><ShoppingBag/></span><b>Online Store Setup</b><small>E-commerce • WhatsApp Store</small></a>
             <a href="/business-verification" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/business-verification'); setActiveQuickLink(quickLinks.find(item => item.title === 'Business Verification')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-streaming"><BadgeCheck/></span><b>Business Verification</b><small>Verified Badge • CAC Check</small></a>
+          </div></>}
           </div>       </section>
-        <section className="trust-strip lx-approved-features" id="benefits">
+        <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices","trustStrip"]).indexOf("trustStrip")}}>{catalogueAppearance.showTrustStrip!==false && <section className="trust-strip lx-approved-features" id="benefits">
           <div>
             <ShieldCheck />
             <span>
@@ -681,9 +777,46 @@ function App() {
               <small>We're here to help</small>
             </span>
           </div>
-        </section>
+        </section>}</div>
 
-        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'}`} id="shop" style={{ '--lx-catalogue-columns': catalogueAppearance.desktopColumns, '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns } as React.CSSProperties}>
+        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'} ${catalogueAppearance.showSearch===false?'lx-hide-search':''} ${catalogueAppearance.showCategories===false?'lx-hide-categories':''}`} id="shop" style={{
+          '--lx-catalogue-columns': catalogueAppearance.desktopColumns ?? 4,
+          '--lx-catalogue-tablet-columns': catalogueAppearance.tabletColumns ?? 3,
+          '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns ?? 2,
+          '--lx-store-page-bg': catalogueAppearance.pageBackground || '#071326',
+          '--lx-store-card-bg': catalogueAppearance.cardBackground || '#ffffff',
+          '--lx-store-card-border': catalogueAppearance.cardBorder || '#e5eaf1',
+          '--lx-store-product-name': catalogueAppearance.productName || '#172b49',
+          '--lx-store-description': catalogueAppearance.descriptionColor || '#667085',
+          '--lx-store-price': catalogueAppearance.priceColor || '#16834a',
+          '--lx-store-header-bg': catalogueAppearance.headerBackground || '#07111f',
+          '--lx-store-header-text': catalogueAppearance.headerText || '#f8fafc',
+          '--lx-store-search-bg': catalogueAppearance.searchBackground || '#101d2e',
+          '--lx-store-category-active': catalogueAppearance.categoryActive || '#d9a52f',
+          '--lx-store-category-inactive': catalogueAppearance.categoryInactive || '#142338',
+          '--lx-store-out-bg': catalogueAppearance.outOfStockBackground || '#e7eaf0',
+          '--lx-store-badge-bg': catalogueAppearance.badgeBackground || '#f6ca58',
+          '--lx-store-footer-bg': catalogueAppearance.footerBackground || '#071a35',
+          '--lx-store-buy-bg': catalogueAppearance.buyBackground || '#16834a',
+          '--lx-store-buy-text': catalogueAppearance.buyText || '#ffffff',
+          '--lx-store-old-price': catalogueAppearance.oldPriceColor || '#8293a8',
+          '--lx-store-buy-radius': (catalogueAppearance.buyButtonRadius ?? 9) + 'px',
+          '--lx-store-bottom-bg': catalogueAppearance.bottomNavBackground || '#07111f',
+          '--lx-store-bottom-text': catalogueAppearance.bottomNavText || '#9fb0c5',
+          '--lx-store-bottom-active': catalogueAppearance.bottomNavActive || '#63e28f',
+          '--lx-store-card-radius': (catalogueAppearance.cardRadius ?? 16) + 'px',
+          '--lx-store-card-gap': (catalogueAppearance.cardGap ?? 14) + 'px',
+          '--lx-store-card-padding': (catalogueAppearance.cardPadding ?? 14) + 'px',
+          '--lx-store-image-height': (catalogueAppearance.imageHeight ?? 150) + 'px',
+          '--lx-store-title-size': (catalogueAppearance.productTitleSize ?? 15) + 'px',
+          '--lx-store-card-min-height': catalogueAppearance.cardHeight === 'short' ? '280px' : catalogueAppearance.cardHeight === 'tall' ? '390px' : '330px',
+          '--lx-store-image-ratio': catalogueAppearance.imageRatio === '16:9' ? '16 / 9' : catalogueAppearance.imageRatio === '4:3' ? '4 / 3' : catalogueAppearance.imageRatio === 'wide' ? '2 / 1' : '1 / 1'
+        } as React.CSSProperties}>
+          {!catalogueAppearance.storeEnabled ? (
+            <div className="empty-state"><Package size={28}/><h3>Store temporarily unavailable</h3><p>{catalogueAppearance.maintenanceMessage || "Our store is being updated. Please check back shortly."}</p></div>
+          ) : !catalogueAppearance.catalogueEnabled ? (
+            <div className="empty-state"><Package size={28}/><h3>Catalogue temporarily unavailable</h3><p>{catalogueAppearance.maintenanceMessage || "The catalogue is temporarily unavailable."}</p></div>
+          ) : <>
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
@@ -697,30 +830,30 @@ function App() {
               </p>
             </div>
             <div className="catalog-note">
-              THE CATALOGUE <b>{String(products.length).padStart(2, '0')} LISTINGS</b>
+              THE CATALOGUE <b>{String(publishedProducts.length).padStart(2, '0')} LISTINGS</b>
             </div>
           </div>
           <div className="shop-layout">
-            <aside className="sidebar">
+            <aside className="sidebar" style={{display:catalogueAppearance.showCategories===false?"none":undefined}}>
               <div className="side-title">
                 SHOP BY CATEGORIES <span>+</span>
               </div>
-              {categories.map(item => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.name}
-                    className={
-                      category === item.name ? 'category active' : 'category'
-                    }
-                    onClick={() => setCategory(item.name)}
-                  >
-                    <Icon size={17} />
-                    <span>{item.name}</span>
-                    <small>{item.count}</small>
-                  </button>
-                );
-              })}
+              <div className={`lx-category-options lx-category-layout-${['chips','grid','list','horizontal-scroll'].includes(catalogueAppearance.categoryLayout) ? catalogueAppearance.categoryLayout : 'list'}`}>
+                {categories.map(item => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.name}
+                      className={category === item.name ? 'category active' : 'category'}
+                      onClick={() => setCategory(item.name)}
+                    >
+                      <Icon size={17} />
+                      <span>{item.name}</span>
+                      <small>{item.count}</small>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="sidebar-promo">
                 <div className="promo-star">✳</div>
                 <b>
@@ -737,7 +870,7 @@ function App() {
             </aside>
             <div className="catalog">
               <div className="catalog-toolbar">
-                <label className="search-box">
+                <label className="search-box" style={{display:catalogueAppearance.showSearch===false?"none":undefined}}>
                   <Search size={18} />
                   <input
                     id="product-search"
@@ -747,7 +880,7 @@ function App() {
                   />
                   <kbd>⌕</kbd>
                 </label>
-                <label className="lx-mobile-filter" aria-label="Filter products"><Filter size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option value="All products">Filter products</option>{categories.filter(item=>item.name!=='All products').map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14}/></label>
+                <label className="lx-mobile-filter" aria-label="Filter products" style={{display:catalogueAppearance.showCategories===false?"none":undefined}}><Filter size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option value="All products">Filter products</option>{categories.filter(item=>item.name!=='All products').map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14}/></label>
                 <label className="sort-box">
                   <Filter size={15} />
                   <span>Sort:</span>
@@ -763,7 +896,7 @@ function App() {
                 </label>
               </div>
               <div className="results-line lx-catalogue-results">
-                <span>Showing <b>{filtered.length}</b> of <b>{products.length}</b> products</span>
+                <span>Showing <b>{filtered.length}</b> of <b>{publishedProducts.length}</b> products</span>
                 <span>Sort: {sort === 'featured' ? 'Featured' : sort === 'az' ? 'Name A–Z' : sort === 'za' ? 'Name Z–A' : 'Top rated'}</span>
               </div>
               {productsLoading ? (
@@ -779,24 +912,26 @@ function App() {
                     return (
                       <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
                         <div className="lx-product-image-box">
-                          {product.badge && <span className="product-badge lx-product-admin-badge">{product.badge}</span>}
-                          {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>}
+                          {catalogueAppearance.showBadges!==false && product.badge && <span className="product-badge lx-product-admin-badge">{product.badge}</span>}
+                          {catalogueAppearance.showProductImage!==false && (product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>)}
                         </div>
                         <div className="product-info lx-catalogue-info">
-                          <div className="product-category">{product.category.toUpperCase()}</div>
-                          <h3>{product.name}</h3>
-                          <p className="lx-product-description">{product.description}</p>
-                          {Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
-                          <div className="lx-product-pricing">
+                          {catalogueAppearance.showCategory!==false && <div className="product-category">{product.category.toUpperCase()}</div>}
+                          {catalogueAppearance.showProductName!==false && <h3>{product.name}</h3>}
+                          {catalogueAppearance.showDuration!==false && product.duration && <div className="lx-product-duration">{product.duration}</div>}
+                          {catalogueAppearance.showWarranty!==false && product.warranty && <div className="lx-product-warranty">{product.warranty}</div>}
+                          {catalogueAppearance.showDescription!==false && <p className="lx-product-description">{product.description}</p>}
+                          {catalogueAppearance.showRatings!==false && Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
+                          <div className="lx-product-pricing" style={{display:catalogueAppearance.showPrice===false?"none":undefined}}>
                             <strong>{money(product.price)}</strong>
-                            {product.oldPrice && product.oldPrice > product.price && <><del>{money(product.oldPrice)}</del><span className="lx-discount">{discount}% OFF</span></>}
+                            {catalogueAppearance.showOldPrice!==false && product.oldPrice && product.oldPrice > product.price && <><del>{money(product.oldPrice)}</del><span className="lx-discount">{discount}% OFF</span></>}
                           </div>
-                          <div className={'lx-stock-label '+(stock===0?'is-out':stock<=3?'is-low':'is-available')}>
-                            {stock===0?'Out of Stock':stock<=3?'Only '+stock+' left':stock+' available'}
-                          </div>
-                          <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();setSelectedProduct(product);}}>
-                            {stock<1?'Out of Stock':'Buy Now'}
-                          </button>
+                          {catalogueAppearance.showQuantity!==false && catalogueAppearance.stockDisplay!=='hidden' && <div className={'lx-stock-label '+(stock===0?'is-out':stock<=Number(catalogueAppearance.lowStockLevel||3)?'is-low':'is-available')}>
+                            {stock===0?(catalogueAppearance.outOfStockText||'Out of Stock'):catalogueAppearance.stockDisplay==='in-stock'?'In Stock':catalogueAppearance.stockDisplay==='low-stock'?(stock<=Number(catalogueAppearance.lowStockLevel||3)?'Only '+stock+' left':'In Stock'):stock+' available'}
+                          </div>}
+                          {catalogueAppearance.showBuyButton!==false && <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();if(stock>0)setSelectedProduct(product);}}>
+                            {stock<1?(catalogueAppearance.notifyMeText||catalogueAppearance.outOfStockText||'Out of Stock'):(catalogueAppearance.buyButtonText||'Buy Now')}
+                          </button>}
                         </div>
                       </article>
                     );
@@ -806,7 +941,7 @@ function App() {
                 <div className="empty-state">
                   <Search size={28} />
                   <h3>No matching products</h3>
-                  <p>Try another search or choose a different category.</p>
+                  <p>{catalogueAppearance.emptyCatalogueMessage || 'Try another search or choose a different category.'}</p>
                   <button
                     onClick={() => {
                       setQuery('');
@@ -823,16 +958,18 @@ function App() {
               </div>
             </div>
           </div>
+          </>}
+
         </section>
 
       </main>
-      <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      {catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
         <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
         <button type="button" onClick={()=>{if(accountUser){setAccountInitialTab('orders');setAccountOpen(true);}else{setAuthMode('signin');setAuthOpen(true);}}}><History size={18}/><small>Orders</small></button>
         <button type="button" onClick={()=>{setAccountInitialTab('dashboard');if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthOpen(true);}}}><UserRound size={18}/><small>Account</small></button>
-      </nav>
+      </nav>}
 
         <section className="lx-customer-care" id="customer-care">
         <div className="lx-care-heading">
@@ -847,13 +984,14 @@ function App() {
           <button type="button" onClick={() => { setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}><i className="lx-care-chat-icon"><Headphones size={30}/><em></em></i><span><b>Chat with Us</b><small>Talk to our care team</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
         </div>
       </section>
-      <footer id="footer" className="lx-site-footer">
+      {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
             <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
               <img src="/logifyx-logo.svg" alt="LogifyX" />
             </a>
-            <p>Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.</p>
+            <p>{catalogueAppearance.footerDescription || 'Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.'}</p>
+            {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.some((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||'')))&&<nav className="lx-footer-links" aria-label="Social media">{catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>}
           </div>
           <nav className="lx-footer-links" aria-label="Explore">
             <h3>Explore</h3>
@@ -870,8 +1008,8 @@ function App() {
             <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
           </nav>
         </div>
-        <div className="lx-footer-bottom"><span>© 2026 LOGIFYX. ALL RIGHTS RESERVED.</span></div>
-      </footer>
+        <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
+      </footer>}
 
       {activeQuickLink && (
         <ServicePanel
@@ -899,9 +1037,9 @@ function App() {
         <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
           <section className="lx-service-panel lx-product-panel" role="dialog" aria-modal="true" aria-labelledby="lx-product-title" onClick={event => event.stopPropagation()}>
             <button className="lx-panel-close" type="button" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X size={20}/></button>
-            <span className="lx-panel-eyebrow">PRODUCT DETAILS</span><h2 id="lx-product-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p>
-            <div className="lx-product-price">{money(selectedProduct.price)}{selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>
-            {selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">Out of stock</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); setCartOpen(true); }}>Add to cart <ShoppingBag size={16}/></button>}
+            <span className="lx-panel-eyebrow">PRODUCT DETAILS</span>{catalogueAppearance.showProductName!==false && <h2 id="lx-product-title">{selectedProduct.name}</h2>}{catalogueAppearance.showDescription!==false && <p>{selectedProduct.description}</p>}
+            {catalogueAppearance.showPrice!==false && <div className="lx-product-price">{money(selectedProduct.price)}{catalogueAppearance.showOldPrice!==false && selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>}
+            {catalogueAppearance.showBuyButton!==false && (selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">{catalogueAppearance.outOfStockText||'Out of stock'}</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); setCartOpen(true); }}>{catalogueAppearance.buyButtonText||'Add to cart'} <ShoppingBag size={16}/></button>)}
           </section>
         </div>
       )}
@@ -1073,6 +1211,13 @@ function App() {
           </aside>
         </div>
       )}
+      {adminAllowed && !adminPanelOpen && <button type="button" onClick={() => setAdminPanelOpen(true)} style={{position:'fixed',right:14,bottom:82,zIndex:9999,border:0,borderRadius:999,padding:'11px 15px',background:'#0b1d36',color:'#f5c451',boxShadow:'0 8px 28px rgba(0,0,0,.24)',fontWeight:850}}>Storefront Admin</button>}
+      {adminPanelOpen && adminAllowed && <div role="dialog" aria-modal="true" aria-label="Storefront Management Centre" style={{position:'fixed',inset:0,zIndex:10000,overflowY:'auto',background:'rgba(4,12,24,.82)',padding:'max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom))'}}>
+        <div style={{maxWidth:1500,margin:'0 auto',background:'#fff',borderRadius:16,padding:12,minHeight:'calc(100vh - 32px)'}}>
+          <div style={{display:'flex',justifyContent:'flex-end',position:'sticky',top:0,zIndex:2,paddingBottom:10,background:'#fff'}}><button type="button" onClick={() => setAdminPanelOpen(false)} style={{border:0,borderRadius:8,padding:'10px 16px',background:'#0b1d36',color:'#fff',fontWeight:800}}>Close Management Centre</button></div>
+          <StorefrontManagementCentre />
+        </div>
+      </div>}
     </div>
   );
 }

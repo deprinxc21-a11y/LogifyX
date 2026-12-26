@@ -206,6 +206,29 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
+    if (action === 'accounts') {
+      // The provider's account endpoint is not yet verified as a product feed.
+      // Return structure only: never expose account identifiers, balances,
+      // credentials, phone numbers, or other account values in the admin preview.
+      const summarizeShape = (value: unknown, depth = 0): unknown => {
+        if (depth >= 4) return Array.isArray(value) ? { type: 'array', count: value.length } : value === null ? null : typeof value;
+        if (Array.isArray(value)) {
+          return { type: 'array', count: value.length, sample: value.length ? summarizeShape(value[0], depth + 1) : null };
+        }
+        if (value && typeof value === 'object') {
+          const record = value as Record<string, unknown>;
+          return {
+            type: 'object',
+            keys: Object.keys(record).slice(0, 40),
+            fields: Object.fromEntries(Object.entries(record).slice(0, 40).map(([key, child]) => [key, summarizeShape(child, depth + 1)])),
+          };
+        }
+        return value === null ? null : typeof value;
+      };
+      response.status(200).json({ inspection: summarizeShape(payload), valuesWithheld: true, catalogueVerified: false });
+      return;
+    }
+
     response.status(200).json(payload);
   } catch (error) {
     // Never log the upstream URL: it contains the provider API key.
