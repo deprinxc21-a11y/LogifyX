@@ -43,7 +43,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       bucketId: STORAGE_BUCKET_ID,
       fileId: ID.unique(),
       file: InputFile.fromBuffer(buffer, safeName),
-      ...(isImage ? { permissions: [Permission.read(Role.any())] } : {}),
+      // Explicitly keep digital stock private; only storefront images receive public-read access.
+      permissions: isImage ? [Permission.read(Role.any())] : [],
     });
     const path = `${STORAGE_BUCKET_ID}:${file.$id}`;
     if (isImage) {
