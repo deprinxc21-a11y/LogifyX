@@ -56,12 +56,8 @@ export default function StorefrontManagementCentre(){
   if(section==='Homepage')return <><h3>Homepage management</h3><p>Control homepage copy and manage the live promotional banner carousel. Banner images must already be hosted at an HTTPS URL.</p><div className="lx-admin-grid">{toggle('storeEnabled','Storefront enabled')}{toggle('showAnnouncement','Show announcement bar')}{textField('announcementText','Announcement text','Secure • Fast • Reliable')}{textField('heroTitle','Homepage headline','Your Trusted Digital Marketplace')}{textField('heroSubtitle','Homepage supporting text','Get the best digital services, fast, secure and reliable — all in one place.')}{textField('heroButtonText','Hero button label','Explore catalogue')}{toggle('showHero','Show homepage hero')}{toggle('showFeaturedOffers','Show featured offers banner')}{toggle('showTrustStrip','Show trust / benefits strip')}{toggle('showExtraServices','Show extra services section')}</div>
   <h4 style={{marginTop:22}}>Homepage promotional banners</h4>
   <div className="lx-admin-grid">
-    {textField('title','Banner title','e.g. Special offer')}
-    {textField('description','Banner description','Short supporting message')}
-    {textField('imageUrl','Banner image HTTPS URL','https://...')}
-    {textField('destinationUrl','Banner destination HTTPS URL','https://www.logifyx.xyz/...')}
-    {textField('buttonText','Banner button label','Shop Now')}
-    {toggle('active','Banner active')}
+    {(['title','description','imageUrl','destinationUrl','buttonText'] as const).map(key=><label key={key} style={fieldStyle}>{({title:'Banner title',description:'Banner description',imageUrl:'Banner image HTTPS URL',destinationUrl:'Banner destination HTTPS URL',buttonText:'Banner button label'} as any)[key]}<input style={inputStyle} value={bannerDraft[key]} placeholder={({title:'e.g. Special offer',description:'Short supporting message',imageUrl:'https://...',destinationUrl:'https://www.logifyx.xyz/...',buttonText:'Shop Now'} as any)[key]} onChange={e=>setBannerDraft(old=>({...old,[key]:e.target.value}))}/></label>)}
+    <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13}}><input type="checkbox" checked={bannerDraft.active} onChange={e=>setBannerDraft(old=>({...old,active:e.target.checked}))}/>Banner active</label>
   </div>
   <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
     <button type="button" disabled={bannerBusy} onClick={saveBanner}>{bannerBusy?'Saving…':bannerDraft.id?'Update banner':'Add homepage banner'}</button>
