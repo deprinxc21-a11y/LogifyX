@@ -2465,6 +2465,7 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 .lx-catalogue-dark .lx-catalogue-info h3 { color:var(--lx-store-product-name,#172b49)!important; }
 .lx-catalogue-dark .product-info p,
 .lx-catalogue-dark .lx-catalogue-info p { color:var(--lx-store-description,#667085)!important; }
+.lx-catalogue-dark .lx-product-pricing strong { color:var(--lx-store-price,#16834a)!important; }
 .lx-catalogue-dark .lx-product-buy { background:var(--lx-store-buy-bg,#16834a)!important;color:var(--lx-store-buy-text,#fff)!important; }
 .lx-catalogue-dark .product-grid { gap:var(--lx-store-card-gap,14px)!important; }
 
