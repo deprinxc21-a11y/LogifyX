@@ -129,13 +129,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
+  const [catalogueAppearance, setCatalogueAppearance] = useState({"background":"white","cardSize":"compact","desktopColumns":3,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
+  const [catalogueAppearanceBusy, setCatalogueAppearanceBusy] = useState(false);
   const [bannerDraft, setBannerDraft] = useState<HomepageBanner>({ id:'', title:'', description:'', imageUrl:'', alt:'', buttonText:'Shop Now', destinationUrl:'https://www.logifyx.xyz/', active:true, order:0 });
   const [bannerImageBusy, setBannerImageBusy] = useState(false);
   const [bannerImageFile, setBannerImageFile] = useState<File | null>(null);
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre' | 'catalogueAppearance'>(initialTab);
   const tabHistoryRef = useRef<typeof tab[]>([]);
   const navigateToTab = (nextTab: typeof tab) => {
     if (nextTab === tab) return;
@@ -817,6 +819,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally { setAiBusy(false); }
   };
   useEffect(() => { if (admin && (tab === 'banners' || tab === 'dashboard')) api.get('/api/admin/banners').then(({data}) => setBanners(data.banners ?? [])).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load banners.')); }, [admin, tab]);
+  useEffect(() => { if (admin && tab === 'catalogueAppearance') api.get('/api/admin/catalogue-appearance').then(({data}) => { if (data?.settings) setCatalogueAppearance(current => ({...current, ...data.settings})); }).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load catalogue appearance.')); }, [admin, tab]);
+  const saveCatalogueAppearance = async () => { setCatalogueAppearanceBusy(true); setMessage(''); try { await api.post('/api/admin/catalogue-appearance', {settings: catalogueAppearance}); setMessage('Catalogue appearance saved. The storefront will use these settings.'); } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not save catalogue appearance.'); } finally { setCatalogueAppearanceBusy(false); } };
   const uploadBannerImage = async (selectedFile?: File) => {
     if (!selectedFile) return;
     if (!selectedFile.type.startsWith('image/') || selectedFile.size > 5 * 1024 * 1024) { setBannerUploadError('Choose an image under 5 MB.'); return; }
@@ -1027,7 +1031,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
           ['dashboard','▦','Dashboard'],['emailCentre','✉','Email Centre'],['users','♧','Users'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
-          ['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['banners','▧','Advertisement Banners'],['storefront','▤','Storefront'],['admin','◇','Inventory'],['supportInbox','☏','Support'],['logsPrice','◇','Price Controls'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury']
+          ['payments','▣','OPay Orders'],['walletReviews','⇄','Wallet Transfers'],['banners','▧','Advertisement Banners'],['catalogueAppearance','▦','Catalogue Appearance'],['storefront','▤','Storefront'],['admin','◇','Inventory'],['supportInbox','☏','Support'],['logsPrice','◇','Price Controls'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury']
         ].map(([key,icon,title])=><button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
         <div className="lx-admin-sidebar-bottom">
           <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>⇥ Log out</button>
@@ -1344,6 +1348,29 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         </div>
         <h3>Saved Banners</h3>
         {banners.length?banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt="Homepage banner"/><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>):<div className="lx-admin-empty">No banners have been saved yet.</div>}
+      </section>}
+      {tab === 'catalogueAppearance' && admin && <section style={styles.card}>
+        <h2 style={{marginTop:0}}>Catalogue Appearance Manager</h2>
+        <p style={{color:'#778397'}}>Customize how published products appear to customers. These settings affect presentation only; prices, stock, orders and payments remain unchanged.</p>
+        <div className="lx-admin-grid">
+          <label>Catalogue background<select style={styles.input} value={catalogueAppearance.background} onChange={e=>setCatalogueAppearance(p=>({...p,background:e.target.value}))}><option value="white">White</option><option value="light">Light grey</option><option value="dark">Dark</option></select></label>
+          <label>Product card size<select style={styles.input} value={catalogueAppearance.cardSize} onChange={e=>setCatalogueAppearance(p=>({...p,cardSize:e.target.value}))}><option value="compact">Compact</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+          <label>Desktop columns<select style={styles.input} value={catalogueAppearance.desktopColumns} onChange={e=>setCatalogueAppearance(p=>({...p,desktopColumns:Number(e.target.value)}))}><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>
+          <label>Mobile columns<select style={styles.input} value={catalogueAppearance.mobileColumns} onChange={e=>setCatalogueAppearance(p=>({...p,mobileColumns:Number(e.target.value)}))}><option value="1">1 column</option><option value="2">2 columns</option></select></label>
+          <label>Card shape<select style={styles.input} value={catalogueAppearance.cardStyle} onChange={e=>setCatalogueAppearance(p=>({...p,cardStyle:e.target.value}))}><option value="rounded">Rounded</option><option value="square">Square</option><option value="bordered">Strong border</option></select></label>
+          <label>Product image size<select style={styles.input} value={catalogueAppearance.imageSize} onChange={e=>setCatalogueAppearance(p=>({...p,imageSize:e.target.value}))}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+          <label>Product layout<select style={styles.input} value={catalogueAppearance.layout} onChange={e=>setCatalogueAppearance(p=>({...p,layout:e.target.value}))}><option value="grid">Grid</option><option value="list">List</option></select></label>
+          <label>Buy button colour<select style={styles.input} value={catalogueAppearance.buttonColor} onChange={e=>setCatalogueAppearance(p=>({...p,buttonColor:e.target.value}))}><option value="green">Green</option><option value="gold">Gold</option><option value="navy">Navy</option></select></label>
+        </div>
+        <div style={{display:'flex',gap:18,flexWrap:'wrap',margin:'18px 0',color:'#34445a'}}>
+          {([['showDescription','Show product descriptions'],['showRatings','Show ratings'],['showBadges','Show product badges']] as const).map(([key,label])=><label key={key} style={{display:'inline-flex',alignItems:'center',gap:8}}><input type="checkbox" checked={catalogueAppearance[key]} onChange={e=>setCatalogueAppearance(p=>({...p,[key]:e.target.checked}))}/>{label}</label>)}
+        </div>
+        <div className={`lx-appearance-preview lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor}`}>
+          <div className="lx-appearance-preview-head"><b>Live preview</b><span>Sample product · visual preview only</span></div>
+          <div className="lx-appearance-preview-card"><div className="lx-appearance-preview-image">LOGIFYX</div><div><small>PREMIUM TOOLS</small><strong>Sample Digital Product</strong><p>Compact product details shown here.</p><b>₦8,500</b><button type="button" disabled>Buy Now</button></div></div>
+        </div>
+        <button type="button" style={{...styles.button,marginTop:18}} disabled={catalogueAppearanceBusy} onClick={()=>void saveCatalogueAppearance()}>{catalogueAppearanceBusy?'Saving…':'Save Catalogue Appearance'}</button>
+        {message && <p role="status" style={{marginTop:10,color:'#18794e'}}>{message}</p>}
       </section>}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
