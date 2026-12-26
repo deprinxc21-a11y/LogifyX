@@ -106,6 +106,10 @@
       "destination": "/api/admin/logs-reconciliation"
     },
     {
+      "source": "/api/admin/:path*",
+      "destination": "/api/admin-api/:path*"
+    },
+    {
       "source": "/social-logs",
       "destination": "/"
     },
