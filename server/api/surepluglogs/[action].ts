@@ -206,6 +206,30 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
+    if (action === 'accounts') {
+      // Return schema metadata only. Account values, credentials and personal data
+      // never leave the server during this read-only inspection.
+      const inspectShape = (value: unknown, depth = 0): unknown => {
+        if (depth >= 5) return { type: 'nested value' };
+        if (Array.isArray(value)) return {
+          type: 'array',
+          length: value.length,
+          itemShape: value.length ? inspectShape(value[0], depth + 1) : null,
+        };
+        if (value !== null && typeof value === 'object') {
+          const entries = Object.entries(value as Record<string, unknown>).slice(0, 40);
+          return {
+            type: 'object',
+            fields: Object.fromEntries(entries.map(([key, item]) => [key, inspectShape(item, depth + 1)])),
+            ...(Object.keys(value as object).length > 40 ? { truncatedFields: Object.keys(value as object).length - 40 } : {}),
+          };
+        }
+        return { type: value === null ? 'null' : typeof value };
+      };
+      response.status(200).json({ inspection: inspectShape(payload), valuesWithheld: true });
+      return;
+    }
+
     response.status(200).json(payload);
   } catch (error) {
     // Never log the upstream URL: it contains the provider API key.
