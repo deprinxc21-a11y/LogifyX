@@ -274,7 +274,6 @@ function App() {
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [adminAllowed, setAdminAllowed] = useState(false);
-  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
   const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
   const [adminAccessLoading, setAdminAccessLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -966,7 +965,7 @@ function App() {
         </section>
 
       </main>
-      {catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      {!(accountOpen && adminAllowed) && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
         <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
@@ -1107,13 +1106,6 @@ function App() {
           </section>
         </div>
       )}
-      {adminAllowed && !adminPanelOpen && <button type="button" onClick={() => setAdminPanelOpen(true)} style={{position:'fixed',right:14,bottom:82,zIndex:9999,border:0,borderRadius:999,padding:'11px 15px',background:'#0b1d36',color:'#f5c451',boxShadow:'0 8px 28px rgba(0,0,0,.24)',fontWeight:850}}>Storefront Admin</button>}
-      {adminPanelOpen && adminAllowed && <div role="dialog" aria-modal="true" aria-label="Storefront Management Centre" style={{position:'fixed',inset:0,zIndex:10000,overflowY:'auto',background:'rgba(4,12,24,.82)',padding:'max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom))'}}>
-        <div style={{maxWidth:1500,margin:'0 auto',background:'#fff',borderRadius:16,padding:12,minHeight:'calc(100vh - 32px)'}}>
-          <div style={{display:'flex',justifyContent:'flex-end',position:'sticky',top:0,zIndex:2,paddingBottom:10,background:'#fff'}}><button type="button" onClick={() => setAdminPanelOpen(false)} style={{border:0,borderRadius:8,padding:'10px 16px',background:'#0b1d36',color:'#fff',fontWeight:800}}>Close Management Centre</button></div>
-          <Suspense fallback={<section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading management centre…</section>}><StorefrontManagementCentre /></Suspense>
-        </div>
-      </div>}
       {accountOpen && accountUser && <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading your account…</section>}><AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} /></Suspense>}
       {notice && (
         <div className="toast">
