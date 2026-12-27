@@ -50,6 +50,7 @@ export default async function handler(request:Request,response:ApiResponse){
    if(!order.details?.cancelRequestedAt){response.status(409).json({error:'No cancellation request is awaiting confirmation.'});return;}
    supplier=await supplierRequest('/boost/orders/'+encodeURIComponent(order.providerOrderId)+'/check','POST',apiKey);
   }else{
+   if(order.details?.cancelRequestedAt){response.status(202).json({status:'cancel_pending',refunded:false,message:'A cancellation request is already awaiting supplier confirmation. Check its status before retrying; your wallet reservation remains held.'});return;}
    const current=await supplierRequest('/boost/orders/'+encodeURIComponent(order.providerOrderId),'GET',apiKey);
    const currentStatus=normalizedStatus(current.status),progress=Number(current.progress);
    const stillPending=/^(pending|queued|awaiting)$/i.test(currentStatus),deliveryNotStarted=!Number.isFinite(progress)||progress<=0;
