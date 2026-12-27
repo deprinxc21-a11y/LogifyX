@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
-import AccountDashboard from './AccountDashboard';
-import StorefrontManagementCentre from './StorefrontManagementCentre';
-import ServicePanel from './ServicePanel';
+const AccountDashboard = lazy(() => import('./AccountDashboard'));
+const StorefrontManagementCentre = lazy(() => import('./StorefrontManagementCentre'));
+const ServicePanel = lazy(() => import('./ServicePanel'));
 import {
   ArrowRight,
   BadgeCheck,
@@ -626,7 +626,7 @@ function App() {
           {adminAccessLoading ? (
             <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 28 }}>Verifying administrator access…</section>
           ) : adminAllowed ? (
-            <StorefrontManagementCentre />
+            <Suspense fallback={<section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading management centre…</section>}><StorefrontManagementCentre /></Suspense>
           ) : (
             <section style={{ maxWidth: 520, margin: '8vh auto', background: '#fff', borderRadius: 16, padding: 28, boxShadow: '0 18px 60px #0003' }}>
               <h1 style={{ marginTop: 0, color: '#102746' }}>Administrator access</h1>
@@ -1015,7 +1015,7 @@ function App() {
       </footer>}
 
       {activeQuickLink && (
-        <ServicePanel
+        <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading service catalogue…</section>}><ServicePanel
           key={activeQuickLink.title}
           isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
           isLoggedIn={Boolean(accountUser)}
@@ -1034,7 +1034,7 @@ function App() {
             if (accountUser) setAccountOpen(true);
             else { setAuthMode('signin'); setAuthOpen(true); }
           }}
-        />
+        /></Suspense>
       )}
       {selectedProduct && (
         <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
@@ -1111,10 +1111,10 @@ function App() {
       {adminPanelOpen && adminAllowed && <div role="dialog" aria-modal="true" aria-label="Storefront Management Centre" style={{position:'fixed',inset:0,zIndex:10000,overflowY:'auto',background:'rgba(4,12,24,.82)',padding:'max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom))'}}>
         <div style={{maxWidth:1500,margin:'0 auto',background:'#fff',borderRadius:16,padding:12,minHeight:'calc(100vh - 32px)'}}>
           <div style={{display:'flex',justifyContent:'flex-end',position:'sticky',top:0,zIndex:2,paddingBottom:10,background:'#fff'}}><button type="button" onClick={() => setAdminPanelOpen(false)} style={{border:0,borderRadius:8,padding:'10px 16px',background:'#0b1d36',color:'#fff',fontWeight:800}}>Close Management Centre</button></div>
-          <StorefrontManagementCentre />
+          <Suspense fallback={<section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading management centre…</section>}><StorefrontManagementCentre /></Suspense>
         </div>
       </div>}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading your account…</section>}><AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} /></Suspense>}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
