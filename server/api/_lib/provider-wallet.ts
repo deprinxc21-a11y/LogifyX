@@ -482,6 +482,13 @@ export async function refundCapturedProviderReservation(idValue: string, reason:
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    // Verify the order is still the exact captured version before committing
+    // the wallet credit. This closes the read-to-stage race with a concurrent
+    // release/refund transition; later races are rejected by Appwrite conflicts.
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'captured' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before its refund could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     // Send only after the refund transaction commits. Email failure never reverses a wallet credit.
     const email = String(order.details?.email || order.details?.customerEmail || '').trim();
