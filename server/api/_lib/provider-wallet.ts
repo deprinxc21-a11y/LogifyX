@@ -324,6 +324,59 @@ export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCipher
   }
 }
 
+/** Persist SMS delivery/status metadata only while its reservation is pending.
+ * Uses an Appwrite transaction and rejects stale/finalized writes.
+ */
+export async function saveSmsPendingState(idValue: string, patch: {
+  deliveryCiphertext?: string;
+  providerOrderId?: string;
+  details?: Record<string, unknown>;
+}) {
+  const id = safeId(idValue);
+  if (patch.deliveryCiphertext !== undefined &&
+      (!patch.deliveryCiphertext.startsWith('v1.') || patch.deliveryCiphertext.length > 200000)) {
+    throw new Error('Invalid encrypted SMS delivery payload.');
+  }
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order || order.kind !== 'sms' || order.status !== 'provider_pending') {
+    throw new Error('SMS order is no longer awaiting supplier finalization.');
+  }
+  const now = new Date().toISOString();
+  const next = {
+    ...order,
+    ...(patch.deliveryCiphertext !== undefined ? { deliveryCiphertext: patch.deliveryCiphertext } : {}),
+    ...(patch.providerOrderId !== undefined ? { providerOrderId: patch.providerOrderId } : {}),
+    ...(patch.details !== undefined ? { details: { ...(order.details || {}), ...patch.details } } : {}),
+    updatedAt: now,
+  };
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.kind !== 'sms' ||
+        stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The SMS order changed before its update could commit.');
+    }
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!latest || latest.status !== 'provider_pending') {
+      throw new Error('The SMS order was finalized concurrently; its latest state was preserved.');
+    }
+    const sameDelivery = patch.deliveryCiphertext === undefined || latest.deliveryCiphertext === patch.deliveryCiphertext;
+    const sameProvider = patch.providerOrderId === undefined || latest.providerOrderId === patch.providerOrderId;
+    const sameDetails = patch.details === undefined || Object.entries(patch.details).every(([key,value]) => latest.details?.[key] === value);
+    if (sameDelivery && sameProvider && sameDetails) return latest;
+    throw error;
+  }
+}
+
 /** Mark a provider attempt definitively rejected before releasing the reservation. */
 export async function markProviderFailed(idValue: string, reason: string) {
   const id = safeId(idValue);
