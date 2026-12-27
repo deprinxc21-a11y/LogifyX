@@ -13,8 +13,7 @@ export default async function handler(request:Request,response:ApiResponse){
  if(Number(body?.serverId)===2||String(body?.serverId??body?.server??'')==='logifyx:2'){
   response.status(503).json({code:'SERVER_2_DISABLED',error:'LogifyX Server 2 is not yet available for purchases. Please select Server 1.'});return;
  }
- if(!/^\\d+$/.test(countryId)||!serviceId||serviceId.length>80||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
-test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
+ if(!/^\d+$/.test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
  const marginRecord=await getRecord<any>(TABLES.providerOrders,'pc_margin_numbers').catch(()=>null);const marginPercent=marginRecord?.scope==='numbers_margin'?Number(marginRecord.marginPercent):35;if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99){response.status(503).json({error:'Number pricing is not configured yet. Please try again later.'});return;}
  const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'Number purchasing is not configured.'});return;}
  const headers={Accept:'application/json',Authorization:`Bearer ${apiKey}`};
