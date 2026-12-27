@@ -2755,3 +2755,15 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 @media (prefers-reduced-motion: reduce) {
   .customer-page-home *, .customer-page-catalogue *, .customer-page-cart *, .customer-page-orders *, .customer-page-account * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Keep customer navigation tappable above the full-screen cart drawer. */
+@media (max-width:760px) {
+  .customer-page-cart .lx-store-bottom-nav,
+  .customer-page-orders .lx-store-bottom-nav,
+  .customer-page-account .lx-store-bottom-nav {
+    position: fixed !important;
+    z-index: 12000 !important;
+    pointer-events: auto !important;
+  }
+  .customer-page-cart .cart-drawer { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
