@@ -45,7 +45,7 @@ function describeProviderShape(value:unknown,depth=0):unknown{
  return {type:value===null?'null':typeof value};
 }
 export default function StorefrontManagementCentre(){
- const [section,setSection]=useState('Homepage');
+ const [section,setSection]=useState('Appearance');
  const [menuOpen,setMenuOpen]=useState(false);
  const [settings,setSettings]=useState<Settings>(defaults);
  const [products,setProducts]=useState<Product[]>([]);
