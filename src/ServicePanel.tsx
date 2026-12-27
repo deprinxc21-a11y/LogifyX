@@ -401,12 +401,23 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           return payload;
         };
         const firstPage = await fetchPage(1);
-        const pageCount = Math.min(100, Math.max(1, Number(firstPage?.meta?.last_page ?? firstPage?.pagination?.last_page ?? 1) || 1));
-        if (pageCount === 1) return firstPage;
-        const laterPages = await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) => fetchPage(index + 2)));
+        const reportedPageCount = Math.max(1, Number(firstPage?.meta?.last_page ?? firstPage?.pagination?.last_page ?? 1) || 1);
+        // Bound total work per parent, but never silently describe a capped catalogue as complete.
+        const maxPagesPerParent = 500;
+        const pageCount = Math.min(maxPagesPerParent, reportedPageCount);
         const firstRows = rowsFrom(firstPage);
-        const laterRows = laterPages.flatMap(payload => rowsFrom(payload));
-        return { ...firstPage, data: [...firstRows, ...laterRows] };
+        const laterRows: any[] = [];
+        // Fetch in small batches to avoid overwhelming the supplier API.
+        for (let start = 2; start <= pageCount; start += 10) {
+          const end = Math.min(pageCount, start + 9);
+          const batch = await Promise.all(Array.from({ length: end - start + 1 }, (_, index) => fetchPage(start + index)));
+          laterRows.push(...batch.flatMap(payload => rowsFrom(payload)));
+        }
+        return {
+          ...firstPage,
+          data: [...firstRows, ...laterRows],
+          _logifyxPaginationIncomplete: reportedPageCount > maxPagesPerParent
+        };
       }));
       const successfulProducts = productResults.filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled');
       if (successfulProducts.length === 0 && queryableParents.length > 0) {
@@ -414,8 +425,14 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         throw failed?.reason || new Error('Could not load supplier products.');
       }
       const rows = successfulProducts.flatMap(result => rowsFrom(result.value));
-      if (productResults.some(result => result.status === 'rejected') && active) {
-        setCatalogueError('Some supplier categories could not be loaded. Available listings are still shown.');
+      const someCategoriesFailed = productResults.some(result => result.status === 'rejected');
+      const paginationWasCapped = successfulProducts.some(result => result.value?._logifyxPaginationIncomplete === true);
+      if ((someCategoriesFailed || paginationWasCapped) && active) {
+        const warnings = [
+          someCategoriesFailed ? 'Some supplier categories could not be loaded.' : '',
+          paginationWasCapped ? 'At least one category exceeds the safe 500-page loading limit; the catalogue is incomplete.' : ''
+        ].filter(Boolean);
+        setCatalogueError(warnings.join(' ') + ' Available listings are shown where loading succeeded. Please retry later.');
       }
       // No keyword, platform, category, currency or stock filtering: preserve every
       // supplier row. Invalid price/stock/ID data makes a row display-only, not invisible.
