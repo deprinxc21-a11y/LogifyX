@@ -31,7 +31,7 @@ export default async function handler(request:Request,response:ApiResponse){
     if(action==='cancel'&&order.details?.adminCancelRequestedAt){response.status(202).json({status:'cancel_pending',refunded:false,message:'An administrator cancellation request is already awaiting supplier confirmation. Check supplier status before retrying; customer funds remain reserved.'});return;}
     let prior:any={};
     if(order.deliveryCiphertext){try{prior=decryptLogsDelivery(order.deliveryCiphertext) as any;}catch{response.status(409).json({error:'Order delivery could not be safely checked. No refund was issued.'});return;}}
-    if(prior?.code){response.status(409).json({error:'An SMS code has already been received. This order cannot be cancelled.'});return;}
+    if(prior?.code&&action==='cancel'){response.status(409).json({error:'An SMS code has already been received. This order cannot be cancelled.'});return;}
     const provider=String(order.details?.provider||'xclusiveplugs').toLowerCase();
     if(provider!=='xclusiveplugs'){response.status(503).json({error:'This supplier is not supported for admin cancellation. No refund was issued.'});return;}
     const key=process.env.XCLUSIVEPLUGS_API_KEY?.trim();
