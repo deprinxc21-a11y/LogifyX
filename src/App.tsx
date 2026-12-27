@@ -992,7 +992,7 @@ function App() {
         </section>
 
       </main>
-      {!(accountOpen && adminAllowed) && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      {catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" className={customerRoute==='home'?'active':''} aria-current={customerRoute==='home'?'page':undefined} onClick={()=>navigateCustomer('home')}><Home size={18}/><small>Home</small></button>
         <button type="button" className={customerRoute==='catalogue'?'active':''} aria-current={customerRoute==='catalogue'?'page':undefined} onClick={()=>navigateCustomer('catalogue')}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" className={customerRoute==='cart'?'active':''} aria-current={customerRoute==='cart'?'page':undefined} onClick={()=>navigateCustomer('cart')}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
