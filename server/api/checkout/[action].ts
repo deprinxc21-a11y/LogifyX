@@ -276,8 +276,11 @@ export default async function handler(request: Request, response: ApiResponse) {
         await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
       }
       if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
-      if (order.status !== 'pending' || !['awaiting_customer_transfer','awaiting_verification'].includes(String(order.paymentStatus||''))) {
-        response.status(409).json({ error: 'This order is no longer accepting a transfer reference. Contact LogifyX support if you need help.' }); return;
+      // Accept exactly one customer-supplied transfer reference. Once submitted,
+      // only an administrator can review the original reference; customers cannot replace it.
+      if (order.status !== 'pending' || order.paymentStatus !== 'awaiting_customer_transfer' ||
+          (typeof order.transferReference === 'string' && order.transferReference.trim())) {
+        response.status(409).json({ error: 'A transfer reference has already been submitted or this order is no longer accepting payment. Contact LogifyX support if you need help.' }); return;
       }
       const submittedAt = new Date().toISOString();
       const verifyDb = getTablesDB();
@@ -285,13 +288,17 @@ export default async function handler(request: Request, response: ApiResponse) {
       try {
         await updateRecord(TABLES.orders, reference, {
           transferReference, paymentStatus: 'awaiting_verification', transferSubmittedAt: submittedAt,
-        }, verifyTx.$id, { status: 'pending', paymentStatus: order.paymentStatus });
+        }, verifyTx.$id, {
+          status: 'pending', paymentStatus: 'awaiting_customer_transfer',
+          transferReference: order.transferReference,
+        });
         await verifyDb.updateTransaction({ transactionId: verifyTx.$id, commit: true });
       } catch (error) {
         try { await verifyDb.updateTransaction({ transactionId: verifyTx.$id, rollback: true }); } catch { /* transaction may already be closed */ }
         const latest = await getRecord<Order>(TABLES.orders, reference);
-        if (latest?.status !== 'pending' || !['awaiting_customer_transfer','awaiting_verification'].includes(String(latest?.paymentStatus||''))) {
-          response.status(409).json({ error: 'This order is no longer accepting a transfer reference. Contact LogifyX support if you need help.' }); return;
+        if (latest?.status !== 'pending' || latest?.paymentStatus !== 'awaiting_customer_transfer' ||
+            (typeof latest?.transferReference === 'string' && latest.transferReference.trim())) {
+          response.status(409).json({ error: 'A transfer reference has already been submitted or this order is no longer accepting payment. Contact LogifyX support if you need help.' }); return;
         }
         throw error;
       }
