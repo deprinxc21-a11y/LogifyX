@@ -301,11 +301,27 @@ export async function markProviderFailed(idValue: string, reason: string) {
   if (order.status === 'provider_failed') return order;
   if (order.status !== 'provider_pending') throw new Error('Only a pending provider attempt can be marked failed.');
   const next = { ...order, status: 'provider_failed', failureReason: reason.slice(0, 240), updatedAt: new Date().toISOString() };
-  await getTablesDB().updateRow({
-    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
-    data: rowPayload(next),
-  });
-  return next;
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    // Stage against the row version read above. Appwrite rejects the commit if
+    // capture/refund changed this row after the read, preventing a stale failure
+    // write from overwriting a successful capture.
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status === 'provider_failed') return latest;
+    if (latest?.status === 'captured' || latest?.status === 'released' || latest?.status === 'refunded') {
+      throw new Error('The provider order was finalized concurrently; its successful state was preserved.');
+    }
+    throw error;
+  }
 }
 
 /**
