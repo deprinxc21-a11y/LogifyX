@@ -719,12 +719,12 @@ function App() {
           {catalogueAppearance.showQuickLinks!==false && catalogueAppearance.quickLinksEnabled!==false && <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
             <div className="lx-quick-grid" style={{
-              display:catalogueAppearance.quickLinksLayout==='horizontal'?'flex':'grid',
+              display:'grid',
               gridTemplateColumns:catalogueAppearance.quickLinksLayout==='grid-5'?'repeat(5,minmax(0,1fr))':'repeat(4,minmax(0,1fr))',
-              overflowX:catalogueAppearance.quickLinksLayout==='horizontal'?'auto':undefined,
+              overflowX:undefined,
               gap:Number(catalogueAppearance.quickLinksGap??12),
             }}>{quickLinks.filter(item => !(Array.isArray(catalogueAppearance.hiddenBuiltInQuickLinks) && catalogueAppearance.hiddenBuiltInQuickLinks.includes(item.title))).map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} style={{
-              flex:catalogueAppearance.quickLinksLayout==='horizontal'?'0 0 220px':undefined,
+              flex:undefined,
               minHeight:catalogueAppearance.quickLinksSize==='large'?100:catalogueAppearance.quickLinksSize==='small'?64:80,
               borderRadius:catalogueAppearance.quickLinksShape==='circle'?999:catalogueAppearance.quickLinksShape==='pill'?999:catalogueAppearance.quickLinksShape==='square'?4:Number(catalogueAppearance.quickLinksRadius??14),
               background:catalogueAppearance.quickLinksBackground||undefined,color:catalogueAppearance.quickLinksText||undefined,
