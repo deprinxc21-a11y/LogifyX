@@ -47,7 +47,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (action === 'reject') {
         await updateRecord(TABLES.topups, reference, {
           status: 'rejected', reviewedAt: now, reviewedBy: admin.email ?? '',
-        }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer' });
+          reviewedTransferReference: topup.transferReference ?? '',
+        }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer', transferReference: topup.transferReference });
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
         response.status(200).json({ rejected: true });
         return;
@@ -96,7 +97,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       });
       await updateRecord(TABLES.topups, reference, {
         status: 'credited', reviewedAt: now, reviewedBy: admin.email ?? '', creditedAt: now,
-      }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer' });
+        reviewedTransferReference: topup.transferReference ?? '',
+      }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer', transferReference: topup.transferReference });
       await db.updateTransaction({ transactionId: tx.$id, commit: true });
       response.status(200).json({ approved: true, amountKobo: topup.amountKobo });
     } catch (error) {
