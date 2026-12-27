@@ -1199,10 +1199,10 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           });
           const cards = [...grouped.entries()].map(([key,rows]) => {
             const sorted = [...rows].sort((a,b)=>new Date(a.createdAt||0).getTime()-new Date(b.createdAt||0).getTime());
-            const refund = sorted.find((x:any)=>/refund/i.test(String(x.customerDescription||x.entryType||x.description||x.reason||'')) || (String(x.type).toLowerCase()==='credit' && /refund/i.test(String(x.description||''))));
+            const refund = sorted.find((x:any)=>/marketplace_refund|provider_cancellation_refund|refund/i.test([x.type,x.entryType,x.customerDescription,x.description,x.reason].map(v=>String(v||'')).join(' ')));
             const debit = sorted.find((x:any)=>String(x.type||x.direction||'').toLowerCase()==='debit' || Number(x.amountKobo)<0);
             const primary = debit || sorted[0];
-            const isRefund = Boolean(refund) || sorted.some((x:any)=>x.walletState==='refunded' || /finalization_release|cancellation_refund/i.test(String(x.type||x.entryType||'')));
+            const isRefund = Boolean(refund) || sorted.some((x:any)=>x.walletState==='refunded' || /marketplace_refund|provider_cancellation_refund|finalization_release|cancellation_refund/i.test([x.type,x.entryType,x.description,x.reason].map(v=>String(v||'')).join(' ')));
             const isTopup = sorted.some((x:any)=>/top.?up|deposit|funding/i.test(String(x.entryType||x.description||x.type||''))) && !debit;
             const displayRow = refund || sorted.find((x:any)=>/^Payment for Order /i.test(String(x.customerDescription||''))) || sorted.find((x:any)=>/^Refund for Order /i.test(String(x.customerDescription||''))) || primary;
             const description = String(isTopup?'Wallet top-up':displayRow.customerDescription||displayRow.description||displayRow.reason||displayRow.productName||displayRow.serviceName||'Wallet transaction')
