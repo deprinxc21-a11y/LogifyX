@@ -2721,3 +2721,37 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-smc-content [style*="grid-template-columns:70px"]{grid-template-columns:minmax(0,1fr)!important}
  .lx-smc-live-preview{width:100%;max-width:100%;overflow:hidden}
 }
+
+
+/* Route-backed customer navigation: show one destination at a time. */
+.customer-page-home .shop-section { display: none !important; }
+.customer-page-catalogue .storefront-overview,
+.customer-page-catalogue .trust-strip,
+.customer-page-catalogue .lx-customer-care,
+.customer-page-catalogue .lx-site-footer { display: none !important; }
+.customer-page-catalogue .shop-section { display: block !important; scroll-margin-top: 12px; }
+.customer-page-cart > .announcement,
+.customer-page-cart > .header,
+.customer-page-cart > main,
+.customer-page-cart > .lx-customer-care,
+.customer-page-cart > .lx-site-footer,
+.customer-page-orders > .announcement,
+.customer-page-orders > .header,
+.customer-page-orders > main,
+.customer-page-orders > .lx-customer-care,
+.customer-page-orders > .lx-site-footer,
+.customer-page-account > .announcement,
+.customer-page-account > .header,
+.customer-page-account > main,
+.customer-page-account > .lx-customer-care,
+.customer-page-account > .lx-site-footer { display: none !important; }
+.customer-page-cart .drawer-backdrop { position: fixed; inset: 0; z-index: 10010; display: flex; justify-content: flex-end; align-items: stretch; }
+.customer-page-cart .cart-drawer { width: min(100%, 560px); max-height: 100dvh; height: 100dvh; overflow-y: auto; border-radius: 0; }
+.customer-page-cart .lx-store-bottom-nav,
+.customer-page-orders .lx-store-bottom-nav,
+.customer-page-account .lx-store-bottom-nav { z-index: 10020; }
+.customer-page-cart .cart-empty { text-align: center; }
+.customer-page-cart .cart-empty h3 { color: #102746; }
+@media (prefers-reduced-motion: reduce) {
+  .customer-page-home *, .customer-page-catalogue *, .customer-page-cart *, .customer-page-orders *, .customer-page-account * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
