@@ -64,6 +64,29 @@ async function claimSupplierOrder(reference:string,row:EsimPayment,adminEmail?:s
   }
 }
 
+async function reviewCustomerPayment(
+  reference:string,row:EsimPayment,action:'confirm_payment'|'reject_payment',adminEmail:string,now:string,
+):Promise<void> {
+  if(row.kind!=='esim'||row.paymentStatus!=='awaiting_verification'||!row.transferReference) {
+    throw new Error('This eSIM payment is not awaiting verification.');
+  }
+  const db=getTablesDB();
+  const tx=await db.createTransaction({ttl:60});
+  try {
+    await updateRecord(TABLES.providerOrders,reference,action==='confirm_payment'
+      ? {status:'payment_confirmed',paymentStatus:'confirmed_manually',paidAt:now,confirmedBy:adminEmail,updatedAt:now}
+      : {status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:adminEmail,updatedAt:now},
+      tx.$id,{
+        kind:'esim',userId:row.userId,status:row.status,paymentStatus:'awaiting_verification',
+        transferReference:row.transferReference,updatedAt:row.updatedAt,
+      });
+    await db.updateTransaction({transactionId:tx.$id,commit:true});
+  } catch(error) {
+    try { await db.updateTransaction({transactionId:tx.$id,rollback:true}); } catch {}
+    throw new Error('This eSIM payment changed during review. Refresh the queue and verify the original transfer reference.');
+  }
+}
+
 async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:string) {
   if(process.env.VERCEL_ENV && process.env.VERCEL_ENV!=='production') throw new Error('Supplier purchases are locked outside Production.');
   if(row.paymentStatus!=='confirmed_manually') throw new Error('Confirm the customer payment in OPay before placing a supplier order.');
@@ -176,13 +199,11 @@ export default async function handler(request:Request,response:ApiResponse) {
     if(!row||row.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
     const now=new Date().toISOString();
     if(action==='reject_payment') {
-      if(row.paymentStatus!=='awaiting_verification'||!row.transferReference) { response.status(409).json({error:'This eSIM payment is not awaiting verification.'}); return; }
-      await updateRecord(TABLES.providerOrders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:admin.email,updatedAt:now});
+      await reviewCustomerPayment(reference,row,'reject_payment',admin.email,now);
       response.status(200).json({updated:true,paymentStatus:'rejected'}); return;
     }
     if(action==='confirm_payment') {
-      if(row.paymentStatus!=='awaiting_verification'||!row.transferReference) { response.status(409).json({error:'This eSIM payment is not awaiting verification.'}); return; }
-      await updateRecord(TABLES.providerOrders,reference,{status:'payment_confirmed',paymentStatus:'confirmed_manually',paidAt:now,confirmedBy:admin.email,updatedAt:now});
+      await reviewCustomerPayment(reference,row,'confirm_payment',admin.email,now);
       response.status(200).json({updated:true,paymentStatus:'confirmed_manually',supplierOrderCreated:false,message:'Payment confirmed. Supplier funds have not been spent; place the supplier order as a separate approved action.'}); return;
     }
     const result=await placeSupplierOrder(reference,row,admin.email);
