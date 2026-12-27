@@ -343,7 +343,6 @@ function App() {
     if (adminRoute) setAdminAccessLoading(true);
     if (!accountUser) {
       setAdminAllowed(false);
-      setAdminPanelOpen(false);
       if (adminRoute) setAdminAccessLoading(false);
       return () => { active = false; };
     }
@@ -395,9 +394,6 @@ function App() {
   const handleSignOut = async () => {    try {
       await signOut();
       setAccountUser(null);
-      // Clear any in-memory Social Logs credentials before another account can use this browser session.
-      setLogsDelivery(null);
-      setLogsPurchaseNotice('');
       setAccountOpen(false);
       setWalletTab(false);
       setSupportTab(false);
