@@ -176,7 +176,10 @@ export default function StorefrontManagementCentre(){
   </nav>
   <div className="lx-smc-workspace">
    <nav aria-label="Storefront management sections" className={`lx-smc-sidebar ${menuOpen?'is-open':''}`}>{groups.map(([id,label,desc])=><button type="button" key={id} title={desc} className={section===id?'active':''} onClick={()=>{setSection(id);setMenuOpen(false);}}>{label}</button>)}</nav>
-   <div className="lx-smc-content">{sectionContent()}</div>
+   <div className="lx-smc-main">
+    <div className="lx-smc-content">{sectionContent()}</div>
+    {section!=='Live Preview'&&<aside className="lx-smc-live-preview"><div className="lx-smc-preview-heading"><b>Live Preview</b><small>Updates as you edit</small></div><div className="lx-smc-phone"><div className="lx-smc-phone-speaker"></div><div className="lx-smc-phone-screen" style={{background:settings.pageBackground||'#071326',color:settings.headerText||'#fff'}}><header style={{background:settings.headerBackground||'#0b1d36',color:settings.headerText||'#fff'}}>LOGIFYX</header>{settings.showHero!==false&&<section className="lx-smc-phone-hero"><small>WELCOME TO LOGIFYX</small><b>{settings.heroTitle||'Your Trusted Digital Marketplace'}</b></section>}<div className="lx-smc-phone-products">{visibleProducts.slice(0,2).map(product=><article key={product.id} style={{background:settings.cardBackground||'#fff',color:settings.productName||'#172b49',borderColor:settings.cardBorder||'#e5eaf1'}}><b>{product.name}</b><strong style={{color:settings.priceColor||'#16834a'}}>₦{Number(product.price||0).toLocaleString('en-NG')}</strong></article>)}</div><footer style={{background:settings.bottomNavBackground||'#07111f',color:settings.bottomNavText||'#9fb0c5'}}>⌂　Catalogue　 Account</footer></div></div><small className="lx-smc-preview-caption">Customer view · Purchases disabled</small></aside>}
+   </div>
   </div>
   {notice&&<p role="status" className="lx-smc-notice">{notice}</p>}
   <div className="lx-smc-savebar"><span>{busy?'Saving your changes…':'Changes apply to the customer storefront after saving.'}</span><button type="button" onClick={()=>void save()} disabled={busy}>{busy?'Saving…':'Save Changes'}</button></div>
