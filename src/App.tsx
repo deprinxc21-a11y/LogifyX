@@ -65,6 +65,7 @@ type Product = {
   tag: string;
   imageUrl?: string;
   published?: boolean;
+  featured?: boolean;
   availableStock?: number;
   duration?: string;
   warranty?: string;
