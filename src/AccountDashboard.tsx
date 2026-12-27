@@ -559,7 +559,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       };
       const parsed = findBalance(root);
       if (!parsed) throw new Error('SurePlugLogs balance response did not contain a numeric wallet balance.');
-      setSurePlugBalance({ ...parsed, fetchedAt: new Date().toISOString() });
+      setSurePlugBalance({ ...parsed, fetchedAt: root?.fetchedAt || new Date().toISOString() });
     } catch (error) {
       setSurePlugBalanceError(error instanceof Error ? error.message : 'Server 2 provider balance could not be loaded.');
     } finally { setSurePlugBalanceBusy(false); }
@@ -1426,9 +1426,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{display:'grid',gridTemplateColumns:'1fr',gap:14}}>
           <article style={{background:'#0A1931',color:'#FFFFFF',border:'1px solid #0A1931',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#D1D5DB'}}>CURRENT PROVIDER BALANCE</div>
-            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#FFFFFF',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{xclusiveBalance?.balance !== undefined && surePlugBalance?.balance !== undefined ? 'NGN '+(Number(xclusiveBalance.balance)+Number(surePlugBalance.balance)).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#FFFFFF',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{xclusiveBalance?.balance !== undefined && surePlugBalance?.balance !== undefined && xclusiveBalance.currency === 'NGN' && surePlugBalance.currency === 'NGN' ? 'NGN '+(Number(xclusiveBalance.balance)+Number(surePlugBalance.balance)).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (providerWalletBusy || surePlugBalanceBusy ? 'Connecting…' : (xclusiveBalance?.balance !== undefined && surePlugBalance?.balance !== undefined ? 'Total withheld · currency mismatch' : 'Balance not received'))}</div>
             <div style={{fontSize:12,color:'#D1D5DB'}}>NGN · Live read-only balance</div>
-            <div style={{fontSize:12,color:'#FFFFFF',marginTop:11,lineHeight:1.6}}>Server 1: {xclusiveBalance?.balance !== undefined ? 'NGN '+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not received'} | Server 2: {surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not received'} | Updated: {xclusiveBalance?.fetchedAt || surePlugBalance?.fetchedAt ? 'Just now' : 'Awaiting live response'}</div>
+            <div style={{fontSize:12,color:'#FFFFFF',marginTop:11,lineHeight:1.6}}>Server 1: {xclusiveBalance?.balance !== undefined ? 'NGN '+Number(xclusiveBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not received'} | Server 2: {surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : 'Not received'} | Updated: {xclusiveBalance?.fetchedAt || surePlugBalance?.fetchedAt ? [xclusiveBalance?.fetchedAt ? 'Server 1 '+new Date(xclusiveBalance.fetchedAt).toLocaleString() : '', surePlugBalance?.fetchedAt ? 'Server 2 '+new Date(surePlugBalance.fetchedAt).toLocaleString() : ''].filter(Boolean).join(' · ') : 'Awaiting live response'}</div>
           </article>
           <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>SERVER 1 · XCLUSIVEPLUGS BALANCE</div>
