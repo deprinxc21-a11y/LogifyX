@@ -43,6 +43,12 @@ export default async function handler(request:Request,response:ApiResponse){
    const deleteTx=await db.createTransaction({ttl:60});
    try{
     await db.deleteRow({databaseId:DATABASE_ID,tableId:TABLES.inventory,rowId:id,transactionId:deleteTx.$id});
+    // The row may have been reserved after the initial listRecords() check.
+    // Confirm its live state after staging the delete, before committing it.
+    const latest=await getRecord<Inventory>(TABLES.inventory,id);
+    if(!latest||!['available','unavailable'].includes(String(latest.status))||latest.status!==current.status||latest.updatedAt!==current.updatedAt){
+     throw new Error('Inventory item changed before deletion could commit.');
+    }
     await db.updateTransaction({transactionId:deleteTx.$id,commit:true});
    }catch(error){
     try{await db.updateTransaction({transactionId:deleteTx.$id,rollback:true});}catch{/* transaction may already be closed */}
