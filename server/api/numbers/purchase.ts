@@ -1,7 +1,7 @@
 import { getRecord, TABLES } from '../_lib/appwrite.js';
 import { getAuthenticatedUser } from '../_lib/appwrite.js';
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
-import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation, encryptLogsDelivery } from '../_lib/provider-wallet.js';
+import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation, encryptLogsDelivery, saveSmsPendingState } from '../_lib/provider-wallet.js';
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://api.xclusiveplugs.com/api/v1';
 export default async function handler(request:Request,response:ApiResponse){
@@ -60,9 +60,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const phone=String(order.number||'');
   if(!orderId||!phone){response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier accepted the request but its number details need verification. Your wallet amount remains reserved.'});return;}
   const ciphertext=encryptLogsDelivery({number:phone,code:null,providerOrderId:orderId});
-  const {getRecord,getTablesDB,TABLES}=await import('../_lib/appwrite.js');
-  const current=await getRecord(TABLES.providerOrders,key);
-  if(current){const next={...current,providerOrderId:orderId,deliveryCiphertext:ciphertext,details:{...(current.details||{}),providerStatus:String(order.status||'waiting_for_code')},updatedAt:new Date().toISOString()};await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:key,data:{userId:user.$id,kind:'sms',status:'provider_pending',amountKobo,providerOrderId:orderId,payload:JSON.stringify(next),createdAt:String(current.createdAt||new Date().toISOString()),updatedAt:next.updatedAt}});}
+  await saveSmsPendingState(key,{providerOrderId:orderId,deliveryCiphertext:ciphertext,details:{providerStatus:String(order.status||'waiting_for_code')}});
   response.status(201).json({order:{id:key,providerOrderId:orderId,status:String(order.status||'waiting_for_code'),number:phone,country:String(order.country_name||quote.country_name||''),service:String(order.service_name||quote.service_name||''),priceNaira:customerPrice,currency:'NGN',timeLeft:Number(order.time_left)||0}});
  }catch(error){
   console.error('[LogifyX number purchase]', error);
