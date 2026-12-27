@@ -139,9 +139,9 @@ export default async function handler(request: Request, response: ApiResponse) {
                 .replaceAll(apiKey, '[REDACTED_KEY]')
                 .replace(/([?&](?:api_key|token|key|secret|password)=)[^&\s"'<>]*/gi, '$1[REDACTED]')
                 .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
-                .replace(/\\+?\\d[\\d ()-]{7,}\\d/g, '[REDACTED_PHONE]')
-                .replace(/[^\\x20-\\x7E]/g, '?')
-                .replace(/\\s+/g, ' ')
+                .replace(/\+?\d[\d ()-]{7,}\d/g, '[REDACTED_PHONE]')
+                .replace(/[^\x20-\x7E]/g, '?')
+                .replace(/\s+/g, ' ')
                 .slice(0, 100)
             : undefined;
           trace('provider_returned_html', {
