@@ -18,6 +18,7 @@ export default async function handler(request:Request,response:ApiResponse){
     if(!order||order.userId!==user.$id||order.kind!=='sms'){response.status(404).json({error:'Number order not found.'});return;}
     if(order.status==='released'){response.status(200).json({status:'cancelled',refunded:true,message:'The number order has already been cancelled and the reserved amount returned to your wallet.'});return;}
     if(order.status!=='provider_pending'||!order.providerOrderId){response.status(409).json({error:'This number order is not eligible for cancellation. Contact support if you need help.'});return;}
+    if(order.details?.cancelConfirmationPending===true){response.status(202).json({status:'cancel_pending',refunded:false,message:'A cancellation request is already awaiting supplier confirmation. Check the number status before requesting cancellation again; your wallet reservation remains held.'});return;}
     let prior:any={};
     if(order.deliveryCiphertext){try{prior=decryptLogsDelivery(order.deliveryCiphertext) as any;}catch{response.status(409).json({error:'The number order cannot be safely verified for cancellation. Contact support.'});return;}}
     if(prior?.code){response.status(409).json({error:'An SMS code has already been received. This number can no longer be cancelled.'});return;}
