@@ -2691,3 +2691,16 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-admin-dashboard .lx-admin-view-storefront { padding:6px 7px; font-size:10px; }
  .lx-admin-dashboard .lx-customer-top-actions>button { padding:6px 7px; font-size:10px; white-space:nowrap; }
 }
+
+
+/* Keep the admin drawer control in the persistent top bar on mobile. */
+.lx-admin-dashboard .lx-admin-header-menu{display:none}
+.lx-admin-dashboard .lx-dashboard-welcome>div:first-child{flex:1;min-width:0}
+@media(max-width:760px){
+ .lx-admin-dashboard .lx-admin-header-menu{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:7px 9px;white-space:nowrap;font-size:11px}
+ .lx-admin-dashboard .lx-dashboard-welcome{align-items:flex-start}
+}
+@media(max-width:390px){
+ .lx-admin-dashboard .lx-admin-header-menu{width:34px;min-width:34px;padding:7px;gap:0}
+ .lx-admin-dashboard .lx-admin-header-menu span{display:none}
+}
