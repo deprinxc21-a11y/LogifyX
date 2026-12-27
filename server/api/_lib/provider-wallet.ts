@@ -358,7 +358,7 @@ export async function saveSmsPendingState(idValue: string, patch: {
     });
     const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
     if (!stagedAgainst || stagedAgainst.kind !== 'sms' ||
-        stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
+        stagedAgainst.status !== order.status || stagedAgainst.updatedAt !== order.updatedAt) {
       throw new Error('The SMS order changed before its update could commit.');
     }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
