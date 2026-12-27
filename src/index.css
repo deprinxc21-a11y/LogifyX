@@ -2672,3 +2672,16 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 .lx-smc-phone-screen>footer { margin-top:14px; padding:11px 4px; text-align:center; font-size:9px; }
 .lx-smc-preview-caption { display:block; margin-top:10px; text-align:center; }
 @media(max-width:1200px) { .lx-smc-main { display:block; } .lx-smc-live-preview { position:static; margin-top:16px; } }
+
+.lx-admin-dashboard .lx-admin-header-title { display:grid; gap:2px; min-width:0; margin-right:auto; color:#effaf3; }
+.lx-admin-dashboard .lx-admin-header-title b { font-size:15px; line-height:1.2; letter-spacing:.01em; }
+.lx-admin-dashboard .lx-admin-header-title span { color:#9eb9ac; font-size:11px; line-height:1.3; }
+@media(max-width:760px) {
+ .lx-admin-dashboard .lx-admin-header-title { margin-left:2px; }
+ .lx-admin-dashboard .lx-admin-header-title b { font-size:13px; }
+ .lx-admin-dashboard .lx-admin-header-title span { font-size:10px; }
+}
+@media(max-width:390px) {
+ .lx-admin-dashboard .lx-mobile-brand img { width:94px!important; }
+ .lx-admin-dashboard .lx-admin-header-title { display:none; }
+}
