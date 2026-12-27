@@ -341,11 +341,12 @@ function App() {
   useEffect(() => {
     let active = true;
     if (adminRoute) setAdminAccessLoading(true);
-    if (!accountUser) {
+    if (!adminRoute && !accountUser) {
       setAdminAllowed(false);
-      if (adminRoute) setAdminAccessLoading(false);
       return () => { active = false; };
     }
+    // Ask the server to validate the existing Appwrite session immediately.
+    // Do not wait for the separate client-side user-profile lookup on /admin.
     api.get('/api/admin/access')
       .then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); })
       .catch(() => { if (active) setAdminAllowed(false); })
