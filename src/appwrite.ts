@@ -85,10 +85,10 @@ export async function pingAppwrite(): Promise<void> {
 }
 
 export async function requestPasswordRecovery(email: string): Promise<string> {
-  const token = await account.createRecoveryOTP({ email: email.trim() });
-  return token.$id;
+  const recovery = await account.createRecovery(email.trim(), `${window.location.origin}/?recovery=1`);
+  return recovery.userId;
 }
 
-export async function completePasswordRecovery(tokenId: string, secret: string, password: string): Promise<void> {
-  await account.updateRecoveryOTP({ tokenId, secret: secret.trim(), password });
+export async function completePasswordRecovery(userId: string, secret: string, password: string): Promise<void> {
+  await account.updateRecovery(userId, secret.trim(), password);
 }
