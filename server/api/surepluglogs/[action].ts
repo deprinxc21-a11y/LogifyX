@@ -219,7 +219,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         }
         return { type: value === null ? 'null' : typeof value };
       };
-      response.status(200).json({ inspection: inspectShape(payload), valuesWithheld: true });
+      response.status(200).json({ inspection: inspectShape(payload), valuesWithheld: true, catalogueVerified: false });
       return;
     }
 
