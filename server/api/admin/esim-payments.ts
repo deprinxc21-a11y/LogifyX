@@ -210,7 +210,7 @@ export default async function handler(request:Request,response:ApiResponse) {
     response.status(200).json(result);
   } catch(error) {
     const message=error instanceof Error?error.message:'Unable to process eSIM payment review.';
-    const status=message.includes('Administrator')?403:message.toLowerCase().includes('authentication')?401:message.includes('locked outside Production')?403:message.includes('not configured')?503:message.includes('cannot cover')?503:message.includes('increased')||message.includes('no longer valid')?409:message.includes('already in progress')?409:500;
+    const status=message.includes('Administrator')?403:message.toLowerCase().includes('authentication')?401:message.includes('locked outside Production')?403:message.includes('not configured')?503:message.includes('cannot cover')?503:message.includes('increased')||message.includes('no longer valid')?409:message.includes('already in progress')||message.includes('changed during review')?409:500;
     response.status(status).json({error:status===500?'Unable to process eSIM payment review.':message});
   }
 }
