@@ -2721,3 +2721,48 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-smc-content [style*="grid-template-columns:70px"]{grid-template-columns:minmax(0,1fr)!important}
  .lx-smc-live-preview{width:100%;max-width:100%;overflow:hidden}
 }
+
+
+/* Storefront Management Centre: compact mobile-first admin navigation and full-width panels */
+.lx-smc,.lx-smc *{min-width:0;box-sizing:border-box}
+.lx-smc{width:100%;max-width:100%;overflow-x:clip}
+.lx-smc-workspace{grid-template-columns:minmax(0,220px) minmax(0,1fr)}
+.lx-smc-main{grid-template-columns:minmax(0,1fr) minmax(210px,250px)}
+.lx-smc-content{overflow-wrap:break-word;word-break:normal}
+.lx-smc-content input:not([type=checkbox]):not([type=range]):not([type=color]),
+.lx-smc-content select,.lx-smc-content textarea{width:100%;max-width:100%;min-width:0}
+.lx-smc .lx-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lx-smc .lx-admin-grid label:has(input[type=checkbox]){display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;min-height:52px}
+.lx-smc .lx-admin-grid label:has(input[type=checkbox]) input{flex:0 0 20px!important;width:20px!important;height:20px!important;margin:0 0 0 auto!important}
+.lx-smc-savebar{position:sticky;bottom:0;z-index:5}
+@media(max-width:760px){
+ .lx-smc{padding:12px!important;overflow-x:clip!important}
+ .lx-smc-header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important}
+ .lx-smc-menu-toggle{display:none!important}
+ .lx-smc-title{flex:1 1 190px!important;width:auto!important}
+ .lx-smc-view-store{flex:0 0 auto!important}
+ .lx-smc-catalogue-tabs{max-width:100%;overflow-x:auto!important;flex-wrap:nowrap!important}
+ .lx-smc-workspace{display:flex!important;flex-direction:column!important;gap:12px!important;width:100%!important}
+ .lx-smc-sidebar,.lx-smc-sidebar.is-open{display:flex!important;flex:0 0 auto!important;flex-direction:row!important;align-items:center!important;gap:6px!important;width:100%!important;max-width:100%!important;max-height:none!important;overflow-x:auto!important;overflow-y:hidden!important;padding:7px!important;scrollbar-width:thin!important;overscroll-behavior-x:contain}
+ .lx-smc-sidebar button{flex:0 0 auto!important;width:auto!important;min-height:36px!important;padding:8px 11px!important;border:1px solid #29485a!important;border-radius:999px!important;background:#0c293c!important;color:#c4d9cf!important;font-size:12px!important;line-height:1.2!important;white-space:nowrap!important;text-align:center!important;box-shadow:none!important}
+ .lx-smc-sidebar button.active{border-color:#2c9c5e!important;background:#155638!important;color:#e4ffec!important;box-shadow:inset 0 -2px #5cde8b!important}
+ .lx-smc-main{display:flex!important;flex-direction:column!important;gap:14px!important;width:100%!important}
+ .lx-smc-content,.lx-smc-live-preview{width:100%!important;max-width:100%!important;min-width:0!important}
+ .lx-smc-content{padding:14px!important;overflow-x:clip!important}
+ .lx-smc .lx-admin-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .lx-smc-content [style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+ .lx-smc-content [style*="display:grid"],.lx-smc-content [style*="display: grid"]{min-width:0!important;max-width:100%!important}
+ .lx-smc-content>div,.lx-smc-content>section{min-width:0!important;max-width:100%!important}
+ .lx-smc-content label,.lx-smc-content p,.lx-smc-content b,.lx-smc-content span,.lx-smc-content small{overflow-wrap:anywhere!important;word-break:normal!important}
+ .lx-smc-live-preview{position:static!important;margin:0!important;overflow:hidden!important}
+ .lx-smc-savebar{position:sticky!important;bottom:0!important;z-index:5!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:10px!important;margin:14px 0 0!important;padding:12px 0 max(12px,env(safe-area-inset-bottom))!important}
+ .lx-smc-savebar span{flex:1 1 150px!important}
+ .lx-smc-savebar button{flex:0 0 auto!important}
+}
+@media(max-width:390px){
+ .lx-smc-header{display:flex!important;flex-wrap:wrap!important}
+ .lx-smc-title{flex:1 1 100%!important;order:1}
+ .lx-smc-view-store{order:2}
+ .lx-smc-savebar{align-items:stretch!important;flex-direction:column!important}
+ .lx-smc-savebar button{width:100%!important}
+}

@@ -65,6 +65,7 @@ type Product = {
   tag: string;
   imageUrl?: string;
   published?: boolean;
+  featured?: boolean;
   availableStock?: number;
   duration?: string;
   warranty?: string;
@@ -343,7 +344,6 @@ function App() {
     if (adminRoute) setAdminAccessLoading(true);
     if (!accountUser) {
       setAdminAllowed(false);
-      setAdminPanelOpen(false);
       if (adminRoute) setAdminAccessLoading(false);
       return () => { active = false; };
     }
@@ -395,9 +395,6 @@ function App() {
   const handleSignOut = async () => {    try {
       await signOut();
       setAccountUser(null);
-      // Clear any in-memory Social Logs credentials before another account can use this browser session.
-      setLogsDelivery(null);
-      setLogsPurchaseNotice('');
       setAccountOpen(false);
       setWalletTab(false);
       setSupportTab(false);
@@ -965,7 +962,7 @@ function App() {
         </section>
 
       </main>
-      {!(accountOpen && adminAllowed) && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      {!adminRoute && !(accountOpen && adminAllowed) && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
         <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
