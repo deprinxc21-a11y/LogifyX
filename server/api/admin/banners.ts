@@ -18,7 +18,21 @@ export default async function handler(request: Request, response: Response) {
       // Never allow the banner manager to delete or overwrite that settings record.
       if (id === 'catalogue-appearance') { response.status(400).json({ error: 'This record is reserved for storefront settings.' }); return; }
       if (!/^[a-zA-Z0-9._-]{1,36}$/.test(id)) { response.status(400).json({ error: 'Invalid banner ID.' }); return; }
-      await getTablesDB().deleteRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: id });
+      const existing = await getRecord<Banner>('logifyx_banners', id);
+      if (!existing) { response.status(404).json({ error: 'Banner not found.' }); return; }
+      const db = getTablesDB();
+      const tx = await db.createTransaction({ ttl: 60 });
+      try {
+        await db.deleteRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: id, transactionId: tx.$id });
+        const latest = await getRecord<Banner>('logifyx_banners', id);
+        if (!latest || JSON.stringify(latest) !== JSON.stringify(existing)) {
+          throw new Error('This banner changed while deletion was being prepared. Reload the banner list and try again.');
+        }
+        await db.updateTransaction({ transactionId: tx.$id, commit: true });
+      } catch (error) {
+        try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+        throw error;
+      }
       response.status(200).json({ deleted: true }); return;
     }
     const title = String(input.title ?? '').trim();
