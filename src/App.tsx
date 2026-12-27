@@ -622,8 +622,17 @@ function App() {
           </div>
           {adminAccessLoading ? (
             <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 28 }}>Verifying administrator access…</section>
+          ) : adminAllowed && accountUser ? (
+            <Suspense fallback={<section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading full administrator dashboard…</section>}>
+              <AccountDashboard
+                user={accountUser}
+                initialTab="dashboard"
+                onClose={() => { window.history.pushState({}, '', '/'); setAdminRoute(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}
+                onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAdminRoute(false); setActiveQuickLink(service); } }}
+              />
+            </Suspense>
           ) : adminAllowed ? (
-            <Suspense fallback={<section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading management centre…</section>}><StorefrontManagementCentre /></Suspense>
+            <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading administrator profile…</section>
           ) : (
             <section style={{ maxWidth: 520, margin: '8vh auto', background: '#fff', borderRadius: 16, padding: 28, boxShadow: '0 18px 60px #0003' }}>
               <h1 style={{ marginTop: 0, color: '#102746' }}>Administrator access</h1>
