@@ -1006,7 +1006,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
     <header className="lx-customer-topbar">
       <button className="lx-mobile-brand" onClick={() => navigateToTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
-      <div className="lx-customer-top-actions"><span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => navigateToTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : <span>{(user.name || user.email || 'C').trim().split(/\\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')}</span>}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
+      <div className="lx-customer-top-actions">{admin && <a className="lx-admin-view-storefront" href="/">View Storefront</a>}<span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => navigateToTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : <span>{(user.name || user.email || 'C').trim().split(/\\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')}</span>}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
     </header>
     <div className="lx-customer-dashboard-layout">
       {!admin && <aside className="lx-customer-sidebar">
@@ -1038,11 +1038,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
           ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
-          ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Users'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
-          ['__label__','','MARKETPLACE'],['storefront','▤','Storefront'],['catalogueAppearance','▦','Storefront Management Centre'],['admin','◇','Inventory'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
+          ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Customers'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
+          ['__label__','','MARKETPLACE'],['products','▤','Products'],['catalogueAppearance','▦','Catalogue Manager'],['admin','◇','Stock / Files'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
           ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
-          ['__label__','','PAYMENTS & FINANCE'],['payments','▣','OPay Orders'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
-          ['__label__','','CONFIGURATION'],['logsPrice','◇','Price Controls']
+          ['__label__','','PAYMENTS & FINANCE'],['payments','▣','Orders'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
+          ['__label__','','CONFIGURATION'],['logsPrice','◇','Settings']
         ].map(([key,icon,title])=>key==='__label__' ? <div key={title} className="lx-admin-nav-group-label">{title}</div> : <button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
         <div className="lx-admin-sidebar-bottom">
           <button className="lx-admin-logout" onClick={async()=>{try{await signOut();onClose();window.location.reload()}catch{setMessage('Sign out could not be completed.')}}}>⇥ Log out</button>
