@@ -2682,6 +2682,12 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-admin-dashboard .lx-admin-header-title span { font-size:10px; }
 }
 @media(max-width:390px) {
- .lx-admin-dashboard .lx-mobile-brand img { width:94px!important; }
- .lx-admin-dashboard .lx-admin-header-title { display:none; }
+ .lx-admin-dashboard .lx-customer-topbar { gap:5px; padding-left:8px!important; padding-right:8px!important; }
+ .lx-admin-dashboard .lx-mobile-brand img { width:64px!important; height:34px!important; }
+ .lx-admin-dashboard .lx-admin-header-title { display:grid; flex:1 1 auto; margin-left:0; }
+ .lx-admin-dashboard .lx-admin-header-title b { font-size:11px; white-space:nowrap; }
+ .lx-admin-dashboard .lx-admin-header-title span { font-size:9px; white-space:nowrap; }
+ .lx-admin-dashboard .lx-customer-top-actions { gap:4px; }
+ .lx-admin-dashboard .lx-admin-view-storefront { padding:6px 7px; font-size:10px; }
+ .lx-admin-dashboard .lx-customer-top-actions>button { padding:6px 7px; font-size:10px; white-space:nowrap; }
 }
