@@ -94,7 +94,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/auth/recovery/request' || p === '/api/auth/recovery/complete', handler: authRecovery },
   { match: (p) => p === '/api/auth/welcome', handler: authWelcome },
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
-  { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 5, handler: accountDownload },
+  { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 6, handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
   { match: (p) => p === '/api/admin/resend-status', handler: resendStatus },
   { match: (p, method) => p === '/api/admin/resend-test' && method === 'POST', handler: adminResendTest },

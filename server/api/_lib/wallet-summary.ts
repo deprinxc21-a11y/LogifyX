@@ -9,11 +9,13 @@ export function summarizeWallet(ledger: StoredRecord[], providerOrders: StoredRe
   const depositsKobo = ledger.filter(row => successful(row) && /top.?up|wallet funding|deposit|funding/.test(textOf(row)) && !/refund|adjustment/.test(textOf(row)) && String(row.type ?? '').toLowerCase() !== 'debit').reduce((sum,row)=>sum+amountOf(row),0);
   const marketplaceSpentKobo = ledger.filter(row => successful(row) && String(row.type ?? '').toLowerCase()==='debit' && /purchase from logifyx marketplace/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const providerSpentKobo = ledger.filter(row => successful(row) && /provider_finalization_capture/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
-  const refundsKobo = ledger.filter(row => successful(row) && /provider_cancellation_refund|provider_finalization_release|refund|wallet return/i.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
+  // Count actual wallet refunds only. A reservation release returns funds that were never captured,
+  // so it must not be counted as a refund in the reconciliation equation.
+  const refundsKobo = ledger.filter(row => successful(row) && /provider_cancellation_refund|marketplace_refund|refund|wallet return/i.test(textOf(row)) && !/provider_finalization_release/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   // Only refunds of captured purchases offset lifetime spend in the reconciliation equation.
   // Reservation releases were never counted as spend, so subtracting them again would
   // create a false mismatch even though the wallet balance is correct.
-  const capturedPurchaseRefundsKobo = ledger.filter(row => successful(row) && /provider_cancellation_refund/i.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
+  const capturedPurchaseRefundsKobo = ledger.filter(row => successful(row) && /provider_cancellation_refund|marketplace_refund/i.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const releasedKobo = ledger.filter(row => successful(row) && /provider_finalization_release/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const adjustmentCreditsKobo = ledger.filter(row => successful(row) && String(row.type ?? '').toLowerCase()==='credit' && !/top.?up|wallet funding|deposit|funding|refund|provider_finalization_release/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);
   const adjustmentDebitsKobo = ledger.filter(row => successful(row) && String(row.type ?? '').toLowerCase()==='debit' && !/purchase from logifyx marketplace/.test(textOf(row))).reduce((sum,row)=>sum+amountOf(row),0);

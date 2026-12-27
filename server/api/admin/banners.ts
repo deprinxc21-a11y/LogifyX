@@ -6,13 +6,33 @@ export default async function handler(request: Request, response: Response) {
     await requireAdmin(request);
     if (request.method === 'GET') {
       const banners = await listRecords<Banner>('logifyx_banners');
-      response.status(200).json({ banners: banners.sort((a,b) => Number(a.order ?? 0)-Number(b.order ?? 0)) }); return;
+      // The storefront settings document shares this table but is not a banner.
+      const publicBanners = banners.filter(banner => banner.id !== 'catalogue-appearance');
+      response.status(200).json({ banners: publicBanners.sort((a,b) => Number(a.order ?? 0)-Number(b.order ?? 0)) }); return;
     }
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
     const input = await request.json() as Record<string, unknown>, action = String(input.action ?? 'save'), id = String(input.id ?? '');
+    if (id === 'catalogue-appearance') { response.status(400).json({ error: 'This record is reserved for storefront settings.' }); return; }
     if (action === 'delete') {
+      // The catalogue appearance settings share this table under a reserved row ID.
+      // Never allow the banner manager to delete or overwrite that settings record.
+      if (id === 'catalogue-appearance') { response.status(400).json({ error: 'This record is reserved for storefront settings.' }); return; }
       if (!/^[a-zA-Z0-9._-]{1,36}$/.test(id)) { response.status(400).json({ error: 'Invalid banner ID.' }); return; }
-      await getTablesDB().deleteRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: id });
+      const existing = await getRecord<Banner>('logifyx_banners', id);
+      if (!existing) { response.status(404).json({ error: 'Banner not found.' }); return; }
+      const db = getTablesDB();
+      const tx = await db.createTransaction({ ttl: 60 });
+      try {
+        await db.deleteRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: id, transactionId: tx.$id });
+        const latest = await getRecord<Banner>('logifyx_banners', id);
+        if (!latest || JSON.stringify(latest) !== JSON.stringify(existing)) {
+          throw new Error('This banner changed while deletion was being prepared. Reload the banner list and try again.');
+        }
+        await db.updateTransaction({ transactionId: tx.$id, commit: true });
+      } catch (error) {
+        try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+        throw error;
+      }
       response.status(200).json({ deleted: true }); return;
     }
     const title = String(input.title ?? '').trim();
@@ -22,14 +42,35 @@ export default async function handler(request: Request, response: Response) {
     const description = String(input.description ?? '').trim();
     const safeDestination = /^https:\/\//i.test(destinationUrl);
     if (title.length > 100 || !imageUrl || !/^https:\/\//i.test(imageUrl) || imageUrl.length > 2000 || description.length > 240 || !safeDestination) { response.status(400).json({ error: 'Enter a valid banner image and destination link.' }); return; }
-    const banner = { id: id || crypto.randomUUID().replace(/-/g,'').slice(0,24), title, description, imageUrl, alt: String(input.alt ?? 'Homepage banner').slice(0,160), buttonText: 'Shop Now', destinationUrl, active: true, order: Math.max(0, Math.min(99, Number(input.order) || 0)), updatedAt: new Date().toISOString() };
+    const banner = { id: id || crypto.randomUUID().replace(/-/g,'').slice(0,24), title, description, imageUrl, alt: String(input.alt ?? 'Homepage banner').slice(0,160), buttonText: String(input.buttonText ?? 'Shop Now').trim().slice(0,40) || 'Shop Now', destinationUrl, active: input.active !== false, order: Math.max(0, Math.min(99, Number(input.order) || 0)), updatedAt: new Date().toISOString() };
     const existing = await getRecord<Banner>('logifyx_banners', banner.id);
-    if (existing) {
-      await getTablesDB().updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: existing.createdAt }), status: banner.active ? 'active' : 'inactive', createdAt: existing.createdAt || new Date().toISOString() }, permissions: ['read("any")'] });
-    } else {
-      // logifyx_banners has only payload, status and createdAt columns.
-      // Keep updatedAt inside the JSON payload; never send it as a table column.
-      await getTablesDB().createRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: new Date().toISOString() }), status: banner.active ? 'active' : 'inactive', createdAt: new Date().toISOString() }, permissions: ['read("any")'] });
+    const now = new Date().toISOString();
+    const createdAt = existing?.createdAt || now;
+    const persisted = { ...banner, createdAt };
+    const data = {
+      payload: JSON.stringify(persisted),
+      status: banner.active ? 'active' : 'inactive',
+      createdAt,
+    };
+    const db = getTablesDB();
+    const tx = await db.createTransaction({ ttl: 60 });
+    try {
+      if (existing) {
+        await db.updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data, permissions: ['read("any")'], transactionId: tx.$id });
+        const latest = await getRecord<Banner>('logifyx_banners', banner.id);
+        if (!latest || JSON.stringify(latest) !== JSON.stringify(existing)) {
+          throw new Error('This banner changed while it was being saved. Reload it and try again.');
+        }
+      } else {
+        await db.createRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data, permissions: ['read("any")'], transactionId: tx.$id });
+        if (await getRecord<Banner>('logifyx_banners', banner.id)) {
+          throw new Error('This banner was created by another administrator. Reload the banner list.');
+        }
+      }
+      await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    } catch (error) {
+      try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+      throw error;
     }
     response.status(200).json({ saved: true, banner });
   } catch (error) {

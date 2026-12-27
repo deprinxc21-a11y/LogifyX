@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
-import AccountDashboard from './AccountDashboard';
-import StorefrontManagementCentre from './StorefrontManagementCentre';
-import ServicePanel from './ServicePanel';
+const AccountDashboard = lazy(() => import('./AccountDashboard'));
+const StorefrontManagementCentre = lazy(() => import('./StorefrontManagementCentre'));
+const ServicePanel = lazy(() => import('./ServicePanel'));
 import {
   ArrowRight,
   BadgeCheck,
@@ -45,6 +45,9 @@ import {
 } from 'lucide-react';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
+
+// Customer checkout uses the single LogifyX-approved OPay account, not provider-supplied bank details.
+const OPAY_BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
 
 type LogsCategory = { id:number; name:string; description?:string; image?:string|null; price:string; currency?:string; available_quantity:number; parent_category?:{id:number;name:string} };
 type LogsParentCategory = { id:number; name:string; description?:string; image?:string|null; available_categories_count?:number };
@@ -271,7 +274,8 @@ function App() {
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [adminAllowed, setAdminAllowed] = useState(false);
-  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
+  const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
+  const [adminAccessLoading, setAdminAccessLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
@@ -296,8 +300,6 @@ function App() {
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
-  const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
-  const [adminAccessLoading, setAdminAccessLoading] = useState(true);
 
   useEffect(() => {
     const routeTitles: Record<string, string> = {
@@ -531,8 +533,8 @@ function App() {
         email,
         items: cartItems.map(product => ({ id: product.id, quantity: cart[product.id] })),
       });
-      if (!data.reference || !data.bank || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
-      setPendingOrder(data);
+      if (!data.reference || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
+      setPendingOrder({ reference: data.reference, amount: data.amount, bank: OPAY_BANK });
       setTransferReference('');
       setNotice('Order created. Transfer the exact amount to the OPay account shown below.');
     } catch (error) {
@@ -623,7 +625,7 @@ function App() {
           {adminAccessLoading ? (
             <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 28 }}>Verifying administrator access…</section>
           ) : adminAllowed ? (
-            <StorefrontManagementCentre />
+            <Suspense fallback={<section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading management centre…</section>}><StorefrontManagementCentre /></Suspense>
           ) : (
             <section style={{ maxWidth: 520, margin: '8vh auto', background: '#fff', borderRadius: 16, padding: 28, boxShadow: '0 18px 60px #0003' }}>
               <h1 style={{ marginTop: 0, color: '#102746' }}>Administrator access</h1>
@@ -649,7 +651,7 @@ function App() {
   return (
     <div className="site-shell">
 
-      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button onClick={() => setAdminPanelOpen(true)}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>}
+      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>}
       {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
@@ -963,7 +965,7 @@ function App() {
         </section>
 
       </main>
-      {catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      {!(accountOpen && adminAllowed) && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
         <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
@@ -1012,7 +1014,7 @@ function App() {
       </footer>}
 
       {activeQuickLink && (
-        <ServicePanel
+        <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading service catalogue…</section>}><ServicePanel
           key={activeQuickLink.title}
           isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
           isLoggedIn={Boolean(accountUser)}
@@ -1031,7 +1033,7 @@ function App() {
             if (accountUser) setAccountOpen(true);
             else { setAuthMode('signin'); setAuthOpen(true); }
           }}
-        />
+        /></Suspense>
       )}
       {selectedProduct && (
         <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
@@ -1104,7 +1106,7 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading your account…</section>}><AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} /></Suspense>}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
@@ -1211,13 +1213,6 @@ function App() {
           </aside>
         </div>
       )}
-      {adminAllowed && !adminPanelOpen && <button type="button" onClick={() => setAdminPanelOpen(true)} style={{position:'fixed',right:14,bottom:82,zIndex:9999,border:0,borderRadius:999,padding:'11px 15px',background:'#0b1d36',color:'#f5c451',boxShadow:'0 8px 28px rgba(0,0,0,.24)',fontWeight:850}}>Storefront Admin</button>}
-      {adminPanelOpen && adminAllowed && <div role="dialog" aria-modal="true" aria-label="Storefront Management Centre" style={{position:'fixed',inset:0,zIndex:10000,overflowY:'auto',background:'rgba(4,12,24,.82)',padding:'max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom))'}}>
-        <div style={{maxWidth:1500,margin:'0 auto',background:'#fff',borderRadius:16,padding:12,minHeight:'calc(100vh - 32px)'}}>
-          <div style={{display:'flex',justifyContent:'flex-end',position:'sticky',top:0,zIndex:2,paddingBottom:10,background:'#fff'}}><button type="button" onClick={() => setAdminPanelOpen(false)} style={{border:0,borderRadius:8,padding:'10px 16px',background:'#0b1d36',color:'#fff',fontWeight:800}}>Close Management Centre</button></div>
-          <StorefrontManagementCentre />
-        </div>
-      </div>}
     </div>
   );
 }

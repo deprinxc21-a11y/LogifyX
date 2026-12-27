@@ -50,21 +50,18 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     const findBalance = (value: any, depth = 0): { balance: number; currency: string } | null => {
-      if (depth > 5 || value == null) return null;
-      if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
-        const amount = Number(value);
-        return Number.isFinite(amount) && amount >= 0 ? { balance: amount, currency: 'NGN' } : null;
+      if (depth > 5 || value == null || typeof value !== 'object') return null;
+      const currency = typeof value.currency === 'string' ? value.currency.trim().toUpperCase()
+        : typeof value.currency_code === 'string' ? value.currency_code.trim().toUpperCase() : '';
+      for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance']) {
+        const rawAmount = value[key];
+        const amount = typeof rawAmount === 'number' ? rawAmount
+          : typeof rawAmount === 'string' && rawAmount.trim() !== '' ? Number(rawAmount) : NaN;
+        if (Number.isFinite(amount) && amount >= 0 && currency) return { balance: amount, currency };
       }
-      if (typeof value !== 'object') return null;
-      for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
-        if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
-          const amount = Number(value[key]);
-          if (Number.isFinite(amount) && amount >= 0) return { balance: amount, currency: String(value.currency || value.currency_code || 'NGN').toUpperCase() };
-        }
-      }
-      for (const key of ['data', 'result', 'wallet', 'user']) {
+      for (const key of ['data', 'result', 'wallet']) {
         const found = findBalance(value[key], depth + 1);
-        if (found) return { ...found, currency: String(value.currency || found.currency || 'NGN').toUpperCase() };
+        if (found) return found;
       }
       return null;
     };
@@ -72,8 +69,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     if (!upstream.ok || payload?.success === false || !parsed) {
       const status = upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502;
       response.status(status).json({
-        error: String(payload?.message || payload?.error || 'XclusivePlugs wallet balance could not be verified.'),
-        code: String(payload?.code || payload?.error_code || 'PROVIDER_WALLET_ERROR'),
+        error: 'XclusivePlugs wallet balance could not be verified from the provider response.',
+        code: 'PROVIDER_WALLET_SCHEMA_UNVERIFIED',
       });
       return;
     }

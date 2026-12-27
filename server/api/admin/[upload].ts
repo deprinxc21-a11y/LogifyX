@@ -31,7 +31,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     const allowed = isImage ? IMAGE_TYPES : DIGITAL_TYPES;
     const maxBytes = isImage ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
     if (!allowed.has(contentType) || !base64 || base64.length > Math.ceil(maxBytes * 4 / 3) + 8 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
-      response.status(400).json({ error: isImage ? 'Choose a JPG, PNG, WEBP or GIF image under 5 MB.' : 'Choose a PDF, ZIP, TXT, EPUB or Office document up to 10 MB.' });
+      response.status(400).json({ error: isImage ? 'Choose a JPG, PNG, WEBP or GIF image under 5 MB.' : 'Choose a supported PDF, ZIP, TXT, EPUB, Office document or image up to 10 MB.' });
       return;
     }
     const buffer = Buffer.from(base64, 'base64');
@@ -58,7 +58,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (imageUrl.protocol !== 'https:') throw new Error('Appwrite could not construct a public HTTPS image URL.');
       response.status(200).json({ imageUrl: publicImageUrl, path, fileName: file.name });
     } else {
-      response.status(200).json({ path, fileName: fileName || file.name, contentHash: createHash('sha256').update(buffer).digest('hex'), contentType });
+      response.status(200).json({ path, fileName: file.name, contentHash: createHash('sha256').update(buffer).digest('hex'), contentType });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The file upload could not be completed.';

@@ -40,9 +40,32 @@ export default async function handler(request:Request,response:ApiResponse) {
       const order=await getRecord<StoredRecord>(TABLES.providerOrders,reference);
       if(!order || order.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
       if(order.userId!==user.$id) { response.status(403).json({error:'This payment request belongs to another account.'}); return; }
-      if(order.paymentStatus!=='awaiting_customer_transfer') { response.status(409).json({error:'This payment request has already been submitted or processed.'}); return; }
+      if(order.paymentStatus!=='awaiting_customer_transfer' ||
+        (typeof order.transferReference==='string' && order.transferReference.trim())) {
+        response.status(409).json({error:'A transfer reference has already been submitted or this payment request has been processed.'}); return;
+      }
       const now=new Date().toISOString();
-      await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now});
+      const db=getTablesDB();
+      const tx=await db.createTransaction({ttl:60});
+      try {
+        await updateRecord(TABLES.providerOrders,reference,{
+          status:'awaiting_verification',paymentStatus:'awaiting_verification',
+          transferReference,transferSubmittedAt:now,updatedAt:now,
+        },tx.$id,{
+          kind:'esim',userId:user.$id,status:order.status,
+          paymentStatus:'awaiting_customer_transfer',transferReference:order.transferReference,
+          updatedAt:order.updatedAt,
+        });
+        await db.updateTransaction({transactionId:tx.$id,commit:true});
+      } catch(error) {
+        try { await db.updateTransaction({transactionId:tx.$id,rollback:true}); } catch {}
+        const latest=await getRecord<StoredRecord>(TABLES.providerOrders,reference);
+        if(!latest || latest.paymentStatus!=='awaiting_customer_transfer' ||
+          (typeof latest.transferReference==='string' && latest.transferReference.trim())) {
+          response.status(409).json({error:'A transfer reference has already been submitted or this payment request has been processed.'}); return;
+        }
+        throw error;
+      }
       response.status(200).json({submitted:true,paymentStatus:'awaiting_verification',message:'Transfer reference submitted. Your eSIM will only be ordered after LogifyX independently confirms the payment.'});
       return;
     }

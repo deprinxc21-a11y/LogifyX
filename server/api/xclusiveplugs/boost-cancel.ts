@@ -12,10 +12,25 @@ async function supplierRequest(path:string,method:'GET'|'POST',apiKey:string){
  if(!result.ok||!payload||payload.success===false){const code=String(payload?.code??'').toUpperCase();const error=new Error(code==='BOOST_CANCEL_UNAVAILABLE'?'This supplier order is no longer eligible for cancellation.':code==='BOOST_CANCEL_REJECTED'?'The supplier rejected the cancellation request.':'The supplier could not confirm this cancellation.');(error as any).status=result.status;throw error;}
  return payload.data??payload;
 }
-async function persistSupplierStatus(order:BoostOrder,status:string){
- const now=new Date().toISOString(),next={...order,details:{...(order.details??{}),supplierStatus:status},updatedAt:now};
- await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:order.id,data:{userId:order.userId,kind:order.kind,status:order.status,amountKobo:Number(order.amountKobo)||0,payload:JSON.stringify(next),createdAt:String(order.createdAt??now),updatedAt:now}});
- return next;
+async function persistSupplierStatus(order:BoostOrder,status:string,extraDetails:Record<string,unknown>={}){
+ const now=new Date().toISOString(),next={...order,details:{...(order.details??{}),...extraDetails,supplierStatus:status},updatedAt:now};
+ const db=getTablesDB(),tx=await db.createTransaction({ttl:60});
+ try{
+  await db.updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:order.id,data:{userId:order.userId,kind:order.kind,status:order.status,amountKobo:Number(order.amountKobo)||0,payload:JSON.stringify(next),createdAt:String(order.createdAt??now),updatedAt:now},transactionId:tx.$id});
+  const stagedAgainst=await getRecord<BoostOrder>(TABLES.providerOrders,order.id);
+  if(!stagedAgainst||stagedAgainst.status!==order.status||stagedAgainst.updatedAt!==order.updatedAt){
+   throw new Error('The boost order changed before supplier status could be saved.');
+  }
+  await db.updateTransaction({transactionId:tx.$id,commit:true});
+  return next;
+ }catch(error){
+  try{await db.updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}
+  const latest=await getRecord<BoostOrder>(TABLES.providerOrders,order.id);
+  if(latest&&latest.status===order.status&&latest.details?.supplierStatus===status&&latest.details?.cancelRequestedAt){
+   return latest;
+  }
+  throw error;
+ }
 }
 /** Refund/release only after the supplier confirms the cancellation outcome. */
 export default async function handler(request:Request,response:ApiResponse){
@@ -35,6 +50,7 @@ export default async function handler(request:Request,response:ApiResponse){
    if(!order.details?.cancelRequestedAt){response.status(409).json({error:'No cancellation request is awaiting confirmation.'});return;}
    supplier=await supplierRequest('/boost/orders/'+encodeURIComponent(order.providerOrderId)+'/check','POST',apiKey);
   }else{
+   if(order.details?.cancelRequestedAt){response.status(202).json({status:'cancel_pending',refunded:false,message:'A cancellation request is already awaiting supplier confirmation. Check its status before retrying; your wallet reservation remains held.'});return;}
    const current=await supplierRequest('/boost/orders/'+encodeURIComponent(order.providerOrderId),'GET',apiKey);
    const currentStatus=normalizedStatus(current.status),progress=Number(current.progress);
    const stillPending=/^(pending|queued|awaiting)$/i.test(currentStatus),deliveryNotStarted=!Number.isFinite(progress)||progress<=0;
@@ -51,11 +67,10 @@ export default async function handler(request:Request,response:ApiResponse){
     else await releaseProviderReservation(id,'Supplier confirmed Boost Socials cancellation before completion.');
     response.status(200).json({status:'cancelled',refunded:true,message:'The supplier confirmed cancellation. The full order amount has been returned to your LogifyX wallet.'});return;
    }
-   await persistSupplierStatus(order,confirmedStatus||status);
+   await persistSupplierStatus(order,confirmedStatus||status,{cancelRequestedAt:order.details?.cancelRequestedAt||new Date().toISOString()});
    response.status(202).json({status:confirmedStatus||status,refunded:false,message:'Cancellation is still being confirmed. Your reserved wallet amount remains held until confirmation.'});return;
   }
-  const now=new Date().toISOString(),next={...order,details:{...(order.details??{}),supplierStatus:status,...(action==='cancel'?{cancelRequestedAt:now}:{})},updatedAt:now};
-  await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:order.userId,kind:order.kind,status:order.status,amountKobo:Number(order.amountKobo)||0,payload:JSON.stringify(next),createdAt:String(order.createdAt??now),updatedAt:now}});
+  await persistSupplierStatus(order,status,action==='cancel'?{cancelRequestedAt:new Date().toISOString()}:{});
   response.status(202).json({status,refunded:false,message:'Cancellation request submitted. The supplier has not confirmed cancellation yet; funds remain reserved.'});
  }catch(error){const message=error instanceof Error?error.message:'',status=Number((error as any)?.status),authentication=message.toLowerCase().includes('authentication');response.status(status>=400&&status<500?409:authentication?401:502).json({error:authentication?'Please sign in to continue.':'The cancellation could not be confirmed. Please try again later.'});}
 }

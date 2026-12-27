@@ -116,10 +116,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(result.ok ? 200 : 400).json(result.ok ? { result: token } : safeProviderError(token, result.status));
         return;
       }
-      // Some balance providers return a bare numeric amount rather than JSON object.
-      if (action === 'balance' && /^\d+(?:\.\d+)?$/.test(token)) {
-        payload = { balance: Number(token), currency: 'NGN' };
-      } else {
+      {
         const contentType = result.headers.get('content-type') || '';
         if (/text\/html/i.test(contentType) || /^\s*<!doctype html|^\s*<html/i.test(token)) {
           const titleMatch = token.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
@@ -137,11 +134,11 @@ export default async function handler(request: Request, response: ApiResponse) {
           const preview = bodyBytes <= 200
             ? token
                 .replaceAll(apiKey, '[REDACTED_KEY]')
-                .replace(/([?&](?:api_key|token|key|secret|password)=)[^&\\s"'<>]*/gi, '$1[REDACTED]')
-                .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
-                .replace(/\\+?\\d[\\d ()-]{7,}\\d/g, '[REDACTED_PHONE]')
-                .replace(/[^\\x20-\\x7E]/g, '?')
-                .replace(/\\s+/g, ' ')
+                .replace(/([?&](?:api_key|token|key|secret|password)=)[^&\s"'<>]*/gi, '$1[REDACTED]')
+                .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+                .replace(/\+?\d[\d ()-]{7,}\d/g, '[REDACTED_PHONE]')
+                .replace(/[^\x20-\x7E]/g, '?')
+                .replace(/\s+/g, ' ')
                 .slice(0, 100)
             : undefined;
           trace('provider_returned_html', {
@@ -174,58 +171,55 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     if (action === 'balance') {
-      const findBalance = (value: any, depth = 0): number | null => {
-        if (depth > 5 || value == null) return null;
-        if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
-          const amount = Number(value);
-          return Number.isFinite(amount) && amount >= 0 ? amount : null;
+      const findBalance = (value: any, depth = 0): { amount: number; currency: string } | null => {
+        if (depth > 5 || value == null || typeof value !== 'object') return null;
+        const currency = typeof value.currency === 'string' ? value.currency.trim().toUpperCase()
+          : typeof value.currency_code === 'string' ? value.currency_code.trim().toUpperCase() : '';
+        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance']) {
+          const rawAmount = value[key];
+          const amount = typeof rawAmount === 'number' ? rawAmount
+            : typeof rawAmount === 'string' && rawAmount.trim() !== '' ? Number(rawAmount) : NaN;
+          if (Number.isFinite(amount) && amount >= 0 && currency) return { amount, currency };
         }
-        if (typeof value !== 'object') return null;
-        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
-          if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
-            const amount = Number(value[key]);
-            if (Number.isFinite(amount) && amount >= 0) return amount;
-          }
-        }
-        for (const key of ['data', 'result', 'wallet', 'user']) {
+        for (const key of ['data', 'result', 'wallet']) {
           const found = findBalance(value[key], depth + 1);
-          if (found !== null) return found;
+          if (found) return found;
         }
         return null;
       };
-      const balance = findBalance(payload);
-      trace(balance === null ? 'balance_parse_failed' : 'balance_parse_succeeded', { requestId, responseType: typeof payload, responseKeys: payload && typeof payload === 'object' ? Object.keys(payload as object).slice(0, 20) : [], numericBalanceFound: balance !== null });
-      if (balance === null) {
-        response.status(502).json({ error: 'SurePlugLogs balance response did not contain a numeric balance.', code: 'BALANCE_FIELD_NOT_FOUND', requestId });
+      const parsedBalance = findBalance(payload);
+      trace(parsedBalance === null ? 'balance_parse_failed' : 'balance_parse_succeeded', { requestId, responseType: typeof payload, responseKeys: payload && typeof payload === 'object' ? Object.keys(payload as object).slice(0, 20) : [], numericBalanceFound: parsedBalance !== null });
+      if (!parsedBalance) {
+        response.status(502).json({ error: 'SurePlugLogs balance or currency could not be verified from the provider response.', code: 'BALANCE_SCHEMA_UNVERIFIED', requestId });
         return;
       }
-      const currency = typeof payload === 'object' && payload !== null
-        ? String((payload as any).currency || (payload as any).currency_code || 'NGN').toUpperCase()
-        : 'NGN';
+      const balance = parsedBalance.amount;
+      const currency = parsedBalance.currency;
       response.status(200).json({ success: true, balance, currency, fetchedAt: new Date().toISOString(), requestId });
       return;
     }
 
     if (action === 'accounts') {
-      // The provider's account endpoint is not yet verified as a product feed.
-      // Return structure only: never expose account identifiers, balances,
-      // credentials, phone numbers, or other account values in the admin preview.
-      const summarizeShape = (value: unknown, depth = 0): unknown => {
-        if (depth >= 4) return Array.isArray(value) ? { type: 'array', count: value.length } : value === null ? null : typeof value;
-        if (Array.isArray(value)) {
-          return { type: 'array', count: value.length, sample: value.length ? summarizeShape(value[0], depth + 1) : null };
-        }
-        if (value && typeof value === 'object') {
-          const record = value as Record<string, unknown>;
+      // Return schema metadata only. Account values, credentials and personal data
+      // never leave the server during this read-only inspection.
+      const inspectShape = (value: unknown, depth = 0): unknown => {
+        if (depth >= 5) return { type: 'nested value' };
+        if (Array.isArray(value)) return {
+          type: 'array',
+          length: value.length,
+          itemShape: value.length ? inspectShape(value[0], depth + 1) : null,
+        };
+        if (value !== null && typeof value === 'object') {
+          const entries = Object.entries(value as Record<string, unknown>).slice(0, 40);
           return {
             type: 'object',
-            keys: Object.keys(record).slice(0, 40),
-            fields: Object.fromEntries(Object.entries(record).slice(0, 40).map(([key, child]) => [key, summarizeShape(child, depth + 1)])),
+            fields: Object.fromEntries(entries.map(([key, item]) => [key, inspectShape(item, depth + 1)])),
+            ...(Object.keys(value as object).length > 40 ? { truncatedFields: Object.keys(value as object).length - 40 } : {}),
           };
         }
-        return value === null ? null : typeof value;
+        return { type: value === null ? 'null' : typeof value };
       };
-      response.status(200).json({ inspection: summarizeShape(payload), valuesWithheld: true, catalogueVerified: false });
+      response.status(200).json({ inspection: inspectShape(payload), valuesWithheld: true, catalogueVerified: false });
       return;
     }
 

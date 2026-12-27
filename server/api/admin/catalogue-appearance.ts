@@ -39,11 +39,28 @@ export default async function handler(request: Request, response: Response) {
     const settings = clean(body.settings);
     const existing = await getRecord('logifyx_banners', ID);
     const now = new Date().toISOString();
-    const record = { settings, updatedAt:now, createdAt:existing?.createdAt || now };
-    if (existing) {
-      await getTablesDB().updateRow({ databaseId:DATABASE_ID, tableId:'logifyx_banners', rowId:ID, data:{ payload:JSON.stringify(record), status:'active', createdAt:existing.createdAt || now }, permissions:['read("any")'] });
-    } else {
-      await getTablesDB().createRow({ databaseId:DATABASE_ID, tableId:'logifyx_banners', rowId:ID, data:{ payload:JSON.stringify(record), status:'active', createdAt:now }, permissions:['read("any")'] });
+    const createdAt = existing?.createdAt || now;
+    const record = { settings, updatedAt:now, createdAt };
+    const data = { payload:JSON.stringify(record), status:'active', createdAt };
+    const db = getTablesDB();
+    const tx = await db.createTransaction({ ttl: 60 });
+    try {
+      if (existing) {
+        await db.updateRow({ databaseId:DATABASE_ID, tableId:'logifyx_banners', rowId:ID, data, permissions:['read("any")'], transactionId:tx.$id });
+        const latest = await getRecord('logifyx_banners', ID);
+        if (!latest || JSON.stringify(latest) !== JSON.stringify(existing)) {
+          throw new Error('Storefront settings changed while they were being saved. Reload the page and try again.');
+        }
+      } else {
+        await db.createRow({ databaseId:DATABASE_ID, tableId:'logifyx_banners', rowId:ID, data, permissions:['read("any")'], transactionId:tx.$id });
+        if (await getRecord('logifyx_banners', ID)) {
+          throw new Error('Storefront settings were created by another administrator. Reload the page.');
+        }
+      }
+      await db.updateTransaction({ transactionId:tx.$id, commit:true });
+    } catch (error) {
+      try { await db.updateTransaction({ transactionId:tx.$id, rollback:true }); } catch {}
+      throw error;
     }
     response.status(200).json({ saved:true, settings });
   } catch (error) {

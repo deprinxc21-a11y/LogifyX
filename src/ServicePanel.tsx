@@ -19,6 +19,9 @@ const fallbackCountries = ['Nigeria', 'United States', 'United Kingdom', 'Canada
 const platforms = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'X', 'Telegram'];
 const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Google', 'Other'];
 
+// eSIM checkout always displays the single approved LogifyX OPay account.
+const LOGIFYX_OPAY_ACCOUNT = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
+
 const SERVER2_PRICE_RULES: Record<string, Record<string, number>> = {
   'United States': {
     '*': 1215, 'Whatsapp': 1890, 'WhatsApp': 1890, 'WhatsApp PREMIUM': 4050,
@@ -401,12 +404,23 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           return payload;
         };
         const firstPage = await fetchPage(1);
-        const pageCount = Math.min(100, Math.max(1, Number(firstPage?.meta?.last_page ?? firstPage?.pagination?.last_page ?? 1) || 1));
-        if (pageCount === 1) return firstPage;
-        const laterPages = await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) => fetchPage(index + 2)));
+        const reportedPageCount = Math.max(1, Number(firstPage?.meta?.last_page ?? firstPage?.pagination?.last_page ?? 1) || 1);
+        // Bound total work per parent, but never silently describe a capped catalogue as complete.
+        const maxPagesPerParent = 500;
+        const pageCount = Math.min(maxPagesPerParent, reportedPageCount);
         const firstRows = rowsFrom(firstPage);
-        const laterRows = laterPages.flatMap(payload => rowsFrom(payload));
-        return { ...firstPage, data: [...firstRows, ...laterRows] };
+        const laterRows: any[] = [];
+        // Fetch in small batches to avoid overwhelming the supplier API.
+        for (let start = 2; start <= pageCount; start += 10) {
+          const end = Math.min(pageCount, start + 9);
+          const batch = await Promise.all(Array.from({ length: end - start + 1 }, (_, index) => fetchPage(start + index)));
+          laterRows.push(...batch.flatMap(payload => rowsFrom(payload)));
+        }
+        return {
+          ...firstPage,
+          data: [...firstRows, ...laterRows],
+          _logifyxPaginationIncomplete: reportedPageCount > maxPagesPerParent
+        };
       }));
       const successfulProducts = productResults.filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled');
       if (successfulProducts.length === 0 && queryableParents.length > 0) {
@@ -414,8 +428,14 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         throw failed?.reason || new Error('Could not load supplier products.');
       }
       const rows = successfulProducts.flatMap(result => rowsFrom(result.value));
-      if (productResults.some(result => result.status === 'rejected') && active) {
-        setCatalogueError('Some supplier categories could not be loaded. Available listings are still shown.');
+      const someCategoriesFailed = productResults.some(result => result.status === 'rejected');
+      const paginationWasCapped = successfulProducts.some(result => result.value?._logifyxPaginationIncomplete === true);
+      if ((someCategoriesFailed || paginationWasCapped) && active) {
+        const warnings = [
+          someCategoriesFailed ? 'Some supplier categories could not be loaded.' : '',
+          paginationWasCapped ? 'At least one category exceeds the safe 500-page loading limit; the catalogue is incomplete.' : ''
+        ].filter(Boolean);
+        setCatalogueError(warnings.join(' ') + ' Available listings are shown where loading succeeded. Please retry later.');
       }
       // No keyword, platform, category, currency or stock filtering: preserve every
       // supplier row. Invalid price/stock/ID data makes a row display-only, not invisible.
@@ -763,7 +783,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Data</span><b>{item.data}</b></div>
           <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,color:'#53647a'}}><span>Validity</span><b>{item.validity}</b></div>
           <div style={{marginTop:4,padding:10,borderRadius:9,background:'#fff7e8',color:'#75551e',fontSize:14,lineHeight:1.5}}><b>{item.priceNgn && Number.isFinite(item.priceNgn) ? '₦'+Math.round(item.priceNgn).toLocaleString('en-NG') : 'Naira price temporarily unavailable'}</b>{!item.priceNgn && <><br/><small>Pricing will appear when a valid live USD/NGN rate is available.</small></>}</div>
-          <button type="button" disabled={esimCheckoutBusy || item.priceNgn == null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}setEsimCheckoutBusy(true);setEsimCheckoutError('');setEsimCheckout(null);try{const {data:payload}=await api.post('/api/esimtrade/payment-intent',{slug:item.slug});setEsimCheckout({reference:payload.reference,amount:Number(payload.amount),bank:payload.bank});setEsimTransferReference('');setEsimTransferSubmitted(false);}catch(error){setEsimCheckoutError(describeServiceError(error));}finally{setEsimCheckoutBusy(false);}}} style={{minHeight:42,border:0,borderRadius:9,background:item.priceNgn!=null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:800,cursor:item.priceNgn!=null?'pointer':'not-allowed'}}>{esimCheckoutBusy?'Preparing OPay details…':!isLoggedIn?'Sign in to buy':'Continue with OPay'}</button>
+          <button type="button" disabled={esimCheckoutBusy || item.priceNgn == null} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}setEsimCheckoutBusy(true);setEsimCheckoutError('');setEsimCheckout(null);try{const {data:payload}=await api.post('/api/esimtrade/payment-intent',{slug:item.slug});setEsimCheckout({reference:payload.reference,amount:Number(payload.amount),bank:LOGIFYX_OPAY_ACCOUNT});setEsimTransferReference('');setEsimTransferSubmitted(false);}catch(error){setEsimCheckoutError(describeServiceError(error));}finally{setEsimCheckoutBusy(false);}}} style={{minHeight:42,border:0,borderRadius:9,background:item.priceNgn!=null?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:800,cursor:item.priceNgn!=null?'pointer':'not-allowed'}}>{esimCheckoutBusy?'Preparing OPay details…':!isLoggedIn?'Sign in to buy':'Continue with OPay'}</button>
         </article>)}
       </div>}
       {esimCheckoutError&&<p className="lx-catalogue-error" role="alert">{esimCheckoutError}</p>}
@@ -842,7 +862,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         })}
         {!visibleCategories.length&&!catalogueLoading&&!catalogueError&&<small style={{padding:12,color:'#68778b'}}>No matching categories.</small>}
       </div>
-      {!catalogueLoading&&!catalogueError&&logsProducts.length>0&&<div style={{display:'grid',gap:10,marginTop:5}}>
+      {!catalogueLoading&&logsProducts.length>0&&<div style={{display:'grid',gap:10,marginTop:5}}>
         <h3 style={{margin:'5px 0 0',fontSize:16,color:'#111'}}>{logsCategory==='All services'?'Available listings':logsCategory}</h3>
         {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',display:'flex',flexDirection:'column',minWidth:0}}>
           <div aria-hidden="true" style={{width:48,height:48,borderRadius:13,background:'#f1f3f6',display:'grid',placeItems:'center',marginBottom:10}}>{socialProductIcon(product.name,product.category,product.image)}</div>
@@ -857,7 +877,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         </article>)}
         {!visibleProducts.length&&<p style={{margin:0,padding:14,color:'#68778b',background:'#fff',borderRadius:12}}>No listings match this category or search.</p>}
       </div>}
-      {!catalogueLoading&&!catalogueError&&!logsProducts.length&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
+      {!catalogueLoading&&!logsProducts.length&&!catalogueError&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
       {selectedLogsProduct&&<div role="dialog" aria-modal="true" aria-label="Social Logs product details" style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(5,18,38,.62)',display:'grid',placeItems:'center',padding:18}} onClick={()=>setSelectedLogsProduct(null)}><section onClick={event=>event.stopPropagation()} style={{width:'min(440px,100%)',maxHeight:'85vh',overflowY:'auto',background:'#fff',borderRadius:18,padding:22,boxShadow:'0 20px 60px rgba(0,0,0,.25)'}}><button type="button" onClick={()=>setSelectedLogsProduct(null)} aria-label="Close product details" style={{float:'right',border:0,background:'transparent',fontSize:24,cursor:'pointer'}}>×</button><small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.1em'}}>{selectedLogsProduct.category}</small><h3 style={{color:'#102746',fontSize:21,margin:'10px 0'}}>{selectedLogsProduct.name}</h3><p style={{color:'#65748a',lineHeight:1.65,fontSize:14}}>{selectedLogsProduct.description||'Supplier product details and current availability.'}</p><strong style={{display:'block',fontSize:25,color:'#102746',margin:'16px 0 6px'}}>{selectedLogsProduct.price>0?'₦'+selectedLogsProduct.price.toLocaleString('en-NG'):'Price unavailable'}</strong><small style={{color:'#68778b'}}>Available stock: {selectedLogsProduct.stock}</small>{logsPurchaseMessage&&<p role="status" style={{padding:12,borderRadius:10,background:'#f1f5f9',color:'#263b55',fontSize:13,lineHeight:1.5}}>{logsPurchaseMessage}</p>}<button type="button" disabled={logsPurchaseBusy||!selectedLogsProduct.purchasable} onClick={async()=>{if(!isLoggedIn){onRequireLogin();return;}if(!onPurchaseLogs)return;setLogsPurchaseBusy(true);setLogsPurchaseMessage('');try{const message=await onPurchaseLogs(selectedLogsProduct);setLogsPurchaseMessage(message||'Purchase request submitted. Check your order history for the latest status.');}catch(error){setLogsPurchaseMessage(describeServiceError(error));}finally{setLogsPurchaseBusy(false);}}} style={{width:'100%',minHeight:48,marginTop:18,border:0,borderRadius:10,background:'#102746',color:'#fff',fontWeight:900,cursor:'pointer',opacity:(logsPurchaseBusy||!selectedLogsProduct.purchasable)?0.6:1}}>{logsPurchaseBusy?'Processing securely…':!selectedLogsProduct.purchasable?'Unavailable for purchase':!isLoggedIn?'Sign in to purchase':'Purchase with wallet'}</button></section></div>}
     </div>;
   } else if (title === 'Number History') {

@@ -1,5 +1,5 @@
 import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
-import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation } from '../_lib/provider-wallet.js';
+import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation, saveSmsPendingState } from '../_lib/provider-wallet.js';
 
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -18,6 +18,7 @@ export default async function handler(request:Request,response:ApiResponse){
     if(!order||order.userId!==user.$id||order.kind!=='sms'){response.status(404).json({error:'Number order not found.'});return;}
     if(order.status==='released'){response.status(200).json({status:'cancelled',refunded:true,message:'The number order has already been cancelled and the reserved amount returned to your wallet.'});return;}
     if(order.status!=='provider_pending'||!order.providerOrderId){response.status(409).json({error:'This number order is not eligible for cancellation. Contact support if you need help.'});return;}
+    if(order.details?.cancelConfirmationPending===true){response.status(202).json({status:'cancel_pending',refunded:false,message:'A cancellation request is already awaiting supplier confirmation. Check the number status before requesting cancellation again; your wallet reservation remains held.'});return;}
     let prior:any={};
     if(order.deliveryCiphertext){try{prior=decryptLogsDelivery(order.deliveryCiphertext) as any;}catch{response.status(409).json({error:'The number order cannot be safely verified for cancellation. Contact support.'});return;}}
     if(prior?.code){response.status(409).json({error:'An SMS code has already been received. This number can no longer be cancelled.'});return;}
@@ -39,6 +40,10 @@ export default async function handler(request:Request,response:ApiResponse){
     const checkResponse=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(String(order.providerOrderId))+'/check',{method:'POST',headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
     const checkRaw=await checkResponse.text();let checkPayload:any=null;try{checkPayload=JSON.parse(checkRaw);}catch{}
     if(!checkResponse.ok||!checkPayload||checkPayload.success===false){
+      // Persist the accepted cancellation request even when the supplier's
+      // immediate status check is unavailable. Keep funds reserved until a
+      // later check confirms the final supplier outcome.
+      await saveSmsPendingState(id,{details:{cancelRequestedAt:new Date().toISOString(),cancelConfirmationPending:true}});
       response.status(202).json({status:'cancel_pending',refunded:false,message:'Cancellation was submitted. The supplier has not yet confirmed the final status; your wallet reservation remains held safely.'});
       return;
     }
@@ -46,10 +51,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const status=String(result.status??'').toLowerCase();
     const code=result.code==null?'':String(result.code);
     const confirmedNoCode=!code&&(['cancelled','canceled','refunded','expired'].includes(status)||result.refunded===true);
-    const {getTablesDB}=await import('../_lib/appwrite.js');
-    const now=new Date().toISOString();
-    const updated={...order,details:{...(order.details??{}),providerStatus:status,refunded:Boolean(result.refunded),cancelRequestedAt:now},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId}),updatedAt:now};
-    await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,providerOrderId:String(order.providerOrderId),payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
+    await saveSmsPendingState(id,{details:{providerStatus:status,refunded:Boolean(result.refunded),cancelRequestedAt:new Date().toISOString()},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId})});
     if(confirmedNoCode){
       await markProviderFailed(id,'Supplier confirmed number cancellation or expiry without an SMS code.');
       await releaseProviderReservation(id,'Supplier confirmed number cancellation without an SMS code; customer wallet reservation returned.');

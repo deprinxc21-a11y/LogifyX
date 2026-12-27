@@ -9,7 +9,10 @@ type ProductRecord = StoredRecord & {
   imageUrl?: string;
   oldPrice?: number;
   badge?: string;
+  rating?: number;
   tag?: string;
+  duration?:string;
+  warranty?:string;
   featured?: boolean;
   digitalFilePath?: string;
   digitalFileName?: string;
@@ -17,7 +20,7 @@ type ProductRecord = StoredRecord & {
 
 type InventoryRecord = StoredRecord & { productId: number; status: string; orderId?:string; reservationExpiresAt?:string };
 
-const PRODUCTS: Record<number, Omit<ProductRecord, 'id'>> = {
+export const PRODUCTS: Record<number, Omit<ProductRecord, 'id'>> = {
   1: { name: 'Telegram Premium Gift — 3 Months', price: 0, published: false, oldPrice: 22000, category: 'Telegram Premium', description: 'A three-month Telegram Premium gift plan. Confirm recipient details and availability before fulfilment.', badge: 'Featured', tag: 'PREMIUM GIFT' },
   2: { name: 'Telegram Premium Gift — 6 Months', price: 0, published: false, oldPrice: 39000, category: 'Telegram Premium', description: 'A six-month Telegram Premium gift plan for a recipient username you provide.', badge: 'Popular', tag: 'PREMIUM GIFT' },
   3: { name: 'Telegram Premium Gift — 12 Months', price: 0, published: false, oldPrice: 65000, category: 'Telegram Premium', description: 'A twelve-month Telegram Premium gift plan. Availability is confirmed before fulfilment.', badge: 'Best value', tag: 'ANNUAL PLAN' },
@@ -37,12 +40,16 @@ type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown
 
 export default async function handler(_request: unknown, response: ApiResponse) {
   try {
-    const [saved, inventory, orders, appearance] = await Promise.all([
+    const [saved, inventory, orders, storefrontRow] = await Promise.all([
       listRecords<ProductRecord>(TABLES.catalogue),
       listRecords<InventoryRecord>(TABLES.inventory),
       listRecords<StoredRecord>(TABLES.orders),
       getRecord<StoredRecord>('logifyx_banners', 'catalogue-appearance'),
     ]);
+    const storefront = storefrontRow?.settings && typeof storefrontRow.settings === 'object' ? storefrontRow.settings as Record<string, unknown> : {};
+    const disabledProducts = new Set(Array.isArray(storefront.disabledProductIds) ? storefront.disabledProductIds.map(String) : []);
+    const disabledCategories = new Set(Array.isArray(storefront.disabledCategories) ? storefront.disabledCategories.map((value: unknown) => String(value).trim().toLowerCase()) : []);
+    const storeAvailable = storefront.storeEnabled !== false && storefront.catalogueEnabled !== false;
     const ordersById=new Map(orders.map(order=>[String(order.id),order]));
     const nowMs=Date.now();
     const overrides = new Map(saved.map(item => [Number(item.id), item]));
@@ -58,7 +65,6 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       const override = overrides.get(id);
       return {
         imageUrl: '',
-        rating: 0,
         featured: false,
         ...product,
         ...(override ?? {}),
@@ -68,18 +74,12 @@ export default async function handler(_request: unknown, response: ApiResponse) 
     });
     const custom = saved.filter(item => !PRODUCTS[Number(item.id)]).map(item => ({
       imageUrl: '',
-      rating: 0,
       featured: false,
       ...item,
       id: Number(item.id),
       availableStock: available.get(Number(item.id)) ?? 0,
     }));
-    const settings = appearance?.settings && typeof appearance.settings === 'object' ? appearance.settings as Record<string, unknown> : {};
-    const disabledIds = new Set(Array.isArray(settings.disabledProductIds) ? settings.disabledProductIds.map(String) : []);
-    const disabledCategories = new Set(Array.isArray(settings.disabledCategories) ? settings.disabledCategories.map(value => String(value).trim().toLowerCase()) : []);
-    const publicProducts = settings.storeEnabled === false || settings.catalogueEnabled === false ? [] : [...base, ...custom]
-      .filter(product => product.published !== false && !disabledIds.has(String(product.id)) && !(product.category && disabledCategories.has(String(product.category).trim().toLowerCase())) && (settings.showOutOfStock === false ? Number(product.availableStock || 0) > 0 : true))
-      .map(({ digitalFilePath, digitalFileName, ...product }) => product);
+    const publicProducts = storeAvailable ? [...base, ...custom].filter(product => product.published !== false && !disabledProducts.has(String(product.id)) && !disabledCategories.has(String(product.category || '').trim().toLowerCase()) && (storefront.showOutOfStock !== false || Number(product.availableStock || 0) > 0)).map(({ digitalFilePath, digitalFileName, ...product }) => product) : [];
     response.status(200).json({ products: publicProducts });
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : 'Could not load products.' });

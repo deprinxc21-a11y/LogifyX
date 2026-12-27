@@ -5,12 +5,16 @@ type Product = StoredRecord & { digitalFilePath?:string; digitalFileName?:string
 type ApiResponse = { status:(code:number)=>ApiResponse; json:(body:unknown)=>void };
 
 type InventoryItem = StoredRecord & {productId:number;account:string;password?:string;notes?:string;status:string;createdAt?:string;orderId?:string;filePath?:string;fileName?:string;fileMimeType?:string};
-async function buildFulfilment(order:Order) {
+async function buildFulfilment(order:Order,allowAvailableStock=false) {
   const inventory = await listRecords<InventoryItem>(TABLES.inventory);
   const totalQuantity=order.items.reduce((sum,line)=>sum+Number(line.quantity||0),0);
   const reservedIds=Array.isArray(order.reservedInventoryIds)?order.reservedInventoryIds:[];
   const reserved=reservedIds.length?inventory.filter(item=>reservedIds.includes(item.id)&&item.status==='reserved'&&item.orderId===order.id):[];
-  const available = reservedIds.length?reserved:inventory.filter(item=>item.status==='available');
+  // Initial approval must use only stock reserved for this order. A paid order
+  // awaiting stock may later be retried with newly imported available stock.
+  const available = allowAvailableStock
+    ? [...reserved,...inventory.filter(item=>item.status==='available')]
+    : reservedIds.length?reserved:inventory.filter(item=>item.status==='available');
   const assignments:InventoryItem[]=[];
   const used=new Set<string>();
   for (const line of order.items) {
@@ -57,7 +61,20 @@ export default async function handler(request:Request,response:ApiResponse){
       if(currentRequest.status!=='submitted'){response.status(409).json({error:'This refund request has already been reviewed.',refundRequest:currentRequest});return;}
       const now=new Date().toISOString();
       const nextRequest={...currentRequest,status:refundAction==='approve'?'approved_pending_payout':'rejected',reviewedAt:now,reviewedBy:admin.email};
-      await updateRecord(TABLES.orders,refundReference,{refundRequest:nextRequest,updatedAt:now},undefined,{refundRequest:currentRequest});
+      // Serialize competing approve/reject requests against the same refund state.
+      const reviewDb=getTablesDB();
+      const reviewTx=await reviewDb.createTransaction({ttl:60});
+      try{
+        await updateRecord(TABLES.orders,refundReference,{refundRequest:nextRequest,updatedAt:now},reviewTx.$id,{refundRequest:currentRequest});
+        await reviewDb.updateTransaction({transactionId:reviewTx.$id,commit:true});
+      }catch(error){
+        try{await reviewDb.updateTransaction({transactionId:reviewTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+        const latest=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference);
+        if(latest?.refundRequest?.status!=='submitted'){
+          response.status(409).json({error:'This refund request has already been reviewed.',refundRequest:latest?.refundRequest||null});return;
+        }
+        throw error;
+      }
       let reviewEmailStatus='not_configured';
       const reviewEmail=await getUserEmailById(String(currentRequest.customerId||refundOrder.userId||''))||'';
       const reviewKey=process.env.RESEND_API_KEY?.trim(),reviewFrom=process.env.RESEND_FROM_EMAIL?.trim();
@@ -71,9 +88,30 @@ export default async function handler(request:Request,response:ApiResponse){
           reviewEmailStatus=sent.ok?'accepted':'failed';
         }catch{reviewEmailStatus='failed';}
       }
-      const reviewedRequest={...nextRequest,reviewEmailStatus,reviewEmailUpdatedAt:new Date().toISOString()};
-      try{await updateRecord(TABLES.orders,refundReference,{refundRequest:reviewedRequest,updatedAt:new Date().toISOString()});}catch{}
-      response.status(200).json({reviewed:true,refundRequest:reviewedRequest,refundCredited:false,reviewEmailStatus,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
+      // Persist email metadata without overwriting a payout that may have
+      // completed while the email request was in flight. Merge into the latest
+      // refund state and commit against that exact state transactionally.
+      let responseRefundRequest: Record<string, any> = nextRequest;
+      try{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference);
+        const latestRequest=latestOrder?.refundRequest;
+        if(latestRequest){
+          responseRefundRequest={...latestRequest,reviewEmailStatus,reviewEmailUpdatedAt:new Date().toISOString()};
+          const emailMetaDb=getTablesDB();
+          const emailMetaTx=await emailMetaDb.createTransaction({ttl:60});
+          try{
+            await updateRecord(TABLES.orders,refundReference,{refundRequest:responseRefundRequest,updatedAt:new Date().toISOString()},emailMetaTx.$id,{refundRequest:latestRequest});
+            await emailMetaDb.updateTransaction({transactionId:emailMetaTx.$id,commit:true});
+          }catch(error){
+            try{await emailMetaDb.updateTransaction({transactionId:emailMetaTx.$id,rollback:true});}catch{}
+            throw error;
+          }
+        }
+      }catch{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,refundReference).catch(()=>null);
+        responseRefundRequest=latestOrder?.refundRequest||nextRequest;
+      }
+      response.status(200).json({reviewed:true,refundRequest:responseRefundRequest,refundCredited:responseRefundRequest.status==='processed',reviewEmailStatus,message:refundAction==='approve'?'Refund request approved for payout review. No wallet credit has been made.':'Refund request rejected.'});
       return;
     }
     const payoutMatch=path.match(/\/api\/admin\/orders\/([^/?]+)\/refund-payout/);
@@ -126,8 +164,29 @@ export default async function handler(request:Request,response:ApiResponse){
           emailStatus=sent.ok?'accepted':'failed';
         }catch{emailStatus='failed';}
       }
-      const finalRefund={...nextRefund,emailStatus,emailUpdatedAt:new Date().toISOString()};
-      try{await updateRecord(TABLES.orders,orderId,{refundRequest:finalRefund,updatedAt:new Date().toISOString()});}catch{}
+      // Update only notification metadata on the latest refund state. Never
+      // write the pre-email order snapshot after the wallet-credit transaction:
+      // another admin action may have updated unrelated order fields meanwhile.
+      let finalRefund:Record<string,any>={...nextRefund,emailStatus,emailUpdatedAt:new Date().toISOString()};
+      try{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,orderId);
+        const latestRequest=latestOrder?.refundRequest;
+        if(latestRequest?.status==='processed'){
+          finalRefund={...latestRequest,emailStatus,emailUpdatedAt:new Date().toISOString()};
+          const metadataDb=getTablesDB();
+          const metadataTx=await metadataDb.createTransaction({ttl:60});
+          try{
+            await updateRecord(TABLES.orders,orderId,{refundRequest:finalRefund,updatedAt:new Date().toISOString()},metadataTx.$id,{refundRequest:latestRequest});
+            await metadataDb.updateTransaction({transactionId:metadataTx.$id,commit:true});
+          }catch(error){
+            try{await metadataDb.updateTransaction({transactionId:metadataTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+            throw error;
+          }
+        }
+      }catch{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,orderId).catch(()=>null);
+        finalRefund=latestOrder?.refundRequest||finalRefund;
+      }
       response.status(200).json({processed:true,amountKobo,destination:'LogifyX wallet',refundRequest:finalRefund,emailStatus});
       return;
     }
@@ -150,7 +209,38 @@ export default async function handler(request:Request,response:ApiResponse){
       }catch(error){try{await getTablesDB().updateTransaction({transactionId:tx.$id,rollback:true});}catch{/* transaction may already be closed */}throw error;}
       response.status(200).json({rejected:true,stockReleased:true});return;
     }
-    if(order.status==='paid'){response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:order.fulfillmentStatus});return;}
+    if(order.status==='paid'){
+      if(order.paymentStatus!=='approved_manually'||order.fulfillmentStatus!=='awaiting_stock'){
+        response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:order.fulfillmentStatus});return;
+      }
+      const retryPlan=await buildFulfilment(order,true);
+      if(retryPlan.status!=='delivered'){
+        response.status(409).json({error:'This order is paid but there is still not enough available stock to complete delivery.',fulfillmentStatus:'awaiting_stock'});return;
+      }
+      const retryNow=new Date().toISOString();
+      const retryTx=await getTablesDB().createTransaction();
+      try{
+        for(const stock of retryPlan.assignments){
+          await updateRecord(TABLES.inventory,stock.id,{
+            status:'sold',orderId:reference,customerEmail:order.email,
+            assignedToUserId:order.userId||'',soldAt:retryNow,
+          },retryTx.$id,{status:stock.status,orderId:stock.status==='reserved'?reference:stock.orderId});
+        }
+        await updateRecord(TABLES.orders,reference,{
+          fulfillmentStatus:'delivered',
+          deliveredAccounts:retryPlan.deliveredAccounts,
+          deliveredFiles:retryPlan.deliveredFiles,
+          deliveredAt:retryNow,
+          fulfillmentRetriedAt:retryNow,
+          fulfillmentRetriedBy:admin.email,
+        },retryTx.$id,{status:'paid',paymentStatus:'approved_manually',fulfillmentStatus:'awaiting_stock'});
+        await getTablesDB().updateTransaction({transactionId:retryTx.$id,commit:true});
+      }catch(error){
+        try{await getTablesDB().updateTransaction({transactionId:retryTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+        throw error;
+      }
+      response.status(200).json({approved:true,alreadyApproved:true,fulfillmentStatus:'delivered',fulfillmentRetried:true});return;
+    }
     if(order.paymentStatus!=='awaiting_verification'||!order.transferReference){response.status(409).json({error:'Customer has not submitted a transfer reference.'});return;}
     const plan=await buildFulfilment(order);
     const now=new Date().toISOString();
