@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 import AccountDashboard from './AccountDashboard';
+import StorefrontManagementCentre from './StorefrontManagementCentre';
 import ServicePanel from './ServicePanel';
 import {
   ArrowRight,
@@ -272,6 +273,10 @@ function App() {
   const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
+  const [adminAllowed, setAdminAllowed] = useState(false);
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
+  const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
+  const [adminAccessLoading, setAdminAccessLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
@@ -306,6 +311,7 @@ function App() {
     };
     const syncRoute = () => {
       setSocialLogsPage(window.location.pathname === '/social-logs');
+      setAdminRoute(window.location.pathname === '/admin');
       const title = routeTitles[window.location.pathname];
       if (title) setActiveQuickLink(quickLinks.find(item => item.title === title) ?? null);
       else setActiveQuickLink(null);
@@ -332,6 +338,22 @@ function App() {
       } else setProductsError('The catalogue response was incomplete.');
     }).catch(() => { setProducts([]); setProductsError('The catalogue could not be loaded. Please refresh to try again.'); }).finally(() => setProductsLoading(false));
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (adminRoute) setAdminAccessLoading(true);
+    if (!accountUser) {
+      setAdminAllowed(false);
+      setAdminPanelOpen(false);
+      if (adminRoute) setAdminAccessLoading(false);
+      return () => { active = false; };
+    }
+    api.get('/api/admin/access')
+      .then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); })
+      .catch(() => { if (active) setAdminAllowed(false); })
+      .finally(() => { if (active && adminRoute) setAdminAccessLoading(false); });
+    return () => { active = false; };
+  }, [accountUser?.userId, adminRoute]);
 
   useEffect(() => {
     if (homepageBanners.length < 2) { setActiveBanner(0); return; }
@@ -592,6 +614,40 @@ function App() {
       return next;
     });
   };
+
+  if (adminRoute) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#071326', color: '#172b49', padding: 'clamp(16px, 3vw, 36px)' }}>
+        <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20, color: '#fff' }}>
+            <strong style={{ letterSpacing: 1 }}>LOGIFYX · ADMINISTRATION</strong>
+            <a href='/' style={{ color: '#f2c66d', fontWeight: 700, textDecoration: 'none' }}>← Return to storefront</a>
+          </div>
+          {adminAccessLoading ? (
+            <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 28 }}>Verifying administrator access…</section>
+          ) : adminAllowed ? (
+            <StorefrontManagementCentre />
+          ) : (
+            <section style={{ maxWidth: 520, margin: '8vh auto', background: '#fff', borderRadius: 16, padding: 28, boxShadow: '0 18px 60px #0003' }}>
+              <h1 style={{ marginTop: 0, color: '#102746' }}>Administrator access</h1>
+              <p style={{ color: '#526176', lineHeight: 1.6 }}>Sign in with your LogifyX administrator account. The server verifies administrator access; a customer account alone cannot open this centre.</p>
+              {!accountUser ? (
+                <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  <label style={{ display: 'grid', gap: 6 }}>Email address<input type='email' autoComplete='username' value={authEmail} onChange={event => setAuthEmail(event.target.value)} required /></label>
+                  <label style={{ display: 'grid', gap: 6 }}>Password<input type='password' autoComplete='current-password' value={authPassword} onChange={event => setAuthPassword(event.target.value)} required /></label>
+                  {authError && <p role='alert' style={{ color: '#b42318' }}>{authError}</p>}
+                  <button type='submit' disabled={authBusy} className='button button-gold'>{authBusy ? 'Signing in…' : 'Sign in securely'}</button>
+                </form>
+              ) : (
+                <p role='alert' style={{ color: '#b42318' }}>This signed-in account is not authorised to access the management centre.</p>
+              )}
+              <button type='button' onClick={() => { setAdminAccessLoading(true); api.get('/api/admin/access').then(({ data }) => setAdminAllowed(data?.allowed === true)).catch(() => setAdminAllowed(false)).finally(() => setAdminAccessLoading(false)); }} style={{ marginTop: 12, padding: '10px 14px', border: '1px solid #d6deea', borderRadius: 9, background: '#fff', cursor: 'pointer' }}>Check access again</button>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="site-shell">
@@ -1051,6 +1107,13 @@ function App() {
           </section>
         </div>
       )}
+      {adminAllowed && !adminPanelOpen && <button type="button" onClick={() => setAdminPanelOpen(true)} style={{position:'fixed',right:14,bottom:82,zIndex:9999,border:0,borderRadius:999,padding:'11px 15px',background:'#0b1d36',color:'#f5c451',boxShadow:'0 8px 28px rgba(0,0,0,.24)',fontWeight:850}}>Storefront Admin</button>}
+      {adminPanelOpen && adminAllowed && <div role="dialog" aria-modal="true" aria-label="Storefront Management Centre" style={{position:'fixed',inset:0,zIndex:10000,overflowY:'auto',background:'rgba(4,12,24,.82)',padding:'max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom))'}}>
+        <div style={{maxWidth:1500,margin:'0 auto',background:'#fff',borderRadius:16,padding:12,minHeight:'calc(100vh - 32px)'}}>
+          <div style={{display:'flex',justifyContent:'flex-end',position:'sticky',top:0,zIndex:2,paddingBottom:10,background:'#fff'}}><button type="button" onClick={() => setAdminPanelOpen(false)} style={{border:0,borderRadius:8,padding:'10px 16px',background:'#0b1d36',color:'#fff',fontWeight:800}}>Close Management Centre</button></div>
+          <StorefrontManagementCentre />
+        </div>
+      </div>}
       {accountOpen && accountUser && <AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
       {notice && (
         <div className="toast">
