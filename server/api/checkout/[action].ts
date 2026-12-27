@@ -14,6 +14,30 @@ type InventoryItem = StoredRecord & { productId:number; account:string; password
 const BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
+async function commitOrderPaymentReview(
+  reference:string,order:Order,action:'approve'|'reject',adminEmail:string,now:string,
+):Promise<void> {
+  if(order.status!=='pending'||order.paymentStatus!=='awaiting_verification'||
+    typeof order.transferReference!=='string'||!order.transferReference.trim()) {
+    throw new Error('This order is no longer awaiting verification of its submitted transfer reference.');
+  }
+  const db=getTablesDB();
+  const tx=await db.createTransaction({ttl:60});
+  try {
+    await updateRecord(TABLES.orders,reference,action==='approve'
+      ? {status:'paid',paymentStatus:'approved_manually',paidAt:now,approvedAt:now,approvedBy:adminEmail,approvedTransferReference:order.transferReference}
+      : {status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:adminEmail,rejectedTransferReference:order.transferReference},
+      tx.$id,{
+        status:'pending',paymentStatus:'awaiting_verification',
+        transferReference:order.transferReference,
+      });
+    await db.updateTransaction({transactionId:tx.$id,commit:true});
+  } catch(error) {
+    try { await db.updateTransaction({transactionId:tx.$id,rollback:true}); } catch {}
+    throw new Error('This order changed during payment review. Refresh and verify the original OPay transfer reference.');
+  }
+}
+
 async function fulfil(reference: string, order: Order) {
   if (order.fulfillmentStatus === 'delivered') return 'delivered';
   const inventory = await listRecords<InventoryItem>(TABLES.inventory);
@@ -117,7 +141,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!order) { response.status(404).json({ error: 'Order not found.' }); return; }
       if (action === 'reject') {
         if (order.status === 'paid') { response.status(409).json({ error: 'A paid order cannot be rejected.' }); return; }
-        await updateRecord(TABLES.orders, order.id, { status: 'payment_rejected', paymentStatus: 'rejected', rejectedAt: new Date().toISOString() });
+        await commitOrderPaymentReview(order.id,order,'reject', 'admin', new Date().toISOString());
         response.status(200).json({ rejected: true });
         return;
       }
@@ -130,7 +154,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(409).json({ error: 'Customer has not submitted a transfer reference.' }); return;
       }
       const paidAt = new Date().toISOString();
-      await updateRecord(TABLES.orders, order.id, { status: 'paid', paymentStatus: 'approved_manually', paidAt, approvedAt: paidAt, approvedBy: 'deprinxc21@gmail.com' });
+      await commitOrderPaymentReview(order.id,order,'approve','admin',paidAt);
       const fulfillmentStatus = await fulfil(order.id, { ...order, status: 'paid' });
       response.status(200).json({ approved: true, fulfillmentStatus });
       return;
