@@ -6,7 +6,7 @@ type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,
 type EsimPayment = StoredRecord & {
   kind?:string; userId?:string; status?:string; paymentStatus?:string; transferReference?:string;
   amountKobo?:number; details?:Record<string,any>; supplierOrderStatus?:string; providerOrderId?:string;
-  updatedAt?:string;
+  createdAt?:string; updatedAt?:string;
 };
 const BASE_URL=(process.env.ESIMTRADE_BASE_URL||'https://api.esimtrade.com/api/v1').replace(/\/+$/,'');
 
