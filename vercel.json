@@ -132,6 +132,10 @@
     {
       "source": "/business-verification",
       "destination": "/"
+    },
+    {
+      "source": "/admin",
+      "destination": "/"
     }
   ],
   "crons": [
