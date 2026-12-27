@@ -33,7 +33,7 @@ const groups = [
   ['Live Preview','Live Preview','Preview the current settings with real published products.']
 ] as const;
 const fieldStyle:CSSProperties={display:'grid',gap:6,fontSize:13,fontWeight:650,color:'#34445a'};
-const inputStyle:React.CSSProperties={width:'100%',minHeight:40,border:'1px solid #dce3ec',borderRadius:9,padding:'8px 10px',background:'#fff',color:'#172b49',font:'inherit'};
+const inputStyle:CSSProperties={width:'100%',minHeight:40,border:'1px solid #dce3ec',borderRadius:9,padding:'8px 10px',background:'#fff',color:'#172b49',font:'inherit'};
 // Describe provider response structure without rendering account values, passwords, tokens or delivery credentials.
 function describeProviderShape(value:unknown,depth=0):unknown{
  if(depth>=5)return {type:'nested value'};
