@@ -247,16 +247,18 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       const order = await getRecord<Order>(TABLES.orders, reference);
       if (!order) { response.status(404).json({ error: 'Order reference was not found.' }); return; }
-      if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
-      if (order.status !== 'pending' || !['awaiting_customer_transfer','awaiting_verification'].includes(String(order.paymentStatus||''))) {
-        response.status(409).json({ error: 'This order is no longer accepting a transfer reference. Contact LogifyX support if you need help.' }); return;
-      }
+      // Verify ownership before returning even an already-paid state, so a
+      // guessed or leaked registered-order reference cannot disclose status.
       if (order.userId) {
         const user = await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
         if (order.userId !== user.$id) { response.status(403).json({ error: 'This order belongs to another account.' }); return; }
       } else if (request.headers.get('authorization')) {
         // If a guest later signs in, still reject malformed or expired bearer tokens.
         await (await import('../_lib/appwrite.js')).getAuthenticatedUser(request);
+      }
+      if (order.status === 'paid') { response.status(200).json({ verified: true, alreadyPaid: true }); return; }
+      if (order.status !== 'pending' || !['awaiting_customer_transfer','awaiting_verification'].includes(String(order.paymentStatus||''))) {
+        response.status(409).json({ error: 'This order is no longer accepting a transfer reference. Contact LogifyX support if you need help.' }); return;
       }
       const submittedAt = new Date().toISOString();
       const verifyDb = getTablesDB();
