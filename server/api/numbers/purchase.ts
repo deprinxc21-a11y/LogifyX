@@ -13,8 +13,7 @@ export default async function handler(request:Request,response:ApiResponse){
  if(Number(body?.serverId)===2||String(body?.serverId??body?.server??'')==='logifyx:2'){
   response.status(503).json({code:'SERVER_2_DISABLED',error:'LogifyX Server 2 is not yet available for purchases. Please select Server 1.'});return;
  }
- if(false){
-  if(!/^\\d+$/.test(countryId)||!serviceId||serviceId.length>80||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
+ if(!/^\\d+$/.test(countryId)||!serviceId||serviceId.length>80||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){response.status(400).json({error:'Select a valid country and service, then try again.'});return;}
   const countryNames:Record<string,string>={'345':'United Kingdom','346':'Hong Kong','348':'Canada','350':'United States','352':'United States','353':'United States'};
   const countryName=countryNames[countryId];if(!countryName){response.status(400).json({error:'This country is not supported on the selected number server.'});return;}
   const priceRules:Record<string,Record<string,number>>={
