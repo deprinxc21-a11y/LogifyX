@@ -286,11 +286,26 @@ export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCipher
     throw new Error('Social Logs order is not awaiting delivery finalization.');
   }
   const next = { ...order, deliveryCiphertext, ...(providerOrderId ? { providerOrderId } : {}), updatedAt: new Date().toISOString() };
-  await getTablesDB().updateRow({
-    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
-    data: rowPayload(next),
-  });
-  return next;
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    // The commit rejects a stale delivery write if capture/failure/release
+    // changed this provider row after the delivery update was staged.
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status !== 'provider_pending') {
+      throw new Error('The provider order was finalized before delivery could be saved.');
+    }
+    if (latest.deliveryCiphertext === deliveryCiphertext) return latest;
+    throw error;
+  }
 }
 
 /** Mark a provider attempt definitively rejected before releasing the reservation. */
