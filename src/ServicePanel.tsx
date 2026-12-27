@@ -461,7 +461,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           purchasable: Number(p.id) > 0 && validPrice && validMargin && Number.isFinite(stockValue) && stockValue > 0
         };
       }));
-    }).catch(error => {
+    }).catch(() => {
       if (active) setCatalogueError(customerServiceError);
     }).finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
@@ -486,7 +486,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         }).filter((item: EsimPlan) => item.id && item.name && item.destination && Number.isFinite(item.price));
         setEsimPlans(normalized); if (!normalized.length) setEsimError(customerServiceError);
       })
-      .catch(error => { if (active) setEsimError(customerServiceError); })
+      .catch(() => { if (active) setEsimError(customerServiceError); })
       .finally(() => { if (active) setEsimLoading(false); });
     return () => { active = false; };
   }, [title]);
@@ -503,7 +503,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         const rows = Array.isArray(payload?.data) ? payload.data : [];
         if (!rows.length) throw new Error('The supplier returned an empty Boost Socials catalogue.');
         setBoostCatalogueRows(rows);
-        const categories = [...new Set(rows.map((row:any)=>String(row.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+        const categories: string[] = Array.from(new Set<string>(rows.map((row:any)=>String(row.category||'').trim()).filter((value:string)=>Boolean(value)))).sort((a,b)=>a.localeCompare(b));
         setBoostCategories(categories);
       })
       .catch(error => { if (active) setCatalogueError(describeCatalogueError(error)); })
