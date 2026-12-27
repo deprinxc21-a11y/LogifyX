@@ -160,6 +160,13 @@ export async function captureProviderReservation(idValue: string, providerOrderI
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    // Close the read-to-stage gap: if another transition won before this
+    // operation was staged, abort. Changes after staging are caught by
+    // Appwrite's transaction conflict detection at commit.
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending') {
+      throw new Error('The provider order changed before the failure transition could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     return next;
   } catch (error) {
