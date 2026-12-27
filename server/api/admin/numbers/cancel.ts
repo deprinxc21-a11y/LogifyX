@@ -1,5 +1,5 @@
-import { requireAdmin, getRecord, listRecords, getTablesDB, TABLES } from '../../_lib/appwrite.js';
-import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation } from '../../_lib/provider-wallet.js';
+import { requireAdmin, getRecord, listRecords, TABLES } from '../../_lib/appwrite.js';
+import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation, saveSmsPendingState } from '../../_lib/provider-wallet.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -44,15 +44,12 @@ export default async function handler(request:Request,response:ApiResponse){
     const check=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(String(order.providerOrderId))+'/check',{method:'POST',headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
     const checkRaw=await check.text();let checked:any=null;try{checked=JSON.parse(checkRaw);}catch{}
     if(!check.ok||!checked||checked.success===false){
-      const now=new Date().toISOString();const next={...order,details:{...(order.details||{}),adminCancelRequestedAt:now,adminCancelRequestedBy:admin.email||admin.$id},updatedAt:now};
-      await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:order.userId,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,providerOrderId:String(order.providerOrderId),payload:JSON.stringify(next),createdAt:String(order.createdAt||now),updatedAt:now}});
+      await saveSmsPendingState(id,{details:{adminCancelRequestedAt:new Date().toISOString(),adminCancelRequestedBy:admin.email||admin.$id}});
       response.status(202).json({status:'cancel_pending',refunded:false,message:'Cancellation request submitted. Supplier confirmation is still pending; customer funds remain reserved.'});return;
     }
     const result=checked.data??checked;const status=String(result.status||'').toLowerCase();const code=result.code==null?'':String(result.code);
     const confirmed=!code&&(['cancelled','canceled','refunded','expired'].includes(status)||result.refunded===true);
-    const now=new Date().toISOString();
-    const next={...order,details:{...(order.details||{}),providerStatus:status,refunded:Boolean(result.refunded),adminCancelRequestedAt:now,adminCancelRequestedBy:admin.email||admin.$id},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:code||null,providerOrderId:order.providerOrderId}),updatedAt:now};
-    await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:order.userId,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,providerOrderId:String(order.providerOrderId),payload:JSON.stringify(next),createdAt:String(order.createdAt||now),updatedAt:now}});
+    await saveSmsPendingState(id,{details:{providerStatus:status,refunded:Boolean(result.refunded),adminCancelRequestedAt:new Date().toISOString(),adminCancelRequestedBy:admin.email||admin.$id},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:code||null,providerOrderId:order.providerOrderId})});
     if(confirmed){
       await markProviderFailed(id,'Administrator requested cancellation; supplier confirmed cancellation/expiry without an SMS code.');
       await releaseProviderReservation(id,'Administrator cancellation confirmed by supplier; reserved customer funds returned to wallet.');
