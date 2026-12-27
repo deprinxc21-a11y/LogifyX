@@ -2,9 +2,9 @@ name: LogifyX build validation
 
 on:
   push:
-    branches: [main, vercel-function-consolidation]
+    branches: [main, vercel-function-consolidation, feat/logifyx-storefront-management-centre, release/storefront-management-centre]
   pull_request:
-    branches: [main]
+    branches: [main, release/storefront-management-centre]
   workflow_dispatch:
 
 permissions:
