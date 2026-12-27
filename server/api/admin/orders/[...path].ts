@@ -164,8 +164,29 @@ export default async function handler(request:Request,response:ApiResponse){
           emailStatus=sent.ok?'accepted':'failed';
         }catch{emailStatus='failed';}
       }
-      const finalRefund={...nextRefund,emailStatus,emailUpdatedAt:new Date().toISOString()};
-      try{await updateRecord(TABLES.orders,orderId,{refundRequest:finalRefund,updatedAt:new Date().toISOString()});}catch{}
+      // Update only notification metadata on the latest refund state. Never
+      // write the pre-email order snapshot after the wallet-credit transaction:
+      // another admin action may have updated unrelated order fields meanwhile.
+      let finalRefund:Record<string,any>={...nextRefund,emailStatus,emailUpdatedAt:new Date().toISOString()};
+      try{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,orderId);
+        const latestRequest=latestOrder?.refundRequest;
+        if(latestRequest?.status==='processed'){
+          finalRefund={...latestRequest,emailStatus,emailUpdatedAt:new Date().toISOString()};
+          const metadataDb=getTablesDB();
+          const metadataTx=await metadataDb.createTransaction({ttl:60});
+          try{
+            await updateRecord(TABLES.orders,orderId,{refundRequest:finalRefund,updatedAt:new Date().toISOString()},metadataTx.$id,{refundRequest:latestRequest});
+            await metadataDb.updateTransaction({transactionId:metadataTx.$id,commit:true});
+          }catch(error){
+            try{await metadataDb.updateTransaction({transactionId:metadataTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+            throw error;
+          }
+        }
+      }catch{
+        const latestOrder=await getRecord<StoredRecord & {refundRequest?:Record<string,any>}>(TABLES.orders,orderId).catch(()=>null);
+        finalRefund=latestOrder?.refundRequest||finalRefund;
+      }
       response.status(200).json({processed:true,amountKobo,destination:'LogifyX wallet',refundRequest:finalRefund,emailStatus});
       return;
     }
