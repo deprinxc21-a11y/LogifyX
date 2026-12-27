@@ -885,7 +885,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   } else if (title === 'Order History' || title === 'Account History') {
     form = <div className="lx-history-gate"><p>Sign in to view your {title.toLowerCase()} securely in your LogifyX dashboard.</p><button className="lx-panel-primary" onClick={onRequireLogin}>Sign in to continue <ArrowRight size={16}/></button></div>;
   } else if (title === 'Support' || title === 'Ask Questions') {
-    form = <div className="lx-history-gate"><p>Our support team can help with services, payments and orders.</p><button className="lx-panel-primary" onClick={onSupport}>Continue to support <ArrowRight size={16}/></button></div>;
+    form = <div className="lx-history-gate"><p>Our support team can help with services, payments and orders.</p><button className="lx-panel-primary" onClick={() => onSupport()}>Continue to support <ArrowRight size={16}/></button></div>;
   } else if (['Website Design', 'Online Store Setup', 'Business Verification'].includes(title)) {
     const serviceTypes: Record<string, { group: string; items: string[] }[]> = {
       'Website Design': [
