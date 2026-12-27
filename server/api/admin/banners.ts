@@ -6,7 +6,9 @@ export default async function handler(request: Request, response: Response) {
     await requireAdmin(request);
     if (request.method === 'GET') {
       const banners = await listRecords<Banner>('logifyx_banners');
-      response.status(200).json({ banners: banners.sort((a,b) => Number(a.order ?? 0)-Number(b.order ?? 0)) }); return;
+      // The storefront settings document shares this table but is not a banner.
+      const publicBanners = banners.filter(banner => banner.id !== 'catalogue-appearance');
+      response.status(200).json({ banners: publicBanners.sort((a,b) => Number(a.order ?? 0)-Number(b.order ?? 0)) }); return;
     }
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
     const input = await request.json() as Record<string, unknown>, action = String(input.action ?? 'save'), id = String(input.id ?? '');
