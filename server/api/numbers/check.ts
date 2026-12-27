@@ -28,7 +28,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const result=payload.data??payload;const status=String(result.status||'waiting_for_code');const code=result.code==null?'':String(result.code);
   const prior=order.deliveryCiphertext?decryptLogsDelivery(order.deliveryCiphertext) as any:{};
   const delivery={number:String(result.number||prior?.number||''),code:code||prior?.code||null,providerOrderId:order.providerOrderId};
-  await saveSmsPendingState(id,{deliveryCiphertext:encryptLogsDelivery(delivery),details:{providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged),timeLeft:Number(result.time_left)||0}});
+  await saveSmsPendingState(id,{deliveryCiphertext:encryptLogsDelivery(delivery),details:{providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged),timeLeft:Number(result.time_left)||0,...(order.details?.cancelConfirmationPending===true?{cancelConfirmationPending:false}: {})}});
   if(code || result.charged===true){await captureProviderReservation(id,order.providerOrderId);}
   if(result.refunded===true){
    const latest:any=await getRecord(TABLES.providerOrders,id);
