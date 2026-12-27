@@ -1,0 +1,26 @@
+name: LogifyX validation
+
+on:
+  pull_request:
+    branches:
+      - feat/logifyx-storefront-management-centre
+  push:
+    branches:
+      - fix/storefront-management-mobile-layout
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript validation
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Production build
+        run: npm run build
