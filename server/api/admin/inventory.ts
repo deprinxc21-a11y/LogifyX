@@ -70,7 +70,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const fileId=fileMatch![2];
     const storage=getStorage();
     const storedFile=await storage.getFile({bucketId:STORAGE_BUCKET_ID,fileId});
-    if(Number(storedFile.sizeOriginal)>3*1024*1024||storedFile.name!==fileName||(fileMimeType&&storedFile.mimeType!==fileMimeType)){
+    if(Number(storedFile.sizeOriginal)>10*1024*1024||storedFile.name!==fileName||(fileMimeType&&storedFile.mimeType!==fileMimeType)){
      response.status(400).json({error:'The uploaded digital file metadata does not match this stock record.'});return;
     }
     const permissions=Array.isArray(storedFile.$permissions)?storedFile.$permissions as string[]:[];
