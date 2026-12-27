@@ -160,6 +160,10 @@ export async function captureProviderReservation(idValue: string, providerOrderI
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before capture could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     return next;
   } catch (error) {
@@ -210,6 +214,10 @@ export async function releaseProviderReservation(idValue: string, reason: string
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== order.status || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before release could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     // Best-effort customer confirmation; wallet credit is already committed.
     const email = String(order.details?.email || order.details?.customerEmail || await getUserEmailById(order.userId) || '').trim();
@@ -264,6 +272,10 @@ export async function markProviderPending(idValue: string): Promise<boolean> {
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'reserved' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before dispatch could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     return true;
   } catch (error) {
@@ -293,8 +305,12 @@ export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCipher
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
-    // The commit rejects a stale delivery write if capture/failure/release
-    // changed this provider row after the delivery update was staged.
+    // Recheck changes that may have committed between the initial read and
+    // transaction staging; later changes are rejected by commit conflict checks.
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before delivery could be saved.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     return next;
   } catch (error) {
@@ -329,7 +345,7 @@ export async function markProviderFailed(idValue: string, reason: string) {
     // Catch a transition that committed after the initial read but before
     // this write was staged. A later race is rejected by commit conflict checks.
     const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
-    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending') {
+    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
       throw new Error('The provider order changed before the failure transition could commit.');
     }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
