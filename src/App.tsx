@@ -344,7 +344,7 @@ function App() {
     syncRoute();
     return () => window.removeEventListener('popstate', syncRoute);
   }, [accountUser?.userId]);
-  const [selectedProduct, setSelectedProduct = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
   const [activeBanner, setActiveBanner] = useState(0);
 
