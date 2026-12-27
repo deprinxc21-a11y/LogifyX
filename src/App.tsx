@@ -389,11 +389,7 @@ function App() {
     setActiveBanner(current => (current + direction + homepageBanners.length) % homepageBanners.length);
   };
 
-  const openAccount = async () => {
-    if (accountUser) { setAccountOpen(true); return; }
-    setAuthMode('signin');
-    setAuthOpen(true);
-  };
+  const openAccount = async () => { navigateCustomer('account'); };
 
   const purchaseSocialLog = async (product: { id:number; name:string; price:number; category:string }) => {
     if (!accountUser) {
@@ -684,9 +680,9 @@ function App() {
 
       {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>}
       {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
-        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
+        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
-          <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
+          <a className="nav-home" href="/" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a>
           <a href="#categories" onClick={() => setMobileOpen(false)}>Services⌄</a>
           <a href="#shop" onClick={() => setMobileOpen(false)}>Shop⌄</a>
           <a href="#customer-care" onClick={() => setMobileOpen(false)}>Support</a>
@@ -695,7 +691,7 @@ function App() {
         </nav>
         <div className="header-actions">
           {catalogueAppearance.showSearch!==false && <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>}
-          {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
+          {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => navigateCustomer("cart")}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
           {catalogueAppearance.showAccountLink!==false && <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
             <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
           </button>}
@@ -1224,11 +1220,7 @@ function App() {
                 </>
                 <button
                   className="button button-gold"
-                  onClick={() => {
-                    setCartOpen(false);
-                    document
-                      .getElementById('shop')
-                      ?.scrollIntoView({ behavior: 'smooth' });                  }}
+                  onClick={() => navigateCustomer('catalogue')}
                 >
                   Explore products
                 </button>
