@@ -27,6 +27,7 @@ export default async function handler(request:Request,response:ApiResponse){
     if(!order||order.kind!=='sms'){response.status(404).json({error:'Buy Numbers order not found.'});return;}
     if(order.status==='released'){response.status(200).json({status:'cancelled',refunded:true,message:'This order was already cancelled and its reservation released.'});return;}
     if(order.status!=='provider_pending'||!order.providerOrderId){response.status(409).json({error:'Only pending supplier orders can be cancelled.'});return;}
+    if(order.details?.adminCancelRequestedAt){response.status(202).json({status:'cancel_pending',refunded:false,message:'An administrator cancellation request is already awaiting supplier confirmation. Check supplier status before retrying; customer funds remain reserved.'});return;}
     let prior:any={};
     if(order.deliveryCiphertext){try{prior=decryptLogsDelivery(order.deliveryCiphertext) as any;}catch{response.status(409).json({error:'Order delivery could not be safely checked. No refund was issued.'});return;}}
     if(prior?.code){response.status(409).json({error:'An SMS code has already been received. This order cannot be cancelled.'});return;}
