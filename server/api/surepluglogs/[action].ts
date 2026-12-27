@@ -116,10 +116,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(result.ok ? 200 : 400).json(result.ok ? { result: token } : safeProviderError(token, result.status));
         return;
       }
-      // Some balance providers return a bare numeric amount rather than JSON object.
-      if (action === 'balance' && /^\d+(?:\.\d+)?$/.test(token)) {
-        payload = { balance: Number(token), currency: 'NGN' };
-      } else {
+      {
         const contentType = result.headers.get('content-type') || '';
         if (/text\/html/i.test(contentType) || /^\s*<!doctype html|^\s*<html/i.test(token)) {
           const titleMatch = token.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
@@ -174,34 +171,30 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     if (action === 'balance') {
-      const findBalance = (value: any, depth = 0): number | null => {
-        if (depth > 5 || value == null) return null;
-        if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
-          const amount = Number(value);
-          return Number.isFinite(amount) && amount >= 0 ? amount : null;
+      const findBalance = (value: any, depth = 0): { amount: number; currency: string } | null => {
+        if (depth > 5 || value == null || typeof value !== 'object') return null;
+        const currency = typeof value.currency === 'string' ? value.currency.trim().toUpperCase()
+          : typeof value.currency_code === 'string' ? value.currency_code.trim().toUpperCase() : '';
+        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance']) {
+          const rawAmount = value[key];
+          const amount = typeof rawAmount === 'number' ? rawAmount
+            : typeof rawAmount === 'string' && rawAmount.trim() !== '' ? Number(rawAmount) : NaN;
+          if (Number.isFinite(amount) && amount >= 0 && currency) return { amount, currency };
         }
-        if (typeof value !== 'object') return null;
-        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
-          if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
-            const amount = Number(value[key]);
-            if (Number.isFinite(amount) && amount >= 0) return amount;
-          }
-        }
-        for (const key of ['data', 'result', 'wallet', 'user']) {
+        for (const key of ['data', 'result', 'wallet']) {
           const found = findBalance(value[key], depth + 1);
-          if (found !== null) return found;
+          if (found) return found;
         }
         return null;
       };
-      const balance = findBalance(payload);
-      trace(balance === null ? 'balance_parse_failed' : 'balance_parse_succeeded', { requestId, responseType: typeof payload, responseKeys: payload && typeof payload === 'object' ? Object.keys(payload as object).slice(0, 20) : [], numericBalanceFound: balance !== null });
-      if (balance === null) {
-        response.status(502).json({ error: 'SurePlugLogs balance response did not contain a numeric balance.', code: 'BALANCE_FIELD_NOT_FOUND', requestId });
+      const parsedBalance = findBalance(payload);
+      trace(parsedBalance === null ? 'balance_parse_failed' : 'balance_parse_succeeded', { requestId, responseType: typeof payload, responseKeys: payload && typeof payload === 'object' ? Object.keys(payload as object).slice(0, 20) : [], numericBalanceFound: parsedBalance !== null });
+      if (!parsedBalance) {
+        response.status(502).json({ error: 'SurePlugLogs balance or currency could not be verified from the provider response.', code: 'BALANCE_SCHEMA_UNVERIFIED', requestId });
         return;
       }
-      const currency = typeof payload === 'object' && payload !== null
-        ? String((payload as any).currency || (payload as any).currency_code || 'NGN').toUpperCase()
-        : 'NGN';
+      const balance = parsedBalance.amount;
+      const currency = parsedBalance.currency;
       response.status(200).json({ success: true, balance, currency, fetchedAt: new Date().toISOString(), requestId });
       return;
     }
