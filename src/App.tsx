@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 const AccountDashboard = lazy(() => import('./AccountDashboard'));
-const StorefrontManagementCentre = lazy(() => import('./StorefrontManagementCentre'));
 const ServicePanel = lazy(() => import('./ServicePanel'));
 import {
   ArrowRight,
