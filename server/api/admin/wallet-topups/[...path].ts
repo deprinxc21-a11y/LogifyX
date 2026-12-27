@@ -39,6 +39,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(409).json({ error: 'This wallet request has already been reviewed.' });
       return;
     }
+    const submittedTransferReference = typeof topup.transferReference === 'string' ? topup.transferReference.trim() : '';
+    if (submittedTransferReference.length < 5 || submittedTransferReference.length > 100) {
+      response.status(409).json({ error: 'This wallet request has no valid submitted OPay transfer reference. No wallet credit was made.' });
+      return;
+    }
 
     const db = getTablesDB();
     const now = new Date().toISOString();
@@ -47,8 +52,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (action === 'reject') {
         await updateRecord(TABLES.topups, reference, {
           status: 'rejected', reviewedAt: now, reviewedBy: admin.email ?? '',
-          reviewedTransferReference: topup.transferReference ?? '',
-        }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer', transferReference: topup.transferReference });
+          reviewedTransferReference: submittedTransferReference,
+        }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer', transferReference: submittedTransferReference });
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
         response.status(200).json({ rejected: true });
         return;
@@ -97,8 +102,8 @@ export default async function handler(request: Request, response: ApiResponse) {
       });
       await updateRecord(TABLES.topups, reference, {
         status: 'credited', reviewedAt: now, reviewedBy: admin.email ?? '', creditedAt: now,
-        reviewedTransferReference: topup.transferReference ?? '',
-      }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer', transferReference: topup.transferReference });
+        reviewedTransferReference: submittedTransferReference,
+      }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer', transferReference: submittedTransferReference });
       await db.updateTransaction({ transactionId: tx.$id, commit: true });
       response.status(200).json({ approved: true, amountKobo: topup.amountKobo });
     } catch (error) {
