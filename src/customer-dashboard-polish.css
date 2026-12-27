@@ -1685,3 +1685,33 @@
  .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid b{font-size:10px!important}
  .lx-customer-dashboard:not(.lx-admin-dashboard) .lx-customer-quick-grid small{font-size:8px!important}
 }
+
+
+/* Mobile admin recovery: keep the topbar/menu control available while the
+   reference-matched desktop layout hides the customer header. */
+@media (max-width:768px) {
+  .lx-customer-dashboard.lx-admin-dashboard .lx-customer-topbar {
+    display:flex!important; position:sticky!important; top:0!important; z-index:130!important;
+    width:100%!important; height:58px!important; min-height:58px!important; margin:0!important;
+    padding:7px 10px!important; gap:7px!important; box-sizing:border-box!important; background:#fff!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-header-menu {
+    display:inline-flex!important; visibility:visible!important; flex:0 0 auto!important;
+    min-width:34px!important; min-height:36px!important; align-items:center!important;
+    justify-content:center!important; padding:7px!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell {
+    position:fixed!important; inset:0 auto 0 0!important; width:min(260px,85vw)!important;
+    min-width:min(260px,85vw)!important; max-width:min(260px,85vw)!important;
+    height:100dvh!important; min-height:100dvh!important; margin:0!important; z-index:120!important;
+    transform:translateX(-105%)!important; transition:transform .22s ease!important; overflow-y:auto!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell.is-open { transform:translateX(0)!important; }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-admin-shell.is-closed { transform:translateX(-105%)!important; }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-main {
+    display:block!important; width:100%!important; max-width:100%!important; min-width:0!important;
+    min-height:calc(100vh - 58px)!important; margin:0!important; padding:14px 12px 28px!important;
+    overflow-x:hidden!important;
+  }
+  .lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome { display:none!important; }
+}
