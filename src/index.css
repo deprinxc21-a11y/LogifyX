@@ -2653,3 +2653,22 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-smc-savebar { align-items:stretch; flex-direction:column; }
  .lx-smc-savebar button { width:100%; }
 }
+
+/* Phone-framed live storefront preview: desktop companion, mobile section below settings. */
+.lx-smc-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,270px); gap:16px; align-items:start; min-width:0; }
+.lx-smc-live-preview { position:sticky; top:16px; min-width:0; padding:13px; border:1px solid #214a3b; border-radius:14px; background:#091f31; }
+.lx-smc-preview-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; color:#e5f8eb; }
+.lx-smc-preview-heading small,.lx-smc-preview-caption { color:#91b5a2; font-size:10px; }
+.lx-smc-phone { width:100%; max-width:220px; margin:0 auto; padding:8px; border:2px solid #567365; border-radius:28px; background:#020b12; box-shadow:0 12px 28px #0005; }
+.lx-smc-phone-speaker { width:54px; height:6px; margin:0 auto 7px; border-radius:99px; background:#31463d; }
+.lx-smc-phone-screen { min-height:320px; overflow:hidden; border-radius:19px; }
+.lx-smc-phone-screen>header { padding:12px 10px; font-size:12px; font-weight:950; letter-spacing:.12em; }
+.lx-smc-phone-hero { display:grid; gap:6px; margin:9px; padding:12px; border-radius:10px; background:#123b2b; color:#e9fff0; }
+.lx-smc-phone-hero small { font-size:8px; letter-spacing:.1em; }
+.lx-smc-phone-hero b { font-size:13px; line-height:1.3; }
+.lx-smc-phone-products { display:grid; gap:7px; padding:9px; }
+.lx-smc-phone-products article { display:grid; gap:8px; padding:10px; border:1px solid; border-radius:9px; font-size:10px; }
+.lx-smc-phone-products strong { font-size:12px; }
+.lx-smc-phone-screen>footer { margin-top:14px; padding:11px 4px; text-align:center; font-size:9px; }
+.lx-smc-preview-caption { display:block; margin-top:10px; text-align:center; }
+@media(max-width:1200px) { .lx-smc-main { display:block; } .lx-smc-live-preview { position:static; margin-top:16px; } }
