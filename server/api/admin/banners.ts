@@ -30,12 +30,33 @@ export default async function handler(request: Request, response: Response) {
     if (title.length > 100 || !imageUrl || !/^https:\/\//i.test(imageUrl) || imageUrl.length > 2000 || description.length > 240 || !safeDestination) { response.status(400).json({ error: 'Enter a valid banner image and destination link.' }); return; }
     const banner = { id: id || crypto.randomUUID().replace(/-/g,'').slice(0,24), title, description, imageUrl, alt: String(input.alt ?? 'Homepage banner').slice(0,160), buttonText: String(input.buttonText ?? 'Shop Now').trim().slice(0,40) || 'Shop Now', destinationUrl, active: input.active !== false, order: Math.max(0, Math.min(99, Number(input.order) || 0)), updatedAt: new Date().toISOString() };
     const existing = await getRecord<Banner>('logifyx_banners', banner.id);
-    if (existing) {
-      await getTablesDB().updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: existing.createdAt }), status: banner.active ? 'active' : 'inactive', createdAt: existing.createdAt || new Date().toISOString() }, permissions: ['read("any")'] });
-    } else {
-      // logifyx_banners has only payload, status and createdAt columns.
-      // Keep updatedAt inside the JSON payload; never send it as a table column.
-      await getTablesDB().createRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data: { payload: JSON.stringify({ ...banner, createdAt: new Date().toISOString() }), status: banner.active ? 'active' : 'inactive', createdAt: new Date().toISOString() }, permissions: ['read("any")'] });
+    const now = new Date().toISOString();
+    const createdAt = existing?.createdAt || now;
+    const persisted = { ...banner, createdAt };
+    const data = {
+      payload: JSON.stringify(persisted),
+      status: banner.active ? 'active' : 'inactive',
+      createdAt,
+    };
+    const db = getTablesDB();
+    const tx = await db.createTransaction({ ttl: 60 });
+    try {
+      if (existing) {
+        await db.updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data, permissions: ['read("any")'], transactionId: tx.$id });
+        const latest = await getRecord<Banner>('logifyx_banners', banner.id);
+        if (!latest || JSON.stringify(latest) !== JSON.stringify(existing)) {
+          throw new Error('This banner changed while it was being saved. Reload it and try again.');
+        }
+      } else {
+        await db.createRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data, permissions: ['read("any")'], transactionId: tx.$id });
+        if (await getRecord<Banner>('logifyx_banners', banner.id)) {
+          throw new Error('This banner was created by another administrator. Reload the banner list.');
+        }
+      }
+      await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    } catch (error) {
+      try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+      throw error;
     }
     response.status(200).json({ saved: true, banner });
   } catch (error) {
