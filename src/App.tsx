@@ -277,6 +277,7 @@ function App() {
   const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
   const [adminAccessLoading, setAdminAccessLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [activeBottomTab, setActiveBottomTab] = useState<'home'|'catalogue'|'cart'|'orders'|'account'>('home');
   const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
@@ -963,11 +964,11 @@ function App() {
 
       </main>
       {!(accountOpen && adminAllowed) && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
-        <button type="button" onClick={()=>document.getElementById('home')?.scrollIntoView({behavior:'smooth'})}><Home size={18}/><small>Home</small></button>
-        <button type="button" className="active" onClick={()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth'})}><Package size={18}/><small>Catalogue</small></button>
-        <button type="button" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
-        <button type="button" onClick={()=>{if(accountUser){setAccountInitialTab('orders');setAccountOpen(true);}else{setAuthMode('signin');setAuthOpen(true);}}}><History size={18}/><small>Orders</small></button>
-        <button type="button" onClick={()=>{setAccountInitialTab('dashboard');if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthOpen(true);}}}><UserRound size={18}/><small>Account</small></button>
+        <button type="button" className={activeBottomTab==='home'?'active':''} aria-current={activeBottomTab==='home'?'page':undefined} onClick={()=>{setActiveBottomTab('home');setCartOpen(false);document.getElementById('home')?.scrollIntoView({behavior:'smooth',block:'start'});}}><Home size={18}/><small>Home</small></button>
+        <button type="button" className={activeBottomTab==='catalogue'?'active':''} aria-current={activeBottomTab==='catalogue'?'page':undefined} onClick={()=>{setActiveBottomTab('catalogue');setCartOpen(false);document.getElementById('shop')?.scrollIntoView({behavior:'smooth',block:'start'});}}><Package size={18}/><small>Catalogue</small></button>
+        <button type="button" className={activeBottomTab==='cart'?'active':''} aria-current={activeBottomTab==='cart'?'page':undefined} onClick={()=>{setActiveBottomTab('cart');setCartOpen(true);}}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
+        <button type="button" className={activeBottomTab==='orders'?'active':''} aria-current={activeBottomTab==='orders'?'page':undefined} onClick={()=>{setActiveBottomTab('orders');setCartOpen(false);if(accountUser){setAccountInitialTab('orders');setAccountOpen(true);}else{setAuthMode('signin');setAuthOpen(true);}}}><History size={18}/><small>Orders</small></button>
+        <button type="button" className={activeBottomTab==='account'?'active':''} aria-current={activeBottomTab==='account'?'page':undefined} onClick={()=>{setActiveBottomTab('account');setCartOpen(false);setAccountInitialTab('dashboard');if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthOpen(true);}}}><UserRound size={18}/><small>Account</small></button>
       </nav>}
 
         <section className="lx-customer-care" id="customer-care">
