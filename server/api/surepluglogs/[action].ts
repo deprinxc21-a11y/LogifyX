@@ -137,8 +137,8 @@ export default async function handler(request: Request, response: ApiResponse) {
           const preview = bodyBytes <= 200
             ? token
                 .replaceAll(apiKey, '[REDACTED_KEY]')
-                .replace(/([?&](?:api_key|token|key|secret|password)=)[^&\\s"'<>]*/gi, '$1[REDACTED]')
-                .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+                .replace(/([?&](?:api_key|token|key|secret|password)=)[^&\s"'<>]*/gi, '$1[REDACTED]')
+                .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
                 .replace(/\\+?\\d[\\d ()-]{7,}\\d/g, '[REDACTED_PHONE]')
                 .replace(/[^\\x20-\\x7E]/g, '?')
                 .replace(/\\s+/g, ' ')
