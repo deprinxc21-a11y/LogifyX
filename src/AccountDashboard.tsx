@@ -1795,11 +1795,6 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {!admin && <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>}
       </div></main>
     </div>
-    {!admin && <nav className="lx-mobile-bottom-nav" aria-label="Customer navigation">
-      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => navigateToTab('dashboard')}><Home/><small>Home</small></button>
-      <button className={tab === 'orders' ? 'active' : ''} onClick={() => navigateToTab('orders')}><History/><small>Orders</small></button>
-      <button className={tab === 'wallet' ? 'active' : ''} onClick={() => navigateToTab('wallet')}><Wallet/><small>Wallet</small></button>
-      <button className={tab === 'profile' ? 'active' : ''} onClick={() => navigateToTab('profile')}><UserRound/><small>Profile</small></button>
-    </nav>}
+
   </div>;
 }
