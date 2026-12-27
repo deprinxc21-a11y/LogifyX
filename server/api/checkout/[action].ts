@@ -133,7 +133,7 @@ export default async function handler(request: Request, response: ApiResponse) {
   try {
     if (request.method === 'POST' && request.url?.includes('/admin/orders/')) {
       const { requireAdmin } = await import('../_lib/appwrite.js');
-      await requireAdmin(request);
+      const admin = await requireAdmin(request);
       const match = request.url.match(/\/api\/admin\/orders\/([^/?]+)\/(approve|reject)/);
       if (!match) { response.status(404).json({ error: 'Order action not found.' }); return; }
       const [, reference, action] = match;
@@ -141,7 +141,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!order) { response.status(404).json({ error: 'Order not found.' }); return; }
       if (action === 'reject') {
         if (order.status === 'paid') { response.status(409).json({ error: 'A paid order cannot be rejected.' }); return; }
-        await commitOrderPaymentReview(order.id,order,'reject', 'admin', new Date().toISOString());
+        await commitOrderPaymentReview(order.id,order,'reject', admin.email ?? 'admin', new Date().toISOString());
         response.status(200).json({ rejected: true });
         return;
       }
@@ -154,7 +154,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(409).json({ error: 'Customer has not submitted a transfer reference.' }); return;
       }
       const paidAt = new Date().toISOString();
-      await commitOrderPaymentReview(order.id,order,'approve','admin',paidAt);
+      await commitOrderPaymentReview(order.id,order,'approve',admin.email ?? 'admin',paidAt);
       const fulfillmentStatus = await fulfil(order.id, { ...order, status: 'paid' });
       response.status(200).json({ approved: true, fulfillmentStatus });
       return;
@@ -332,7 +332,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     response.status(404).json({ error: 'Checkout endpoint not found.' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The checkout request could not be processed.';
-    const status = message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : 500;
+    const status = message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : message.includes('changed during payment review') || message.includes('no longer awaiting verification') ? 409 : 500;
     response.status(status).json({ error: message });
   }
 }
