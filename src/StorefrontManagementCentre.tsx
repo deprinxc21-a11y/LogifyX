@@ -46,6 +46,7 @@ function describeProviderShape(value:unknown,depth=0):unknown{
 }
 export default function StorefrontManagementCentre(){
  const [section,setSection]=useState('Homepage');
+ const [menuOpen,setMenuOpen]=useState(false);
  const [settings,setSettings]=useState<Settings>(defaults);
  const [products,setProducts]=useState<Product[]>([]);
  const [busy,setBusy]=useState(false);
@@ -164,12 +165,20 @@ export default function StorefrontManagementCentre(){
   </div><small style={{display:'block',marginTop:10,color:'#64748b'}}>Preview uses loaded catalogue products and active homepage banners. Purchase buttons are disabled.</small></>;
 
  };
- return <section style={{background:'#f7f9fc',border:'1px solid #e5eaf1',borderRadius:16,padding:20,color:'#172b49'}}>
-  <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}><div><div style={{fontSize:11,fontWeight:850,letterSpacing:'.15em',color:'#a17a35'}}>LOGIFYX ADMIN / STOREFRONT</div><h2 style={{margin:'7px 0'}}>Storefront Management Centre</h2><p style={{margin:0,color:'#667085'}}>Manage the customer-facing store from one place.</p></div><button type="button" onClick={()=>void save()} disabled={busy} style={{background:'#0b1d36',color:'#fff',border:0,borderRadius:9,padding:'12px 18px',fontWeight:800}}>{busy?'Saving…':'Save Storefront Settings'}</button></div>
-  <div style={{display:'grid',gridTemplateColumns:'minmax(160px,220px) minmax(0,1fr)',gap:18,marginTop:20}}>
-   <nav aria-label="Storefront management sections" style={{display:'grid',alignContent:'start',gap:5}}>{groups.map(([id,label,desc])=><button type="button" key={id} title={desc} onClick={()=>setSection(id)} style={{textAlign:'left',padding:'11px 12px',borderRadius:9,border:0,background:section===id?'#0b1d36':'#fff',color:section===id?'#fff':'#34445a',fontWeight:750}}>{label}</button>)}</nav>
-   <div style={{minWidth:0,background:'#fff',border:'1px solid #e6ebf2',borderRadius:12,padding:18}}>{sectionContent()}</div>
+ return <section className="lx-smc">
+  <header className="lx-smc-header">
+   <button type="button" className="lx-smc-menu-toggle" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}>☰ <span>Menu</span></button>
+   <div className="lx-smc-title"><div className="lx-smc-kicker">LOGIFYX ADMIN / STOREFRONT</div><h2>Catalogue Manager</h2><p>Manage the customer-facing storefront from one organised workspace.</p></div>
+   <a className="lx-smc-view-store" href="/">View Storefront</a>
+  </header>
+  <nav className="lx-smc-catalogue-tabs" aria-label="Catalogue Manager tabs">
+   {([['Appearance','Colours'],['Quick Links','Quick Links'],['Products','Cards'],['Catalogue','Layout'],['Visibility','Visibility']] as const).map(([id,label])=><button type="button" key={id} className={section===id?'active':''} onClick={()=>{setSection(id);setMenuOpen(false);}}>{label}</button>)}
+  </nav>
+  <div className="lx-smc-workspace">
+   <nav aria-label="Storefront management sections" className={`lx-smc-sidebar ${menuOpen?'is-open':''}`}>{groups.map(([id,label,desc])=><button type="button" key={id} title={desc} className={section===id?'active':''} onClick={()=>{setSection(id);setMenuOpen(false);}}>{label}</button>)}</nav>
+   <div className="lx-smc-content">{sectionContent()}</div>
   </div>
-  {notice&&<p role="status" style={{marginBottom:0,color:notice.includes('could not')?'#b42318':'#18794e'}}>{notice}</p>}
+  {notice&&<p role="status" className="lx-smc-notice">{notice}</p>}
+  <div className="lx-smc-savebar"><span>{busy?'Saving your changes…':'Changes apply to the customer storefront after saving.'}</span><button type="button" onClick={()=>void save()} disabled={busy}>{busy?'Saving…':'Save Changes'}</button></div>
  </section>;
 }
