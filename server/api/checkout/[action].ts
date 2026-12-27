@@ -196,8 +196,27 @@ export default async function handler(request: Request, response: ApiResponse) {
         const linkedOrder=ordersById.get(String(stock.orderId||''));
         const stillAwaitingTransfer=linkedOrder&&linkedOrder.status!=='paid'&&!linkedOrder.transferReference&&linkedOrder.paymentStatus==='awaiting_customer_transfer';
         if(!linkedOrder||stillAwaitingTransfer||linkedOrder.status==='payment_rejected'){
-          releasable.add(stock.id);
-          try{await updateRecord(TABLES.inventory,stock.id,{status:'available',orderId:'',reservedAt:'',reservationExpiresAt:'',reservedByUserId:''},undefined,{status:'reserved',orderId:stock.orderId});}catch{/* another checkout or approval already changed this reservation */}
+          // Expired reservations are released transactionally. Re-read both rows
+          // after staging so a concurrent payment submission/approval cannot be
+          // overwritten by this checkout's stale inventory snapshot.
+          const releaseDb=getTablesDB();
+          const releaseTx=await releaseDb.createTransaction({ttl:60});
+          try{
+            await updateRecord(TABLES.inventory,stock.id,{status:'available',orderId:'',reservedAt:'',reservationExpiresAt:'',reservedByUserId:''},releaseTx.$id,{status:'reserved',orderId:stock.orderId});
+            const [latestStock,latestOrder]=await Promise.all([
+              getRecord<InventoryItem>(TABLES.inventory,stock.id),
+              stock.orderId?getRecord<StoredRecord>(TABLES.orders,String(stock.orderId)):Promise.resolve(null),
+            ]);
+            const latestStillAwaiting=latestOrder&&latestOrder.status!=='paid'&&!latestOrder.transferReference&&latestOrder.paymentStatus==='awaiting_customer_transfer';
+            const stillExpired=latestStock?.status==='reserved'&&latestStock.orderId===stock.orderId&&Boolean(latestStock.reservationExpiresAt)&&Date.parse(latestStock.reservationExpiresAt)<=Date.now();
+            const stillReleasable=(!latestOrder||latestStillAwaiting||latestOrder.status==='payment_rejected');
+            if(!stillExpired||!stillReleasable)throw new Error('Reservation changed before expiry release could commit.');
+            await releaseDb.updateTransaction({transactionId:releaseTx.$id,commit:true});
+            releasable.add(stock.id);
+          }catch{
+            try{await releaseDb.updateTransaction({transactionId:releaseTx.$id,rollback:true});}catch{/* transaction may already be closed */}
+            // Another checkout or payment action changed this reservation.
+          }
         }
       }
       const refreshedInventory=inventory.filter(stock=>!releasable.has(stock.id));
