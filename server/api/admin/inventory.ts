@@ -23,6 +23,12 @@ export default async function handler(request:Request,response:ApiResponse){
    const statusTx=await db.createTransaction({ttl:60});
    try{
     await updateRecord(TABLES.inventory,id,{status:body.status},statusTx.$id,{status:current.status});
+    // Re-read after staging so a concurrent reservation or inventory edit
+    // cannot be overwritten by this administrator's stale status request.
+    const latest=await getRecord<Inventory>(TABLES.inventory,id);
+    if(!latest||latest.status!==current.status||latest.updatedAt!==current.updatedAt){
+     throw new Error('Inventory item changed before its status update could commit.');
+    }
     await db.updateTransaction({transactionId:statusTx.$id,commit:true});
    }catch(error){
     try{await db.updateTransaction({transactionId:statusTx.$id,rollback:true});}catch{/* transaction may already be closed */}
