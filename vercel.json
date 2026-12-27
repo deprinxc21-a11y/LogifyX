@@ -118,6 +118,22 @@
       "destination": "/api/numbers-cancel"
     },
     {
+      "source": "/catalogue",
+      "destination": "/"
+    },
+    {
+      "source": "/cart",
+      "destination": "/"
+    },
+    {
+      "source": "/orders",
+      "destination": "/"
+    },
+    {
+      "source": "/account",
+      "destination": "/"
+    },
+    {
       "source": "/social-logs",
       "destination": "/"
     },
