@@ -3,7 +3,7 @@ import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releasePr
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://api.xclusiveplugs.com/api/v1';
-const safe=(o:any)=>({id:o.id,userId:o.userId,amountKobo:Number(o.amountKobo)||0,status:o.status,providerOrderId:o.providerOrderId||null,serviceName:o.details?.serviceName||o.details?.service_name||'Buy Numbers order',country:o.details?.countryName||o.details?.country_name||'',provider:o.details?.provider||'xclusiveplugs',createdAt:o.createdAt||null,updatedAt:o.updatedAt||null});
+const safe=(o:any)=>({id:o.id,userId:o.userId,amountKobo:Number(o.amountKobo)||0,status:o.status,providerOrderId:o.providerOrderId||null,serviceName:o.details?.serviceName||o.details?.service_name||'Buy Numbers order',country:o.details?.countryName||o.details?.country_name||'',provider:o.details?.provider||'xclusiveplugs',adminCancelRequestedAt:o.details?.adminCancelRequestedAt||null,createdAt:o.createdAt||null,updatedAt:o.updatedAt||null});
 
 export default async function handler(request:Request,response:ApiResponse){
   response.setHeader?.('Cache-Control','private, no-store, max-age=0');
