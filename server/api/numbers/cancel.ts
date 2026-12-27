@@ -39,6 +39,10 @@ export default async function handler(request:Request,response:ApiResponse){
     const checkResponse=await fetch(BASE+'/numbers/orders/'+encodeURIComponent(String(order.providerOrderId))+'/check',{method:'POST',headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
     const checkRaw=await checkResponse.text();let checkPayload:any=null;try{checkPayload=JSON.parse(checkRaw);}catch{}
     if(!checkResponse.ok||!checkPayload||checkPayload.success===false){
+      // Persist the accepted cancellation request even when the supplier's
+      // immediate status check is unavailable. Keep funds reserved until a
+      // later check confirms the final supplier outcome.
+      await saveSmsPendingState(id,{details:{cancelRequestedAt:new Date().toISOString(),cancelConfirmationPending:true}});
       response.status(202).json({status:'cancel_pending',refunded:false,message:'Cancellation was submitted. The supplier has not yet confirmed the final status; your wallet reservation remains held safely.'});
       return;
     }
