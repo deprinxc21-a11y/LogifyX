@@ -326,8 +326,12 @@ export async function markProviderFailed(idValue: string, reason: string) {
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
-    // Appwrite checks at commit whether any row changed externally after
-    // this update was staged. Abort if a competing transition already won.
+    // Catch a transition that committed after the initial read but before
+    // this write was staged. A later race is rejected by commit conflict checks.
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending') {
+      throw new Error('The provider order changed before the failure transition could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     return next;
   } catch (error) {
