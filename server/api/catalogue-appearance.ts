@@ -8,7 +8,7 @@ const PUBLIC_SETTING_KEYS = new Set([
   'storeEnabled','catalogueEnabled','maintenanceMessage','emptyCatalogueMessage',
   'showOutOfStock','outOfStockText','stockDisplay','lowStockLevel',
   'disabledProductIds','disabledCategories','categoryOrder','categoryLayout','sort',
-  'showAnnouncement','announcementText','showHeader','showSearch','showHeaderCart','showAccountLink',
+  'showAnnouncement','announcementText','announcementTextColor','showHeader','showSearch','showHeaderCart','showAccountLink',
   'homepageSectionOrder','showHero','heroTitle','heroSubtitle','heroButtonText',
   'showFeaturedOffers','showQuickLinks','quickLinksEnabled','quickLinksLayout','quickLinksGap',
   'hiddenBuiltInQuickLinks','quickLinksSize','quickLinksShape','quickLinksRadius',
