@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { checkEsimTradeSupplierFunds } from '../_lib/supplier-alerts.js';
-import { getRecord, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { DATABASE_ID, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 type EsimPayment = StoredRecord & {
@@ -27,6 +27,41 @@ function safeError(status:number,payload:any):string {
   if(status===404) return 'The selected eSIM plan is no longer available.';
   if(status===409) return 'The supplier reported an idempotency conflict. Check the supplier order before retrying.';
   return typeof payload?.error==='string'?payload.error.slice(0,220):'The supplier could not complete this eSIM order.';
+}
+
+/** Atomically claim the right to submit one eSIM supplier order.
+ * Competing transactions stage against the same row; Appwrite rejects the
+ * stale commit so only one request can proceed to the external supplier call.
+ */
+async function claimSupplierOrder(reference:string,row:EsimPayment,adminEmail?:string):Promise<void> {
+  const db=getTablesDB();
+  const tx=await db.createTransaction({ttl:60});
+  const now=new Date().toISOString();
+  const next={...row,supplierOrderStatus:'submitting',supplierOrderAttemptedAt:now,
+    supplierOrderAttemptedBy:adminEmail||'admin',updatedAt:now};
+  const data={
+    payload:JSON.stringify(next),
+    ...(typeof next.userId==='string'?{userId:next.userId}:{}),
+    ...(typeof next.status==='string'?{status:next.status}:{}),
+    ...(typeof next.kind==='string'?{kind:next.kind}:{}),
+    ...(Number.isSafeInteger(next.amountKobo)?{amountKobo:next.amountKobo}:{}),
+    ...(typeof next.providerOrderId==='string'?{providerOrderId:next.providerOrderId.slice(0,100)}:{}),
+    ...(typeof next.createdAt==='string'?{createdAt:next.createdAt}:{}),
+    updatedAt:now,
+  };
+  try {
+    await db.updateRow({databaseId:DATABASE_ID,tableId:TABLES.providerOrders,rowId:reference,data,transactionId:tx.$id});
+    const stagedAgainst=await getRecord<EsimPayment>(TABLES.providerOrders,reference);
+    if(!stagedAgainst||stagedAgainst.kind!=='esim'||stagedAgainst.paymentStatus!=='confirmed_manually'||
+      stagedAgainst.supplierOrderStatus==='ordered'||stagedAgainst.supplierOrderStatus==='delivered'||
+      stagedAgainst.supplierOrderStatus==='submitting'||stagedAgainst.updatedAt!==row.updatedAt) {
+      throw new Error('The eSIM order changed before supplier submission could be secured. Refresh its status.');
+    }
+    await db.updateTransaction({transactionId:tx.$id,commit:true});
+  } catch(error) {
+    try { await db.updateTransaction({transactionId:tx.$id,rollback:true}); } catch {}
+    throw new Error('The eSIM supplier submission could not be safely claimed. Refresh the order status before retrying.');
+  }
 }
 
 async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:string) {
@@ -63,8 +98,7 @@ async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:s
     throw new Error('The eSIMTrade supplier wallet cannot cover this package. No supplier order was placed.');
   }
 
-  const now=new Date().toISOString();
-  await updateRecord(TABLES.providerOrders,reference,{supplierOrderStatus:'submitting',supplierOrderAttemptedAt:now,supplierOrderAttemptedBy:adminEmail||'admin',updatedAt:now});
+  await claimSupplierOrder(reference,row,adminEmail);
   const body=JSON.stringify({slug,qty:1,idempotencyKey:reference});
   let upstream:globalThis.Response|null=null;
   let payload:any=null;
