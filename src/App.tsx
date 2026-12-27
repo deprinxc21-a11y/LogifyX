@@ -593,7 +593,7 @@ function App() {
   }, [publishedProducts, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-  const cartItems = products.filter(p => cart[p.id]);
+  const cartItems = publishedProducts.filter(p => cart[p.id]);
   const subtotal = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
 
   const addToCart = (id: number) => {
