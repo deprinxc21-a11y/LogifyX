@@ -161,7 +161,7 @@ export async function captureProviderReservation(idValue: string, providerOrderI
       data: rowPayload(next), transactionId: tx.$id,
     });
     const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
-    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
+    if (!stagedAgainst || stagedAgainst.status !== order.status || stagedAgainst.updatedAt !== order.updatedAt) {
       throw new Error('The provider order changed before capture could commit.');
     }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
@@ -338,8 +338,8 @@ export async function saveSmsPendingState(idValue: string, patch: {
     throw new Error('Invalid encrypted SMS delivery payload.');
   }
   const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
-  if (!order || order.kind !== 'sms' || order.status !== 'provider_pending') {
-    throw new Error('SMS order is no longer awaiting supplier finalization.');
+  if (!order || order.kind !== 'sms' || !['provider_pending', 'captured'].includes(order.status)) {
+    throw new Error('SMS order is no longer eligible for a supplier status update.');
   }
   const now = new Date().toISOString();
   const next = {
@@ -366,8 +366,8 @@ export async function saveSmsPendingState(idValue: string, patch: {
   } catch (error) {
     try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
     const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
-    if (!latest || latest.status !== 'provider_pending') {
-      throw new Error('The SMS order was finalized concurrently; its latest state was preserved.');
+    if (!latest || latest.status !== order.status) {
+      throw new Error('The SMS order changed state concurrently; its latest state was preserved.');
     }
     const sameDelivery = patch.deliveryCiphertext === undefined || latest.deliveryCiphertext === patch.deliveryCiphertext;
     const sameProvider = patch.providerOrderId === undefined || latest.providerOrderId === patch.providerOrderId;
