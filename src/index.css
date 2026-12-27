@@ -2704,3 +2704,20 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-admin-dashboard .lx-admin-header-menu{width:34px;min-width:34px;padding:7px;gap:0}
  .lx-admin-dashboard .lx-admin-header-menu span{display:none}
 }
+
+
+/* Prevent embedded editor rows and inline three-column controls from squeezing on phones. */
+@media(max-width:760px){
+ .lx-smc-content [style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+ .lx-smc-content [style*="display: grid"]{min-width:0;max-width:100%}
+ .lx-smc-content [style*="display:grid"]{min-width:0;max-width:100%}
+ .lx-smc-content input:not([type=checkbox]):not([type=range]):not([type=color]),
+ .lx-smc-content select,.lx-smc-content textarea{width:100%;min-width:0;max-width:100%}
+ .lx-smc-content label,.lx-smc-content p,.lx-smc-content b,.lx-smc-content span,
+ .lx-smc-content small,.lx-smc-content button{min-width:0;overflow-wrap:anywhere;word-break:normal}
+ .lx-smc-content label[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+ .lx-smc-content label[style*="grid-template-columns"] input[type=color]{justify-self:start;width:48px!important}
+ .lx-smc-content>div{min-width:0;max-width:100%}
+ .lx-smc-content [style*="grid-template-columns:70px"]{grid-template-columns:minmax(0,1fr)!important}
+ .lx-smc-live-preview{width:100%;max-width:100%;overflow:hidden}
+}
