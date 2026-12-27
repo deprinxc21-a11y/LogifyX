@@ -45,6 +45,9 @@ import {
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 
+// Customer checkout uses the single LogifyX-approved OPay account, not provider-supplied bank details.
+const OPAY_BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
+
 type LogsCategory = { id:number; name:string; description?:string; image?:string|null; price:string; currency?:string; available_quantity:number; parent_category?:{id:number;name:string} };
 type LogsParentCategory = { id:number; name:string; description?:string; image?:string|null; available_categories_count?:number };
 type Product = {
@@ -509,8 +512,8 @@ function App() {
         email,
         items: cartItems.map(product => ({ id: product.id, quantity: cart[product.id] })),
       });
-      if (!data.reference || !data.bank || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
-      setPendingOrder(data);
+      if (!data.reference || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
+      setPendingOrder({ reference: data.reference, amount: data.amount, bank: OPAY_BANK });
       setTransferReference('');
       setNotice('Order created. Transfer the exact amount to the OPay account shown below.');
     } catch (error) {
