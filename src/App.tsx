@@ -276,7 +276,9 @@ function App() {
   const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
   const [adminAccessLoading, setAdminAccessLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [activeBottomTab, setActiveBottomTab] = useState<'home'|'catalogue'|'cart'|'orders'|'account'>('home');
+  type CustomerRoute = 'home' | 'catalogue' | 'cart' | 'orders' | 'account';
+  const routeFromPath = (path: string): CustomerRoute => path === '/catalogue' ? 'catalogue' : path === '/cart' ? 'cart' : path === '/orders' ? 'orders' : path === '/account' ? 'account' : 'home';
+  const [customerRoute, setCustomerRoute] = useState<CustomerRoute>(() => routeFromPath(window.location.pathname));
   const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
@@ -301,6 +303,21 @@ function App() {
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
 
+  const navigateCustomer = (route: CustomerRoute, replace = false) => {
+    const path = route === 'home' ? '/' : `/${route}`;
+    if (window.location.pathname !== path) {
+      if (replace) window.history.replaceState({ logifyxCustomerRoute: route }, '', path);
+      else window.history.pushState({ logifyxCustomerRoute: route }, '', path);
+    }
+    setCustomerRoute(route); setCartOpen(route === 'cart');
+    setAccountOpen((route === 'orders' || route === 'account') && Boolean(accountUser));
+    setAccountInitialTab(route === 'orders' ? 'orders' : 'dashboard');
+    setWalletTab(false); setSupportTab(false); setMobileOpen(false); setActiveQuickLink(null);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if ((route === 'orders' || route === 'account') && !accountUser) { setAuthMode('signin'); setAuthOpen(true); }
+    else if (route === 'orders' || route === 'account') setAuthOpen(false);
+  };
+
   useEffect(() => {
     const routeTitles: Record<string, string> = {
       '/social-logs': 'Social Logs',
@@ -309,8 +326,16 @@ function App() {
       '/business-verification': 'Business Verification',
     };
     const syncRoute = () => {
-      setSocialLogsPage(window.location.pathname === '/social-logs');
-      setAdminRoute(window.location.pathname === '/admin');
+      const path = window.location.pathname;
+      setSocialLogsPage(path === '/social-logs'); setAdminRoute(path === '/admin');
+      if (['/','/catalogue','/cart','/orders','/account'].includes(path)) {
+        const route = routeFromPath(path);
+        setCustomerRoute(route); setCartOpen(route === 'cart');
+        setAccountOpen((route === 'orders' || route === 'account') && Boolean(accountUser));
+        setAccountInitialTab(route === 'orders' ? 'orders' : 'dashboard');
+        setWalletTab(false); setSupportTab(false);
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
       const title = routeTitles[window.location.pathname];
       if (title) setActiveQuickLink(quickLinks.find(item => item.title === title) ?? null);
       else setActiveQuickLink(null);
@@ -318,8 +343,8 @@ function App() {
     window.addEventListener('popstate', syncRoute);
     syncRoute();
     return () => window.removeEventListener('popstate', syncRoute);
-  }, []);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  }, [accountUser?.userId]);
+  const [selectedProduct, setSelectedProduct = useState<Product | null>(null);
   const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
   const [activeBanner, setActiveBanner] = useState(0);
 
@@ -655,7 +680,7 @@ function App() {
   }
 
   return (
-    <div className="site-shell">
+    <div className={`site-shell customer-page-${customerRoute}`}>
 
       {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>}
       {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
@@ -972,11 +997,11 @@ function App() {
 
       </main>
       {!(accountOpen && adminAllowed) && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
-        <button type="button" className={activeBottomTab==='home'?'active':''} aria-current={activeBottomTab==='home'?'page':undefined} onClick={()=>{setActiveBottomTab('home');setCartOpen(false);document.getElementById('home')?.scrollIntoView({behavior:'smooth',block:'start'});}}><Home size={18}/><small>Home</small></button>
-        <button type="button" className={activeBottomTab==='catalogue'?'active':''} aria-current={activeBottomTab==='catalogue'?'page':undefined} onClick={()=>{setActiveBottomTab('catalogue');setCartOpen(false);document.getElementById('shop')?.scrollIntoView({behavior:'smooth',block:'start'});}}><Package size={18}/><small>Catalogue</small></button>
-        <button type="button" className={activeBottomTab==='cart'?'active':''} aria-current={activeBottomTab==='cart'?'page':undefined} onClick={()=>{setActiveBottomTab('cart');setCartOpen(true);}}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
-        <button type="button" className={activeBottomTab==='orders'?'active':''} aria-current={activeBottomTab==='orders'?'page':undefined} onClick={()=>{setActiveBottomTab('orders');setCartOpen(false);if(accountUser){setAccountInitialTab('orders');setAccountOpen(true);}else{setAuthMode('signin');setAuthOpen(true);}}}><History size={18}/><small>Orders</small></button>
-        <button type="button" className={activeBottomTab==='account'?'active':''} aria-current={activeBottomTab==='account'?'page':undefined} onClick={()=>{setActiveBottomTab('account');setCartOpen(false);setAccountInitialTab('dashboard');if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthOpen(true);}}}><UserRound size={18}/><small>Account</small></button>
+        <button type="button" className={customerRoute==='home'?'active':''} aria-current={customerRoute==='home'?'page':undefined} onClick={()=>navigateCustomer('home')}><Home size={18}/><small>Home</small></button>
+        <button type="button" className={customerRoute==='catalogue'?'active':''} aria-current={customerRoute==='catalogue'?'page':undefined} onClick={()=>navigateCustomer('catalogue')}><Package size={18}/><small>Catalogue</small></button>
+        <button type="button" className={customerRoute==='cart'?'active':''} aria-current={customerRoute==='cart'?'page':undefined} onClick={()=>navigateCustomer('cart')}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
+        <button type="button" className={customerRoute==='orders'?'active':''} aria-current={customerRoute==='orders'?'page':undefined} onClick={()=>navigateCustomer('orders')}><History size={18}/><small>Orders</small></button>
+        <button type="button" className={customerRoute==='account'?'active':''} aria-current={customerRoute==='account'?'page':undefined} onClick={()=>navigateCustomer('account')}><UserRound size={18}/><small>Account</small></button>
       </nav>}
 
         <section className="lx-customer-care" id="customer-care">
@@ -1112,14 +1137,14 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading your account…</section>}><AccountDashboard user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} /></Suspense>}
+      {accountOpen && accountUser && <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading your account…</section>}><AccountDashboard key={accountInitialTab} user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); navigateCustomer('home'); }} /></Suspense>}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
         </div>
       )}
       {cartOpen && (
-        <div className="drawer-backdrop" onClick={() => setCartOpen(false)}>
+        <div className="drawer-backdrop" onClick={() => navigateCustomer('catalogue')}>
           <aside className="cart-drawer" onClick={e => e.stopPropagation()}>
             <div className="drawer-head">
               <div>
@@ -1128,7 +1153,7 @@ function App() {
                   Shopping bag <i>({cartCount})</i>
                 </h2>
               </div>
-              <button aria-label="Close bag" onClick={() => setCartOpen(false)}>
+              <button aria-label="Close bag" onClick={() => navigateCustomer('catalogue')}>
                 <X />
               </button>
             </div>
@@ -1193,17 +1218,10 @@ function App() {
             ) : (
               <div className="cart-empty">
                 <BadgeCheck size={36} style={{ color: accountUser ? "#198754" : "#8793a4" }} />
-                {accountUser ? (
-                  <>
-                    <h3>You're successfully signed in{accountUser.name ? `, ${accountUser.name}` : ''}.</h3>
-                    <p>Your LogifyX account is active. Your shopping bag is currently empty.</p>
-                    <span className="cart-signed-in" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 20, background: "#eaf7ef", color: "#187344", fontSize: 11, fontWeight: 800 }}><Check size={14} /> Signed in{accountUser.email ? ` as ${accountUser.email}` : ''}</span>
-                  </>
-                ) : (
-                  <>
-                    <h3>Your bag is waiting.</h3>
-                    <p>Add something useful to get started.</p>
-                  </>                )}
+                <>
+                  <h3>Your shopping bag is empty.</h3>
+                  <p>Add a product to your bag to see its quantity, total and checkout options here.</p>
+                </>
                 <button
                   className="button button-gold"
                   onClick={() => {
