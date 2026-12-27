@@ -2631,6 +2631,7 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
 .lx-smc-savebar span { color:#a9c1b7; font-size:12px; line-height:1.4; }
 .lx-smc-savebar button { flex:0 0 auto; min-height:44px; padding:10px 18px; border:1px solid #2c9c5e; border-radius:10px; background:#16834a; color:#fff; font-weight:900; }
 .lx-smc-notice { padding:10px 12px; border:1px solid #28513f; border-radius:10px; background:#102f28; color:#c9f5d8!important; }
+@media(max-width:900px) { .lx-smc .lx-admin-grid { grid-template-columns:minmax(0,1fr)!important; } }
 @media(max-width:760px) {
  .lx-smc { padding:12px; }
  .lx-smc-header { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:center; }
