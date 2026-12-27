@@ -11,6 +11,9 @@ export default async function handler(request: Request, response: Response) {
     if (request.method !== 'POST') { response.status(405).json({ error: 'Method not allowed.' }); return; }
     const input = await request.json() as Record<string, unknown>, action = String(input.action ?? 'save'), id = String(input.id ?? '');
     if (action === 'delete') {
+      // The catalogue appearance settings share this table under a reserved row ID.
+      // Never allow the banner manager to delete or overwrite that settings record.
+      if (id === 'catalogue-appearance') { response.status(400).json({ error: 'This record is reserved for storefront settings.' }); return; }
       if (!/^[a-zA-Z0-9._-]{1,36}$/.test(id)) { response.status(400).json({ error: 'Invalid banner ID.' }); return; }
       await getTablesDB().deleteRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: id });
       response.status(200).json({ deleted: true }); return;
