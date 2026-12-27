@@ -1,5 +1,5 @@
 import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
-import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation } from '../_lib/provider-wallet.js';
+import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation, saveSmsPendingState } from '../_lib/provider-wallet.js';
 
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -46,10 +46,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const status=String(result.status??'').toLowerCase();
     const code=result.code==null?'':String(result.code);
     const confirmedNoCode=!code&&(['cancelled','canceled','refunded','expired'].includes(status)||result.refunded===true);
-    const {getTablesDB}=await import('../_lib/appwrite.js');
-    const now=new Date().toISOString();
-    const updated={...order,details:{...(order.details??{}),providerStatus:status,refunded:Boolean(result.refunded),cancelRequestedAt:now},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId}),updatedAt:now};
-    await getTablesDB().updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:user.$id,kind:'sms',status:order.status,amountKobo:Number(order.amountKobo)||0,providerOrderId:String(order.providerOrderId),payload:JSON.stringify(updated),createdAt:String(order.createdAt||now),updatedAt:now}});
+    await saveSmsPendingState(id,{details:{providerStatus:status,refunded:Boolean(result.refunded),cancelRequestedAt:new Date().toISOString()},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId})});
     if(confirmedNoCode){
       await markProviderFailed(id,'Supplier confirmed number cancellation or expiry without an SMS code.');
       await releaseProviderReservation(id,'Supplier confirmed number cancellation without an SMS code; customer wallet reservation returned.');
