@@ -1007,7 +1007,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   if (!adminAccessChecked) return <div style={{ ...styles.shell, display: 'grid', placeItems: 'center', padding: 24 }} role="status" aria-live="polite">Loading your secure LogifyX dashboard…</div>;
 
   return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
-    <header className="lx-customer-topbar">
+    <header className="lx-customer-topbar" style={{ backgroundColor: "#0A1628", color: "#FFFFFF", borderBottom: "1px solid #243B59" }}>
       {admin && <button type="button" className="lx-admin-sidebar-toggle lx-admin-header-menu" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} /><span>Menu</span></button>}
       <button className="lx-mobile-brand" onClick={() => navigateToTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-official.png" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
       {admin&&<div className="lx-admin-header-title"><b>LogifyX Admin</b><span>{tab==='dashboard'?'Dashboard':tab==='catalogueAppearance'?'Catalogue Manager':tab==='storefront'?'Products':tab==='admin'?'Stock / Files':tab==='payments'?'Orders':tab==='users'?'Customers':tab==='logsPrice'?'Settings':'Management Centre'}</span></div>}
