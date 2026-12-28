@@ -3035,3 +3035,22 @@ header.lx-customer-topbar .lx-customer-top-actions > button {
 .lx-admin-dashboard .lx-admin-panel button {
   color:#10213a;
 }
+
+
+/* High-specificity admin card contrast fix: override legacy pale-text utility rules. */
+body .lx-admin-dashboard .lx-admin-panel article,
+body .lx-admin-dashboard .lx-admin-panel article > div,
+body .lx-admin-dashboard .lx-admin-panel article > span,
+body .lx-admin-dashboard .lx-admin-panel article p,
+body .lx-admin-dashboard .lx-admin-panel article label {
+  color: #26364b !important;
+}
+body .lx-admin-dashboard .lx-admin-panel article b,
+body .lx-admin-dashboard .lx-admin-panel article strong,
+body .lx-admin-dashboard .lx-admin-panel article h3,
+body .lx-admin-dashboard .lx-admin-panel article h4 {
+  color: #10213a !important;
+}
+body .lx-admin-dashboard .lx-admin-panel article small {
+  color: #64748b !important;
+}
