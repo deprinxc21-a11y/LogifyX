@@ -684,7 +684,7 @@ function App() {
 
       {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <button onClick={() => {setAuthMode('signup');setAuthError('');setAuthOpen(true);}}>Register</button>}</span></div>}
       {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
-        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
+        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-official.png" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
           <a className="nav-home" href="/" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a>
           <a href="#categories" onClick={() => setMobileOpen(false)}>Services⌄</a>
@@ -1021,7 +1021,7 @@ function App() {
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
             <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-              <img src="/logifyx-logo.svg" alt="LogifyX" />
+              <img src="/logifyx-official.png" alt="LogifyX" />
             </a>
             <p>{catalogueAppearance.footerDescription || 'Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.'}</p>
             {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.some((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||'')))&&<nav className="lx-footer-links" aria-label="Social media">{catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>}

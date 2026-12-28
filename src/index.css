@@ -1336,7 +1336,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .approved-hero:after{
   content:""!important;position:absolute!important;inset:0!important;right:0!important;top:0!important;
   width:auto!important;height:auto!important;border:0!important;border-radius:0!important;
-  background:url('/logifyx-watermark.svg') center 54%/min(82%,780px) auto no-repeat!important;
+  background:url('/logifyx-official.png') center 54%/min(82%,780px) auto no-repeat!important;
   opacity:.18!important;pointer-events:none!important;
 }
 .approved-hero-copy{z-index:2!important;max-width:720px!important}
@@ -1724,7 +1724,7 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
     inset:0!important; top:0!important; right:0!important;
     width:100%!important; height:100%!important; border:0!important;
     border-radius:0!important; opacity:.12!important; z-index:0!important;
-    background-image:url("/logifyx-logo.svg")!important;
+    background-image:url("/logifyx-official.png")!important;
     background-repeat:no-repeat!important; background-position:center 48%!important;
     background-size:min(88vw,440px) auto!important;
     pointer-events:none!important;

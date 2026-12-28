@@ -1009,13 +1009,13 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   return <div style={styles.shell} className={`lx-customer-dashboard${admin ? " lx-admin-dashboard" : ""}${admin && !adminSidebarOpen ? " lx-admin-sidebar-collapsed" : ""}${admin && adminSidebarOpen ? " lx-admin-sidebar-open" : ""}`}>
     <header className="lx-customer-topbar">
       {admin && <button type="button" className="lx-admin-sidebar-toggle lx-admin-header-menu" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} /><span>Menu</span></button>}
-      <button className="lx-mobile-brand" onClick={() => navigateToTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
+      <button className="lx-mobile-brand" onClick={() => navigateToTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-official.png" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
       {admin&&<div className="lx-admin-header-title"><b>LogifyX Admin</b><span>{tab==='dashboard'?'Dashboard':tab==='catalogueAppearance'?'Catalogue Manager':tab==='storefront'?'Products':tab==='admin'?'Stock / Files':tab==='payments'?'Orders':tab==='users'?'Customers':tab==='logsPrice'?'Settings':'Management Centre'}</span></div>}
       <div className="lx-customer-top-actions">{admin && <a className="lx-admin-view-storefront" href="/">View Storefront</a>}<span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => navigateToTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : <span>{(user.name || user.email || 'C').trim().split(/\\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')}</span>}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
     </header>
     <div className="lx-customer-dashboard-layout">
       {!admin && <aside className="lx-customer-sidebar">
-        <div className="lx-sidebar-brand"><img src="/logifyx-logo.svg" alt="LogifyX" style={{ width: 190, maxWidth: "100%", height: 62, objectFit: "contain", display: "block" }} /></div>
+        <div className="lx-sidebar-brand"><img src="/logifyx-official.png" alt="LogifyX" style={{ width: 190, maxWidth: "100%", height: 62, objectFit: "contain", display: "block" }} /></div>
         <button className="lx-back-market" onClick={onClose}><ArrowLeft size={15}/> Back to marketplace</button>
         <nav>
           <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => navigateToTab('dashboard')}><Home/> Dashboard</button>
@@ -1039,7 +1039,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section><section className="lx-customer-account-overview"><div className="lx-customer-overview-heading"><h2>ACCOUNT OVERVIEW</h2><button type="button" onClick={()=>navigateToTab('profile')}>View All <span>›</span></button></div><nav aria-label="Account overview"><button className="active" type="button" onClick={()=>navigateToTab('wallet')}><Wallet size={17}/> Wallet</button><button type="button" onClick={()=>navigateToTab('orders')}><History size={17}/> Order history</button><button type="button" onClick={()=>navigateToTab('products')}><Package size={17}/> My products</button></nav></section></>}
       {admin && adminSidebarOpen && <button type="button" className="lx-admin-sidebar-backdrop" aria-label="Close admin navigation" onClick={()=>setAdminSidebarOpen(false)} />}
       {admin && <aside className={`lx-admin-shell ${adminSidebarOpen?'is-open':'is-closed'}`}>
-        <div className="lx-admin-brand"><span className="lx-admin-brand-mark">A</span><span><b>Admin</b><small>Control Panel</small></span></div>
+        <div className="lx-admin-brand"><img className="lx-admin-brand-mark" src="/logifyx-official.png" alt="LogifyX" /><span><b>Admin</b><small>Control Panel</small></span></div>
         <div className="lx-admin-nav-label">ADMIN CONTROL CENTRE</div>
         {[
           ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
