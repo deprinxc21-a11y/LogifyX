@@ -2887,3 +2887,66 @@ button.primary:hover,.primary-button:hover,.storefront-featured button:hover,.pr
  .lx-admin-dashboard .lx-customer-email{max-width:27vw!important}
  .lx-admin-dashboard .lx-customer-top-actions>button{padding:6px!important;font-size:9px!important}
 }
+
+/* Admin dashboard visual refresh — navy/gold control centre */
+.lx-admin-dashboard .lx-admin-shell{
+  background:#07172b!important;color:#f8fafc!important;border-right:1px solid #24364d!important;
+}
+.lx-admin-dashboard .lx-admin-brand{border-bottom:1px solid #263b54!important}
+.lx-admin-dashboard .lx-admin-brand span b,.lx-admin-dashboard .lx-admin-brand small{color:#f8fafc!important}
+.lx-admin-dashboard .lx-admin-nav-label,.lx-admin-dashboard .lx-admin-nav-group-label{color:#91a4bd!important}
+.lx-admin-dashboard .lx-admin-shell nav button,
+.lx-admin-dashboard .lx-admin-shell>button{color:#e8eef7!important}
+.lx-admin-dashboard .lx-admin-shell nav button:hover,
+.lx-admin-dashboard .lx-admin-shell>button:hover{background:#142b46!important;color:#fff!important}
+.lx-admin-dashboard .lx-admin-shell nav button.active,
+.lx-admin-dashboard .lx-admin-shell>button.active{background:#f4bd32!important;color:#07172b!important;box-shadow:0 5px 16px #0003!important}
+.lx-admin-dashboard .lx-admin-shell nav button.active span{color:#07172b!important}
+.lx-admin-dashboard .lx-admin-sidebar-bottom{border-top:1px solid #263b54!important}
+.lx-admin-dashboard .lx-admin-logout{background:#f4bd32!important;color:#07172b!important;border:1px solid #f4bd32!important}
+.lx-admin-dashboard .lx-admin-profile{color:#f8fafc!important}
+.lx-admin-dashboard .lx-admin-profile small{color:#a9b8cb!important}
+.lx-admin-dashboard .lx-admin-profile-avatar{background:#e7bd68!important;color:#07172b!important}
+.lx-admin-dashboard .lx-admin-content{background:#f3f6fb!important;color:#10213a!important;min-width:0}
+.lx-admin-dashboard .lx-admin-overview-header{align-items:center!important}
+.lx-admin-dashboard .lx-admin-heading-copy h1{color:#10213a!important;letter-spacing:-.035em}
+.lx-admin-dashboard .lx-admin-heading-copy p{color:#52647e!important}
+.lx-admin-dashboard .lx-admin-metric-grid>article{
+  position:relative;overflow:hidden;background:#0a1b31!important;color:#f8fafc!important;
+  border:1px solid #1c3552!important;border-left:5px solid #f4bd32!important;
+  border-radius:13px!important;box-shadow:0 8px 22px rgba(8,24,45,.09)!important;
+}
+.lx-admin-dashboard .lx-admin-metric-grid>article small{color:#c4d0df!important}
+.lx-admin-dashboard .lx-admin-metric-grid>article strong{color:#fff!important}
+.lx-admin-dashboard .lx-admin-metric-grid>article em{color:#55d58a!important}
+.lx-admin-dashboard .lx-admin-metric-icon{background:#18314f!important;color:#f4bd32!important}
+.lx-admin-dashboard .lx-admin-overview-card{
+  background:#fff!important;border:1px solid #dce4ef!important;border-radius:14px!important;
+  box-shadow:0 6px 20px rgba(15,35,60,.055)!important;color:#10213a!important;
+}
+.lx-admin-dashboard .lx-admin-overview-card h2{color:#10213a!important}
+.lx-admin-dashboard .lx-admin-overview-card p{color:#64748b!important}
+.lx-admin-dashboard .lx-admin-chart-controls button.active,
+.lx-admin-dashboard .lx-admin-export,
+.lx-admin-dashboard .lx-admin-quick-action{background:#f4bd32!important;color:#07172b!important;border-color:#f4bd32!important}
+.lx-admin-dashboard .lx-admin-search,.lx-admin-dashboard .lx-admin-today{
+  background:#fff!important;border:1px solid #d8e1ed!important;color:#233852!important;border-radius:10px!important;
+}
+.lx-admin-dashboard .lx-admin-search input{color:#10213a!important}
+.lx-admin-dashboard .lx-admin-notification{background:#fff!important;border:1px solid #d8e1ed!important;color:#10213a!important}
+.lx-admin-dashboard .lx-admin-summary-row{border-bottom:1px solid #e7edf5!important;color:#263a55!important}
+.lx-admin-dashboard .lx-admin-summary-row b{color:#10213a!important}
+.lx-admin-dashboard .lx-admin-panel{background:#fff!important;border:1px solid #dce4ef!important;border-radius:14px!important;color:#10213a!important}
+.lx-admin-dashboard .lx-admin-panel h2{color:#10213a!important}
+.lx-admin-dashboard .lx-admin-sidebar-backdrop{background:rgba(3,12,25,.62)!important}
+@media(max-width:760px){
+ .lx-admin-dashboard .lx-admin-content{padding:12px!important}
+ .lx-admin-dashboard .lx-admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ .lx-admin-dashboard .lx-admin-metric-grid>article{min-width:0;padding:13px!important}
+ .lx-admin-dashboard .lx-admin-heading-copy h1{font-size:24px!important}
+ .lx-admin-dashboard .lx-admin-overview-card{min-width:0}
+}
+@media(max-width:390px){
+ .lx-admin-dashboard .lx-admin-metric-grid{grid-template-columns:minmax(0,1fr)!important}
+ .lx-admin-dashboard .lx-admin-overview-header{gap:10px!important}
+}
