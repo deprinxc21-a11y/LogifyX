@@ -1,6 +1,6 @@
 import { getAuthenticatedUser, listRecords, TABLES, type StoredRecord } from './_lib/appwrite.js';
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
-type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{itemId?:string;productId:number;productName:string;fileName:string;storagePath:string}>};
+type Order=StoredRecord & {userId?:string;email:string;amount:number;currency:string;items:unknown[];status:string;fulfillmentStatus:string;paymentMethod?:string;paymentStatus?:string;transferReference?:string;deliveredAccounts?:unknown[];deliveredFiles?:Array<{itemId?:string;productId:number;productName:string;fileName:string;storagePath:string}>};
 const equalQuery=(attribute:string,value:string)=>JSON.stringify({method:'equal',attribute,values:[value]});
 export default async function handler(request:Request,response:ApiResponse){
  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
