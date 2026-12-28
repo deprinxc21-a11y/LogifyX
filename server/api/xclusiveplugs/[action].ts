@@ -109,21 +109,19 @@ export default async function handler(request: Request, response: ApiResponse) {
       const setting = await getRecord<any>(TABLES.providerOrders, settingId).catch(() => null);
       const marginPercent = setting?.scope === expectedScope && Number.isFinite(Number(setting.marginPercent))
         ? Number(setting.marginPercent) : 35;
-      if (action === 'sms-services') {
-        const pricedRows = catalogueRows.map((row: any) => {
-          const supplierPrice = Number(row.price);
-          const valid = Number.isFinite(supplierPrice) && supplierPrice > 0 && String(row.currency || 'NGN').toUpperCase() === 'NGN';
-          return { ...row, customer_price: valid ? Math.ceil(supplierPrice * (1 + marginPercent / 100)) : null, customer_currency: 'NGN' };
-        });
-      } else {
-        payload.data = payload.data.map((row: any) => {
-          const supplierRate = Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000);
-          const valid = Number.isFinite(supplierRate) && supplierRate > 0 && String(row.currency || 'NGN').toUpperCase() === 'NGN';
-          return { ...row, customer_rate_per_1000: valid ? Number((supplierRate * (1 + marginPercent / 100)).toFixed(2)) : null, customer_margin_percent: marginPercent, customer_currency: 'NGN' };
-        });
-        if (Array.isArray(payload?.data)) payload.data = pricedRows;
-        else payload.data.data = pricedRows;
-      }
+      const pricedRows = action === 'sms-services'
+        ? catalogueRows.map((row: any) => {
+            const supplierPrice = Number(row.price);
+            const valid = Number.isFinite(supplierPrice) && supplierPrice > 0 && String(row.currency || 'NGN').toUpperCase() === 'NGN';
+            return { ...row, customer_price: valid ? Math.ceil(supplierPrice * (1 + marginPercent / 100)) : null, customer_currency: 'NGN' };
+          })
+        : catalogueRows.map((row: any) => {
+            const supplierRate = Number(row.rate_per_1000 ?? row.rate ?? row.price_per_1000);
+            const valid = Number.isFinite(supplierRate) && supplierRate > 0 && String(row.currency || 'NGN').toUpperCase() === 'NGN';
+            return { ...row, customer_rate_per_1000: valid ? Number((supplierRate * (1 + marginPercent / 100)).toFixed(2)) : null, customer_margin_percent: marginPercent, customer_currency: 'NGN' };
+          });
+      if (Array.isArray(payload?.data)) payload.data = pricedRows;
+      else payload.data.data = pricedRows;
     }
     response.status(200).json(payload);
   } catch (error) {
