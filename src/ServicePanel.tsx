@@ -490,7 +490,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         // Supplier versions differ in whether category/service labels are flat or nested.
         // Normalize the category field once so platform/action matching is consistent.
         const normalizedRows = rows.map((row:any) => {
-          const category = row.category ?? row.category_name ?? row.categoryName ?? row.category?.name ?? row.category?.title ?? '';
+          const categoryValue = row.category;
+          const category = typeof categoryValue === 'string' || typeof categoryValue === 'number'
+            ? categoryValue
+            : categoryValue?.name ?? categoryValue?.title ?? row.category_name ?? row.categoryName ?? '';
           return { ...row, category: String(category).trim() };
         }).filter((row:any) => String(row.service_id ?? row.id ?? '').trim() && String(row.service_name ?? row.name ?? '').trim());
         if (!normalizedRows.length) throw new Error('The supplier catalogue response contained no usable services.');
