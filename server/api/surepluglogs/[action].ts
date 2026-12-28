@@ -113,7 +113,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     } catch {
       const token = raw.trim();
       if (action === 'balance') {
-        const match = token.match(/^ACCESS_BALANCE\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)$/i);
+        const match = token.match(/^ACCESS_BALANCE\s*:\s*([0-9]+(?:\.[0-9]+)?)$/i);
         if (result.ok && match) {
           const amount = Number(match[1]);
           if (Number.isFinite(amount) && amount >= 0) {
