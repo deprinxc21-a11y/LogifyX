@@ -465,7 +465,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       if (active) setCatalogueError(customerServiceError);
     }).finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
-  }, [title]);
+  }, [title, catalogueRetry]);
 
   useEffect(() => {
     if (title !== 'eSIM') return;
