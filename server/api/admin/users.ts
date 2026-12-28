@@ -1,5 +1,5 @@
 import { Query, Users } from 'node-appwrite';
-import { getAdminClient, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getAdminClient, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 import { summarizeWallet } from '../_lib/wallet-summary.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name:string,value:string)=>void; json: (body: unknown) => void };
@@ -69,13 +69,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       const amountKobo = Math.abs(amountNaira) * 100;
       const wallet = await getRecord<StoredRecord & { balanceKobo: number }>(TABLES.wallets, userId);
-      if (!wallet) {
-        response.status(404).json({ error: 'This customer has no wallet record yet.' });
-        return;
-      }
-      const current = Number(wallet.balanceKobo) || 0;
-      if (amountNaira < 0 && current < amountKobo) {
-        response.status(409).json({ error: 'The debit exceeds the customer’s available wallet balance.' });
+      const current = wallet ? Number(wallet.balanceKobo) || 0 : 0;
+      if (amountNaira < 0 && (!wallet || current < amountKobo)) {
+        response.status(409).json({ error: wallet
+          ? 'The debit exceeds the customer’s available wallet balance.'
+          : 'This customer has no wallet balance to debit. Use a positive amount to create and fund the wallet.' });
         return;
       }
       const db = getTablesDB();
@@ -95,7 +93,14 @@ export default async function handler(request: Request, response: ApiResponse) {
           },
           transactionId: transaction.$id,
         });
-        if (amountNaira > 0) {
+        if (!wallet && amountNaira > 0) {
+          // Create the wallet and its opening credit in the same transaction.
+          // A concurrent first-time adjustment will conflict on the userId row,
+          // rolling back its ledger entry rather than applying a duplicate credit.
+          await createRecord(TABLES.wallets, userId, {
+            userId, balanceKobo: amountKobo, createdAt: now, updatedAt: now,
+          }, transaction.$id);
+        } else if (amountNaira > 0) {
           await db.incrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, transactionId: transaction.$id });
         } else {
           await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, min: 0, transactionId: transaction.$id });
