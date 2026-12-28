@@ -112,6 +112,17 @@ export default async function handler(request: Request, response: ApiResponse) {
       payload = JSON.parse(raw);
     } catch {
       const token = raw.trim();
+      if (action === 'balance') {
+        const match = token.match(/^ACCESS_BALANCE\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)$/i);
+        if (result.ok && match) {
+          const amount = Number(match[1]);
+          if (Number.isFinite(amount) && amount >= 0) {
+            trace('balance_parse_succeeded', { requestId, responseType: 'provider_balance_token', currencyVerified: false });
+            response.status(200).json({ success: true, balance: amount, currency: null, currencyVerified: false, fetchedAt: new Date().toISOString(), requestId });
+            return;
+          }
+        }
+      }
       if (/^(BAD_KEY|NO_NUMBERS|NO_BALANCE|NO_ACTIVATION)$/.test(token)) {
         response.status(result.ok ? 200 : 400).json(result.ok ? { result: token } : safeProviderError(token, result.status));
         return;
