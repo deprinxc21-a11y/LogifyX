@@ -221,10 +221,27 @@ export async function createRecord(tableId: string, id: string, record: Record<s
   });
 }
 
+function sameValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
+      left.every((value, index) => sameValue(value, right[index]));
+  }
+  const leftObject = left as Record<string, unknown>;
+  const rightObject = right as Record<string, unknown>;
+  const leftKeys = Object.keys(leftObject).sort();
+  const rightKeys = Object.keys(rightObject).sort();
+  return leftKeys.length === rightKeys.length &&
+    leftKeys.every((key, index) => key === rightKeys[index] && sameValue(leftObject[key], rightObject[key]));
+}
+
 export async function updateRecord(tableId: string, id: string, patch: Record<string, any>, transactionId?: string, expected?: Record<string, any>): Promise<StoredRecord> {
   const current = await getRecord(tableId, id);
   if (!current) throw new Error('Record not found.');
-  if (expected && Object.entries(expected).some(([key, value]) => current[key] !== value)) throw new Error('Record changed before transaction staging.');
+  // Expected values can contain nested payload objects (for example refundRequest).
+  // Compare their contents, not object identity: each Appwrite read creates fresh objects.
+  if (expected && Object.entries(expected).some(([key, value]) => !sameValue(current[key], value))) throw new Error('Record changed before transaction staging.');
   const updated = { ...current, ...patch, id };
   await getTablesDB().updateRow({
     databaseId: DATABASE_ID,
