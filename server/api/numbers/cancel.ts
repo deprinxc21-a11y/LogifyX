@@ -1,5 +1,5 @@
 import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
-import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation, saveSmsPendingState } from '../_lib/provider-wallet.js';
+import { decryptLogsDelivery, encryptLogsDelivery, markProviderFailed, releaseProviderReservation, refundCapturedProviderReservation, saveSmsPendingState } from '../_lib/provider-wallet.js';
 
 type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,value:string)=>void;json:(body:unknown)=>void};
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -16,8 +16,8 @@ export default async function handler(request:Request,response:ApiResponse){
     if(!/^[A-Za-z0-9_-]{12,35}$/.test(id)){response.status(400).json({error:'A valid number order reference is required.'});return;}
     const order:any=await getRecord(TABLES.providerOrders,id);
     if(!order||order.userId!==user.$id||order.kind!=='sms'){response.status(404).json({error:'Number order not found.'});return;}
-    if(order.status==='released'){response.status(200).json({status:'cancelled',refunded:true,message:'The number order has already been cancelled and the reserved amount returned to your wallet.'});return;}
-    if(order.status!=='provider_pending'||!order.providerOrderId){response.status(409).json({error:'This number order is not eligible for cancellation. Contact support if you need help.'});return;}
+    if(order.status==='released'||order.status==='refunded'){response.status(200).json({status:order.status==='refunded'?'refunded':'cancelled',refunded:true,message:'This number order has already been finalized and its eligible refund has been processed.'});return;}
+    if(!['provider_pending','captured'].includes(order.status)||!order.providerOrderId){response.status(409).json({error:'This number order is not eligible for cancellation. Contact support if you need help.'});return;}
     if(order.details?.cancelConfirmationPending===true){response.status(202).json({status:'cancel_pending',refunded:false,message:'A cancellation request is already awaiting supplier confirmation. Check the number status before requesting cancellation again; your wallet reservation remains held.'});return;}
     let prior:any={};
     if(order.deliveryCiphertext){try{prior=decryptLogsDelivery(order.deliveryCiphertext) as any;}catch{response.status(409).json({error:'The number order cannot be safely verified for cancellation. Contact support.'});return;}}
@@ -50,15 +50,27 @@ export default async function handler(request:Request,response:ApiResponse){
     const result=checkPayload.data??checkPayload;
     const status=String(result.status??'').toLowerCase();
     const code=result.code==null?'':String(result.code);
-    const confirmedNoCode=!code&&(['cancelled','canceled','refunded','expired'].includes(status)||result.refunded===true);
-    await saveSmsPendingState(id,{details:{providerStatus:status,refunded:Boolean(result.refunded),cancelRequestedAt:new Date().toISOString()},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId})});
-    if(confirmedNoCode){
-      await markProviderFailed(id,'Supplier confirmed number cancellation or expiry without an SMS code.');
-      await releaseProviderReservation(id,'Supplier confirmed number cancellation without an SMS code; customer wallet reservation returned.');
-      response.status(200).json({status:'cancelled',refunded:true,message:'The supplier confirmed cancellation. The full reserved amount has been returned to your LogifyX wallet.'});
-      return;
+    const terminalNoCode=!code&&(['cancelled','canceled','refunded','expired'].includes(status)||result.refunded===true);
+    await saveSmsPendingState(id,{details:{providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged),cancelRequestedAt:new Date().toISOString()},deliveryCiphertext:encryptLogsDelivery({number:String(result.number||prior.number||''),code:null,providerOrderId:order.providerOrderId})});
+    if(terminalNoCode){
+      const latest:any=await getRecord(TABLES.providerOrders,id);
+      if(latest?.status==='captured'){
+        if(result.refunded===true){
+          await refundCapturedProviderReservation(id,'Supplier confirmed the previously charged SMS activation was refunded after cancellation.');
+          response.status(200).json({status:'refunded',refunded:true,message:'The supplier confirmed cancellation and refunded the previously charged activation. The full amount has been returned to your LogifyX wallet.'});
+          return;
+        }
+        response.status(202).json({status:status||'cancel_pending',refunded:false,message:'The supplier confirmed the cancellation status but has not confirmed the refund of this previously charged order. Your wallet has not been credited; reconciliation is still required.'});
+        return;
+      }
+      if(latest?.status==='provider_pending'&&(result.charged===false||result.refunded===true)){
+        await markProviderFailed(id,'Supplier confirmed number cancellation or expiry without a customer charge.');
+        await releaseProviderReservation(id,'Supplier confirmed number cancellation without a customer charge; customer wallet reservation returned.');
+        response.status(200).json({status:'cancelled',refunded:true,message:'The supplier confirmed cancellation without a charge. The reserved amount has been returned to your LogifyX wallet.'});
+        return;
+      }
     }
-    response.status(202).json({status:status||'cancel_pending',refunded:false,message:'The supplier has not confirmed cancellation yet. Your wallet amount remains reserved; no refund has been issued.'});
+    response.status(202).json({status:status||'cancel_pending',refunded:false,message:'The supplier has not confirmed the final cancellation and billing outcome yet. Your wallet amount remains reserved; no refund has been issued.'});
   }catch(error){
     const message=error instanceof Error?error.message:'Number cancellation could not be processed.';
     console.error('[LogifyX SMS cancellation exception]',{errorName:error instanceof Error?error.name:'UnknownError',message:message.slice(0,240)});
