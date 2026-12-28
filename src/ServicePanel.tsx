@@ -313,7 +313,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           });
         })
       : fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1').then((data:any) => {
-          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data?.countries) ? data.data.countries : Array.isArray(data?.data?.services) ? data.data.services : Array.isArray(data) ? data : [];
           return rows.map((row:any) => ({id:String(row.country_id ?? row.id),name:String(row.country_name ?? row.name ?? row.country ?? ''),image:row.image||row.flag||undefined}));
         });
     loadCountries.then((options:any[]) => {
@@ -352,7 +352,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           return Object.entries(source || {}).map(([id,name]) => withPrice(String(id),String(name)));
         })
       : fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country)).then((data:any) => {
-          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data?.countries) ? data.data.countries : Array.isArray(data?.data?.services) ? data.data.services : Array.isArray(data) ? data : [];
           return rows.map((row:any) => ({id:String(row.service_id ?? row.id),name:String(row.service_name ?? row.name ?? ''),image:row.image||row.logo||undefined,price:Number(row.customer_price),available:Number(row.available_quantity)}));
         });
     loadServices.then((options:any[]) => {
