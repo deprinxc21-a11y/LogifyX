@@ -666,11 +666,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const manageAppwriteUser = async (userId: string, action: 'ban' | 'unban' | 'wallet-adjust') => {
     let payload: Record<string, unknown> = { userId, action };
     if (action === 'wallet-adjust') {
-      const amountText = window.prompt('Enter wallet adjustment in Naira. Use a positive amount to credit or a negative amount to debit.');
+      const amountText = window.prompt('Enter the adjustment in whole Naira (₦). Positive = credit; negative = debit.');
       if (amountText === null) return;
       const amountNaira = Number(amountText.trim());
-      const reason = window.prompt('Enter the reason for this wallet adjustment:');
-      if (reason === null || !reason.trim()) return;
+      if (!Number.isSafeInteger(amountNaira) || amountNaira === 0 || Math.abs(amountNaira) > 5000000) {
+        setMessage('Enter a whole-number adjustment from ₦1 to ₦5,000,000. Use a negative amount only to debit.');
+        return;
+      }
+      const reason = window.prompt('Enter the reason for this wallet adjustment (required):');
+      if (reason === null) return;
+      if (!reason.trim()) { setMessage('A reason is required. No wallet change was made.'); return; }
       payload = { ...payload, amountNaira, reason: reason.trim() };
     } else {
       if (!window.confirm(action === 'ban' ? 'Ban this customer account? They will no longer be able to sign in.' : 'Unban this customer account?')) return;
@@ -678,9 +683,17 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     setBusy(true);
     try {
       await api.post('/api/admin/users', payload);
-      const refreshed = await api.get('/api/admin/users');
-      setAppwriteUsers(refreshed.data.users ?? []);
-      setMessage(action === 'ban' ? 'Customer account banned.' : action === 'unban' ? 'Customer account unbanned.' : 'Wallet adjustment recorded in the customer ledger.');
+      // The adjustment is committed at this point. A later list-refresh failure
+      // must never be reported as if the wallet transaction itself failed.
+      setMessage(action === 'ban' ? 'Customer account banned.' : action === 'unban' ? 'Customer account unbanned.' : 'Wallet adjustment completed and recorded in the customer ledger.');
+      try {
+        const refreshed = await api.get('/api/admin/users');
+        setAppwriteUsers(refreshed.data.users ?? []);
+      } catch {
+        setMessage(action === 'wallet-adjust'
+          ? 'Wallet adjustment completed and recorded. The customer list could not refresh; reload the Users section to see the updated balance.'
+          : 'Action completed, but the customer list could not refresh. Reload the Users section.');
+      }
     } catch (e) { setMessage(e instanceof Error ? e.message : 'The user-management action failed.'); }
     finally { setBusy(false); }
   };
