@@ -17,21 +17,6 @@ export default async function handler(request: Request, response: ApiResponse) {
   if(url.searchParams.get('serverId')==='2'||url.searchParams.get('server')==='logifyx:2'){
     response.status(200).json(failure('SERVER_2_DISABLED', 'LogifyX Server 2 is not yet available for purchases. Please select Server 1.'));
     return;
-    const countries:Record<string,string>={'345':'United Kingdom','346':'Hong Kong','348':'Canada','350':'United States','352':'United States','353':'United States'};
-    const countryId=country;const countryName=countries[countryId];const apiKey=process.env.SUREPLUGLOGS_API_KEY?.trim();
-    if(!countryName){response.status(200).json(failure('NO_STOCK','This country is not supported on Server 2.'));return;}
-    const rules:Record<string,Record<string,number>>={'United States':{'*':1215,'Whatsapp':1890,'WhatsApp':1890,'WhatsApp PREMIUM':4050,'Whatsapp Premium 2':4050,'WhatsApp STRONG':7155,'Telegram':2700,'Signal':1350,'Signal 2':1350,'Alibaba':1620,'AliExpress':1620},Canada:{Whatsapp:1890,WhatsApp:1890},'Hong Kong':{Reddit:1620,Telegram:4725,Whatsapp:13230,WhatsApp:13230},'United Kingdom':{Telegram:3240,TikTok:1620,Whatsapp:5265,WhatsApp:5265}};
-    if(!apiKey){response.status(200).json(failure('PROVIDER_DOWN','Number provider is not configured.'));return;}
-    try{
-      const endpoint=new URL('https://surepluglogs.com/api/v1/services');endpoint.searchParams.set('api_key',apiKey);endpoint.searchParams.set('country',countryId);
-      const upstream=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(12000)});const raw=await upstream.text();let data:any;try{data=JSON.parse(raw)}catch{data=null}
-      if(!upstream.ok||!data||typeof data!=='object')throw new Error('catalogue unavailable');
-      const source=data.data&&typeof data.data==='object'?data.data:data;const serviceName=String(source[service]||'');
-      if(!serviceName){response.status(200).json(failure('NO_STOCK','This service is not listed for the selected country.',{country:countryName,service}));return;}
-      const price=rules[countryName]?.[serviceName]??rules[countryName]?.[serviceName.trim()]??rules[countryName]?.['*'];
-      if(!Number.isFinite(price)||Number(price)<=0){response.status(200).json(failure('PRICING_UNAVAILABLE','Pricing is not configured for this service.',{country:countryName,service:serviceName}));return;}
-      response.status(200).json({available:true,reason:null,country:countryName,countryId,service:serviceName,serviceId:service,servers:[{id:'logifyx:2',provider:'logifyx',name:'LogifyX Server 2',serverId:2,available:true,enabled:true,stock:null,stockStatus:'confirmed_at_purchase',price:Number(price),currency:'NGN',speed:'Instant',successRate:null}],selectedServerId:'logifyx:2',count:null,price:Number(price),currency:'NGN',stockStatus:'confirmed_at_purchase',alternatives:[]});
-    }catch{response.status(502).json(failure('PROVIDER_DOWN','Server 2 services could not be checked right now. Please retry.'));}
     return;
   }
   const marginRecord = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers').catch(() => null);
