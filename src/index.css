@@ -3084,3 +3084,25 @@ body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-overv
 body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-content .lx-admin-overview-card .lx-admin-overview-card-head > button {
   color:#8a6100 !important;
 }
+
+/* Corrected scope: admin overview cards are direct descendants of the dashboard shell,
+   not nested inside a separate .lx-admin-content wrapper. */
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-overview-card,
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-overview-card :is(h1,h2,h3,h4,p,span,b,strong,small,time,label,li,td,th) {
+  color: #26364b !important;
+}
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-overview-card :is(h1,h2,h3,h4,b,strong) {
+  color: #10213a !important;
+}
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-overview-card :is(p,small,time,.lx-admin-status-note) {
+  color: #52647e !important;
+}
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .activity-status.green,
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-system-card .lx-admin-status-row > span {
+  color: #168455 !important;
+}
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .activity-status.blue { color:#245BAA !important; }
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .activity-status.gold { color:#A56F00 !important; }
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .activity-status.purple { color:#6941C6 !important; }
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-system-card .lx-admin-status-pill { color:#168455 !important; }
+body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .lx-admin-overview-card-head > button { color:#8a6100 !important; }
