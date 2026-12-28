@@ -1276,7 +1276,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => {
           const status = String(order.status || '').toLowerCase();
           const fulfillment = String(order.fulfillmentStatus || '').toLowerCase();
-          const refundEligible = ['cancelled','canceled','failed','payment_rejected'].includes(status) || ['cancelled','canceled','failed','refunded'].includes(fulfillment);
+          const refundEligible = ['paid','approved_manually'].includes(String(order.paymentStatus||'')) && (['cancelled','canceled','failed','payment_rejected'].includes(status) || ['cancelled','canceled','failed','refunded'].includes(fulfillment));
           const canCancel = status === 'pending' && order.paymentStatus === 'awaiting_customer_transfer' && !String(order.transferReference || '').trim();
           return <div key={order.id} className="lx-order-row">
             <div><b>{(order.items || []).map(item => item.name).join(', ') || 'LogifyX order'}</b><small>{order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small>{(order.items || []).map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div>
