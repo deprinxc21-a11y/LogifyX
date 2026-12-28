@@ -19,6 +19,9 @@ export default async function handler(request:Request,response:ApiResponse){
   if(!order || (order.userId!==user.$id && !(user.emailVerification===true && order.email?.toLowerCase()===String(user.email||'').toLowerCase()))){response.status(404).json({error:'Order not found for this account.'});return;}
   const status=String(order.status||'').toLowerCase();
   const fulfillment=String(order.fulfillmentStatus||'').toLowerCase();
+  if(!['paid','approved_manually'].includes(String(order.paymentStatus||''))){
+   response.status(409).json({error:'Payment for this order has not been confirmed, so no refund is due. If you transferred money, contact support for payment verification.'});return;
+  }
   if(!(['cancelled','canceled','failed','payment_rejected'].includes(status)||['cancelled','canceled','failed','refunded'].includes(fulfillment))){
    response.status(409).json({error:'A refund request can only be submitted for an order marked cancelled or failed.'});return;
   }
