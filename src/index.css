@@ -3032,10 +3032,6 @@ header.lx-customer-topbar .lx-customer-top-actions > button {
 .lx-admin-dashboard .lx-admin-panel article small {
   color:#64748b;
 }
-.lx-admin-dashboard .lx-admin-panel article [style*="color"] {
-  /* Preserve intentional inline semantic colours such as ACTIVE, CANCELLED and RECONCILED. */
-  color:inherit;
-}
 .lx-admin-dashboard .lx-admin-panel button {
   color:#10213a;
 }
