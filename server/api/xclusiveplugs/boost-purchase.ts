@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, getTablesDB, TABLES } from '../_lib/appwrite.js';
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
 import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation } from '../_lib/provider-wallet.js';
 
@@ -6,6 +6,27 @@ type ApiResponse={status:(code:number)=>ApiResponse;setHeader?:(name:string,valu
 const BASE='https://api.xclusiveplugs.com/api/v1';
 const keyPattern=/^[A-Za-z0-9_-]{16,32}$/;
 const BOOST_SERVER_ID=1;
+
+/** Persist the supplier's accepted order ID immediately so order history can
+ * reconcile status and capture/release the wallet reservation later. */
+async function persistAcceptedBoostOrder(id:string,providerOrderId:string,supplierStatus:string){
+ const current=await getRecord<any>(TABLES.providerOrders,id);
+ if(!current||current.kind!=='smm'||current.status!=='provider_pending') throw new Error('Boost reservation changed before supplier receipt could be saved.');
+ const now=new Date().toISOString();
+ const next={...current,providerOrderId,details:{...(current.details??{}),supplierStatus},updatedAt:now};
+ const db=getTablesDB(),tx=await db.createTransaction({ttl:60});
+ try{
+  await db.updateRow({databaseId:'logifyx',tableId:TABLES.providerOrders,rowId:id,data:{userId:current.userId,kind:current.kind,status:current.status,amountKobo:Number(current.amountKobo)||0,providerOrderId,payload:JSON.stringify(next),createdAt:String(current.createdAt??now),updatedAt:now},transactionId:tx.$id});
+  const staged=await getRecord<any>(TABLES.providerOrders,id);
+  if(!staged||staged.status!=='provider_pending'||staged.updatedAt!==current.updatedAt) throw new Error('Boost order changed while saving supplier receipt.');
+  await db.updateTransaction({transactionId:tx.$id,commit:true});
+ }catch(error){
+  try{await db.updateTransaction({transactionId:tx.$id,rollback:true});}catch{}
+  const latest=await getRecord<any>(TABLES.providerOrders,id);
+  if(latest?.providerOrderId===providerOrderId) return;
+  throw error;
+ }
+}
 
 export default async function handler(request:Request,response:ApiResponse){
  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
@@ -73,6 +94,7 @@ export default async function handler(request:Request,response:ApiResponse){
   const providerOrderId=String(order.order_id??'');
   const charged=Number(order.price);
   const chargedKobo=Number.isFinite(charged)?Math.round(charged*100):-1;
+  if(providerOrderId) await persistAcceptedBoostOrder(idempotencyKey,providerOrderId,String(order.status??'pending'));
   if(!providerOrderId||!Number.isSafeInteger(chargedKobo)||chargedKobo!==supplierCostKobo||String(order.currency??'NGN').toUpperCase()!=='NGN'){
    response.status(202).json({orderId:idempotencyKey,status:'pending_reconciliation',message:'The supplier accepted the order but its receipt needs reconciliation. Your reserved balance remains held.'});return;
   }
