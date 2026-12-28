@@ -2996,3 +2996,23 @@ header.lx-customer-topbar .lx-customer-top-actions > button {
   color: #0A1628 !important;
   border: 1px solid #E7BD68 !important;
 }
+
+
+/* Explicit admin-only production header lock */
+.lx-admin-dashboard > header.lx-admin-topbar,
+.lx-admin-dashboard header.lx-customer-topbar.lx-admin-topbar {
+  background: #0A1628 !important;
+  background-color: #0A1628 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+  border-bottom: 1px solid #243B59 !important;
+}
+.lx-admin-dashboard > header.lx-admin-topbar *,
+.lx-admin-dashboard header.lx-admin-topbar .lx-admin-header-title,
+.lx-admin-dashboard header.lx-admin-topbar .lx-admin-header-title b,
+.lx-admin-dashboard header.lx-admin-topbar .lx-customer-email {
+  color: #FFFFFF !important;
+}
+.lx-admin-dashboard header.lx-admin-topbar .lx-admin-header-title span {
+  color: #C4D0DF !important;
+}
