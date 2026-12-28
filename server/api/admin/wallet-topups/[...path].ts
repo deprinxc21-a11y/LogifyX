@@ -74,20 +74,18 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (alreadyUsed) throw new Error('This OPay transfer reference has already funded another request. No wallet credit was made.');
       const wallet = await getRecord<StoredRecord & { balanceKobo: number }>(TABLES.wallets, topup.userId);
       const ledgerId = 'b' + reference;
-      // A deterministic row ID makes the receipt claim globally unique. Concurrent approvals
-      // using the same receipt cannot both commit this row.
+      // Claim the normalized receipt in the top-up table. The deterministic row ID
+      // is unique, and this insert commits atomically with the wallet credit.
       await db.createRow({
-        databaseId: 'logifyx', tableId: 'logifyx_finance_ledger', rowId: receiptClaimId,
+        databaseId: 'logifyx', tableId: TABLES.topups, rowId: receiptClaimId,
         data: {
+          userId: topup.userId, email: topup.email ?? '', amount: topup.amountKobo,
+          status: 'receipt_claimed', createdAt: now,
           payload: JSON.stringify({
-            accountId: 'treasury', accountType: 'treasury', entryType: 'opay_transfer_reference_claim',
-            direction: 'memo', reference: normalizedTransferReference, relatedReference: reference,
-            status: 'claimed', actorId: admin.$id ?? '', createdAt: now,
+            userId: topup.userId, email: topup.email ?? '', amountKobo: topup.amountKobo,
+            transferReference: submittedTransferReference, normalizedTransferReference,
+            status: 'receipt_claimed', relatedReference: reference, createdAt: now,
           }),
-          accountId: 'treasury', accountType: 'treasury', entryType: 'opay_transfer_reference_claim',
-          direction: 'memo', amountKobo: 1, currency: 'NGN', reference: normalizedTransferReference,
-          relatedReference: reference, status: 'claimed', actorId: admin.$id ?? '',
-          reason: 'Unique OPay transfer reference claim', createdAt: now,
         },
         transactionId: tx.$id,
       });
