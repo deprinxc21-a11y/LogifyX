@@ -79,7 +79,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       const db = getTablesDB();
       const now = new Date().toISOString();
       const transaction = await db.createTransaction({ ttl: 60 });
-      const ledgerId = 'admin_' + crypto.randomUUID().replace(/-/g, '');
+      const ledgerId = 'admin_' + crypto.randomUUID().replace(/-/g, '').slice(0, 29);
       try {
         await db.createRow({
           databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId,
