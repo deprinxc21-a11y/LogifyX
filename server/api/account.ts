@@ -26,6 +26,7 @@ export default async function handler(request:Request,response:ApiResponse){
    const hasDelivery=deliveredAccounts.length>0 || deliveredFiles.length>0;
    return {
     id:order.id,email:order.email,amount:order.amount,currency:order.currency,items:order.items,status:order.status,
+    paymentMethod:order.paymentMethod,paymentStatus:order.paymentStatus,transferReference:order.transferReference,
     fulfillmentStatus:hasDelivery?'delivered':(order.fulfillmentStatus||'pending'),
     deliveredAccounts,deliveredFiles:deliveredFiles.map(file=>({itemId:file.itemId,productId:file.productId,productName:file.productName,fileName:file.fileName})),
     ...(order.refundRequest ? {refundRequest:order.refundRequest} : {}),
