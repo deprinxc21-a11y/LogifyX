@@ -3016,3 +3016,26 @@ header.lx-customer-topbar .lx-customer-top-actions > button {
 .lx-admin-dashboard header.lx-admin-topbar .lx-admin-header-title span {
   color: #C4D0DF !important;
 }
+
+
+/* Admin readability repair: white cards must never inherit pale text from legacy dark-theme rules. */
+.lx-admin-dashboard .lx-admin-panel,
+.lx-admin-dashboard .lx-admin-panel article,
+.lx-admin-dashboard .lx-admin-panel article > div,
+.lx-admin-dashboard .lx-admin-panel article > span {
+  color:#26364b;
+}
+.lx-admin-dashboard .lx-admin-panel article b,
+.lx-admin-dashboard .lx-admin-panel article strong {
+  color:#10213a;
+}
+.lx-admin-dashboard .lx-admin-panel article small {
+  color:#64748b;
+}
+.lx-admin-dashboard .lx-admin-panel article [style*="color"] {
+  /* Preserve intentional inline semantic colours such as ACTIVE, CANCELLED and RECONCILED. */
+  color:inherit;
+}
+.lx-admin-dashboard .lx-admin-panel button {
+  color:#10213a;
+}
