@@ -373,75 +373,53 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
+    const rowsFrom = (payload: any): any[] => {
+      if (Array.isArray(payload)) return payload;
+      const candidates = [payload?.data, payload?.data?.data, payload?.data?.categories, payload?.data?.products, payload?.categories, payload?.products];
+      return candidates.find(Array.isArray) || [];
+    };
     Promise.allSettled([
-      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.'); return p; }),
-      fetch('/api/logs-pricing', { cache: 'no-store' }).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'Could not load pricing.'); return p; })
-    ]).then(async ([parentsResult, pricingResult]) => {
+      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => {
+        const p = await r.json();
+        if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.');
+        return p;
+      }),
+      // Supplier documents all=1 as the complete active catalogue, avoiding
+      // per-parent page loops and the previous arbitrary 500-page ceiling.
+      fetch('/api/xclusiveplugs/logs-categories', { cache: 'no-store' }).then(async r => {
+        const p = await r.json();
+        if (!r.ok) throw new Error(p.error || 'Could not load supplier products.');
+        return p;
+      }),
+      fetch('/api/logs-pricing', { cache: 'no-store' }).then(async r => {
+        const p = await r.json();
+        if (!r.ok) throw new Error(p.error || 'Could not load pricing.');
+        return p;
+      })
+    ]).then(([parentsResult, productsResult, pricingResult]) => {
       if (!active) return;
       if (parentsResult.status !== 'fulfilled') throw parentsResult.reason;
-      const parentsPayload = parentsResult.value;
-      // A pricing outage must not hide the supplier catalogue. Show listings
-      // without prices and keep purchases disabled until markup is available.
-      const pricingPayload = pricingResult.status === 'fulfilled' ? pricingResult.value : null;
-      const configuredMargin = pricingPayload?.marginPercent;
+      if (productsResult.status !== 'fulfilled') throw productsResult.reason;
+      const namedParents = rowsFrom(parentsResult.value).filter((p: any) => String(p.name || '').trim());
+      const configuredMargin = pricingResult.status === 'fulfilled' ? pricingResult.value?.marginPercent : null;
       setLogsMarginPercent(Number.isFinite(Number(configuredMargin)) && configuredMargin !== null ? Number(configuredMargin) : null);
-      const rowsFrom = (payload: any): any[] => {
-        if (Array.isArray(payload)) return payload;
-        const candidates = [payload?.data, payload?.data?.data, payload?.data?.categories, payload?.data?.products, payload?.categories, payload?.products];
-        return candidates.find(Array.isArray) || [];
-      };
-      const parents = rowsFrom(parentsPayload);
-      // Preserve every named supplier category; query all categories with usable IDs.
-      const namedParents = parents.filter((p: any) => String(p.name || '').trim());
-      const queryableParents = namedParents.filter((p: any) => Number(p.id) > 0);
-      setLogsCategories(namedParents.map((p: any) => ({ id: Number(p.id) || 0, name: String(p.name), count: Number(p.available_categories_count) || 0 })));
-      // Fetch each parent separately because the supplier paginates category results.
-      const productResults = await Promise.allSettled(queryableParents.map(async parent => {
-        const fetchPage = async (page: number) => {
-          const response = await fetch('/api/xclusiveplugs/logs-categories?parent_category_id=' + encodeURIComponent(String(parent.id)) + '&page=' + page, { cache: 'no-store' });
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload.error || 'Could not load supplier products.');
-          return payload;
-        };
-        const firstPage = await fetchPage(1);
-        const reportedPageCount = Math.max(1, Number(firstPage?.meta?.last_page ?? firstPage?.pagination?.last_page ?? 1) || 1);
-        // Bound total work per parent, but never silently describe a capped catalogue as complete.
-        const maxPagesPerParent = 500;
-        const pageCount = Math.min(maxPagesPerParent, reportedPageCount);
-        const firstRows = rowsFrom(firstPage);
-        const laterRows: any[] = [];
-        // Fetch in small batches to avoid overwhelming the supplier API.
-        for (let start = 2; start <= pageCount; start += 10) {
-          const end = Math.min(pageCount, start + 9);
-          const batch = await Promise.all(Array.from({ length: end - start + 1 }, (_, index) => fetchPage(start + index)));
-          laterRows.push(...batch.flatMap(payload => rowsFrom(payload)));
-        }
-        return {
-          ...firstPage,
-          data: [...firstRows, ...laterRows],
-          _logifyxPaginationIncomplete: reportedPageCount > maxPagesPerParent
-        };
-      }));
-      const successfulProducts = productResults.filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled');
-      if (successfulProducts.length === 0 && queryableParents.length > 0) {
-        const failed = productResults.find((result): result is PromiseRejectedResult => result.status === 'rejected');
-        throw failed?.reason || new Error('Could not load supplier products.');
-      }
-      const rows = successfulProducts.flatMap(result => rowsFrom(result.value));
-      const someCategoriesFailed = productResults.some(result => result.status === 'rejected');
-      const paginationWasCapped = successfulProducts.some(result => result.value?._logifyxPaginationIncomplete === true);
-      if ((someCategoriesFailed || paginationWasCapped) && active) {
-        const warnings = [
-          someCategoriesFailed ? 'Some supplier categories could not be loaded.' : '',
-          paginationWasCapped ? 'At least one category exceeds the safe 500-page loading limit; the catalogue is incomplete.' : ''
-        ].filter(Boolean);
-        setCatalogueError(warnings.join(' ') + ' Available listings are shown where loading succeeded. Please retry later.');
-      }
-      // No keyword, platform, category, currency or stock filtering: preserve every
-      // supplier row. Invalid price/stock/ID data makes a row display-only, not invisible.
+      setLogsCategories(namedParents.map((p: any) => ({
+        id: Number(p.id) || 0,
+        name: String(p.name),
+        count: Number(p.available_categories_count) || 0
+      })));
+      const rows = rowsFrom(productsResult.value);
+      // No keyword, platform, category, currency, stock or price filtering:
+      // invalid checkout data makes a supplier row display-only, not invisible.
       setLogsProducts(rows.map((p: any) => {
         const parentId = Number(p.parent_category?.id ?? p.parent_category_id ?? p.parent_id);
-        const parentName = String(p.parent_category?.name ?? p.parent_category_name ?? p.category?.name ?? namedParents.find((parent: any) => Number(parent.id) === parentId)?.name ?? 'Services');
+        const parentName = String(
+          p.parent_category?.name ??
+          p.parent_category_name ??
+          p.category?.name ??
+          namedParents.find((parent: any) => Number(parent.id) === parentId)?.name ??
+          'Services'
+        );
         const supplierPrice = Number(p.price);
         const currency = String(p.currency || 'NGN').toUpperCase();
         const validPrice = Number.isFinite(supplierPrice) && supplierPrice > 0 && currency === 'NGN';
@@ -461,7 +439,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           purchasable: Number(p.id) > 0 && validPrice && validMargin && Number.isFinite(stockValue) && stockValue > 0
         };
       }));
-    }).catch(error => {
+      if (pricingResult.status !== 'fulfilled') {
+        setCatalogueError('Supplier listings are available, but prices cannot be confirmed right now. Purchases are disabled until pricing is restored. Please retry later.');
+      }
+    }).catch(() => {
       if (active) setCatalogueError(customerServiceError);
     }).finally(() => { if (active) setCatalogueLoading(false); });
     return () => { active = false; };
