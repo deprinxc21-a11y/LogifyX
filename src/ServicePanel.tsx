@@ -481,10 +481,21 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     fetchServiceJson('/api/xclusiveplugs/smm-services')
       .then(payload => {
         if (!active) return;
-        const rows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.data) ? payload.data.data : Array.isArray(payload?.data?.services) ? payload.data.services : Array.isArray(payload?.services) ? payload.services : [];
+        const rows = Array.isArray(payload?.data) ? payload.data
+          : Array.isArray(payload?.data?.data) ? payload.data.data
+          : Array.isArray(payload?.data?.services) ? payload.data.services
+          : Array.isArray(payload?.services) ? payload.services
+          : Array.isArray(payload?.data?.items) ? payload.data.items : [];
         if (!rows.length) throw new Error('The supplier returned an empty Boost Socials catalogue.');
-        setBoostCatalogueRows(rows);
-        const categories = [...new Set(rows.map((row:any)=>String(row.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+        // Supplier versions differ in whether category/service labels are flat or nested.
+        // Normalize the category field once so platform/action matching is consistent.
+        const normalizedRows = rows.map((row:any) => {
+          const category = row.category ?? row.category_name ?? row.categoryName ?? row.category?.name ?? row.category?.title ?? '';
+          return { ...row, category: String(category).trim() };
+        }).filter((row:any) => String(row.service_id ?? row.id ?? '').trim() && String(row.service_name ?? row.name ?? '').trim());
+        if (!normalizedRows.length) throw new Error('The supplier catalogue response contained no usable services.');
+        setBoostCatalogueRows(normalizedRows);
+        const categories = [...new Set(normalizedRows.map((row:any)=>String(row.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
         setBoostCategories(categories);
       })
       .catch(error => { if (active) setCatalogueError(describeCatalogueError(error)); })
@@ -497,7 +508,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     if (!usesBoostProvider || !boostCatalogueRows.length) return;
     const platformPattern = boostPlatformPattern[platform] || new RegExp(platform,'i');
     const actionPattern = boostActionPattern[action] || new RegExp(action,'i');
-    const matching = boostCategories.filter(category => platformPattern.test(category) && actionPattern.test(category));
+    // Some supplier catalogues put only the platform in category and the action
+    // in the service name (or vice versa). Match across both fields.
+    const matching = [...new Set(boostCatalogueRows.filter((row:any) => {
+      const searchable = [row.category, row.service_name, row.name, row.description, row.type].map(value => String(value ?? '')).join(' ');
+      return platformPattern.test(searchable) && actionPattern.test(searchable);
+    }).map((row:any) => String(row.category ?? '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     setAvailableBoostCategories(matching);
     setBoostServices([]);
     setService('');
