@@ -73,7 +73,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       );
       if (alreadyUsed) throw new Error('This OPay transfer reference has already funded another request. No wallet credit was made.');
       const wallet = await getRecord<StoredRecord & { balanceKobo: number }>(TABLES.wallets, topup.userId);
-      const ledgerId = 'b' + reference;
+      const ledgerId = 'b' + createHash('sha256').update(`customer-wallet-topup:${reference}`).digest('hex').slice(0, 34);
       // Claim the normalized receipt in the top-up table. The deterministic row ID
       // is unique, and this insert commits atomically with the wallet credit.
       await db.createRow({
@@ -121,7 +121,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       // in the same transaction as the customer wallet credit.
       const financeReference = `wallet-topup:${reference}`;
       await db.createRow({
-        databaseId: 'logifyx', tableId: 'logifyx_finance_ledger', rowId: `ft-${reference}`,
+        databaseId: 'logifyx', tableId: 'logifyx_finance_ledger', rowId: 'ft-' + createHash('sha256').update(`treasury-wallet-topup:${reference}`).digest('hex').slice(0, 32),
         data: {
           payload: JSON.stringify({
             accountId: 'treasury', accountType: 'treasury', entryType: 'customer_wallet_topup',
