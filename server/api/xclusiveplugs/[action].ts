@@ -102,14 +102,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(502).json({code:'BOOST_CATALOGUE_UPSTREAM_ERROR',providerCode,providerStatus:upstream.status,error:`Boost catalogue request failed at supplier (HTTP ${upstream.status}, ${providerCode}).`});
       return;
     }
-    if ((action === 'sms-services' || action === 'smm-services') && Array.isArray(payload?.data)) {
+    const catalogueRows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.data) ? payload.data.data : null;
+    if ((action === 'sms-services' || action === 'smm-services') && catalogueRows) {
       const settingId = action === 'sms-services' ? 'pc_margin_numbers' : 'pc_margin_boost';
       const expectedScope = action === 'sms-services' ? 'numbers_margin' : 'boost_margin';
       const setting = await getRecord<any>(TABLES.providerOrders, settingId).catch(() => null);
       const marginPercent = setting?.scope === expectedScope && Number.isFinite(Number(setting.marginPercent))
         ? Number(setting.marginPercent) : 35;
       if (action === 'sms-services') {
-        payload.data = payload.data.map((row: any) => {
+        const pricedRows = catalogueRows.map((row: any) => {
           const supplierPrice = Number(row.price);
           const valid = Number.isFinite(supplierPrice) && supplierPrice > 0 && String(row.currency || 'NGN').toUpperCase() === 'NGN';
           return { ...row, customer_price: valid ? Math.ceil(supplierPrice * (1 + marginPercent / 100)) : null, customer_currency: 'NGN' };
@@ -120,6 +121,8 @@ export default async function handler(request: Request, response: ApiResponse) {
           const valid = Number.isFinite(supplierRate) && supplierRate > 0 && String(row.currency || 'NGN').toUpperCase() === 'NGN';
           return { ...row, customer_rate_per_1000: valid ? Number((supplierRate * (1 + marginPercent / 100)).toFixed(2)) : null, customer_margin_percent: marginPercent, customer_currency: 'NGN' };
         });
+        if (Array.isArray(payload?.data)) payload.data = pricedRows;
+        else payload.data.data = pricedRows;
       }
     }
     response.status(200).json(payload);
