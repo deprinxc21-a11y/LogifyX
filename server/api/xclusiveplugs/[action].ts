@@ -42,7 +42,7 @@ export default async function handler(request: Request, response: ApiResponse) {
 
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) {
-    response.status(503).json({ error: 'This service is temporarily unavailable. Please try again later.' });
+    response.status(503).json({ code: action.startsWith('sms-') ? 'SMS_CATALOGUE_UNAVAILABLE' : action.startsWith('smm-') ? 'BOOST_CATALOGUE_UNAVAILABLE' : 'XCLUSIVEPLUGS_UNAVAILABLE', error: action.startsWith('sms-') ? 'The SMS catalogue is temporarily unavailable. Please retry shortly.' : action.startsWith('smm-') ? 'The Boost catalogue is temporarily unavailable. Please retry shortly.' : 'This service is temporarily unavailable. Please try again later.' });
     return;
   }
 
@@ -93,13 +93,17 @@ export default async function handler(request: Request, response: ApiResponse) {
     try {
       payload = JSON.parse(raw);
     } catch {
-      response.status(502).json({ error: 'XclusivePlugs returned an invalid response.' });
+      response.status(502).json({ code: action.startsWith('sms-') ? 'SMS_CATALOGUE_INVALID_RESPONSE' : action.startsWith('smm-') ? 'BOOST_CATALOGUE_INVALID_RESPONSE' : 'XCLUSIVEPLUGS_INVALID_RESPONSE', error: action.startsWith('sms-') ? 'The SMS provider returned an unreadable catalogue response. Please retry shortly.' : action.startsWith('smm-') ? 'The Boost provider returned an unreadable catalogue response. Please retry shortly.' : 'XclusivePlugs returned an invalid response.' });
       return;
     }
     if (!upstream.ok || payload?.success === false) {
       const providerCode=String(payload?.code||payload?.error_code||'UPSTREAM_REJECTED').slice(0,80);
-      console.error('[LogifyX Boost catalogue upstream rejected]',{action,httpStatus:upstream.status,providerCode,providerMessage:String(payload?.message||payload?.error||'').slice(0,240)});
-      response.status(502).json({code:'BOOST_CATALOGUE_UPSTREAM_ERROR',providerCode,providerStatus:upstream.status,error:`Boost catalogue request failed at supplier (HTTP ${upstream.status}, ${providerCode}).`});
+      const smsAction = action.startsWith('sms-');
+      const boostAction = action.startsWith('smm-');
+      const label = smsAction ? 'SMS' : boostAction ? 'Boost' : 'XclusivePlugs';
+      const code = smsAction ? 'SMS_CATALOGUE_UPSTREAM_ERROR' : boostAction ? 'BOOST_CATALOGUE_UPSTREAM_ERROR' : 'XCLUSIVEPLUGS_UPSTREAM_ERROR';
+      console.error(`[LogifyX ${label} catalogue upstream rejected]`,{action,httpStatus:upstream.status,providerCode,providerMessage:String(payload?.message||payload?.error||'').slice(0,240)});
+      response.status(502).json({code,providerCode,providerStatus:upstream.status,error:`${label} catalogue request failed at supplier (HTTP ${upstream.status}, ${providerCode}).`});
       return;
     }
     const catalogueRows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.data) ? payload.data.data : null;
@@ -125,7 +129,11 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
     response.status(200).json(payload);
   } catch (error) {
-    console.error('[LogifyX Boost catalogue network failure]',{action,errorName:error instanceof Error?error.name:'UnknownError',message:(error instanceof Error?error.message:'Unknown error').slice(0,240)});
-    response.status(502).json({code:'BOOST_CATALOGUE_NETWORK_ERROR',error:'The Boost catalogue could not reach the supplier. Please try again shortly.'});
+    const smsAction = action.startsWith('sms-');
+    const boostAction = action.startsWith('smm-');
+    const label = smsAction ? 'SMS' : boostAction ? 'Boost' : 'XclusivePlugs';
+    const code = smsAction ? 'SMS_CATALOGUE_NETWORK_ERROR' : boostAction ? 'BOOST_CATALOGUE_NETWORK_ERROR' : 'XCLUSIVEPLUGS_NETWORK_ERROR';
+    console.error(`[LogifyX ${label} catalogue network failure]`,{action,errorName:error instanceof Error?error.name:'UnknownError',message:(error instanceof Error?error.message:'Unknown error').slice(0,240)});
+    response.status(502).json({code,error:`The ${label} catalogue could not reach the supplier. Please try again shortly.`});
   }
 }
