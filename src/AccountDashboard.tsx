@@ -36,6 +36,7 @@ const styles = {
 };
 export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService, initialSupportMessage = '' }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void; initialSupportMessage?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [esimOrders, setEsimOrders] = useState<CustomerEsimOrder[]>([]);
   const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
@@ -281,6 +282,19 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }finally{
       setCustomerBoostActions(current=>{const next={...current};delete next[order.id];return next;});
     }
+  };
+
+  const cancelCustomerOrder = async (order: Order) => {
+    if (!window.confirm('Cancel this unpaid order? Its reserved stock will be released. Orders with submitted payment references cannot be cancelled automatically.')) return;
+    setBusy(true);
+    try {
+      const result = await api.post('/api/account/order-action', { orderId: order.id });
+      setMessage(result.data?.message || 'Order cancelled.');
+      setSelectedOrder(null);
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Order cancellation could not be completed safely.');
+    } finally { setBusy(false); }
   };
 
   const load = async () => {
@@ -1259,7 +1273,44 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {!admin && tab === 'orders' && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Transaction history</h2>
-        {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => <div key={order.id} className="lx-order-row"><div><b>{order.items.map(item => item.name).join(', ')}</b><small>{new Date(order.createdAt).toLocaleString()}</small>{order.items.map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div><div><b>{naira(order.amount)}</b><small>{order.status.toUpperCase()} · {order.fulfillmentStatus.replaceAll('_', ' ').toUpperCase()}</small>{order.refundRequest ? <small style={{display:'block',color:'#9a7428',marginTop:5}}>Refund request: {String(order.refundRequest.status||'submitted').replaceAll('_',' ').toUpperCase()}</small> : (['cancelled','canceled','failed','payment_rejected'].includes(String(order.status||'').toLowerCase()) || ['cancelled','canceled','failed','refunded'].includes(String(order.fulfillmentStatus||'').toLowerCase())) ? <button type="button" disabled={busy} style={{...styles.button,marginTop:8,background:'#fff',color:'#9a3b32',border:'1px solid #e7c9c5',padding:'7px 10px',fontSize:12}} onClick={async()=>{const reason=window.prompt('Please explain why you are requesting a refund for order '+order.id+' (10–1,000 characters):');if(reason===null)return;if(reason.trim().length<10||reason.trim().length>1000){setMessage('Please enter a reason between 10 and 1,000 characters.');return;}setBusy(true);try{const result=await api.post('/api/account/refund-request',{orderId:order.id,reason:reason.trim()});setMessage(result.data?.message||'Refund request submitted.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Refund request could not be submitted.');}finally{setBusy(false);}}}>{busy?'Submitting…':'Request refund'}</button> : null}</div></div>) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
+        {busy ? <p>Loading your orders…</p> : orders.length ? orders.map(order => {
+          const status = String(order.status || '').toLowerCase();
+          const fulfillment = String(order.fulfillmentStatus || '').toLowerCase();
+          const refundEligible = ['cancelled','canceled','failed','payment_rejected'].includes(status) || ['cancelled','canceled','failed','refunded'].includes(fulfillment);
+          const canCancel = status === 'pending' && order.paymentStatus === 'awaiting_customer_transfer' && !String(order.transferReference || '').trim();
+          return <div key={order.id} className="lx-order-row">
+            <div><b>{(order.items || []).map(item => item.name).join(', ') || 'LogifyX order'}</b><small>{order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small>{(order.items || []).map(item => { const meta = productDetails(item.id); return <small key={item.id}>{meta?.category || 'Digital product'} · Qty {item.quantity}</small>; })}</div>
+            <div><b>{naira(order.amount)}</b><small>{status.toUpperCase()} · {fulfillment.replaceAll('_', ' ').toUpperCase()}</small>
+              {order.refundRequest ? <small style={{display:'block',color:'#9a7428',marginTop:5}}>Refund request: {String(order.refundRequest.status||'submitted').replaceAll('_',' ').toUpperCase()}</small> : refundEligible ? <button type="button" disabled={busy} style={{...styles.button,marginTop:8,background:'#fff',color:'#9a3b32',border:'1px solid #e7c9c5',padding:'7px 10px',fontSize:12}} onClick={async()=>{const reason=window.prompt('Please explain why you are requesting a refund for order '+order.id+' (10–1,000 characters):');if(reason===null)return;if(reason.trim().length<10||reason.trim().length>1000){setMessage('Please enter a reason between 10 and 1,000 characters.');return;}setBusy(true);try{const result=await api.post('/api/account/refund-request',{orderId:order.id,reason:reason.trim()});setMessage(result.data?.message||'Refund request submitted.');await load();}catch(error){setMessage(error instanceof Error?error.message:'Refund request could not be submitted.');}finally{setBusy(false);}}}>Request refund</button> : null}
+              <div style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:8}}>
+                <button type="button" style={{...styles.button,padding:'7px 10px',fontSize:12}} onClick={()=>setSelectedOrder(order)}>View details</button>
+                {canCancel && <button type="button" disabled={busy} style={{...styles.button,padding:'7px 10px',fontSize:12,background:'#fff',color:'#9a3b32',border:'1px solid #e7c9c5'}} onClick={()=>void cancelCustomerOrder(order)}>{busy?'Cancelling…':'Cancel order'}</button>}
+              </div>
+            </div>
+          </div>;
+        }) : <p style={{ color: '#778397' }}>No marketplace purchases are linked to this account yet.</p>}
+        {selectedOrder && <div role="dialog" aria-modal="true" aria-labelledby="lx-order-detail-title" style={{position:'fixed',inset:0,zIndex:220,background:'rgba(10,20,35,.55)',display:'grid',placeItems:'center',padding:14}} onClick={()=>setSelectedOrder(null)}>
+          <section onClick={event=>event.stopPropagation()} style={{background:'#fff',color:'#172940',borderRadius:16,padding:20,width:'min(560px,100%)',maxHeight:'88vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.24)'}}>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center'}}><h3 id="lx-order-detail-title" style={{margin:'0 0 12px'}}>Order details</h3><button type="button" aria-label="Close order details" onClick={()=>setSelectedOrder(null)} style={{border:0,background:'transparent',fontSize:22,cursor:'pointer'}}>×</button></div>
+            <small style={{display:'block',color:'#64748b',overflowWrap:'anywhere'}}>Order reference: {selectedOrder.id}</small>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10,margin:'14px 0'}}>
+              <div style={{background:'#f5f7fa',padding:12,borderRadius:10}}><small>Order total</small><b style={{display:'block',fontSize:20}}>{naira(selectedOrder.amount)}</b></div>
+              <div style={{background:'#f5f7fa',padding:12,borderRadius:10}}><small>Order status</small><b style={{display:'block'}}>{String(selectedOrder.status).replaceAll('_',' ').toUpperCase()}</b></div>
+              <div style={{background:'#f5f7fa',padding:12,borderRadius:10}}><small>Fulfilment</small><b style={{display:'block'}}>{String(selectedOrder.fulfillmentStatus).replaceAll('_',' ').toUpperCase()}</b></div>
+              <div style={{background:'#f5f7fa',padding:12,borderRadius:10}}><small>Payment</small><b style={{display:'block'}}>{String(selectedOrder.paymentStatus||'not recorded').replaceAll('_',' ').toUpperCase()}</b></div>
+            </div>
+            <h4>Items</h4>
+            {(selectedOrder.items||[]).map((item,index)=><div key={item.id+'-'+index} style={{display:'flex',justifyContent:'space-between',gap:12,padding:'8px 0',borderBottom:'1px solid #edf0f3'}}><span>{item.name}<small style={{display:'block',color:'#64748b'}}>Quantity: {item.quantity}</small></span><b>{naira(item.unitPrice*item.quantity*100)}</b></div>)}
+            <p><small style={{color:'#64748b'}}>Order date: {selectedOrder.createdAt ? new Date(selectedOrder.createdAt).toLocaleString() : 'Unavailable'}</small></p>
+            {selectedOrder.transferReference && <p><b>Submitted transfer reference:</b> {selectedOrder.transferReference}</p>}
+            {selectedOrder.refundRequest && <div style={{padding:12,background:'#fff8e8',borderRadius:10,marginTop:12}}><b>Refund request: {String(selectedOrder.refundRequest.status||'submitted').replaceAll('_',' ').toUpperCase()}</b>{selectedOrder.refundRequest.reason && <p style={{marginBottom:0}}>{selectedOrder.refundRequest.reason}</p>}</div>}
+            {selectedOrder.deliveredAccounts?.length ? <><h4>Delivered account details</h4>{selectedOrder.deliveredAccounts.map((item,index)=><div key={index} style={{padding:12,background:'#f5f7fa',borderRadius:10,marginBottom:8}}><b>{item.productName}</b><p style={{overflowWrap:'anywhere'}}>Account: {item.account}</p>{item.password && <p>Password: {item.password}</p>}{item.notes && <p>Notes: {item.notes}</p>}</div>)}</> : null}
+            {selectedOrder.deliveredFiles?.length ? <><h4>Delivered files</h4>{selectedOrder.deliveredFiles.map((item,index)=><div key={index} style={{padding:10,background:'#f5f7fa',borderRadius:9,marginBottom:6}}>{item.productName} · {item.fileName}</div>)}</> : null}
+            {String(selectedOrder.status).toLowerCase()==='pending' && selectedOrder.paymentStatus==='awaiting_customer_transfer' && !String(selectedOrder.transferReference||'').trim() && <button type="button" disabled={busy} style={{...styles.button,marginTop:12,background:'#fff',color:'#9a3b32',border:'1px solid #e7c9c5'}} onClick={()=>void cancelCustomerOrder(selectedOrder)}>Cancel unpaid order</button>}
+            <p style={{fontSize:12,color:'#64748b',lineHeight:1.5,marginTop:14}}>Paid or payment-review orders cannot be cancelled automatically. If you have transferred money, contact support so the payment can be verified before any cancellation or refund is considered.</p>
+            <button type="button" style={{...styles.button,marginTop:8}} onClick={()=>{setSelectedOrder(null);navigateToTab('support');setSupportQuestion('I need help with order '+selectedOrder.id+'.');}}>Contact support about this order</button>
+          </section>
+        </div>}
         <h3 style={{ marginTop: 26, color: '#172940' }}>eSIM orders</h3>
         {esimOrdersBusy ? <p>Loading eSIM orders…</p> : esimOrders.length ? esimOrders.map(order => {
           const delivery = order.delivery ?? {};
