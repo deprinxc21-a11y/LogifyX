@@ -64,7 +64,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         throw new Error('Wallet request amount or customer details are invalid.');
       }
       const normalizedTransferReference = submittedTransferReference.replace(/\\s+/g, '').toUpperCase();
-      const receiptClaimId = 'opayref-' + createHash('sha256').update(normalizedTransferReference).digest('hex').slice(0, 48);
+      const receiptClaimId = 'opayref-' + createHash('sha256').update(normalizedTransferReference).digest('hex').slice(0, 28);
       const allTopups = await listRecords<Topup>(TABLES.topups);
       const alreadyUsed = allTopups.some(item =>
         item.id !== reference &&
