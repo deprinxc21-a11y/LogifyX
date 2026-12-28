@@ -272,6 +272,7 @@ function App() {
   const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
+  const [authResolved, setAuthResolved] = useState(false);
   const [adminAllowed, setAdminAllowed] = useState(false);
   const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
   const [adminAccessLoading, setAdminAccessLoading] = useState(true);
@@ -333,6 +334,8 @@ function App() {
         setCustomerRoute(route); setCartOpen(route === 'cart');
         setAccountOpen((route === 'orders' || route === 'account') && Boolean(accountUser));
         setAccountInitialTab(route === 'orders' ? 'orders' : 'dashboard');
+        if (authResolved && (route === 'orders' || route === 'account') && !accountUser) { setAuthMode('signin'); setAuthError('Please sign in to continue'); setAuthOpen(true); }
+        else if (authResolved && accountUser && (route === 'orders' || route === 'account')) setAuthOpen(false);
         setWalletTab(false); setSupportTab(false);
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       }
@@ -343,7 +346,7 @@ function App() {
     window.addEventListener('popstate', syncRoute);
     syncRoute();
     return () => window.removeEventListener('popstate', syncRoute);
-  }, [accountUser?.userId]);
+  }, [accountUser?.userId, authResolved]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
   const [activeBanner, setActiveBanner] = useState(0);
@@ -351,7 +354,7 @@ function App() {
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
     api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) { setCatalogueAppearance(current => ({ ...current, ...data.settings })); if (['featured','az','za','rating'].includes(data.settings.sort)) setSort(data.settings.sort); } }).catch(() => {});
-    getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
+    getCurrentUser().then(user => { setAccountUser(user); setAuthResolved(true); }).catch(() => { setAccountUser(null); setAuthResolved(true); });
     api.get('/api/products').then(({ data }) => {
       if (Array.isArray(data.products)) {
         setProducts(data.products.map((item: Record<string, unknown>) => {
@@ -1034,7 +1037,7 @@ function App() {
             <a href="#customer-care">Get support</a>
              <a href="mailto:support@logifyx.xyz">support@logifyx.xyz</a>
             <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Contact our team</a>
-            <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
+            <a href="/account" onClick={event => { event.preventDefault(); navigateCustomer('account'); }}>My account</a>
           </nav>
         </div>
         <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
