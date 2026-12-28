@@ -314,7 +314,7 @@ function App() {
     setAccountInitialTab(route === 'orders' ? 'orders' : 'dashboard');
     setWalletTab(false); setSupportTab(false); setMobileOpen(false); setActiveQuickLink(null);
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    if ((route === 'orders' || route === 'account') && !accountUser) { setAuthMode('signin'); setAuthOpen(true); }
+    if ((route === 'orders' || route === 'account') && !accountUser) { setAuthMode('signin'); setAuthError('Please sign in to continue'); setAuthOpen(true); }
     else if (route === 'orders' || route === 'account') setAuthOpen(false);
   };
 
@@ -678,7 +678,7 @@ function App() {
   return (
     <div className={`site-shell customer-page-${customerRoute}`}>
 
-      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>}
+      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <button onClick={() => {setAuthMode('signup');setAuthError('');setAuthOpen(true);}}>Register</button>}</span></div>}
       {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
@@ -688,6 +688,7 @@ function App() {
           <a href="#customer-care" onClick={() => setMobileOpen(false)}>Support</a>
           <a href="#about" onClick={() => setMobileOpen(false)}>About</a>
           <a href="#footer" onClick={() => setMobileOpen(false)}>Contact</a>
+          {accountUser ? <><button type="button" onClick={() => navigateCustomer('orders')}>Orders</button><button type="button" onClick={() => navigateCustomer('account')}>Account</button><button type="button" onClick={() => { setMobileOpen(false); void handleSignOut(); }}>Sign Out</button></> : <button type="button" onClick={() => { setMobileOpen(false); setAuthMode('signin'); setAuthError(''); setAuthOpen(true); }}>Sign In</button>}
         </nav>
         <div className="header-actions">
           {catalogueAppearance.showSearch!==false && <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>}
@@ -992,12 +993,11 @@ function App() {
         </section>
 
       </main>
-      {catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      {!adminRoute && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" className={customerRoute==='home'?'active':''} aria-current={customerRoute==='home'?'page':undefined} onClick={()=>navigateCustomer('home')}><Home size={18}/><small>Home</small></button>
         <button type="button" className={customerRoute==='catalogue'?'active':''} aria-current={customerRoute==='catalogue'?'page':undefined} onClick={()=>navigateCustomer('catalogue')}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" className={customerRoute==='cart'?'active':''} aria-current={customerRoute==='cart'?'page':undefined} onClick={()=>navigateCustomer('cart')}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
-        <button type="button" className={customerRoute==='orders'?'active':''} aria-current={customerRoute==='orders'?'page':undefined} onClick={()=>navigateCustomer('orders')}><History size={18}/><small>Orders</small></button>
-        <button type="button" className={customerRoute==='account'?'active':''} aria-current={customerRoute==='account'?'page':undefined} onClick={()=>navigateCustomer('account')}><UserRound size={18}/><small>Account</small></button>
+        {accountUser ? <><button type="button" className={customerRoute==='orders'?'active':''} aria-current={customerRoute==='orders'?'page':undefined} onClick={()=>navigateCustomer('orders')}><History size={18}/><small>Orders</small></button><button type="button" className={customerRoute==='account'?'active':''} aria-current={customerRoute==='account'?'page':undefined} onClick={()=>navigateCustomer('account')}><UserRound size={18}/><small>Account</small></button></> : <button type="button" onClick={()=>{setAuthMode('signin');setAuthError('');setAuthOpen(true);}}><UserRound size={18}/><small>Sign In</small></button>}
       </nav>}
 
         <section className="lx-customer-care" id="customer-care">
