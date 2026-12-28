@@ -10,7 +10,7 @@ type HomepageBanner = { id:string; title:string; description:string; imageUrl:st
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
 type DeliveredAccount = { productId: number; productName: string; account: string; password: string; notes: string };
 type DeliveredFile = { itemId?: string; productId: number; productName: string; fileName: string };
-type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string; paymentMethod?: string; paymentStatus?: string; transferReference?: string; refundRequest?: { status?: string; requestedAt?: string; reason?: string } };
+type Order = { id: string; email: string; amount: number; currency: string; items: Array<{ id: number; name: string; quantity: number; unitPrice?: number }>; status: string; fulfillmentStatus: string; deliveredAccounts: DeliveredAccount[]; deliveredFiles: DeliveredFile[]; createdAt: string; paymentMethod?: string; paymentStatus?: string; transferReference?: string; refundRequest?: { status?: string; requestedAt?: string; reason?: string } };
 type Inventory = { id: string; productId: number; account: string; notes: string; status: string; createdAt: string; orderId?: string; customerEmail?: string };
 type ProductMeta = { id: number; name: string; category?: string; description?: string };
 type WalletTopupRequest = { id: string; userId: string; email?: string; amountKobo: number; transferReference?: string; status: string; createdAt: string; paymentMethod?: string };
@@ -1300,7 +1300,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
               <div style={{background:'#f5f7fa',padding:12,borderRadius:10}}><small>Payment</small><b style={{display:'block'}}>{String(selectedOrder.paymentStatus||'not recorded').replaceAll('_',' ').toUpperCase()}</b></div>
             </div>
             <h4>Items</h4>
-            {(selectedOrder.items||[]).map((item,index)=><div key={item.id+'-'+index} style={{display:'flex',justifyContent:'space-between',gap:12,padding:'8px 0',borderBottom:'1px solid #edf0f3'}}><span>{item.name}<small style={{display:'block',color:'#64748b'}}>Quantity: {item.quantity}</small></span><b>{naira(item.unitPrice*item.quantity*100)}</b></div>)}
+            {(selectedOrder.items||[]).map((item,index)=><div key={item.id+'-'+index} style={{display:'flex',justifyContent:'space-between',gap:12,padding:'8px 0',borderBottom:'1px solid #edf0f3'}}><span>{item.name}<small style={{display:'block',color:'#64748b'}}>Quantity: {item.quantity}</small></span><b>{item.unitPrice != null ? naira(item.unitPrice*item.quantity*100) : '—'}</b></div>)}
             <p><small style={{color:'#64748b'}}>Order date: {selectedOrder.createdAt ? new Date(selectedOrder.createdAt).toLocaleString() : 'Unavailable'}</small></p>
             {selectedOrder.transferReference && <p><b>Submitted transfer reference:</b> {selectedOrder.transferReference}</p>}
             {selectedOrder.refundRequest && <div style={{padding:12,background:'#fff8e8',borderRadius:10,marginTop:12}}><b>Refund request: {String(selectedOrder.refundRequest.status||'submitted').replaceAll('_',' ').toUpperCase()}</b>{selectedOrder.refundRequest.reason && <p style={{marginBottom:0}}>{selectedOrder.refundRequest.reason}</p>}</div>}
