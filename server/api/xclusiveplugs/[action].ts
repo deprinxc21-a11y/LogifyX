@@ -71,13 +71,8 @@ export default async function handler(request: Request, response: ApiResponse) {
   }
   if (action === 'sms-services') upstreamUrl.searchParams.set('country_id', url.searchParams.get('country_id')!);
   if (action === 'logs-categories') {
-    upstreamUrl.searchParams.set('per_page', '100');
-    const page = url.searchParams.get('page') || '1';
-    if (!/^[1-9]\d{0,5}$/.test(page)) {
-      response.status(400).json({ error: 'Invalid catalogue page.' });
-      return;
-    }
-    upstreamUrl.searchParams.set('page', page);
+    // XclusivePlugs documents all=1 as the complete active catalogue response.
+    upstreamUrl.searchParams.set('all', '1');
     if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
   }
   if (action === 'smm-services') {
