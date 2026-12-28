@@ -148,7 +148,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Wallet request could not be processed.';
-    const conflict = /conflict|transaction|already been reviewed/i.test(message);
+    const conflict = /conflict|transaction|already been reviewed|already exists|duplicate|unique/i.test(message);
     response.status(message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : conflict ? 409 : 500)
       .json({ error: conflict ? 'This wallet request changed during review. Refresh and try again.' : message });
   }
