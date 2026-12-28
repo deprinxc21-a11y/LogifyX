@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
@@ -62,9 +63,34 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!Number.isSafeInteger(topup.amountKobo) || topup.amountKobo < 10000 || !topup.userId) {
         throw new Error('Wallet request amount or customer details are invalid.');
       }
+      const normalizedTransferReference = submittedTransferReference.replace(/\\s+/g, '').toUpperCase();
+      const receiptClaimId = 'opayref-' + createHash('sha256').update(normalizedTransferReference).digest('hex').slice(0, 48);
+      const allTopups = await listRecords<Topup>(TABLES.topups);
+      const alreadyUsed = allTopups.some(item =>
+        item.id !== reference &&
+        String(item.transferReference ?? '').replace(/\\s+/g, '').toUpperCase() === normalizedTransferReference &&
+        ['credited', 'approved', 'successful'].includes(String(item.status ?? '').toLowerCase())
+      );
+      if (alreadyUsed) throw new Error('This OPay transfer reference has already funded another request. No wallet credit was made.');
       const wallet = await getRecord<StoredRecord & { balanceKobo: number }>(TABLES.wallets, topup.userId);
-      if (!wallet) throw new Error('Customer wallet could not be found. No funds were credited.');
       const ledgerId = 'b' + reference;
+      // A deterministic row ID makes the receipt claim globally unique. Concurrent approvals
+      // using the same receipt cannot both commit this row.
+      await db.createRow({
+        databaseId: 'logifyx', tableId: 'logifyx_finance_ledger', rowId: receiptClaimId,
+        data: {
+          payload: JSON.stringify({
+            accountId: 'treasury', accountType: 'treasury', entryType: 'opay_transfer_reference_claim',
+            direction: 'memo', reference: normalizedTransferReference, relatedReference: reference,
+            status: 'claimed', actorId: admin.$id ?? '', createdAt: now,
+          }),
+          accountId: 'treasury', accountType: 'treasury', entryType: 'opay_transfer_reference_claim',
+          direction: 'memo', amountKobo: 0, currency: 'NGN', reference: normalizedTransferReference,
+          relatedReference: reference, status: 'claimed', actorId: admin.$id ?? '',
+          reason: 'Unique OPay transfer reference claim', createdAt: now,
+        },
+        transactionId: tx.$id,
+      });
       await db.createRow({
         databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId,
         data: {
@@ -77,10 +103,22 @@ export default async function handler(request: Request, response: ApiResponse) {
         },
         transactionId: tx.$id,
       });
-      await db.incrementRowColumn({
-        databaseId: 'logifyx', tableId: TABLES.wallets, rowId: topup.userId,
-        column: 'balanceKobo', value: topup.amountKobo, transactionId: tx.$id,
-      });
+      if (wallet) {
+        await db.incrementRowColumn({
+          databaseId: 'logifyx', tableId: TABLES.wallets, rowId: topup.userId,
+          column: 'balanceKobo', value: topup.amountKobo, transactionId: tx.$id,
+        });
+      } else {
+        await db.createRow({
+          databaseId: 'logifyx', tableId: TABLES.wallets, rowId: topup.userId,
+          data: {
+            userId: topup.userId, balanceKobo: topup.amountKobo,
+            createdAt: now, updatedAt: now,
+            payload: JSON.stringify({ userId: topup.userId, balanceKobo: topup.amountKobo, createdAt: now, updatedAt: now }),
+          },
+          transactionId: tx.$id,
+        });
+      }
       // Record the verified incoming transfer in the central treasury ledger
       // in the same transaction as the customer wallet credit.
       const financeReference = `wallet-topup:${reference}`;
