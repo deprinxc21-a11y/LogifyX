@@ -50,7 +50,7 @@ export default async function handler(request:Request,response:ApiResponse){
    if(['LOW_BALANCE','INSUFFICIENT_BALANCE','WALLET_LOW'].includes(code)||/insufficient|low.?balance|not enough balance/i.test(supplierMessage)){
     await markProviderFailed(key,'Supplier reported insufficient provider balance.');
     await releaseProviderReservation(key,'Supplier reported insufficient provider balance; customer reservation returned.');
-    response.status(503).json({reason:'LOW_BALANCE',message:'This service is temporarily unavailable. Please try another server or try again later.'});return;
+    response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',message:'Provider out of funds. Your LogifyX wallet was not charged.'});return;
    }
    if(upstream.status===409&&code==='NUMBER_OUT_OF_STOCK'){await markProviderFailed(key,'Supplier confirmed no number was available at checkout.');await releaseProviderReservation(key,'Supplier confirmed no number was available at checkout.');response.status(409).json({error:'This number just sold out. Your wallet reservation has been returned. Please check availability again.'});return;}
    response.status(202).json({orderId:key,status:'pending_reconciliation',message:'The supplier did not confirm the final outcome. Your wallet amount is reserved safely; do not retry.'});return;
