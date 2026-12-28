@@ -30,12 +30,18 @@ export default async function handler(request:Request,response:ApiResponse){
   const delivery={number:String(result.number||prior?.number||''),code:code||prior?.code||null,providerOrderId:order.providerOrderId};
   await saveSmsPendingState(id,{deliveryCiphertext:encryptLogsDelivery(delivery),details:{providerStatus:status,refunded:Boolean(result.refunded),charged:Boolean(result.charged),timeLeft:Number(result.time_left)||0,...(order.details?.cancelConfirmationPending===true?{cancelConfirmationPending:false}: {})}});
   if(code || result.charged===true){await captureProviderReservation(id,order.providerOrderId);}
+  const latest:any=await getRecord(TABLES.providerOrders,id);
   if(result.refunded===true){
-   const latest:any=await getRecord(TABLES.providerOrders,id);
    if(latest?.status==='captured') await refundCapturedProviderReservation(id,'Supplier confirmed the SMS activation charge was refunded.');
+   else if(latest?.status==='provider_pending'){
+    await markProviderFailed(id,'Supplier confirmed the SMS activation charge was refunded before code delivery.');
+    await releaseProviderReservation(id,'Supplier confirmed the SMS activation was refunded without a code.');
+   }
   } else if(!code && result.charged===false && ['expired','cancelled','canceled','refunded'].includes(status.toLowerCase())){
-   const latest:any=await getRecord(TABLES.providerOrders,id);
-   if(latest?.status==='provider_pending'){await markProviderFailed(id,'Supplier confirmed SMS activation ended without a charge.');await releaseProviderReservation(id,'Supplier confirmed the SMS activation expired or was cancelled without a charge.');}
+   if(latest?.status==='provider_pending'){
+    await markProviderFailed(id,'Supplier confirmed SMS activation ended without a charge.');
+    await releaseProviderReservation(id,'Supplier confirmed the SMS activation expired or was cancelled without a charge.');
+   }
   }
   response.status(200).json({orderId:id,status,number:delivery.number,code:delivery.code,charged:Boolean(result.charged),timeLeft:Number(result.time_left)||0,refunded:Boolean(result.refunded)});
  }catch(error){const detail=error instanceof Error?error.message:'Unknown SMS check failure';console.error('[LogifyX SMS check exception]',{localOrderId:id,providerOrderId:order?.providerOrderId||null,errorName:error instanceof Error?error.name:'UnknownError',message:detail.slice(0,240)});response.status(502).json({code:'SMS_CHECK_FAILED',error:'The SMS supplier check could not be completed. Please try again shortly.'});}
