@@ -675,7 +675,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     form = <form className="lx-service-form" onSubmit={event => { event.preventDefault(); void checkAvailability(); }}>
       {field('Number server', <select value={selectedNumberServerId} onChange={event => { setSelectedNumberServerId(event.target.value); setProviderCountries([]); setProviderServices([]); setCountry(''); setService(''); setAvailabilityResult(null); setCatalogueError(''); }}>
         <option value="logifyx:1">Server 1</option>
-        <option value="logifyx:2">Server 2</option>
+        <option value="logifyx:2" disabled>Server 2 — unavailable for purchases</option>
       </select>)}
       {field('Country', <div className="lx-search-select">
         <input type="search" role="combobox" aria-expanded={countryDropdownOpen} aria-controls="lx-country-options" value={countrySearch || countryOptions.find(item=>item.id===country)?.name || ''} onFocus={()=>{setCountrySearch('');setCountryDropdownOpen(true);}} onChange={e=>{setCountrySearch(e.target.value);setCountryDropdownOpen(true);}} placeholder="Search country..." aria-label="Search country" autoComplete="off" />
