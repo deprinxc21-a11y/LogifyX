@@ -555,28 +555,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     try {
       const result = await api.get('/api/surepluglogs/balance');
       const root = result.data;
-      const findBalance = (value: any, depth = 0): { balance: number; currency: string } | null => {
-        if (depth > 5 || value == null) return null;
-        if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))) {
-          const amount = Number(value);
-          return Number.isFinite(amount) && amount >= 0 ? { balance: amount, currency: 'NGN' } : null;
-        }
-        if (typeof value !== 'object') return null;
-        for (const key of ['balance', 'wallet_balance', 'walletBalance', 'available_balance', 'availableBalance', 'amount', 'funds', 'credit']) {
-          if (value[key] !== undefined && value[key] !== null && value[key] !== '') {
-            const amount = Number(value[key]);
-            if (Number.isFinite(amount) && amount >= 0) return { balance: amount, currency: String(value.currency || value.currency_code || 'NGN').toUpperCase() };
-          }
-        }
-        for (const key of ['data', 'result', 'wallet', 'user']) {
-          const found = findBalance(value[key], depth + 1);
-          if (found) return { ...found, currency: String(value.currency || found.currency || 'NGN').toUpperCase() };
-        }
-        return null;
-      };
-      const parsed = findBalance(root);
-      if (!parsed) throw new Error('SurePlugLogs balance response did not contain a numeric wallet balance.');
-      setSurePlugBalance({ ...parsed, fetchedAt: root?.fetchedAt || new Date().toISOString() });
+      const amount = Number(root?.balance);
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('SurePlugLogs balance response did not contain a valid numeric amount.');
+      setSurePlugBalance({ balance: amount, currency: typeof root?.currency === 'string' ? root.currency.toUpperCase() : null, currencyVerified: root?.currencyVerified === true, fetchedAt: root?.fetchedAt || new Date().toISOString() });
     } catch (error) {
       setSurePlugBalanceError(error instanceof Error ? error.message : 'Server 2 provider balance could not be loaded.');
     } finally { setSurePlugBalanceBusy(false); }
@@ -1537,8 +1518,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           </article>
           <article style={{background:'#FFFFFF',color:'#0A1931',border:'1px solid #E5E7EB',borderRadius:16,padding:22}}>
             <div style={{fontSize:12,letterSpacing:'.06em',fontWeight:800,color:'#0A1931'}}>SERVER 2 · SUREPLUGLOGS BALANCE</div>
-            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{surePlugBalance?.balance !== undefined ? 'NGN '+Number(surePlugBalance.balance).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}) : (surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
-            <div style={{fontSize:12,color:'#4B5563'}}>NGN · Live read-only balance</div>
+            <div style={{fontSize:'clamp(30px,5vw,42px)',fontWeight:900,color:'#0A1931',margin:'13px 0 5px',overflowWrap:'anywhere'}}>{surePlugBalance?.balance !== undefined ? (surePlugBalance.currencyVerified && surePlugBalance.currency ? surePlugBalance.currency+' ' : 'Provider units ')+Number(surePlugBalance.balance).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : (surePlugBalanceBusy ? 'Connecting…' : 'Balance not received')}</div>
+            <div style={{fontSize:12,color:'#4B5563'}}>{surePlugBalance?.currencyVerified && surePlugBalance?.currency ? surePlugBalance.currency+' · Live read-only balance' : 'Currency not confirmed by provider · Live read-only amount'}</div>
             <p style={{fontSize:14,lineHeight:1.6,color:'#333333',margin:'12px 0 0'}}>Complete deposits directly with SurePlugLogs. LogifyX does not collect or hold provider funding payments.</p>
             {surePlugBalanceError && <button type="button" onClick={()=>void loadSurePlugBalance()} style={{marginTop:12,border:0,borderRadius:8,padding:'8px 12px',background:'#FACC15',color:'#0A1931',fontWeight:800}}>Tap to Retry</button>}
           </article>
