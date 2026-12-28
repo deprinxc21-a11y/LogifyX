@@ -274,7 +274,8 @@ function App() {
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
   const [authResolved, setAuthResolved] = useState(false);
   const [adminAllowed, setAdminAllowed] = useState(false);
-  const [adminRoute, setAdminRoute] = useState(() => window.location.pathname === '/admin');
+  const isAdminPath = (path: string) => path === '/admin' || path.startsWith('/admin/');
+  const [adminRoute, setAdminRoute] = useState(() => isAdminPath(window.location.pathname));
   const [adminAccessLoading, setAdminAccessLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
   type CustomerRoute = 'home' | 'catalogue' | 'cart' | 'orders' | 'account';
@@ -328,7 +329,7 @@ function App() {
     };
     const syncRoute = () => {
       const path = window.location.pathname;
-      setSocialLogsPage(path === '/social-logs'); setAdminRoute(path === '/admin');
+      setSocialLogsPage(path === '/social-logs'); setAdminRoute(isAdminPath(path));
       if (['/','/catalogue','/cart','/orders','/account'].includes(path)) {
         const route = routeFromPath(path);
         setCustomerRoute(route); setCartOpen(route === 'cart');
