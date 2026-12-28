@@ -15,6 +15,8 @@ export default async function handler(request: Request, response: ApiResponse) {
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
   if(url.searchParams.get('serverId')==='2'||url.searchParams.get('server')==='logifyx:2'){
+    response.status(200).json(failure('SERVER_2_DISABLED', 'LogifyX Server 2 is not yet available for purchases. Please select Server 1.'));
+    return;
     const countries:Record<string,string>={'345':'United Kingdom','346':'Hong Kong','348':'Canada','350':'United States','352':'United States','353':'United States'};
     const countryId=country;const countryName=countries[countryId];const apiKey=process.env.SUREPLUGLOGS_API_KEY?.trim();
     if(!countryName){response.status(200).json(failure('NO_STOCK','This country is not supported on Server 2.'));return;}
