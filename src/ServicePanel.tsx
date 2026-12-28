@@ -481,7 +481,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     fetchServiceJson('/api/xclusiveplugs/smm-services')
       .then(payload => {
         if (!active) return;
-        const rows = Array.isArray(payload?.data) ? payload.data : [];
+        const rows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.data) ? payload.data.data : Array.isArray(payload?.data?.services) ? payload.data.services : Array.isArray(payload?.services) ? payload.services : [];
         if (!rows.length) throw new Error('The supplier returned an empty Boost Socials catalogue.');
         setBoostCatalogueRows(rows);
         const categories = [...new Set(rows.map((row:any)=>String(row.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
