@@ -584,15 +584,42 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const loadSurePlugDiagnostics = async () => {
     setSurePlugBusy(true); setSurePlugError('');
     try {
-      const actions = ['accounts', 'balance', 'countries', 'services'];
-      const results = await Promise.all(actions.map(async action => {
+      const read = async (action: string, query = '') => {
         try {
-          const result = await api.get('/api/surepluglogs/' + action);
-          return [action, { ok: true, data: result.data }] as const;
+          const result = await api.get('/api/surepluglogs/' + action + query);
+          return { ok: true, data: result.data } as const;
         } catch (error) {
-          return [action, { ok: false, error: error instanceof Error ? error.message : 'Request failed.' }] as const;
+          return { ok: false, error: error instanceof Error ? error.message : 'Request failed.' } as const;
         }
-      }));
+      };
+      const [accounts, balance, countries] = await Promise.all([
+        read('accounts'), read('balance'), read('countries')
+      ]);
+      const countryPayload: any = countries.ok ? countries.data : null;
+      const countrySource = countryPayload?.data ?? countryPayload?.countries ?? countryPayload;
+      const countryRows = Array.isArray(countrySource)
+        ? countrySource
+        : countrySource && typeof countrySource === 'object'
+          ? Object.entries(countrySource).map(([id, name]) => ({ id, name }))
+          : [];
+      const validCountries = countryRows
+        .map((item: any) => ({ id: String(item?.id ?? item?.country_id ?? ''), name: String(item?.name ?? item?.country ?? item?.country_name ?? '') }))
+        .filter((item: any) => /^[A-Za-z0-9_-]{1,40}$/.test(item.id));
+      const serviceResults = await Promise.all(validCountries.map(async (country: any) => ({
+        country,
+        ...(await read('services', '?country=' + encodeURIComponent(country.id)))
+      })));
+      const services = {
+        ok: serviceResults.length > 0 && serviceResults.every((item: any) => item.ok),
+        countriesChecked: serviceResults.length,
+        results: serviceResults.map((item: any) => ({
+          country: item.country,
+          ok: item.ok,
+          ...(item.ok ? { data: item.data } : { error: item.error })
+        })),
+        ...(serviceResults.length === 0 ? { error: countries.ok ? 'No usable country IDs were returned; services could not be queried.' : 'Countries failed, so country-specific service checks were skipped.' } : {})
+      };
+      const results = [['accounts', accounts], ['balance', balance], ['countries', countries], ['services', services]] as const;
       setSurePlugDiagnostics(Object.fromEntries(results));
       if (results.every(([, result]) => !result.ok)) setSurePlugError('All read-only checks failed. Confirm the provider API key and deployment configuration.');
     } finally { setSurePlugBusy(false); }
