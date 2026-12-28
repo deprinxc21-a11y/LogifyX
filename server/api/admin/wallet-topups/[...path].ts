@@ -63,12 +63,12 @@ export default async function handler(request: Request, response: ApiResponse) {
       if (!Number.isSafeInteger(topup.amountKobo) || topup.amountKobo < 10000 || !topup.userId) {
         throw new Error('Wallet request amount or customer details are invalid.');
       }
-      const normalizedTransferReference = submittedTransferReference.replace(/\\s+/g, '').toUpperCase();
+      const normalizedTransferReference = submittedTransferReference.replace(/\s+/g, '').toUpperCase();
       const receiptClaimId = 'opayref-' + createHash('sha256').update(normalizedTransferReference).digest('hex').slice(0, 28);
       const allTopups = await listRecords<Topup>(TABLES.topups);
       const alreadyUsed = allTopups.some(item =>
         item.id !== reference &&
-        String(item.transferReference ?? '').replace(/\\s+/g, '').toUpperCase() === normalizedTransferReference &&
+        String(item.transferReference ?? '').replace(/\s+/g, '').toUpperCase() === normalizedTransferReference &&
         ['credited', 'approved', 'successful'].includes(String(item.status ?? '').toLowerCase())
       );
       if (alreadyUsed) throw new Error('This OPay transfer reference has already funded another request. No wallet credit was made.');
