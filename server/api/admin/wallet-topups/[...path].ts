@@ -85,7 +85,7 @@ export default async function handler(request: Request, response: ApiResponse) {
             status: 'claimed', actorId: admin.$id ?? '', createdAt: now,
           }),
           accountId: 'treasury', accountType: 'treasury', entryType: 'opay_transfer_reference_claim',
-          direction: 'memo', amountKobo: 0, currency: 'NGN', reference: normalizedTransferReference,
+          direction: 'memo', amountKobo: 1, currency: 'NGN', reference: normalizedTransferReference,
           relatedReference: reference, status: 'claimed', actorId: admin.$id ?? '',
           reason: 'Unique OPay transfer reference claim', createdAt: now,
         },
@@ -113,8 +113,8 @@ export default async function handler(request: Request, response: ApiResponse) {
           databaseId: 'logifyx', tableId: TABLES.wallets, rowId: topup.userId,
           data: {
             userId: topup.userId, balanceKobo: topup.amountKobo,
-            createdAt: now, updatedAt: now,
-            payload: JSON.stringify({ userId: topup.userId, balanceKobo: topup.amountKobo, createdAt: now, updatedAt: now }),
+            createdAt: now,
+            payload: JSON.stringify({ userId: topup.userId, balanceKobo: topup.amountKobo, createdAt: now }),
           },
           transactionId: tx.$id,
         });
