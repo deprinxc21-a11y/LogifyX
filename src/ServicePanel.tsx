@@ -607,7 +607,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         } else if (data.reason === 'LOW_BALANCE') {
           setAvailabilityResult((current:any) => ({ ...current, available: false, reason: 'LOW_BALANCE', message: data.message }));
           setNumberPurchaseError(describeServiceError(error));
-        } else setNumberPurchaseError(customerServiceError);
+        } else setNumberPurchaseError(describeServiceError(error));
       }
       finally { setNumberPurchaseBusy(false); }
     };
