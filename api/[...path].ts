@@ -23,6 +23,7 @@ import adminEmailSend from '../server/api/admin/email-send.js';
 import adminNumbersCancel from '../server/api/admin/numbers/cancel.js';
 import adminOrderAction from '../server/api/admin/orders/[...path].js';
 import adminProducts from '../server/api/admin/products.js';
+import adminSurePlugLogsProducts from '../server/api/admin/surepluglogs-products.js';
 import adminPriceControls from '../server/api/admin/price-controls.js';
 import adminEsimPricing from '../server/api/admin/esim-pricing.js';
 import adminEsimPayments from '../server/api/admin/esim-payments.js';
@@ -108,6 +109,7 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/banners', handler: banners },
   { match: (p, method) => p === '/api/banner-image' && method === 'GET', handler: bannerImage },
   { match: (p) => p === '/api/admin/products', handler: adminProducts },
+  { match: (p, method) => p === '/api/admin/surepluglogs/products' && method === 'GET', handler: adminSurePlugLogsProducts },
   { match: (p) => p === '/api/admin/price-controls', handler: adminPriceControls },
   { match: (p) => p === '/api/admin/esim-pricing', handler: adminEsimPricing },
   { match: (p) => p === '/api/admin/esim-payments', handler: adminEsimPayments },
