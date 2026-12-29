@@ -58,25 +58,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(400).json({ error: 'Check the product name, category, price, description and HTTPS image link.' });
       return;
     }
-    const record = {
-      id: String(id), name, category, price, description, imageUrl,
-      oldPrice: Number(input.oldPrice) || 0,
-      badge: typeof input.badge === 'string' ? input.badge.slice(0, 50) : '',
-      tag: typeof input.tag === 'string' ? input.tag.slice(0, 50) : 'DIGITAL PRODUCT',
-      duration: typeof input.duration === 'string' ? input.duration.trim().slice(0, 100) : '',
-      warranty: typeof input.warranty === 'string' ? input.warranty.trim().slice(0, 300) : '',
-      published, featured: input.featured === true,
-      digitalFilePath: typeof input.digitalFilePath === 'string' ? input.digitalFilePath.slice(0, 200) : '',
-      digitalFileName: typeof input.digitalFileName === 'string' ? input.digitalFileName.slice(0, 140) : '',
-      ...(supplierId ? { supplierId } : {}),
-      ...(supplierProductId ? { supplierProductId } : {}),
-      ...(supplierCost !== undefined ? { supplierCost } : {}),
-      ...(supplierCurrency ? { supplierCurrency } : {}),
-      ...(supplierStock !== undefined ? { supplierStock } : {}),
-      ...(supplierAvailability ? { supplierAvailability } : {}),
-      ...(supplierSyncedAt ? { supplierSyncedAt } : {}),
-      updatedAt: new Date().toISOString(),
-    };
     const existing = await getRecord<Product>(TABLES.catalogue, String(id));
     // Supplier provenance and source-cost fields are admin-only metadata. Keep
     // existing values when older product-edit forms omit these new fields.
@@ -103,6 +84,25 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(400).json({ error: 'Check the supplier, source product ID, source cost, currency and stock values.' });
       return;
     }
+    const record = {
+      id: String(id), name, category, price, description, imageUrl,
+      oldPrice: Number(input.oldPrice) || 0,
+      badge: typeof input.badge === 'string' ? input.badge.slice(0, 50) : '',
+      tag: typeof input.tag === 'string' ? input.tag.slice(0, 50) : 'DIGITAL PRODUCT',
+      duration: typeof input.duration === 'string' ? input.duration.trim().slice(0, 100) : '',
+      warranty: typeof input.warranty === 'string' ? input.warranty.trim().slice(0, 300) : '',
+      published, featured: input.featured === true,
+      digitalFilePath: typeof input.digitalFilePath === 'string' ? input.digitalFilePath.slice(0, 200) : '',
+      digitalFileName: typeof input.digitalFileName === 'string' ? input.digitalFileName.slice(0, 140) : '',
+      ...(supplierId ? { supplierId } : {}),
+      ...(supplierProductId ? { supplierProductId } : {}),
+      ...(supplierCost !== undefined ? { supplierCost } : {}),
+      ...(supplierCurrency ? { supplierCurrency } : {}),
+      ...(supplierStock !== undefined ? { supplierStock } : {}),
+      ...(supplierAvailability ? { supplierAvailability } : {}),
+      ...(supplierSyncedAt ? { supplierSyncedAt } : {}),
+      updatedAt: new Date().toISOString(),
+    };
     // Built-in IDs 1–13 may be saved as catalogue overrides. New product IDs
     // are allocated by the Admin UI above 13, so this also preserves custom IDs.
     if (existing) {
