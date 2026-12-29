@@ -65,6 +65,8 @@ export default async function handler(request: Request, response: ApiResponse) {
         if(!phone || user.phoneVerification!==true){response.status(400).json({error:'Verify a phone number on your account before using a first-deposit promo code.'});return;}
         const emailHash=email?createHmac('sha256',secret).update('email:'+email).digest('hex'):'';
         const phoneHash=createHmac('sha256',secret).update('phone:'+phone).digest('hex');
+        const priorTopups=await listRecords<StoredRecord & {userId:string;status:string}>(TABLES.topups);
+        if(priorTopups.some(item=>item.userId===user.$id && ['credited','approved','successful'].includes(String(item.status||'').toLowerCase()))){response.status(400).json({error:'Promo codes are available only on your first successful wallet deposit.'});return;}
         const claims=await listRecords<StoredRecord & {userId:string;emailHash?:string;phoneHash?:string}>(TABLES.promoClaims);
         if(claims.some(claim=>claim.userId===user.$id || (emailHash&&claim.emailHash===emailHash) || (phoneHash&&claim.phoneHash===phoneHash))){
           response.status(400).json({error:'This account has already used a first-deposit promotion.'}); return;
