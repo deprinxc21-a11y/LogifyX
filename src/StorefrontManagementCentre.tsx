@@ -44,6 +44,12 @@ function describeProviderShape(value:unknown,depth=0):unknown{
  }
  return {type:value===null?'null':typeof value};
 }
+type SupplierCsvRow={supplierProductId:string;name:string;category:string;supplierCost:string;supplierCurrency:string;supplierStock:string;supplierAvailability:string;retailPrice:string;description:string;imageUrl:string};
+function parseSupplierCsv(text:string):string[][]{
+ const rows:string[][]=[];let row:string[]=[];let cell='';let quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"'){quoted=true;}else if(ch===','){row.push(cell);cell='';}else if(ch==='\\n'){row.push(cell.replace(/\\r$/,''));if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}else cell+=ch;}
+ if(quoted)throw new Error('CSV contains an unclosed quoted field.');row.push(cell.replace(/\\r$/,''));if(row.some(v=>v.trim()))rows.push(row);return rows;
+}
 export default function StorefrontManagementCentre(){
  const [section,setSection]=useState('Appearance');
  const [menuOpen,setMenuOpen]=useState(false);
@@ -67,6 +73,50 @@ export default function StorefrontManagementCentre(){
  const [sureplugError,setSureplugError]=useState('');
  const [supplierDraft,setSupplierDraft]=useState({supplierId:'surepluglogs',supplierProductId:'',name:'',category:'',description:'',supplierCost:'',supplierCurrency:'NGN',supplierStock:'0',supplierAvailability:'unknown',retailPrice:'',imageUrl:''});
  const [supplierSaving,setSupplierSaving]=useState(false);
+ const [supplierCsvText,setSupplierCsvText]=useState('');
+ const [supplierCsvRows,setSupplierCsvRows]=useState<Array<{data:SupplierCsvRow;errors:string[]}>>([]);
+ const [supplierCsvSource,setSupplierCsvSource]=useState<'surepluglogs'|'xclusiveplugs'|'manual'>('surepluglogs');
+ const [supplierCsvSaving,setSupplierCsvSaving]=useState(false);
+ const previewSupplierCsv=(raw:string)=>{
+  try{
+   const parsed=parseSupplierCsv(raw);if(!parsed.length)throw new Error('CSV is empty.');
+   const headers=parsed[0].map(x=>x.trim().replace(/^\\uFEFF/,'').toLowerCase());
+   const required=['supplierproductid','name','category','suppliercost','suppliercurrency','supplierstock','supplieravailability','retailprice','description','imageurl'];
+   const missing=required.filter(h=>!headers.includes(h));if(missing.length)throw new Error('Missing CSV columns: '+missing.join(', '));
+   if(parsed.length-1>100)throw new Error('Import is limited to 100 products per batch.');
+   const seen=new Set<string>();
+   const rows=parsed.slice(1).map(values=>{
+    const data:any={};headers.forEach((h,i)=>data[h]=values[i]??'');
+    const row:SupplierCsvRow={supplierProductId:String(data.supplierproductid||'').trim(),name:String(data.name||'').trim(),category:String(data.category||'').trim(),supplierCost:String(data.suppliercost||'').trim(),supplierCurrency:String(data.suppliercurrency||'').trim().toUpperCase(),supplierStock:String(data.supplierstock||'').trim(),supplierAvailability:String(data.supplieravailability||'unknown').trim().toLowerCase(),retailPrice:String(data.retailprice||'').trim(),description:String(data.description||'').trim(),imageUrl:String(data.imageurl||'').trim()};
+    const errors:string[]=[];const key=supplierCsvSource+':'+row.supplierProductId.toLowerCase();
+    const cost=Number(row.supplierCost),stock=Number(row.supplierStock),retail=Number(row.retailPrice);
+    if(!row.supplierProductId)errors.push('Supplier product ID required');if(!row.name)errors.push('Name required');if(!row.category)errors.push('Category required');
+    if(!Number.isFinite(cost)||cost<0)errors.push('Invalid source cost');if(!/^[A-Z]{3}$/.test(row.supplierCurrency))errors.push('Invalid ISO currency');
+    if(!Number.isInteger(stock)||stock<0)errors.push('Stock must be a non-negative integer');if(!['available','unavailable','unknown'].includes(row.supplierAvailability))errors.push('Invalid availability');
+    if(!Number.isFinite(retail)||retail<=0)errors.push('Retail price must be greater than zero');if(row.imageUrl&&!/^https:\\/\\//i.test(row.imageUrl))errors.push('Image URL must use HTTPS');
+    if(row.supplierProductId){if(seen.has(key))errors.push('Duplicate ID in this CSV');seen.add(key);if(products.some(p=>p.supplierId===supplierCsvSource&&String(p.supplierProductId||'').trim().toLowerCase()===row.supplierProductId.toLowerCase()))errors.push('Product already exists for this supplier');}
+    return {data:row,errors};
+   });
+   setSupplierCsvRows(rows);setNotice('CSV preview ready: '+rows.filter(x=>!x.errors.length).length+' valid row(s), '+rows.filter(x=>x.errors.length).length+' row(s) needing correction. Nothing has been saved yet.');
+  }catch(e){setSupplierCsvRows([]);setNotice(e instanceof Error?e.message:'Could not parse this CSV.');}
+ };
+ const saveSupplierCsvDrafts=async()=>{
+  const valid=supplierCsvRows.filter(x=>!x.errors.length);if(!valid.length){setNotice('There are no valid rows to save.');return;}
+  setSupplierCsvSaving(true);let saved=0,failed=0;let nextId=Math.max(13,...products.map(p=>Number(p.id)||0))+1;
+  try{
+   for(const item of valid){
+    if(nextId>5000){failed+=valid.length-saved-failed;break;}
+    const r=item.data;
+    try{await api.post('/api/admin/products',{id:nextId,name:r.name,category:r.category,description:r.description,price:Math.round(Number(r.retailPrice)),imageUrl:r.imageUrl,published:false,featured:false,supplierId:supplierCsvSource,supplierProductId:r.supplierProductId,supplierCost:Number(r.supplierCost),supplierCurrency:r.supplierCurrency,supplierStock:Number(r.supplierStock),supplierAvailability:r.supplierAvailability,supplierSyncedAt:new Date().toISOString()});saved++;nextId++;}
+    catch{failed++;}
+   }
+   const fresh=await api.get('/api/admin/products');setProducts(Array.isArray(fresh.data?.products)?fresh.data.products:[]);
+   setSupplierCsvRows([]);setSupplierCsvText('');
+   setNotice('CSV import finished: '+saved+' unpublished draft(s) saved; '+failed+' row(s) failed. No products were published and no supplier orders or customer charges were made.');
+  }catch(e){setNotice((e instanceof Error?e.message:'CSV import could not be completed')+' Saved drafts, if any, remain unpublished.');}
+  finally{setSupplierCsvSaving(false);}
+ };
+
  const supplierDuplicate=products.some(p=>p.supplierId===supplierDraft.supplierId&&String(p.supplierProductId||'').trim().toLowerCase()===supplierDraft.supplierProductId.trim().toLowerCase()&&Boolean(supplierDraft.supplierProductId.trim()));
  const saveSupplierDraft=async()=>{
   const sourceId=supplierDraft.supplierProductId.trim(),name=supplierDraft.name.trim(),category=supplierDraft.category.trim(),retail=Number(supplierDraft.retailPrice),cost=Number(supplierDraft.supplierCost),stock=Number(supplierDraft.supplierStock),currency=supplierDraft.supplierCurrency.trim().toUpperCase();
@@ -137,6 +187,16 @@ export default function StorefrontManagementCentre(){
   if(section==='Catalogue')return <><h3>Catalogue behaviour</h3><div className="lx-admin-grid">{toggle('catalogueEnabled','Catalogue enabled')}{toggle('showSearch','Show search')}{toggle('showCategories','Show category filters')}{toggle('showOutOfStock','Show out-of-stock products')}{select('sort','Default sorting',['featured','az','za','rating'])}{select('stockDisplay','Stock display',['exact','low-stock','in-stock','hidden'])}{number('lowStockLevel','Low-stock threshold',1,30)}{select('mobileColumns','Mobile columns',['1','2','3'])}{select('tabletColumns','Tablet columns',['2','3','4'])}{select('desktopColumns','Desktop columns',['2','3','4','5','6'])}</div></>;
   if(section==='Products')return <><h3>Product card content</h3><p>Product data and stock continue to come from the catalogue and inventory records.</p><div className="lx-admin-grid">{toggle('showProductImage','Show product image')}{toggle('showBuyButton','Show Buy button')}{toggle('showPrice','Show price')}{toggle('showOldPrice','Show old price and discount')}{toggle('showDescription','Show description')}{toggle('showRatings','Show rating when available')}{toggle('showBadges','Show product badges')}{toggle('showQuantity','Show quantity available')}{toggle('showCategory','Show category')}{toggle('showProductName','Show product name')}{toggle('showDuration','Show duration when available')}{toggle('showWarranty','Show warranty when available')}{select('cardHeight','Card height',['short','medium','tall'])}{select('imageRatio','Product image ratio',['square','4:3','16:9','wide'])}{number('imageHeight','Product image area',90,240,'px')}{number('cardPadding','Card inner spacing',6,24,'px')}{number('productTitleSize','Product title size',12,22,'px')}{textField('buyButtonText','Buy button text','Buy Now')}</div><h4 style={{marginTop:20}}>Product availability</h4><p>Turn a product off here to remove it from the public catalogue and block checkout for it.</p>{products.map(p=><label key={p.id} style={{display:'flex',alignItems:'center',gap:9,padding:'9px 10px',borderBottom:'1px solid #edf0f4',fontSize:13}}><input type="checkbox" checked={!(settings.disabledProductIds||[]).map(String).includes(String(p.id))} onChange={e=>set('disabledProductIds',e.target.checked?(settings.disabledProductIds||[]).filter((id:string)=>String(id)!==String(p.id)):[...(settings.disabledProductIds||[]).map(String),String(p.id)])}/><span>{p.name}</span><small style={{marginLeft:'auto',color:'#667085'}}>{p.category||'Uncategorised'}</small></label>)}</>;
    if(section==='Suppliers')return <><h3>Supplier catalogues</h3><p>SurePlugLogs is an additional supplier alongside XclusivePlugs. This admin-only workspace records supplier provenance, source cost, stock and a separate Naira retail price. New entries are always saved as unpublished drafts. No supplier feed is assumed, no products are automatically imported, and no supplier orders or customer charges are enabled. Obtain written resale permission and verify the complete product-feed and fulfilment API contract before publishing or routing orders.</p>
+    <div style={{display:'grid',gap:10,padding:14,border:'1px solid #dce5ef',borderRadius:10,background:'#f8fafc'}}>
+     <b>Import supplier products from CSV</b>
+     <p style={{margin:0,fontSize:12,color:'#667085'}}>Use an authorized supplier export. Required headers: supplierProductId,name,category,supplierCost,supplierCurrency,supplierStock,supplierAvailability,retailPrice,description,imageUrl. Quoted commas and escaped quotes are supported. Maximum 100 rows per batch.</p>
+     <label style={fieldStyle}>Supplier<select style={inputStyle} value={supplierCsvSource} onChange={e=>{setSupplierCsvSource(e.target.value as any);setSupplierCsvRows([]);}}><option value="surepluglogs">SurePlugLogs</option><option value="xclusiveplugs">XclusivePlugs</option><option value="manual">Manual / LogifyX</option></select></label>
+     <label style={fieldStyle}>CSV file<input type="file" accept=".csv,text/csv" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>2*1024*1024){setNotice('CSV must be 2 MB or smaller.');return;}setSupplierCsvText(await file.text());setSupplierCsvRows([]);}}/><small>CSV is read locally in this browser. It is not sent or saved until you preview and explicitly import.</small></label>
+     <label style={fieldStyle}>Or paste CSV content<textarea style={{...inputStyle,minHeight:110}} value={supplierCsvText} onChange={e=>{setSupplierCsvText(e.target.value);setSupplierCsvRows([]);}} placeholder="supplierProductId,name,category,supplierCost,supplierCurrency,supplierStock,supplierAvailability,retailPrice,description,imageUrl"/></label>
+     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" disabled={!supplierCsvText.trim()||supplierCsvSaving} onClick={()=>previewSupplierCsv(supplierCsvText)}>Preview CSV</button><button type="button" disabled={!supplierCsvRows.some(x=>!x.errors.length)||supplierCsvSaving} onClick={()=>void saveSupplierCsvDrafts()}>{supplierCsvSaving?'Saving drafts…':'Save valid rows as unpublished drafts'}</button><small>{supplierCsvRows.length} row(s) previewed · {supplierCsvRows.filter(x=>!x.errors.length).length} valid · {supplierCsvRows.filter(x=>x.errors.length).length} with errors</small></div>
+     {supplierCsvRows.length>0&&<div style={{display:'grid',gap:7,maxHeight:360,overflowY:'auto'}}>{supplierCsvRows.map((x,i)=><div key={i} style={{padding:10,border:'1px solid '+(x.errors.length?'#f2b8b5':'#b7dfc5'),borderRadius:8,background:x.errors.length?'#fff7f6':'#f4fbf6'}}><b>{i+1}. {x.data.name||'(unnamed product)'}</b><small style={{display:'block',color:'#667085'}}>Supplier ID: {x.data.supplierProductId||'—'} · {x.data.supplierCurrency} {x.data.supplierCost} · Stock {x.data.supplierStock} · Retail ₦{x.data.retailPrice}</small>{x.errors.length>0&&<small style={{display:'block',color:'#b42318'}}>{x.errors.join(' · ')}</small>}</div>)}</div>}
+     <small>Preview only. Valid rows are saved one-by-one as unpublished drafts; invalid rows are skipped. Nothing is automatically published or routed for fulfilment.</small>
+    </div>
     <div style={{display:'grid',gap:10,padding:14,border:'1px solid #dce5ef',borderRadius:10,background:'#f8fafc'}}>
      <b>Create a supplier catalogue draft</b>
      <div className="lx-admin-grid">
