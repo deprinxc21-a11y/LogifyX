@@ -47,8 +47,8 @@ function describeProviderShape(value:unknown,depth=0):unknown{
 type SupplierCsvRow={supplierProductId:string;name:string;category:string;supplierCost:string;supplierCurrency:string;supplierStock:string;supplierAvailability:string;retailPrice:string;description:string;imageUrl:string};
 function parseSupplierCsv(text:string):string[][]{
  const rows:string[][]=[];let row:string[]=[];let cell='';let quoted=false;
- for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"'){quoted=true;}else if(ch===','){row.push(cell);cell='';}else if(ch==='\\n'){row.push(cell.replace(/\\r$/,''));if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}else cell+=ch;}
- if(quoted)throw new Error('CSV contains an unclosed quoted field.');row.push(cell.replace(/\\r$/,''));if(row.some(v=>v.trim()))rows.push(row);return rows;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"'){quoted=true;}else if(ch===','){row.push(cell);cell='';}else if(ch==='\n'){row.push(cell.replace(/\r$/,''));if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}else cell+=ch;}
+ if(quoted)throw new Error('CSV contains an unclosed quoted field.');row.push(cell.replace(/\r$/,''));if(row.some(v=>v.trim()))rows.push(row);return rows;
 }
 export default function StorefrontManagementCentre(){
  const [section,setSection]=useState('Appearance');
@@ -80,7 +80,7 @@ export default function StorefrontManagementCentre(){
  const previewSupplierCsv=(raw:string)=>{
   try{
    const parsed=parseSupplierCsv(raw);if(!parsed.length)throw new Error('CSV is empty.');
-   const headers=parsed[0].map(x=>x.trim().replace(/^\\uFEFF/,'').toLowerCase());
+   const headers=parsed[0].map(x=>x.trim().replace(/^\uFEFF/,'').toLowerCase());
    const required=['supplierproductid','name','category','suppliercost','suppliercurrency','supplierstock','supplieravailability','retailprice','description','imageurl'];
    const missing=required.filter(h=>!headers.includes(h));if(missing.length)throw new Error('Missing CSV columns: '+missing.join(', '));
    if(parsed.length-1>100)throw new Error('Import is limited to 100 products per batch.');
@@ -93,7 +93,7 @@ export default function StorefrontManagementCentre(){
     if(!row.supplierProductId)errors.push('Supplier product ID required');if(!row.name)errors.push('Name required');if(!row.category)errors.push('Category required');
     if(!Number.isFinite(cost)||cost<0)errors.push('Invalid source cost');if(!/^[A-Z]{3}$/.test(row.supplierCurrency))errors.push('Invalid ISO currency');
     if(!Number.isInteger(stock)||stock<0)errors.push('Stock must be a non-negative integer');if(!['available','unavailable','unknown'].includes(row.supplierAvailability))errors.push('Invalid availability');
-    if(!Number.isFinite(retail)||retail<=0)errors.push('Retail price must be greater than zero');if(row.imageUrl&&!/^https:\\/\\//i.test(row.imageUrl))errors.push('Image URL must use HTTPS');
+    if(!Number.isFinite(retail)||retail<=0)errors.push('Retail price must be greater than zero');if(row.imageUrl&&!/^https:\/\/\//i.test(row.imageUrl))errors.push('Image URL must use HTTPS');
     if(row.supplierProductId){if(seen.has(key))errors.push('Duplicate ID in this CSV');seen.add(key);if(products.some(p=>p.supplierId===supplierCsvSource&&String(p.supplierProductId||'').trim().toLowerCase()===row.supplierProductId.toLowerCase()))errors.push('Product already exists for this supplier');}
     return {data:row,errors};
    });
