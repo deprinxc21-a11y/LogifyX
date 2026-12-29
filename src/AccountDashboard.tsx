@@ -505,8 +505,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   };
   const loadPromoAdmin = async () => {
     setPromoAdminBusy(true);
-    try { const {data}=await api.get('/api/admin/promo-codes'); setPromoAdminCodes(data.codes||[]); setPromoAdminClaims(data.claims||[]); }
+    try { const {data}=await api.get('/api/admin/promo-codes'); setPromoAdminCodes(data.codes||[]); setPromoAdminClaims(data.claims||[]); if(data.personalDefaults){setPromoAdminReward(String(Number(data.personalDefaults.rewardKobo)/100));setPromoAdminMinimum(String(Number(data.personalDefaults.minimumDepositKobo)/100));} }
     catch(e){setMessage(e instanceof Error?e.message:'Promo codes could not be loaded.');}
+    finally{setPromoAdminBusy(false);}
+  };
+  const savePersonalPromoDefaults = async () => {
+    const rewardKobo=Math.round(Number(promoAdminReward)*100),minimumDepositKobo=Math.round(Number(promoAdminMinimum)*100);
+    if(!Number.isSafeInteger(rewardKobo)||rewardKobo<1||!Number.isSafeInteger(minimumDepositKobo)||minimumDepositKobo<0){setMessage('Enter valid Naira amounts for personal promo defaults.');return;}
+    setPromoAdminBusy(true);
+    try{await api.post('/api/admin/promo-codes',{action:'set-personal-defaults',rewardKobo,minimumDepositKobo});setMessage('Automatic personal promo-code defaults saved.');}
+    catch(e){setMessage(e instanceof Error?e.message:'Personal promo defaults could not be saved.');}
     finally{setPromoAdminBusy(false);}
   };
   const savePromoAdmin = async (bulk:boolean) => {
@@ -1571,6 +1579,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'end',marginTop:12}}>
           <label style={{flex:'1 1 220px'}}>Custom public code (optional)<input style={styles.input} maxLength={24} value={promoAdminCustom} onChange={e=>setPromoAdminCustom(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''))} placeholder="e.g. WELCOME3000"/></label>
           <button type="button" style={styles.button} disabled={promoAdminBusy} onClick={()=>void savePromoAdmin(false)}>Create custom / single code</button>
+          <button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} disabled={promoAdminBusy} onClick={()=>void savePersonalPromoDefaults()}>Save personal-code defaults</button>
           <label style={{width:120}}>Bulk quantity<input style={styles.input} type="number" min="1" max="500" value={promoAdminQuantity} onChange={e=>setPromoAdminQuantity(e.target.value)}/></label>
           <button type="button" style={styles.button} disabled={promoAdminBusy} onClick={()=>void savePromoAdmin(true)}>Generate bulk codes</button>
         </div>
