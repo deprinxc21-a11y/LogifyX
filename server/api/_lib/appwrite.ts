@@ -14,6 +14,8 @@ export const TABLES = {
   wallets: 'logifyx_wallets',
   topups: 'logifyx_wallet_topups',
   ledger: 'logifyx_wallet_ledger',
+  promoCodes: 'logifyx_promo_codes',
+  promoClaims: 'logifyx_promo_claims',
   tickets: 'logifyx_support_tickets',
   providerOrders: 'logifyx_provider_orders',
 } as const;
@@ -151,6 +153,7 @@ function rowData(record: Record<string, any>) {
     ...(typeof record.email === 'string' ? { email: record.email.slice(0, 320) } : {}),
     ...(Number.isFinite(record.amount) ? { amount: Math.trunc(record.amount) } : {}),
     ...(Number.isSafeInteger(record.balanceKobo) ? { balanceKobo: record.balanceKobo } : {}),
+    ...(Number.isSafeInteger(record.bonusBalanceKobo) ? { bonusBalanceKobo: record.bonusBalanceKobo } : {}),
     ...(typeof record.kind === 'string' && record.kind.length <= 8 ? { kind: record.kind } : {}),
     ...(Number.isSafeInteger(record.amountKobo) ? { amountKobo: record.amountKobo } : {}),
     ...(typeof record.providerOrderId === 'string' ? { providerOrderId: record.providerOrderId.slice(0, 100) } : {}),
