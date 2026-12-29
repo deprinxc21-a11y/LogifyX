@@ -278,7 +278,7 @@ export default function StorefrontManagementCentre(){
   <header className="lx-smc-header">
    <button type="button" className="lx-smc-menu-toggle" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}>☰ <span>Menu</span></button>
    <div className="lx-smc-title"><div className="lx-smc-kicker">LOGIFYX ADMIN / STOREFRONT</div><h2>Catalogue Manager</h2><p>Manage the customer-facing storefront from one organised workspace.</p></div>
-   <a className="lx-smc-view-store" href="/">View Storefront</a>
+   <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button type="button" disabled={sureplugSyncBusy} onClick={()=>void syncSurePlugCatalogue()} style={{background:"#102b4e",color:"#fff",border:0,borderRadius:9,padding:"10px 14px",fontWeight:750,cursor:sureplugSyncBusy?"wait":"pointer"}}>{sureplugSyncBusy?"Syncing…":"Sync SurePlugLogs"}</button><a className="lx-smc-view-store" href="/">View Storefront</a></div>
   </header>
   <nav className="lx-smc-catalogue-tabs" aria-label="Catalogue Manager tabs">
    {([['Appearance','Colours'],['Quick Links','Quick Links'],['Products','Cards'],['Catalogue','Layout'],['Suppliers','Suppliers'],['Visibility','Visibility']] as const).map(([id,label])=><button type="button" key={id} className={section===id?'active':''} onClick={()=>{setSection(id);setMenuOpen(false);}}>{label}</button>)}
