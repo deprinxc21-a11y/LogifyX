@@ -59,6 +59,19 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const existing = await getRecord<Product>(TABLES.catalogue, String(id));
+    // Enforce supplier identity uniqueness on the server, not only in the admin UI.
+    // A supplier product_ref must map to one LogifyX catalogue row.
+    if (supplierId && supplierProductId) {
+      const duplicate = (await listRecords<Product>(TABLES.catalogue)).find(item =>
+        String(item.id) !== String(id) &&
+        item.supplierId === supplierId &&
+        String(item.supplierProductId ?? '').trim().toLowerCase() === supplierProductId.toLowerCase()
+      );
+      if (duplicate) {
+        response.status(409).json({ error: 'This supplier product is already linked to another catalogue product.', duplicateProductId: duplicate.id });
+        return;
+      }
+    }
     // Supplier provenance and source-cost fields are admin-only metadata. Keep
     // existing values when older product-edit forms omit these new fields.
     const supplierId = ['xclusiveplugs','surepluglogs','manual'].includes(String(input.supplierId))
