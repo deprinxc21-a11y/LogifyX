@@ -16,6 +16,7 @@ export const TABLES = {
   ledger: 'logifyx_wallet_ledger',
   promoCodes: 'logifyx_promo_codes',
   promoClaims: 'logifyx_promo_claims',
+  promoSettings: 'logifyx_promo_settings',
   tickets: 'logifyx_support_tickets',
   providerOrders: 'logifyx_provider_orders',
 } as const;
