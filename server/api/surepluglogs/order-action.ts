@@ -33,8 +33,8 @@ export default async function handler(request:Request,response:Res){
  try{await requireAdmin(request)}catch{response.status(403).json({error:'Administrator access is required.'});return}
  if(method!=='GET'&&method!=='POST'){response.status(405).json({error:'Method not allowed.'});return}
  if(method==='POST'){response.status(503).json({code:'SERVER_2_MUTATIONS_DISABLED',error:'SurePlugLogs cancellation and refund actions remain disabled until the provider confirms their exact response and settlement contract. No supplier action or customer wallet change was made.'});return}
- const url=new URL(request.url);const body:any=method==='POST'?await request.json().catch(()=>null):null;
- const activationId=String(method==='GET'?url.searchParams.get('id')??'':body?.id??'').trim();
+ const url=new URL(request.url);const body:any=null;
+ const activationId=String(url.searchParams.get('id')??'').trim();
  if(method==='GET'&&!url.searchParams.get('id')){try{const rows=await listRecords<Local>(TABLES.providerOrders);const orders=rows.filter(row=>row.kind==='sms'&&row.details?.provider==='surepluglogs').map(row=>({order_id:row.providerOrderId||row.id,provider:'surepluglogs',localOrderId:row.id,customerId:row.userId,localStatus:row.status,amountKobo:row.amountKobo,serviceName:row.details?.serviceName??null,countryName:row.details?.countryName??null,createdAt:row.createdAt??null,codePresent:Boolean(row.deliveryCiphertext)}));response.status(200).json({orders});return;}catch{response.status(502).json({error:'SurePlugLogs customer orders could not be loaded.'});return}}
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(activationId)){response.status(400).json({error:'A valid SurePlugLogs activation ID is required.'});return}
  const key=process.env.SUREPLUGLOGS_API_KEY?.trim();if(!key){response.status(503).json({error:'SurePlugLogs is not configured.'});return}
