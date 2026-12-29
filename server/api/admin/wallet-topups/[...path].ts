@@ -127,7 +127,8 @@ export default async function handler(request: Request, response: ApiResponse) {
         const emailHash=topup.emailHash || (topup.email ? createHmac('sha256',process.env.APPWRITE_API_KEY||'').update('email:'+String(topup.email).trim().toLowerCase()).digest('hex') : '');
         const claims=await listRecords<StoredRecord & {userId:string;emailHash?:string;phoneHash?:string}>(TABLES.promoClaims);
         const alreadyClaimed=claims.some(claim=>claim.userId===topup.userId || (!!emailHash&&claim.emailHash===emailHash) || (!!topup.phoneHash&&claim.phoneHash===topup.phoneHash));
-        const eligible=!!promo && promo.active===true && (!promo.expiresAt || Date.parse(promo.expiresAt)>nowMs) &&
+        const priorSuccessfulDeposit=allTopups.some(item=>item.id!==reference && item.userId===topup.userId && ['credited','approved','successful'].includes(String(item.status||'').toLowerCase()));
+        const eligible=!!promo && !priorSuccessfulDeposit && promo.active===true && (!promo.expiresAt || Date.parse(promo.expiresAt)>nowMs) &&
           (!promo.ownerId || promo.ownerId===topup.userId) && topup.amountKobo>=Number(promo.minimumDepositKobo||0) &&
           (promo.usageLimit==null || Number(promo.usageCount||0)<Number(promo.usageLimit)) && !alreadyClaimed &&
           Number.isSafeInteger(Number(promo.rewardKobo)) && Number(promo.rewardKobo)>0;
@@ -149,7 +150,7 @@ export default async function handler(request: Request, response: ApiResponse) {
           promoRewardKobo=Number(promo.rewardKobo);
           promoOutcome='credited';
         } else {
-          promoOutcome=alreadyClaimed?'already_claimed':!promo?'invalid_or_removed':promo?.active!==true?'inactive':promo?.expiresAt&&Date.parse(promo.expiresAt)<=nowMs?'expired':promo&&topup.amountKobo<Number(promo.minimumDepositKobo||0)?'below_minimum':promo&&promo.usageLimit!=null&&Number(promo.usageCount||0)>=Number(promo.usageLimit)?'usage_limit':'not_eligible';
+          promoOutcome=priorSuccessfulDeposit?'not_first_deposit':alreadyClaimed?'already_claimed':!promo?'invalid_or_removed':promo?.active!==true?'inactive':promo?.expiresAt&&Date.parse(promo.expiresAt)<=nowMs?'expired':promo&&topup.amountKobo<Number(promo.minimumDepositKobo||0)?'below_minimum':promo&&promo.usageLimit!=null&&Number(promo.usageCount||0)>=Number(promo.usageLimit)?'usage_limit':'not_eligible';
         }
       }
       // Record the verified incoming transfer in the central treasury ledger
