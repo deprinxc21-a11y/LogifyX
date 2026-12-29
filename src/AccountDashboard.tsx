@@ -117,6 +117,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [userSearch, setUserSearch] = useState('');
   const [productCatalog, setProductCatalog] = useState<ProductMeta[]>([]);
   const [walletBalance, setWalletBalance] = useState(0);
+  const [bonusBalanceKobo, setBonusBalanceKobo] = useState(0);
   const [walletReservedKobo, setWalletReservedKobo] = useState(0);
   const [walletSpentThisMonthKobo, setWalletSpentThisMonthKobo] = useState(0);
   const [walletLifetimeDepositedKobo, setWalletLifetimeDepositedKobo] = useState(0);
@@ -278,6 +279,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       const [history,wallet]=await Promise.all([api.get('/api/xclusiveplugs/boost-orders'),api.get('/api/wallet')]);
       setCustomerBoostOrders(Array.isArray(history.data?.orders)?history.data.orders:[]);
       setWalletBalance(Number(wallet.data?.balanceKobo)||0);
+      setBonusBalanceKobo(Number(wallet.data?.bonusBalanceKobo)||0);
       setWalletTransactions(Array.isArray(wallet.data?.transactions)?wallet.data.transactions:[]);
       setWalletReservedKobo(Number(wallet.data?.reservedKobo)||0);
       setWalletSpentThisMonthKobo(Number(wallet.data?.spentThisMonthKobo)||0);
@@ -332,9 +334,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         if (logsResult.status === 'fulfilled') setLogsOrders(Array.isArray(logsResult.value.data?.orders) ? logsResult.value.data.orders : []); else setLogsOrders([]);
         setLogsOrdersBusy(false);
         if (boostResult.status === 'fulfilled') setCustomerBoostOrders(Array.isArray(boostResult.value.data?.orders) ? boostResult.value.data.orders : []); else setCustomerBoostOrders([]);
-        if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setWalletReservedKobo(Number(walletResult.value.data.reservedKobo) || 0); setWalletSpentThisMonthKobo(Number(walletResult.value.data.spentThisMonthKobo) || 0); setWalletLifetimeDepositedKobo(Number(walletResult.value.data.lifetimeDepositedKobo)||0); setWalletLifetimeSpentKobo(Number(walletResult.value.data.lifetimeSpentKobo)||0); setWalletLifetimeRefundedKobo(Number(walletResult.value.data.lifetimeRefundedKobo)||0); setWalletReconciliationDeltaKobo(Number(walletResult.value.data.reconciliationDeltaKobo)||0); setWalletReconciliationStatus(String(walletResult.value.data.reconciliationStatus||'needs_review')); setWalletTransactions(walletResult.value.data.transactions ?? []); } else setMessage('Wallet details could not be loaded. Please refresh.');
+        if (walletResult.status === 'fulfilled') { setWalletBalance(Number(walletResult.value.data.balanceKobo) || 0); setBonusBalanceKobo(Number(walletResult.value.data.bonusBalanceKobo)||0); setWalletReservedKobo(Number(walletResult.value.data.reservedKobo) || 0); setWalletSpentThisMonthKobo(Number(walletResult.value.data.spentThisMonthKobo) || 0); setWalletLifetimeDepositedKobo(Number(walletResult.value.data.lifetimeDepositedKobo)||0); setWalletLifetimeSpentKobo(Number(walletResult.value.data.lifetimeSpentKobo)||0); setWalletLifetimeRefundedKobo(Number(walletResult.value.data.lifetimeRefundedKobo)||0); setWalletReconciliationDeltaKobo(Number(walletResult.value.data.reconciliationDeltaKobo)||0); setWalletReconciliationStatus(String(walletResult.value.data.reconciliationStatus||'needs_review')); setWalletTransactions(walletResult.value.data.transactions ?? []); } else setMessage('Wallet details could not be loaded. Please refresh.');
         // Supplier reconciliation can finalize reservations; refresh the authoritative wallet after polling.
-        if (boostResult.status === 'fulfilled') { try { const refreshedWallet = await api.get('/api/wallet'); setWalletBalance(Number(refreshedWallet.data?.balanceKobo)||0); setWalletReservedKobo(Number(refreshedWallet.data?.reservedKobo)||0); setWalletSpentThisMonthKobo(Number(refreshedWallet.data?.spentThisMonthKobo)||0); setWalletLifetimeDepositedKobo(Number(refreshedWallet.data?.lifetimeDepositedKobo)||0); setWalletLifetimeSpentKobo(Number(refreshedWallet.data?.lifetimeSpentKobo)||0); setWalletLifetimeRefundedKobo(Number(refreshedWallet.data?.lifetimeRefundedKobo)||0); setWalletReconciliationDeltaKobo(Number(refreshedWallet.data?.reconciliationDeltaKobo)||0); setWalletReconciliationStatus(String(refreshedWallet.data?.reconciliationStatus||'needs_review')); setWalletTransactions(refreshedWallet.data?.transactions??[]); } catch {} }
+        if (boostResult.status === 'fulfilled') { try { const refreshedWallet = await api.get('/api/wallet'); setWalletBalance(Number(refreshedWallet.data?.balanceKobo)||0); setBonusBalanceKobo(Number(refreshedWallet.data?.bonusBalanceKobo)||0); setWalletReservedKobo(Number(refreshedWallet.data?.reservedKobo)||0); setWalletSpentThisMonthKobo(Number(refreshedWallet.data?.spentThisMonthKobo)||0); setWalletLifetimeDepositedKobo(Number(refreshedWallet.data?.lifetimeDepositedKobo)||0); setWalletLifetimeSpentKobo(Number(refreshedWallet.data?.lifetimeSpentKobo)||0); setWalletLifetimeRefundedKobo(Number(refreshedWallet.data?.lifetimeRefundedKobo)||0); setWalletReconciliationDeltaKobo(Number(refreshedWallet.data?.reconciliationDeltaKobo)||0); setWalletReconciliationStatus(String(refreshedWallet.data?.reconciliationStatus||'needs_review')); setWalletTransactions(refreshedWallet.data?.transactions??[]); } catch {} }
       } else {
         // Load the admin workspace datasets concurrently. Previously these were
         // fetched only after seven customer requests had completed in sequence.
@@ -365,6 +367,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         const result = await api.get('/api/wallet');
         if (!active) return;
         setWalletBalance(Number(result.data?.balanceKobo) || 0);
+        setBonusBalanceKobo(Number(result.data?.bonusBalanceKobo)||0);
         setWalletReservedKobo(Number(result.data?.reservedKobo) || 0);
         setWalletSpentThisMonthKobo(Number(result.data?.spentThisMonthKobo) || 0);
         setWalletLifetimeDepositedKobo(Number(result.data?.lifetimeDepositedKobo)||0);
@@ -1273,6 +1276,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           return <>
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10,margin:'18px 0'}}>
               <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Available balance</small><b style={{display:'block',fontSize:23,color:'#102746'}}>{naira(walletBalance)}</b></div>
+              <div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Promotional bonus · purchases only</small><b style={{display:'block',fontSize:20,color:'#8a5a12'}}>{naira(bonusBalanceKobo)}</b></div>
               <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Total deposited</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(walletLifetimeDepositedKobo)}</b></div>
               <div style={{padding:14,borderRadius:12,background:'#f4f7fb'}}><small style={{color:'#64748b'}}>Total spent</small><b style={{display:'block',fontSize:20,color:'#172940'}}>{money(walletLifetimeSpentKobo)}</b></div>
               <div style={{padding:14,borderRadius:12,background:'#fff7e8'}}><small style={{color:'#a66a13'}}>Refunds received</small><b style={{display:'block',fontSize:18,color:'#a66a13'}}>{money(walletLifetimeRefundedKobo)}</b></div>
