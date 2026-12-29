@@ -623,7 +623,9 @@ function App() {
   const addToCart = (id: number) => {
     const product=products.find(item=>item.id===id);
     const stock=Math.max(0,Number(product?.availableStock)||0);
-    if(!product||stock<1){setNotice('This product is out of stock.');return;}
+    if(!product){setNotice('This product is unavailable.');return;}
+    if(product.pricingPending===true || !Number.isFinite(Number(product.price)) || Number(product.price)<=0){setNotice('Pricing is being confirmed. This product cannot be purchased yet.');return;}
+    if(stock<1){setNotice('This product is out of stock.');return;}
     if((cart[id]||0)>=stock){setNotice('Only '+stock+' unit(s) are currently available.');return;}
     setCart(current => ({ ...current, [id]: (current[id] || 0) + 1 }));
     setNotice('Added to your bag');
