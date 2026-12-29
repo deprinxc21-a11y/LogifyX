@@ -1,6 +1,6 @@
 import { getRecord, getAuthenticatedUser, TABLES } from '../_lib/appwrite.js';
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
-import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, encryptLogsDelivery, saveSmsPendingState } from '../_lib/provider-wallet.js';
+import { reserveProviderOrder, markProviderPending, markProviderFailed, releaseProviderReservation, captureProviderReservation, encryptLogsDelivery, saveSmsPendingState } from '../_lib/provider-wallet.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -110,7 +110,6 @@ export default async function handler(request:Request,response:ApiResponse){
             details:{providerStatus:String(order.status||'waiting_for_code'),charged:Boolean(order.charged),timeLeft:Number(order.time_left)||0}
           });
           if(order.code||order.charged===true){
-            const { captureProviderReservation } = await import('../_lib/provider-wallet.js');
             await captureProviderReservation(key,String(order.order_id));
           }
           response.status(201).json({order:{
@@ -159,7 +158,6 @@ export default async function handler(request:Request,response:ApiResponse){
       details:{providerStatus:String(order.status||'waiting_for_code'),charged:Boolean(order.charged),timeLeft:Number(order.time_left)||0}
     });
     if(code||order.charged===true){
-      const { captureProviderReservation } = await import('../_lib/provider-wallet.js');
       await captureProviderReservation(key,orderId);
     }
     response.status(201).json({order:{
