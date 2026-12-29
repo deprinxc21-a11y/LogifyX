@@ -72,7 +72,7 @@ export default async function handler(request:Request,response:ApiResponse){
         if(body.expiresAt!==undefined){if(!validDate(body.expiresAt)){response.status(400).json({error:'Expiry date is invalid.'});return;}patch.expiresAt=body.expiresAt||null;}
       }
       const { $id, ...columns }=patch;
-      const data={code:current.code,codeType:current.codeType,rewardKobo:patch.rewardKobo,minimumDepositKobo:patch.minimumDepositKobo,usageCount:Number(current.usageCount)||0,usageLimit:patch.usageLimit??null,expiresAt:patch.expiresAt??null,active:patch.active!==false,createdAt:current.createdAt,payload:JSON.stringify({...current,...patch})};
+      const data={code:current.code,...(current.ownerId?{ownerId:current.ownerId}:{}),codeType:current.codeType,rewardKobo:patch.rewardKobo,minimumDepositKobo:patch.minimumDepositKobo,usageCount:Number(current.usageCount)||0,usageLimit:patch.usageLimit??null,expiresAt:patch.expiresAt??null,active:patch.active!==false,createdAt:current.createdAt,payload:JSON.stringify({...current,...patch})};
       await db.updateRow({databaseId:'logifyx',tableId:TABLES.promoCodes,rowId:promoId,data});
       response.status(200).json({updated:true,id:promoId,active:data.active});
       return;
