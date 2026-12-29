@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 type Topup = StoredRecord & {
   userId: string; email?: string; amountKobo: number; currency: 'NGN'; status: string;
-  paymentMethod?: string; transferReference?: string; createdAt: string;
+  paymentMethod?: string; transferReference?: string; promoCode?: string; emailHash?: string; phoneHash?: string; createdAt: string;
 };
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -117,6 +117,41 @@ export default async function handler(request: Request, response: ApiResponse) {
           transactionId: tx.$id,
         });
       }
+      let promoRewardKobo = 0;
+      let promoOutcome = '';
+      if (typeof topup.promoCode === 'string' && topup.promoCode.trim()) {
+        const promoCode = topup.promoCode.trim().toUpperCase();
+        const promos = await listRecords<StoredRecord & {code:string;active:boolean;expiresAt?:string|null;minimumDepositKobo:number;rewardKobo:number;usageCount:number;usageLimit?:number|null;ownerId?:string|null}>(TABLES.promoCodes);
+        const promo = promos.find(item=>String(item.code).toUpperCase()===promoCode);
+        const nowMs=Date.now();
+        const emailHash=topup.emailHash || (topup.email ? createHmac('sha256',process.env.APPWRITE_API_KEY||'').update('email:'+String(topup.email).trim().toLowerCase()).digest('hex') : '');
+        const claims=await listRecords<StoredRecord & {userId:string;emailHash?:string;phoneHash?:string}>(TABLES.promoClaims);
+        const alreadyClaimed=claims.some(claim=>claim.userId===topup.userId || (!!emailHash&&claim.emailHash===emailHash) || (!!topup.phoneHash&&claim.phoneHash===topup.phoneHash));
+        const eligible=!!promo && promo.active===true && (!promo.expiresAt || Date.parse(promo.expiresAt)>nowMs) &&
+          (!promo.ownerId || promo.ownerId===topup.userId) && topup.amountKobo>=Number(promo.minimumDepositKobo||0) &&
+          (promo.usageLimit==null || Number(promo.usageCount||0)<Number(promo.usageLimit)) && !alreadyClaimed &&
+          Number.isSafeInteger(Number(promo.rewardKobo)) && Number(promo.rewardKobo)>0;
+        if (eligible && promo) {
+          const claimId='pc'+createHash('sha256').update('promo-claim:'+reference).digest('hex').slice(0,34);
+          const claimData:any={
+            codeId:promo.id,code:promoCode,userId:topup.userId,depositReference:reference,
+            depositAmountKobo:topup.amountKobo,rewardKobo:Number(promo.rewardKobo),status:'credited',createdAt:now,
+            payload:JSON.stringify({codeId:promo.id,code:promoCode,userId:topup.userId,emailHash:emailHash||undefined,phoneHash:topup.phoneHash||undefined,depositReference:reference,depositAmountKobo:topup.amountKobo,rewardKobo:Number(promo.rewardKobo),status:'credited',createdAt:now}),
+          };
+          if(emailHash) claimData.emailHash=emailHash;
+          if(topup.phoneHash) claimData.phoneHash=topup.phoneHash;
+          await db.createRow({databaseId:'logifyx',tableId:TABLES.promoClaims,rowId:claimId,data:claimData,transactionId:tx.$id});
+          await db.incrementRowColumn({databaseId:'logifyx',tableId:TABLES.wallets,rowId:topup.userId,column:'bonusBalanceKobo',value:Number(promo.rewardKobo),transactionId:tx.$id});
+          await db.incrementRowColumn({databaseId:'logifyx',tableId:TABLES.promoCodes,rowId:promo.id,column:'usageCount',value:1,transactionId:tx.$id});
+          const bonusLedgerId='pb'+createHash('sha256').update('promo-ledger:'+reference).digest('hex').slice(0,34);
+          const bonusLedger={userId:topup.userId,type:'promo_bonus_credit',amountKobo:Number(promo.rewardKobo),reference:'promo:'+reference,description:'First-deposit promotional bonus (purchases only)',status:'successful',createdAt:now,withdrawable:false};
+          await db.createRow({databaseId:'logifyx',tableId:TABLES.ledger,rowId:bonusLedgerId,data:{userId:topup.userId,status:'successful',amount:Number(promo.rewardKobo),createdAt:now,payload:JSON.stringify(bonusLedger)},transactionId:tx.$id});
+          promoRewardKobo=Number(promo.rewardKobo);
+          promoOutcome='credited';
+        } else {
+          promoOutcome=alreadyClaimed?'already_claimed':!promo?'invalid_or_removed':promo?.active!==true?'inactive':promo?.expiresAt&&Date.parse(promo.expiresAt)<=nowMs?'expired':promo&&topup.amountKobo<Number(promo.minimumDepositKobo||0)?'below_minimum':promo&&promo.usageLimit!=null&&Number(promo.usageCount||0)>=Number(promo.usageLimit)?'usage_limit':'not_eligible';
+        }
+      }
       // Record the verified incoming transfer in the central treasury ledger
       // in the same transaction as the customer wallet credit.
       const financeReference = `wallet-topup:${reference}`;
@@ -139,9 +174,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       await updateRecord(TABLES.topups, reference, {
         status: 'credited', reviewedAt: now, reviewedBy: admin.email ?? '', creditedAt: now,
         reviewedTransferReference: submittedTransferReference,
+        ...(topup.promoCode ? { promoRewardKobo, promoOutcome } : {}),
       }, tx.$id, { status: 'awaiting_verification', paymentMethod: 'opay_bank_transfer', transferReference: submittedTransferReference });
       await db.updateTransaction({ transactionId: tx.$id, commit: true });
-      response.status(200).json({ approved: true, amountKobo: topup.amountKobo });
+      response.status(200).json({ approved: true, amountKobo: topup.amountKobo, bonusRewardKobo: promoRewardKobo, ...(topup.promoCode?{promoOutcome}:{}) });
     } catch (error) {
       try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch { /* transaction may already be closed */ }
       throw error;
