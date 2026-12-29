@@ -89,11 +89,11 @@ export default function StorefrontManagementCentre(){
     const data:any={};headers.forEach((h,i)=>data[h]=values[i]??'');
     const row:SupplierCsvRow={supplierProductId:String(data.supplierproductid||'').trim(),name:String(data.name||'').trim(),category:String(data.category||'').trim(),supplierCost:String(data.suppliercost||'').trim(),supplierCurrency:String(data.suppliercurrency||'').trim().toUpperCase(),supplierStock:String(data.supplierstock||'').trim(),supplierAvailability:String(data.supplieravailability||'unknown').trim().toLowerCase(),retailPrice:String(data.retailprice||'').trim(),description:String(data.description||'').trim(),imageUrl:String(data.imageurl||'').trim()};
     const errors:string[]=[];const key=supplierCsvSource+':'+row.supplierProductId.toLowerCase();
-    const cost=Number(row.supplierCost),stock=Number(row.supplierStock),retail=Number(row.retailPrice);
+    const stock=Number(row.supplierStock),retail=Number(row.retailPrice);
     if(!row.supplierProductId)errors.push('Supplier product ID required');if(!row.name)errors.push('Name required');if(!row.category)errors.push('Category required');
     if(!Number.isFinite(cost)||cost<0)errors.push('Invalid source cost');if(!/^[A-Z]{3}$/.test(row.supplierCurrency))errors.push('Invalid ISO currency');
     if(!Number.isInteger(stock)||stock<0)errors.push('Stock must be a non-negative integer');if(!['available','unavailable','unknown'].includes(row.supplierAvailability))errors.push('Invalid availability');
-    if(!Number.isFinite(retail)||retail<=0)errors.push('Retail price must be greater than zero');if(row.imageUrl&&!/^https:\/\/\//i.test(row.imageUrl))errors.push('Image URL must use HTTPS');
+    if(!Number.isFinite(retail)||retail<=0)errors.push('Retail price must be greater than zero');if(row.imageUrl&&!/^https:/i.test(row.imageUrl))errors.push('Image URL must use HTTPS');
     if(row.supplierProductId){if(seen.has(key))errors.push('Duplicate ID in this CSV');seen.add(key);if(products.some(p=>p.supplierId===supplierCsvSource&&String(p.supplierProductId||'').trim().toLowerCase()===row.supplierProductId.toLowerCase()))errors.push('Product already exists for this supplier');}
     return {data:row,errors};
    });
