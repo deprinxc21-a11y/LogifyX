@@ -306,28 +306,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     setCatalogueLoading(true);
     setCatalogueError('');
     setProviderServices([]);
-    const loadServices = selectedNumberServerId === 'logifyx:2'
-      ? fetchServiceJson('/api/numbers/catalogue?action=services&country=' + encodeURIComponent(country)).then((payload:any) => {
-          const source = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
-          const countryName = String(providerCountries.find((item:any) => item.id === country)?.name || '');
-          const server2Prices:Record<string,Record<string,number>> = {
-            'United States': {'*':1215,'Whatsapp':1890,'WhatsApp':1890,'WhatsApp PREMIUM':4050,'Whatsapp Premium 2':4050,'WhatsApp STRONG':7155,'Telegram':2700,'Signal':1350,'Signal 2':1350,'Alibaba':1620,'AliExpress':1620},
-            'Canada': {'Whatsapp':1890,'WhatsApp':1890},
-            'Hong Kong': {'Reddit':1620,'Telegram':4725,'Whatsapp':13230,'WhatsApp':13230},
-            'United Kingdom': {'Telegram':3240,'TikTok':1620,'Whatsapp':5265,'WhatsApp':5265}
-          };
-          const withPrice = (id:string,name:string) => {
-            const rules = server2Prices[countryName] || {};
-            const price = rules[name] ?? rules[name.trim()] ?? rules['*'] ?? 0;
-            return {id,name,price:Number(price)};
-          };
-          if (Array.isArray(source)) return source.map((row:any) => withPrice(String(row.service_id ?? row.id),String(row.service_name ?? row.name ?? row.service ?? '')));
-          return Object.entries(source || {}).map(([id,name]) => withPrice(String(id),String(name)));
-        })
-      : fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country)).then((data:any) => {
-          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data?.countries) ? data.data.countries : Array.isArray(data?.data?.services) ? data.data.services : Array.isArray(data) ? data : [];
-          return rows.map((row:any) => ({id:String(row.service_id ?? row.id),name:String(row.service_name ?? row.name ?? ''),image:row.image||row.logo||undefined,price:Number(row.customer_price),available:Number(row.available_quantity)}));
-        });
+    const loadServices = fetchServiceJson('/api/xclusiveplugs/sms-services?server_id=1&country_id=' + encodeURIComponent(country)).then((data:any) => {
+      const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data?.countries) ? data.data.countries : Array.isArray(data?.data?.services) ? data.data.services : Array.isArray(data) ? data : [];
+      return rows.map((row:any) => ({id:String(row.service_id ?? row.id),name:String(row.service_name ?? row.name ?? ''),image:row.image||row.logo||undefined,price:Number(row.customer_price),available:Number(row.available_quantity)}));
+    });
     loadServices.then((options:any[]) => {
         if (!active) return;
         setProviderServices(options.filter((row:any) => row.id && row.name));
