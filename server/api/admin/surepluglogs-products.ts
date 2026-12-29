@@ -7,6 +7,20 @@ type ApiResponse = {
 };
 
 const BASE_URL = 'https://surepluglogs.com/api/v1';
+function redactProviderSecrets(value: unknown, apiKey: string): unknown {
+  if (typeof value === 'string') return apiKey ? value.split(apiKey).join('[REDACTED]') : value;
+  if (Array.isArray(value)) return value.map(item => redactProviderSecrets(item, apiKey));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+      key,
+      /^(?:api[_-]?key|access[_-]?token|secret|password|authorization)$/i.test(key)
+        ? '[REDACTED]'
+        : redactProviderSecrets(item, apiKey),
+    ]));
+  }
+  return value;
+}
+
 
 /**
  * Separate, read-only digital-account catalogue probe.
@@ -75,7 +89,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       });
       return;
     }
-    response.status(200).json({ success: true, fetchedAt: new Date().toISOString(), provider: 'surepluglogs', catalogue: payload });
+    response.status(200).json({ success: true, fetchedAt: new Date().toISOString(), provider: 'surepluglogs', catalogue: redactProviderSecrets(payload, apiKey) });
   } catch (error) {
     response.status(502).json({
       error: error instanceof Error && error.name === 'TimeoutError'
