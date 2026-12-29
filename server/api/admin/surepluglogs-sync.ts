@@ -59,6 +59,9 @@ export default async function handler(request: Request, response: Response) {
     let nextId = Math.max(13, ...existing.map(p => Number(p.id) || 0)) + 1;
     const currency = (process.env.SUREPLUGLOGS_CURRENCY || '').trim().toUpperCase();
     const currencyKnown = /^[A-Z]{3}$/.test(currency);
+    const markupRaw = process.env.SUREPLUGLOGS_MARKUP_PERCENT;
+    const markupPercent = markupRaw !== undefined && markupRaw.trim() !== '' ? Number(markupRaw) : Number.NaN;
+    const markupConfigured = Number.isFinite(markupPercent) && markupPercent >= 0 && markupPercent <= 500;
     const now = new Date().toISOString();
     let created = 0, updated = 0, excluded = 0, invalid = 0, needsCurrency = 0;
 
@@ -76,10 +79,10 @@ export default async function handler(request: Request, response: Response) {
       const supplierAvailability = stock > 0 ? 'available' : 'unavailable';
       if (!old) {
         const id = String(nextId++);
-        const priceCanBePublished = currencyKnown && currency === 'NGN' && cost > 0;
+        const priceCanBePublished = currencyKnown && currency === 'NGN' && markupConfigured && cost > 0;
         const product: Record<string, any> = {
           id, name: title, category: categoryFor(title, String(item.type ?? '')),
-          description, price: priceCanBePublished ? Math.ceil(cost) : 0, imageUrl,
+          description, price: priceCanBePublished ? Math.ceil(cost * (1 + markupPercent / 100)) : 0, imageUrl,
           published: priceCanBePublished, featured: false, tag: 'DIGITAL PRODUCT',
           supplierId: 'surepluglogs', supplierProductId: ref, supplierCost: cost,
           ...(currencyKnown ? { supplierCurrency: currency } : {}),
@@ -104,10 +107,10 @@ export default async function handler(request: Request, response: Response) {
       success: true, supplier: 'surepluglogs', fetched: incoming.length,
       created, updated, excludedRestrictedCredentialListings: excluded,
       invalidSkipped: invalid, needsCurrencyConfiguration: needsCurrency,
-      currencyConfigured: currencyKnown, syncedAt: now,
-      note: currencyKnown && currency === 'NGN'
-        ? 'New eligible listings with a positive NGN source price were published automatically. Existing retail prices and admin hide states were preserved.'
-        : 'Catalogue metadata was synced. New listings remain unpublished until SUREPLUGLOGS_CURRENCY is confirmed as NGN and a valid retail price can be established. Existing retail prices and publication settings were preserved.',
+      currencyConfigured: currencyKnown, markupConfigured, markupPercent: markupConfigured ? markupPercent : null, syncedAt: now,
+      note: currencyKnown && currency === 'NGN' && markupConfigured
+        ? 'New eligible listings with a positive NGN source price were published automatically using the configured retail markup. Existing retail prices and admin hide states were preserved.'
+        : 'Catalogue metadata was synced. New listings remain unpublished until SUREPLUGLOGS_CURRENCY is confirmed as NGN and SUREPLUGLOGS_MARKUP_PERCENT is configured from the approved retail pricing policy. Existing retail prices and publication settings were preserved.',
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Catalogue sync failed.';
