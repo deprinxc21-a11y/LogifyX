@@ -134,6 +134,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [showBankTransfer, setShowBankTransfer] = useState(false);
   const [transferReference, setTransferReference] = useState('');
   const [promoCode, setPromoCode] = useState('');
+  const [promoAdminCodes, setPromoAdminCodes] = useState<any[]>([]);
+  const [promoAdminClaims, setPromoAdminClaims] = useState<any[]>([]);
+  const [promoAdminReward, setPromoAdminReward] = useState('300');
+  const [promoAdminMinimum, setPromoAdminMinimum] = useState('1000');
+  const [promoAdminQuantity, setPromoAdminQuantity] = useState('10');
+  const [promoAdminLimit, setPromoAdminLimit] = useState('');
+  const [promoAdminExpiry, setPromoAdminExpiry] = useState('');
+  const [promoAdminCustom, setPromoAdminCustom] = useState('');
+  const [promoAdminBusy, setPromoAdminBusy] = useState(false);
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
@@ -145,7 +154,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre' | 'catalogueAppearance'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre' | 'catalogueAppearance' | 'promos'>(initialTab);
   const tabHistoryRef = useRef<typeof tab[]>([]);
   const navigateToTab = (nextTab: typeof tab) => {
     if (nextTab === tab) return;
@@ -429,6 +438,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     finally{setPriceBusy(false);}
   };
   const loadFinance = async () => { setFinanceBusy(true); try { const r=await api.get('/api/admin/finance'); setFinanceData(r.data || null); } catch(e) { setMessage(e instanceof Error ? e.message : 'Finance data could not be loaded.'); } finally { setFinanceBusy(false); } };
+  useEffect(() => { if(admin && tab==='promos') void loadPromoAdmin(); }, [tab, admin]);
   useEffect(() => { if(admin && tab==='logsPrice') { void loadPriceControls(); void loadEsimPricing(); } if(admin && (tab==='revenue' || tab==='dashboard')) void loadRevenue(); if(admin && tab==='finance') void loadFinance(); }, [tab, admin]);
 
   const reviewOrder = async (reference: string, action: 'approve' | 'reject') => {
@@ -490,6 +500,35 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Wallet request review failed.');
     } finally { setBusy(false); }
+  };
+  const loadPromoAdmin = async () => {
+    setPromoAdminBusy(true);
+    try { const {data}=await api.get('/api/admin/promo-codes'); setPromoAdminCodes(data.codes||[]); setPromoAdminClaims(data.claims||[]); }
+    catch(e){setMessage(e instanceof Error?e.message:'Promo codes could not be loaded.');}
+    finally{setPromoAdminBusy(false);}
+  };
+  const savePromoAdmin = async (bulk:boolean) => {
+    const rewardKobo=Math.round(Number(promoAdminReward)*100), minimumDepositKobo=Math.round(Number(promoAdminMinimum)*100);
+    if(!Number.isSafeInteger(rewardKobo)||rewardKobo<1||!Number.isSafeInteger(minimumDepositKobo)||minimumDepositKobo<0){setMessage('Enter valid Naira amounts for the reward and minimum deposit.');return;}
+    setPromoAdminBusy(true);
+    try{
+      const body:any={action:bulk?'bulk':'create',rewardKobo,minimumDepositKobo,quantity:bulk?Number(promoAdminQuantity):1,usageLimit:promoAdminLimit?Number(promoAdminLimit):null,expiresAt:promoAdminExpiry?new Date(promoAdminExpiry).toISOString():null};
+      if(!bulk&&promoAdminCustom.trim())body.code=promoAdminCustom.trim().toUpperCase();
+      const {data}=await api.post('/api/admin/promo-codes',body);
+      setMessage('Created '+data.created+' promo code(s).');setPromoAdminCustom('');await loadPromoAdmin();
+    }catch(e){setMessage(e instanceof Error?e.message:'Promo codes could not be created.');}
+    finally{setPromoAdminBusy(false);}
+  };
+  const changePromoStatus = async (id:string,action:'activate'|'deactivate') => {
+    setPromoAdminBusy(true);
+    try{await api.post('/api/admin/promo-codes',{action,id});await loadPromoAdmin();}
+    catch(e){setMessage(e instanceof Error?e.message:'Promo-code status could not be changed.');}
+    finally{setPromoAdminBusy(false);}
+  };
+  const exportPromoCodes = () => {
+    const rows=[['Code','Type','Reward (kobo)','Minimum deposit (kobo)','Usage count','Usage limit','Active','Expiry','Owner ID'],...promoAdminCodes.map(x=>[x.code,x.codeType,x.rewardKobo,x.minimumDepositKobo,x.usageCount,x.usageLimit??'',x.active?'yes':'no',x.expiresAt??'',x.ownerId??''])];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='logifyx-promo-codes.csv';link.click();URL.revokeObjectURL(url);
   };
   const loadEsimTradeBalance = async () => {
     setEsimTradeBalanceBusy(true);
@@ -1056,7 +1095,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     <header className={`lx-customer-topbar${admin ? " lx-admin-topbar" : ""}`} style={{ background: "#0A1628", backgroundColor: "#0A1628", color: "#FFFFFF", borderBottom: "1px solid #243B59" }}>
       {admin && <button type="button" className="lx-admin-sidebar-toggle lx-admin-header-menu" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} /><span>Menu</span></button>}
       <button className="lx-mobile-brand" onClick={() => navigateToTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-official.png" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
-      {admin&&<div className="lx-admin-header-title"><b>LogifyX Admin</b><span>{tab==='dashboard'?'Dashboard':tab==='catalogueAppearance'?'Catalogue Manager':tab==='storefront'?'Products':tab==='admin'?'Stock / Files':tab==='payments'?'Orders':tab==='users'?'Customers':tab==='logsPrice'?'Settings':'Management Centre'}</span></div>}
+      {admin&&<div className="lx-admin-header-title"><b>LogifyX Admin</b><span>{tab==='dashboard'?'Dashboard':tab==='catalogueAppearance'?'Catalogue Manager':tab==='storefront'?'Products':tab==='admin'?'Stock / Files':tab==='payments'?'Orders':tab==='users'?'Customers':tab==='promos'?'Promo Codes':tab==='logsPrice'?'Settings':'Management Centre'}</span></div>}
       <div className="lx-customer-top-actions">{admin && <a className="lx-admin-view-storefront" href="/">View Storefront</a>}<span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => navigateToTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : <span>{(user.name || user.email || 'C').trim().split(/\\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')}</span>}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
     </header>
     <div className="lx-customer-dashboard-layout">
@@ -1092,7 +1131,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Customers'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
           ['__label__','','MARKETPLACE'],['storefront','▤','Products'],['catalogueAppearance','▦','Catalogue Manager'],['admin','◇','Stock / Files'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
           ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
-          ['__label__','','PAYMENTS & FINANCE'],['payments','▣','Orders'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
+          ['__label__','','PAYMENTS & FINANCE'],['payments','▣','Orders'],['promos','％','Promo Codes'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
           ['__label__','','CONFIGURATION'],['logsPrice','◇','Settings']
         ].map(([key,icon,title])=>key==='__label__' ? <div key={title} className="lx-admin-nav-group-label">{title}</div> : <button key={key} className={tab===key?'active':''} onClick={()=>{navigateToTab(key as typeof tab);if(typeof window!=='undefined'&&window.matchMedia('(max-width: 760px)').matches)setAdminSidebarOpen(false);}}><span>{icon}</span>{title}</button>)}
         <div className="lx-admin-sidebar-bottom">
@@ -1501,6 +1540,25 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         <h3>Existing products</h3>
         {managedProducts.map(product => <div key={product.id} className="lx-stock-list"><div><b>{product.name}</b><small>{product.category} · {Number(product.price) > 0 ? '₦' + Number(product.price).toLocaleString('en-NG') : 'Price not set'} · {product.published ? 'Published' : 'Draft / hidden'}</small><button style={{ ...styles.button, marginTop: 8 }} onClick={() => { setEditProduct({ id: String(product.id), name: product.name, category: product.category, price: String(product.price), description: product.description, imageUrl: product.imageUrl, oldPrice: String(product.oldPrice ?? ''), badge: product.badge ?? '', tag: product.tag ?? '', published: product.published, featured: product.featured }); setDigitalFilePath(''); setDigitalFileName(''); }}>Edit this product</button></div></div>)}
       </section>}
+      {admin && tab === 'promos' && <section className="lx-admin-panel">
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div><h2 style={{margin:0}}>Promo Code Management</h2><p style={{color:'#64748b'}}>Create custom public codes, generate bulk codes, and review verified first-deposit claims.</p></div><button type="button" style={styles.button} onClick={()=>void loadPromoAdmin()}>Refresh</button></div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginTop:18}}>
+          <label>Reward (₦)<input style={styles.input} type="number" min="1" value={promoAdminReward} onChange={e=>setPromoAdminReward(e.target.value)}/></label>
+          <label>Minimum deposit (₦)<input style={styles.input} type="number" min="0" value={promoAdminMinimum} onChange={e=>setPromoAdminMinimum(e.target.value)}/></label>
+          <label>Usage limit (optional)<input style={styles.input} type="number" min="1" value={promoAdminLimit} onChange={e=>setPromoAdminLimit(e.target.value)} placeholder="Unlimited"/></label>
+          <label>Expiry (optional)<input style={styles.input} type="datetime-local" value={promoAdminExpiry} onChange={e=>setPromoAdminExpiry(e.target.value)}/></label>
+        </div>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'end',marginTop:12}}>
+          <label style={{flex:'1 1 220px'}}>Custom public code (optional)<input style={styles.input} maxLength={24} value={promoAdminCustom} onChange={e=>setPromoAdminCustom(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''))} placeholder="e.g. WELCOME3000"/></label>
+          <button type="button" style={styles.button} disabled={promoAdminBusy} onClick={()=>void savePromoAdmin(false)}>Create custom / single code</button>
+          <label style={{width:120}}>Bulk quantity<input style={styles.input} type="number" min="1" max="500" value={promoAdminQuantity} onChange={e=>setPromoAdminQuantity(e.target.value)}/></label>
+          <button type="button" style={styles.button} disabled={promoAdminBusy} onClick={()=>void savePromoAdmin(true)}>Generate bulk codes</button>
+        </div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:24,flexWrap:'wrap',gap:10}}><h3>Codes ({promoAdminCodes.length})</h3><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={exportPromoCodes}>Export CSV</button></div>
+        {promoAdminBusy&&!promoAdminCodes.length?<p>Loading promo codes…</p>:<div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr>{['Code','Reward','Min. deposit','Usage','Expiry','Status','Action'].map(x=><th key={x} style={{textAlign:'left',padding:9,borderBottom:'1px solid #e5e7eb'}}>{x}</th>)}</tr></thead><tbody>{promoAdminCodes.map(code=><tr key={code.id}><td style={{padding:9,borderBottom:'1px solid #eef0f3'}}><b>{code.code}</b><small style={{display:'block',color:'#64748b'}}>{code.codeType}</small></td><td>{naira(code.rewardKobo)}</td><td>{naira(code.minimumDepositKobo)}</td><td>{code.usageCount||0}/{code.usageLimit??'∞'}</td><td>{code.expiresAt?new Date(code.expiresAt).toLocaleDateString():'Never'}</td><td>{code.active?'Active':'Inactive'}</td><td><button type="button" disabled={promoAdminBusy} onClick={()=>void changePromoStatus(code.id,code.active?'deactivate':'activate')}>{code.active?'Deactivate':'Activate'}</button></td></tr>)}</tbody></table></div>}
+        <h3 style={{marginTop:28}}>Verified promo claims ({promoAdminClaims.length})</h3>
+        <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr>{['Code','Customer','Deposit','Reward','Date','Reference'].map(x=><th key={x} style={{textAlign:'left',padding:9,borderBottom:'1px solid #e5e7eb'}}>{x}</th>)}</tr></thead><tbody>{promoAdminClaims.map(claim=><tr key={claim.id}><td style={{padding:9}}>{claim.code}</td><td>{claim.email||claim.userId}</td><td>{naira(claim.depositAmountKobo)}</td><td>{naira(claim.rewardKobo)}</td><td>{claim.createdAt?new Date(claim.createdAt).toLocaleString():'—'}</td><td>{claim.depositReference}</td></tr>)}</tbody></table></div>
+      </section>
       {admin && tab === 'users' && <section className="lx-admin-panel">
         <h2>Users Management</h2><p>Complete customer directory from Appwrite, including account status and wallet balances.</p>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'center',margin:'16px 0'}}>
