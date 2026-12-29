@@ -90,7 +90,7 @@ export default async function handler(_request: unknown, response: ApiResponse) 
         ? (item.supplierAvailability === 'unavailable' ? 0 : Number(item.supplierStock))
         : (available.get(Number(item.id)) ?? 0),
     }));
-    const publicProducts = storeAvailable ? [...base, ...custom].filter(product => product.published !== false && !disabledProducts.has(String(product.id)) && !disabledCategories.has(String(product.category || '').trim().toLowerCase()) && (storefront.showOutOfStock !== false || Number(product.availableStock || 0) > 0)).map(({ digitalFilePath, digitalFileName, supplierId, supplierProductId, supplierCost, supplierCurrency, supplierStock, supplierAvailability, supplierSyncedAt, ...product }) => product) : [];
+    const publicProducts = storeAvailable ? [...base, ...custom].filter(product => product.published !== false && !(product.supplierId === 'surepluglogs' && product.supplierHidden === true) && !disabledProducts.has(String(product.id)) && !disabledCategories.has(String(product.category || '').trim().toLowerCase()) && (storefront.showOutOfStock !== false || Number(product.availableStock || 0) > 0)).map(({ digitalFilePath, digitalFileName, supplierId, supplierProductId, supplierCost, supplierCurrency, supplierStock, supplierAvailability, supplierSyncedAt, ...product }) => product) : [];
     response.status(200).json({ products: publicProducts });
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : 'Could not load products.' });
