@@ -22,23 +22,6 @@ const fallbackServices = ['WhatsApp', 'Telegram', 'Instagram', 'Facebook', 'Goog
 // eSIM checkout always displays the single approved LogifyX OPay account.
 const LOGIFYX_OPAY_ACCOUNT = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
 
-const SERVER2_PRICE_RULES: Record<string, Record<string, number>> = {
-  'United States': {
-    '*': 1215, 'Whatsapp': 1890, 'WhatsApp': 1890, 'WhatsApp PREMIUM': 4050,
-    'Whatsapp Premium 2': 4050, 'WhatsApp STRONG': 7155, 'Telegram': 2700,
-    'Signal': 1350, 'Signal 2': 1350, 'Alibaba': 1620, 'AliExpress': 1620
-  },
-  Canada: { 'Whatsapp': 1890, 'WhatsApp': 1890 },
-  'Hong Kong': { Reddit: 1620, Telegram: 4725, Whatsapp: 13230, WhatsApp: 13230 },
-  'United Kingdom': { Telegram: 3240, TikTok: 1620, Whatsapp: 5265, WhatsApp: 5265 }
-};
-const server2RetailPrice = (countryName: string, serviceName: string): number | null => {
-  const rules = SERVER2_PRICE_RULES[countryName];
-  if (!rules) return null;
-  const exact = rules[serviceName] ?? rules[serviceName.trim()];
-  if (Number.isFinite(exact)) return Number(exact);
-  return rules['*'] ?? null;
-};
 const countryFlag = (item: ProviderOption) => {
   const code = (item.image || '').match(/\/([a-z]{2})\.(?:png|svg|webp)(?:\?|$)/i)?.[1]?.toUpperCase();
   if (code && code.length === 2) return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
@@ -302,20 +285,10 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    const loadCountries = selectedNumberServerId === 'logifyx:2'
-      ? fetchServiceJson('/api/numbers/catalogue?action=countries').then((payload:any) => {
-          const source = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
-          return Object.entries(source || {}).map(([id,name]) => {
-            const serviceName = String(name);
-            const countryName = providerCountries.find(item => item.id === country)?.name || '';
-            const price = server2RetailPrice(countryName, serviceName);
-            return {id:String(id),name:serviceName,price:price ?? undefined};
-          });
-        })
-      : fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1').then((data:any) => {
-          const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data?.countries) ? data.data.countries : Array.isArray(data?.data?.services) ? data.data.services : Array.isArray(data) ? data : [];
-          return rows.map((row:any) => ({id:String(row.country_id ?? row.id),name:String(row.country_name ?? row.name ?? row.country ?? ''),image:row.image||row.flag||undefined}));
-        });
+    const loadCountries = fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1').then((data:any) => {
+      const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data?.countries) ? data.data.countries : Array.isArray(data?.data?.services) ? data.data.services : Array.isArray(data) ? data : [];
+      return rows.map((row:any) => ({id:String(row.country_id ?? row.id),name:String(row.country_name ?? row.name ?? row.country ?? ''),image:row.image||row.flag||undefined}));
+    });
     loadCountries.then((options:any[]) => {
         if (!active) return;
         setProviderCountries(options.filter((row:any) => row.id && row.name));
