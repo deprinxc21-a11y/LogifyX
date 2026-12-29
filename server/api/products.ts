@@ -72,7 +72,11 @@ export default async function handler(_request: unknown, response: ApiResponse) 
         ...product,
         ...(override ?? {}),
         id,
-        availableStock: available.get(id) ?? 0,
+        // Supplier-managed SurePlugLogs listings use the last successfully
+        // synced provider stock snapshot; manual inventory remains unchanged.
+        availableStock: (override?.supplierId === 'surepluglogs' && Number.isInteger(override.supplierStock))
+          ? (override.supplierAvailability === 'unavailable' ? 0 : Number(override.supplierStock))
+          : (available.get(id) ?? 0),
       };
     });
     const custom = saved.filter(item => !PRODUCTS[Number(item.id)]).map(item => ({
@@ -80,7 +84,11 @@ export default async function handler(_request: unknown, response: ApiResponse) 
       featured: false,
       ...item,
       id: Number(item.id),
-      availableStock: available.get(Number(item.id)) ?? 0,
+      // Do not require local inventory rows for supplier-fulfilled catalogue
+      // items; use the provider stock snapshot only for SurePlugLogs products.
+      availableStock: (item.supplierId === 'surepluglogs' && Number.isInteger(item.supplierStock))
+        ? (item.supplierAvailability === 'unavailable' ? 0 : Number(item.supplierStock))
+        : (available.get(Number(item.id)) ?? 0),
     }));
     const publicProducts = storeAvailable ? [...base, ...custom].filter(product => product.published !== false && !disabledProducts.has(String(product.id)) && !disabledCategories.has(String(product.category || '').trim().toLowerCase()) && (storefront.showOutOfStock !== false || Number(product.availableStock || 0) > 0)).map(({ digitalFilePath, digitalFileName, supplierId, supplierProductId, supplierCost, supplierCurrency, supplierStock, supplierAvailability, supplierSyncedAt, ...product }) => product) : [];
     response.status(200).json({ products: publicProducts });
