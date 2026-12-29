@@ -59,6 +59,12 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const existing = await getRecord<Product>(TABLES.catalogue, String(id));
+    // Supplier provenance and source-cost fields are admin-only metadata. Keep
+    // existing values when older product-edit forms omit these new fields.
+    const supplierId = ['xclusiveplugs','surepluglogs','manual'].includes(String(input.supplierId))
+      ? input.supplierId as Product['supplierId'] : existing?.supplierId;
+    const supplierProductId = typeof input.supplierProductId === 'string'
+      ? input.supplierProductId.trim().slice(0,100) : existing?.supplierProductId;
     // Enforce supplier identity uniqueness on the server, not only in the admin UI.
     // A supplier product_ref must map to one LogifyX catalogue row.
     if (supplierId && supplierProductId) {
@@ -72,12 +78,6 @@ export default async function handler(request: Request, response: ApiResponse) {
         return;
       }
     }
-    // Supplier provenance and source-cost fields are admin-only metadata. Keep
-    // existing values when older product-edit forms omit these new fields.
-    const supplierId = ['xclusiveplugs','surepluglogs','manual'].includes(String(input.supplierId))
-      ? input.supplierId as Product['supplierId'] : existing?.supplierId;
-    const supplierProductId = typeof input.supplierProductId === 'string'
-      ? input.supplierProductId.trim().slice(0,100) : existing?.supplierProductId;
     const supplierCost = input.supplierCost !== undefined
       ? Number(input.supplierCost) : existing?.supplierCost;
     const supplierCurrency = typeof input.supplierCurrency === 'string'
