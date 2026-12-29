@@ -279,7 +279,7 @@ export default function StorefrontManagementCentre(){
    <a className="lx-smc-view-store" href="/">View Storefront</a>
   </header>
   <nav className="lx-smc-catalogue-tabs" aria-label="Catalogue Manager tabs">
-   {([['Appearance','Colours'],['Quick Links','Quick Links'],['Products','Cards'],['Catalogue','Layout'],['Visibility','Visibility']] as const).map(([id,label])=><button type="button" key={id} className={section===id?'active':''} onClick={()=>{setSection(id);setMenuOpen(false);}}>{label}</button>)}
+   {([['Appearance','Colours'],['Quick Links','Quick Links'],['Products','Cards'],['Catalogue','Layout'],['Suppliers','Suppliers'],['Visibility','Visibility']] as const).map(([id,label])=><button type="button" key={id} className={section===id?'active':''} onClick={()=>{setSection(id);setMenuOpen(false);}}>{label}</button>)}
   </nav>
   <div className="lx-smc-workspace">
    <nav aria-label="Storefront management sections" className={`lx-smc-sidebar ${menuOpen?'is-open':''}`}>{groups.map(([id,label,desc])=><button type="button" key={id} title={desc} className={section===id?'active':''} onClick={()=>{setSection(id);setMenuOpen(false);}}>{label}</button>)}</nav>
