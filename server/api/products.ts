@@ -17,7 +17,7 @@ type ProductRecord = StoredRecord & {
   digitalFilePath?: string;
   digitalFileName?: string;
   supplierId?: 'xclusiveplugs' | 'surepluglogs' | 'manual';
-  supplierProductId?: string; supplierCost?: number; supplierCurrency?: string;
+  supplierProductId?: string; supplierCost?: number; supplierCurrency?: string; supplierHidden?: boolean;
   supplierStock?: number; supplierAvailability?: 'available' | 'unavailable' | 'unknown'; supplierSyncedAt?: string; pricingPending?: boolean;
 };
 
