@@ -83,7 +83,7 @@ export default async function handler(request: Request, response: Response) {
         const product: Record<string, any> = {
           id, name: title, category: categoryFor(title, String(item.type ?? '')),
           description, price: priceCanBePublished ? Math.ceil(cost * (1 + markupPercent / 100)) : 0, imageUrl,
-          published: priceCanBePublished, featured: false, tag: 'DIGITAL PRODUCT',
+          published: true, pricingPending: !priceCanBePublished, featured: false, tag: 'DIGITAL PRODUCT',
           supplierId: 'surepluglogs', supplierProductId: ref, supplierCost: cost,
           ...(currencyKnown ? { supplierCurrency: currency } : {}),
           supplierStock: stock, supplierAvailability, supplierSyncedAt: now,
@@ -98,7 +98,7 @@ export default async function handler(request: Request, response: Response) {
           description, imageUrl: imageUrl || old.imageUrl || '',
           supplierCost: cost, ...(currencyKnown ? { supplierCurrency: currency } : {}),
           supplierStock: stock, supplierAvailability, supplierSyncedAt: now,
-          published: old.published !== false, supplierHidden: old.supplierHidden === true,
+          published: old.published !== false, pricingPending: old.pricingPending === true || !(currencyKnown && currency === 'NGN' && markupConfigured && cost > 0), supplierHidden: old.supplierHidden === true,
         }, undefined, { supplierId: 'surepluglogs', supplierProductId: old.supplierProductId });
         updated++;
       }
@@ -108,9 +108,7 @@ export default async function handler(request: Request, response: Response) {
       created, updated, excludedRestrictedCredentialListings: excluded,
       invalidSkipped: invalid, needsCurrencyConfiguration: needsCurrency,
       currencyConfigured: currencyKnown, markupConfigured, markupPercent: markupConfigured ? markupPercent : null, syncedAt: now,
-      note: currencyKnown && currency === 'NGN' && markupConfigured
-        ? 'New eligible listings with a positive NGN source price were published automatically using the configured retail markup. Existing retail prices and admin hide states were preserved.'
-        : 'Catalogue metadata was synced. New listings remain unpublished until SUREPLUGLOGS_CURRENCY is confirmed as NGN and SUREPLUGLOGS_MARKUP_PERCENT is configured from the approved retail pricing policy. Existing retail prices and publication settings were preserved.',
+      note: 'Eligible listings are published to the storefront automatically. Products without verified NGN pricing are displayed as pricing pending and cannot be purchased. Existing retail prices and admin publication choices are preserved.',
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Catalogue sync failed.';
