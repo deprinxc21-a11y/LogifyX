@@ -526,10 +526,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     if(minimum===null)return;
     const limit=window.prompt('Usage limit (leave blank for unlimited):',promo.usageLimit==null?'':String(promo.usageLimit));
     if(limit===null)return;
+    const expiry=window.prompt('Expiry date/time (ISO format), or leave blank for no expiry:',promo.expiresAt||'');
+    if(expiry===null)return;
     const rewardKobo=Math.round(Number(reward)*100),minimumDepositKobo=Math.round(Number(minimum)*100);
-    if(!Number.isSafeInteger(rewardKobo)||rewardKobo<1||!Number.isSafeInteger(minimumDepositKobo)||minimumDepositKobo<0||(limit.trim()&&!Number.isSafeInteger(Number(limit)))){setMessage('One or more promo settings are invalid.');return;}
+    if(!Number.isSafeInteger(rewardKobo)||rewardKobo<1||!Number.isSafeInteger(minimumDepositKobo)||minimumDepositKobo<0||(limit.trim()&&!Number.isSafeInteger(Number(limit)))||(expiry.trim()&&Number.isNaN(Date.parse(expiry)))){setMessage('One or more promo settings are invalid.');return;}
     setPromoAdminBusy(true);
-    try{await api.post('/api/admin/promo-codes',{action:'update',id:promo.id,rewardKobo,minimumDepositKobo,usageLimit:limit.trim()?Number(limit):null});setMessage('Promo code updated.');await loadPromoAdmin();}
+    try{await api.post('/api/admin/promo-codes',{action:'update',id:promo.id,rewardKobo,minimumDepositKobo,usageLimit:limit.trim()?Number(limit):null,expiresAt:expiry.trim()?new Date(expiry).toISOString():null});setMessage('Promo code updated.');await loadPromoAdmin();}
     catch(e){setMessage(e instanceof Error?e.message:'Promo code could not be updated.');}
     finally{setPromoAdminBusy(false);}
   };
