@@ -67,6 +67,8 @@ type Product = {
   availableStock?: number;
   duration?: string;
   warranty?: string;
+  supplierId?: 'xclusiveplugs' | 'surepluglogs' | 'manual';
+  supplierProductId?: string;
 };
 
 const defaultProducts: Product[] = [
@@ -773,6 +775,37 @@ function App() {
               }} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.imageUrl&&/^https:\/\//i.test(String(link.imageUrl))?<img src={link.imageUrl} alt="" loading="lazy" style={{width:Number(catalogueAppearance.quickLinksIconSize??28),height:Number(catalogueAppearance.quickLinksIconSize??28),objectFit:"contain",borderRadius:6}}/>:(link.icon||"✦")}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
           </section>}
           </div>
+          {products.some(product => product.supplierId === 'surepluglogs' && product.published !== false) && <div className="lx-home-section lx-sureplug-storefront" aria-labelledby="lx-sureplug-products-title">
+            <section className="shop-section lx-catalogue-dark" style={{paddingTop:24,paddingBottom:28}}>
+              <div className="section-heading">
+                <div>
+                  <div className="eyebrow dark-eyebrow"><span /> MORE DIGITAL ACCOUNTS</div>
+                  <h2 id="lx-sureplug-products-title">Digital Accounts &amp; Products</h2>
+                  <p>Explore more digital products, all in one place.</p>
+                </div>
+                <div className="catalog-note">SUREPLUGLOGS <b>{products.filter(product => product.supplierId === 'surepluglogs' && product.published !== false).length} PRODUCTS</b></div>
+              </div>
+              <div className="product-grid">
+                {products.filter(product => product.supplierId === 'surepluglogs' && product.published !== false).map(product => {
+                  const Icon = product.icon || Package;
+                  const stock = Math.max(0, Number(product.availableStock) || 0);
+                  return <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
+                    <div className="lx-product-image-box">
+                      {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>}
+                    </div>
+                    <div className="product-info lx-catalogue-info">
+                      <div className="product-category">{product.category.toUpperCase()}</div>
+                      <h3>{product.name}</h3>
+                      {product.description && <p className="lx-product-description">{product.description}</p>}
+                      <div className="lx-product-pricing"><strong>{money(product.price)}</strong></div>
+                      <div className={'lx-stock-label '+(stock===0?'is-out':stock<=3?'is-low':'is-available')}>{stock===0?'Out of Stock':stock+' available'}</div>
+                      <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();if(stock>0)setSelectedProduct(product);}}>{stock<1?'Out of Stock':'Buy Now'}</button>
+                    </div>
+                  </article>;
+                })}
+              </div>
+            </section>
+          </div>}
           <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("extraServices")}}>
           
           {catalogueAppearance.showExtraServices!==false && <><div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
