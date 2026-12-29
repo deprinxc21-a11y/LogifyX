@@ -28,13 +28,14 @@ async function call(action:'status'|'set-status',key:string,id:string,status?:st
  return parsed;
 }
 export default async function handler(request:Request,response:Res){
+ const method=String(request.method).toUpperCase();
  response.setHeader?.('Cache-Control','private, no-store, max-age=0');response.setHeader?.('Pragma','no-cache');response.setHeader?.('Vary','Authorization');
  try{await requireAdmin(request)}catch{response.status(403).json({error:'Administrator access is required.'});return}
- if(request.method!=='GET'&&request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return}
- if(request.method==='POST'){response.status(503).json({code:'SERVER_2_MUTATIONS_DISABLED',error:'SurePlugLogs cancellation and refund actions remain disabled until the provider confirms their exact response and settlement contract. No supplier action or customer wallet change was made.'});return}
- const url=new URL(request.url);const body:any=request.method==='POST'?await request.json().catch(()=>null):null;
- const activationId=String(request.method==='GET'?url.searchParams.get('id')??'':body?.id??'').trim();
- if(request.method==='GET'&&!url.searchParams.get('id')){try{const rows=await listRecords<Local>(TABLES.providerOrders);const orders=rows.filter(row=>row.kind==='sms'&&row.details?.provider==='surepluglogs').map(row=>({order_id:row.providerOrderId||row.id,provider:'surepluglogs',localOrderId:row.id,customerId:row.userId,localStatus:row.status,amountKobo:row.amountKobo,serviceName:row.details?.serviceName??null,countryName:row.details?.countryName??null,createdAt:row.createdAt??null,codePresent:Boolean(row.deliveryCiphertext)}));response.status(200).json({orders});return;}catch{response.status(502).json({error:'SurePlugLogs customer orders could not be loaded.'});return}}
+ if(method!=='GET'&&method!=='POST'){response.status(405).json({error:'Method not allowed.'});return}
+ if(method==='POST'){response.status(503).json({code:'SERVER_2_MUTATIONS_DISABLED',error:'SurePlugLogs cancellation and refund actions remain disabled until the provider confirms their exact response and settlement contract. No supplier action or customer wallet change was made.'});return}
+ const url=new URL(request.url);const body:any=method==='POST'?await request.json().catch(()=>null):null;
+ const activationId=String(method==='GET'?url.searchParams.get('id')??'':body?.id??'').trim();
+ if(method==='GET'&&!url.searchParams.get('id')){try{const rows=await listRecords<Local>(TABLES.providerOrders);const orders=rows.filter(row=>row.kind==='sms'&&row.details?.provider==='surepluglogs').map(row=>({order_id:row.providerOrderId||row.id,provider:'surepluglogs',localOrderId:row.id,customerId:row.userId,localStatus:row.status,amountKobo:row.amountKobo,serviceName:row.details?.serviceName??null,countryName:row.details?.countryName??null,createdAt:row.createdAt??null,codePresent:Boolean(row.deliveryCiphertext)}));response.status(200).json({orders});return;}catch{response.status(502).json({error:'SurePlugLogs customer orders could not be loaded.'});return}}
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(activationId)){response.status(400).json({error:'A valid SurePlugLogs activation ID is required.'});return}
  const key=process.env.SUREPLUGLOGS_API_KEY?.trim();if(!key){response.status(503).json({error:'SurePlugLogs is not configured.'});return}
  try{
@@ -45,7 +46,7 @@ export default async function handler(request:Request,response:Res){
   const current=await call('status',key,activationId);
   const currentStatus=current.token;
   const hasCode=Boolean(current.data.code||/^STATUS_OK\s*:/i.test(currentStatus)||delivery.code||delivery.unverified);
-  if(request.method==='GET'){
+  if(method==='GET'){
    response.status(200).json({order:{order_id:activationId,provider:'surepluglogs',status:currentStatus,number:current.data.number||delivery.number||null,codePresent:hasCode,localOrderId:local?.id??null,customerId:local?.userId??null,localStatus:local?.status??null,amountKobo:local?.amountKobo??null,serviceName:local?.details?.serviceName??null,countryName:local?.details?.countryName??null,customerRefundAvailable:Boolean(local&&!hasCode&&terminal(currentStatus)&&['captured','provider_pending','provider_failed','released','refunded'].includes(local.status))}});
    return;
   }
