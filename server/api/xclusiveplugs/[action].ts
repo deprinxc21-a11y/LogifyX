@@ -75,11 +75,8 @@ export default async function handler(request: Request, response: ApiResponse) {
     upstreamUrl.searchParams.set('all', '1');
     if (url.searchParams.has('parent_category_id')) upstreamUrl.searchParams.set('parent_category_id', url.searchParams.get('parent_category_id')!);
   }
-  if (action === 'smm-services') {
-    // The supplier returns an empty list when filtering this endpoint by category name.
-    // Fetch the live catalogue and let the storefront filter the returned category field.
-    upstreamUrl.searchParams.set('server_id', url.searchParams.get('server_id') || '1');
-  }
+  // Boosting endpoints do not accept the SMS server_id parameter.
+  // Keep the supplier request aligned with GET /boost/services in its API contract.
 
   try {
     const upstream = await fetch(upstreamUrl, {
