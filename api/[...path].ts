@@ -31,6 +31,8 @@ import adminFinance from '../server/api/admin/finance.js';
 import adminSupport from '../server/api/admin/support/tickets.js';
 import adminSupportReply from '../server/api/admin/support/tickets/[...path].js';
 import adminWalletTopups from '../server/api/admin/wallet-topups/[...path].js';
+import adminPromoCodes from '../server/api/admin/promo-codes.js';
+import personalPromo from '../server/api/promo/personal.js';
 import ai from '../server/api/ai/[...path].js';
 import checkout from '../server/api/checkout/[action].js';
 import products from '../server/api/products.js';
@@ -96,6 +98,8 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
   { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 6, handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
+  { match: (p) => p === '/api/admin/promo-codes', handler: adminPromoCodes },
+  { match: (p) => p === '/api/promo/personal', handler: personalPromo },
   { match: (p) => p === '/api/admin/resend-status', handler: resendStatus },
   { match: (p, method) => p === '/api/admin/resend-test' && method === 'POST', handler: adminResendTest },
   { match: (p) => p === '/api/admin/banners', handler: adminBanners },
