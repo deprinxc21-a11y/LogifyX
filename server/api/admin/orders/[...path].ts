@@ -117,7 +117,7 @@ export default async function handler(request:Request,response:ApiResponse){
     const payoutMatch=path.match(/\/api\/admin\/orders\/([^/?]+)\/refund-payout/);
     if(payoutMatch){
       const orderId=decodeURIComponent(payoutMatch[1]);
-      const order=await getRecord<StoredRecord & {refundRequest?:Record<string,any>;userId?:string;email?:string;amount?:number;paymentStatus?:string;paymentMethod?:string;items?:Array<{name?:string}>}>(TABLES.orders,orderId);
+      const order=await getRecord<StoredRecord & {refundRequest?:Record<string,any>;userId?:string;email?:string;amount?:number;bonusUsedKobo?:number;cashPaidKobo?:number;paymentStatus?:string;paymentMethod?:string;items?:Array<{name?:string}>}>(TABLES.orders,orderId);
       if(!order){response.status(404).json({error:'Order not found.'});return;}
       const refund=order.refundRequest;
       if(!refund || refund.status!=='approved_pending_payout'){response.status(409).json({error:'Only an approved refund request can be paid.'});return;}
@@ -135,14 +135,26 @@ export default async function handler(request:Request,response:ApiResponse){
       const now=new Date().toISOString();
       const db=getTablesDB();
       const tx=await db.createTransaction({ttl:60});
+      const bonusReturnedKobo=Math.min(amountKobo,Math.max(0,Number(order.bonusUsedKobo)||0));
+      const cashReturnedKobo=amountKobo-bonusReturnedKobo;
       const ledgerId=('mrf_'+orderId).slice(0,36);
-      const nextRefund={...refund,status:'processed',processedAt:now,processedBy:admin.email,amountKobo,destination:'LogifyX wallet',emailStatus:'pending'};
+      const nextRefund={...refund,status:'processed',processedAt:now,processedBy:admin.email,amountKobo,cashReturnedKobo,bonusReturnedKobo,destination:'LogifyX wallet',emailStatus:'pending'};
       try{
-        await db.createRow({databaseId:'logifyx',tableId:TABLES.ledger,rowId:ledgerId,data:{
-          userId,status:'successful',amount:amountKobo,createdAt:now,
-          payload:JSON.stringify({id:ledgerId,userId,type:'marketplace_refund',amountKobo,reference:orderId,orderId,description:'Marketplace order refund credited to LogifyX wallet',status:'successful',createdAt:now,refundNotification:{title:'Your refund has been added',orderId,product:(order.items||[]).map(x=>String(x.name||'')).join(', '),amountKobo,reason:String(refund.reason||'Approved refund'),destination:'LogifyX wallet',createdAt:now}})
-        },transactionId:tx.$id});
-        await db.incrementRowColumn({databaseId:'logifyx',tableId:TABLES.wallets,rowId:userId,column:'balanceKobo',value:amountKobo,transactionId:tx.$id});
+        if(cashReturnedKobo>0){
+          await db.createRow({databaseId:'logifyx',tableId:TABLES.ledger,rowId:ledgerId,data:{
+            userId,status:'successful',amount:cashReturnedKobo,createdAt:now,
+            payload:JSON.stringify({id:ledgerId,userId,type:'marketplace_refund',amountKobo:cashReturnedKobo,reference:orderId,orderId,description:'Cash portion of marketplace order refund',status:'successful',createdAt:now,refundNotification:{title:'Your refund has been added',orderId,product:(order.items||[]).map(x=>String(x.name||'')).join(', '),amountKobo, cashReturnedKobo, bonusReturnedKobo,reason:String(refund.reason||'Approved refund'),destination:'LogifyX wallet',createdAt:now}})
+          },transactionId:tx.$id});
+          await db.incrementRowColumn({databaseId:'logifyx',tableId:TABLES.wallets,rowId:userId,column:'balanceKobo',value:cashReturnedKobo,transactionId:tx.$id});
+        }
+        if(bonusReturnedKobo>0){
+          const bonusRefundId=('prf_'+orderId).slice(0,36);
+          await db.createRow({databaseId:'logifyx',tableId:TABLES.ledger,rowId:bonusRefundId,data:{
+            userId,status:'successful',amount:bonusReturnedKobo,createdAt:now,
+            payload:JSON.stringify({id:bonusRefundId,userId,type:'promo_bonus_refund',amountKobo:bonusReturnedKobo,reference:orderId,orderId,description:'Promotional bonus returned after marketplace refund',status:'successful',createdAt:now,withdrawable:false})
+          },transactionId:tx.$id});
+          await db.incrementRowColumn({databaseId:'logifyx',tableId:TABLES.wallets,rowId:userId,column:'bonusBalanceKobo',value:bonusReturnedKobo,transactionId:tx.$id});
+        }
         await updateRecord(TABLES.orders,orderId,{refundRequest:nextRefund,updatedAt:now},tx.$id,{refundRequest:refund});
         await db.updateTransaction({transactionId:tx.$id,commit:true});
       }catch(error){
