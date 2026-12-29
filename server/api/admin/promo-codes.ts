@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { getTablesDB, getUserEmailById, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { getRecord, getTablesDB, getUserEmailById, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code:number)=>ApiResponse; json:(body:unknown)=>void; setHeader?:(name:string,value:string)=>void };
 type Promo = StoredRecord & { code:string; codeType:string; rewardKobo:number; minimumDepositKobo:number; usageCount:number; usageLimit?:number|null; active:boolean; expiresAt?:string|null; ownerId?:string|null; createdAt:string };
@@ -31,12 +31,24 @@ export default async function handler(request:Request,response:ApiResponse){
       rows.sort((a,b)=>String(b.createdAt??'').localeCompare(String(a.createdAt??'')));
       const claims=await listRecords<StoredRecord & {codeId:string;code:string;userId:string;depositReference:string;depositAmountKobo:number;rewardKobo:number;status:string;createdAt:string}>(TABLES.promoClaims);
       const report=await Promise.all(claims.map(async claim=>({id:claim.id,code:claim.code,userId:claim.userId,email:await getUserEmailById(claim.userId),depositReference:claim.depositReference,depositAmountKobo:claim.depositAmountKobo,rewardKobo:claim.rewardKobo,status:claim.status,createdAt:claim.createdAt})));
-      response.status(200).json({codes:rows.map(({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt})=>({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt})),claims:report});
+      const personalDefaults=await getRecord<StoredRecord & {rewardKobo:number;minimumDepositKobo:number}>(TABLES.promoSettings,'personal-defaults');
+      response.status(200).json({codes:rows.map(({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt})=>({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt})),claims:report,personalDefaults:personalDefaults?{rewardKobo:personalDefaults.rewardKobo,minimumDepositKobo:personalDefaults.minimumDepositKobo}:null});
       return;
     }
     if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
     const body=await request.json().catch(()=>({})) as Record<string,unknown>;
     const action=String(body.action??'create');
+    if(action==='set-personal-defaults'){
+      const reward=Number(body.rewardKobo),minimum=Number(body.minimumDepositKobo);
+      if(!safeInt(reward,1,100000000000)||!safeInt(minimum,0,100000000000)){response.status(400).json({error:'Personal-code reward and minimum deposit must be valid whole kobo amounts.'});return;}
+      const db=getTablesDB();
+      const payload=JSON.stringify({key:'personal-defaults',rewardKobo:reward,minimumDepositKobo:minimum,updatedAt:new Date().toISOString()});
+      const existing=await getRecord(TABLES.promoSettings,'personal-defaults');
+      if(existing) await db.updateRow({databaseId:'logifyx',tableId:TABLES.promoSettings,rowId:'personal-defaults',data:{key:'personal-defaults',payload}});
+      else await db.createRow({databaseId:'logifyx',tableId:TABLES.promoSettings,rowId:'personal-defaults',data:{key:'personal-defaults',payload}});
+      response.status(200).json({saved:true,rewardKobo:reward,minimumDepositKobo:minimum});
+      return;
+    }
     if(action==='create'||action==='bulk'){
       const quantity=action==='bulk'?(safeInt(body.quantity,1,500)?Number(body.quantity):0):1;
       const reward=Number(body.rewardKobo),minimum=Number(body.minimumDepositKobo);
