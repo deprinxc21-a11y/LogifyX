@@ -133,6 +133,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [walletBusy, setWalletBusy] = useState(false);
   const [showBankTransfer, setShowBankTransfer] = useState(false);
   const [transferReference, setTransferReference] = useState('');
+  const [promoCode, setPromoCode] = useState('');
   const [bankTopups, setBankTopups] = useState<WalletTopupRequest[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [banners, setBanners] = useState<HomepageBanner[]>([]);
@@ -466,8 +467,9 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }
     setWalletBusy(true);
     try {
-      await api.post('/api/wallet', { action: 'bank-transfer-submit', amount, transferReference: transferReference.trim() });
+      await api.post('/api/wallet', { action: 'bank-transfer-submit', amount, transferReference: transferReference.trim(), ...(promoCode.trim()?{promoCode:promoCode.trim().toUpperCase()}:{}) });
       setTransferReference('');
+      setPromoCode('');
       setShowBankTransfer(false);
       setMessage('Your bank-transfer request has been submitted. Your wallet will be credited after the owner verifies the payment.');
       await load();
@@ -1233,6 +1235,8 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             </div>
             <p style={{ color: '#778397', fontSize: 12, lineHeight: 1.6 }}>Transfer the exact amount above, then enter the transaction reference from your receipt. Do not submit until your transfer is complete. Your balance remains unchanged until the owner confirms receipt in OPay.</p>
             <label>Transfer reference<input style={styles.input} value={transferReference} maxLength={100} onChange={e => setTransferReference(e.target.value)} placeholder="Enter bank transfer reference" /></label>
+            <label style={{display:"block",marginTop:12}}>Promo code (optional)<input style={styles.input} value={promoCode} maxLength={24} autoCapitalize="characters" onChange={e=>setPromoCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,""))} placeholder="Enter your promo code" /></label>
+            <small style={{display:"block",color:"#778397",marginTop:5}}>Eligible first-deposit bonuses are credited only after your OPay transfer is verified.</small>
             <button type="button" style={{ ...styles.button, marginTop: 12 }} disabled={walletBusy} onClick={() => void submitBankTransfer()}>{walletBusy ? 'Submitting request…' : 'I have transferred — submit for verification'}</button>
           </div>}
         </div>
