@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
-type Wallet = StoredRecord & { userId: string; balanceKobo: number };
+type Wallet = StoredRecord & { userId: string; balanceKobo: number; bonusBalanceKobo?: number };
 type Product = StoredRecord & { name: string; price: number; published?: boolean; digitalFilePath?: string; digitalFileName?: string };
 
 const BASE: Record<number, { name: string; price: number; published: boolean }> = {
@@ -100,7 +100,10 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       if (!Number.isSafeInteger(amount) || amount < 1) { response.status(400).json({ error: 'The order total is invalid.' }); return; }
       const wallet = await ensureWallet(user.$id);
-      if (wallet.balanceKobo < amount) { response.status(400).json({ error: 'Insufficient wallet balance. Please fund your wallet or use OPay checkout.' }); return; }
+      const bonusAvailableKobo = Math.max(0, Number(wallet.bonusBalanceKobo)||0);
+      const bonusToUseKobo = Math.min(bonusAvailableKobo, amount);
+      const cashToUseKobo = amount - bonusToUseKobo;
+      if (wallet.balanceKobo + bonusAvailableKobo < amount) { response.status(400).json({ error: 'Insufficient wallet balance. Please fund your wallet or use OPay checkout.' }); return; }
 
       const reference = 'lx' + ID.unique().replace(/-/g, '');
       const now = new Date().toISOString();
@@ -116,14 +119,22 @@ export default async function handler(request: Request, response: ApiResponse) {
         id: reference, userId: user.$id, email: user.email, amount, currency: 'NGN', items: orderItems,
         status: 'paid', paymentMethod: 'wallet', paymentStatus: 'paid', fulfillmentStatus,
         deliveredAccounts: [], deliveredFiles: canDeliver ? deliveredFiles : [],
-        createdAt: now, paidAt: now,
+        createdAt: now, paidAt: now, cashPaidKobo: cashToUseKobo, bonusUsedKobo: bonusToUseKobo,
       };
       const tx = await db.createTransaction({ ttl: 60 });
       try {
-        await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: user.$id, column: 'balanceKobo', value: amount, min: 0, transactionId: tx.$id });
-        const ledgerId = 'd' + reference;
-        const ledger = { userId: user.$id, type: 'debit', amountKobo: amount, reference, description: 'Purchase from LogifyX marketplace', status: 'successful', createdAt: now };
-        await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId, data: { userId: user.$id, status: 'successful', amount, createdAt: now, payload: JSON.stringify(ledger) }, transactionId: tx.$id });
+        if (cashToUseKobo > 0) {
+          await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: user.$id, column: 'balanceKobo', value: cashToUseKobo, min: 0, transactionId: tx.$id });
+          const ledgerId = 'd' + reference;
+          const ledger = { userId: user.$id, type: 'debit', amountKobo: cashToUseKobo, reference, description: 'Purchase from LogifyX marketplace (cash portion)', status: 'successful', createdAt: now };
+          await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId, data: { userId: user.$id, status: 'successful', amount: cashToUseKobo, createdAt: now, payload: JSON.stringify(ledger) }, transactionId: tx.$id });
+        }
+        if (bonusToUseKobo > 0) {
+          await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: user.$id, column: 'bonusBalanceKobo', value: bonusToUseKobo, min: 0, transactionId: tx.$id });
+          const bonusLedgerId = 'p' + reference;
+          const bonusLedger = { userId: user.$id, type: 'promo_bonus_debit', amountKobo: bonusToUseKobo, reference, description: 'Promotional bonus used for LogifyX purchase', status: 'successful', createdAt: now, withdrawable: false };
+          await db.createRow({ databaseId: 'logifyx', tableId: TABLES.ledger, rowId: bonusLedgerId, data: { userId: user.$id, status: 'successful', amount: bonusToUseKobo, createdAt: now, payload: JSON.stringify(bonusLedger) }, transactionId: tx.$id });
+        }
         await db.createRow({ databaseId: 'logifyx', tableId: TABLES.orders, rowId: reference, data: { userId: user.$id, email: user.email, amount, status: 'paid', createdAt: now, payload: JSON.stringify(order) }, transactionId: tx.$id });
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
       } catch (error) {
@@ -131,7 +142,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         const existingOrder = await getRecord(TABLES.orders, reference);
         if (!existingOrder) throw new Error('Wallet balance or stock changed during checkout. Refresh and try again.');
       }
-      response.status(200).json({ purchased: true, reference, amount, balanceKobo: wallet.balanceKobo - amount, fulfillmentStatus });
+      response.status(200).json({ purchased: true, reference, amount, cashPaidKobo: cashToUseKobo, bonusUsedKobo: bonusToUseKobo, balanceKobo: wallet.balanceKobo - cashToUseKobo, bonusBalanceKobo: bonusAvailableKobo - bonusToUseKobo, fulfillmentStatus });
       return;
     }
 
