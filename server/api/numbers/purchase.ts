@@ -33,7 +33,7 @@ export default async function handler(request:Request,response:ApiResponse){
     await releaseProviderReservation(key,reason+' Customer wallet reservation returned.');
   };
   try{
-    const quoteResponse=await fetch(BASE+'/numbers/quote?server_id='+serverId+'&country_id='+encodeURIComponent(countryId)+'&service_id='+encodeURIComponent(serviceId),{
+    const quoteResponse=await fetch(BASE+'/numbers/quote?'+(serverId===2?'server_id=2&':'')+'country_id='+encodeURIComponent(countryId)+'&service_id='+encodeURIComponent(serviceId),{
       headers,cache:'no-store',signal:AbortSignal.timeout(15000)
     });
     const quotePayload:any=await quoteResponse.json().catch(()=>null);
@@ -80,7 +80,7 @@ export default async function handler(request:Request,response:ApiResponse){
         method:'POST',
         headers:{...headers,'Content-Type':'application/json'},
         body:JSON.stringify({
-          server_id:serverId,
+          ...(serverId===2?{server_id:2}:{}),
           country_id:Number(countryId),
           service_id:serverId===2?serviceId:(/^\d+$/.test(serviceId)?Number(serviceId):serviceId),
           expected_price:providerPrice.toFixed(2),
