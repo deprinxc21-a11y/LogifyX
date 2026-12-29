@@ -72,7 +72,6 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(result.status >= 400 && result.status < 500 ? result.status : 502).json({
         error: 'SurePlugLogs catalogue request failed.',
         providerHttpStatus: result.status,
-        providerResponse: payload,
       });
       return;
     }
