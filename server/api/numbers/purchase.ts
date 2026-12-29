@@ -15,6 +15,9 @@ export default async function handler(request:Request,response:ApiResponse){
   const serviceId=String(body?.serviceId??'').trim();
   const key=String(body?.idempotencyKey??'').trim();
   const serverId=Number(body?.serverId)===2?2:1;
+  if(serverId===2&&process.env.XCLUSIVEPLUGS_SERVER_2_ENABLED!=='true'){
+    response.status(503).json({code:'SERVER_2_NOT_READY',error:'Server 2 is still undergoing verification. Please use Server 1.'});return;
+  }
   const clientPrice=Number(body?.customerPrice);
   if(!/^\d+$/.test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){
     response.status(400).json({error:'Select a valid country and service, then try again.'});return;
