@@ -133,7 +133,7 @@ export default async function handler(request:Request,response:ApiResponse){
           response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',message:'Provider out of funds. Your LogifyX wallet was not charged.'});return;
         }
         if(code==='NUMBER_PRICE_CHANGED'){
-          const refreshed=await fetch(BASE+'/numbers/quote?server_id='+serverId+'&country_id='+encodeURIComponent(countryId)+'&service_id='+encodeURIComponent(serviceId),{headers,cache:'no-store',signal:AbortSignal.timeout(12000)}).catch(()=>null);
+          const refreshed=await fetch(BASE+'/numbers/quote?'+(serverId===2?'server_id=2&':'')+'country_id='+encodeURIComponent(countryId)+'&service_id='+encodeURIComponent(serviceId),{headers,cache:'no-store',signal:AbortSignal.timeout(12000)}).catch(()=>null);
           const refreshedPayload:any=refreshed?await refreshed.json().catch(()=>null):null;
           const refreshedPrice=Number((refreshedPayload?.data??refreshedPayload)?.price);
           if(refreshed?.ok&&Number.isFinite(refreshedPrice)&&refreshedPrice>0){
