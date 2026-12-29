@@ -22,7 +22,11 @@ export default async function handler(request:Request,response:ApiResponse) {
         }
         return {
           id: String(order.id),
-          status: String(order.details?.providerStatus || order.status || 'processing'),
+          // A terminal LogifyX wallet/order state must override an older supplier
+          // status; otherwise a released reservation can appear to still be waiting.
+          status: /^(released|refunded|cancelled|provider_failed)$/i.test(String(order.status || ''))
+            ? String(order.status)
+            : String(order.details?.providerStatus || order.status || 'processing'),
           paymentStatus: String(order.status || 'reserved'),
           number: String(delivery.number || ''),
           code: delivery.code == null ? null : String(delivery.code),
