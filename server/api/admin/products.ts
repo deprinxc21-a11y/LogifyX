@@ -4,6 +4,9 @@ type Product = StoredRecord & {
   name: string; category: string; price: number; description: string;
   imageUrl?: string; oldPrice?: number; badge?: string; tag?: string; duration?:string; warranty?:string;
   published?: boolean; featured?: boolean; digitalFilePath?: string; digitalFileName?: string;
+  supplierId?: 'xclusiveplugs' | 'surepluglogs' | 'manual'; supplierProductId?: string;
+  supplierCost?: number; supplierCurrency?: string; supplierStock?: number;
+  supplierAvailability?: 'available' | 'unavailable' | 'unknown'; supplierSyncedAt?: string;
 };
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
 
@@ -65,9 +68,41 @@ export default async function handler(request: Request, response: ApiResponse) {
       published, featured: input.featured === true,
       digitalFilePath: typeof input.digitalFilePath === 'string' ? input.digitalFilePath.slice(0, 200) : '',
       digitalFileName: typeof input.digitalFileName === 'string' ? input.digitalFileName.slice(0, 140) : '',
+      ...(supplierId ? { supplierId } : {}),
+      ...(supplierProductId ? { supplierProductId } : {}),
+      ...(supplierCost !== undefined ? { supplierCost } : {}),
+      ...(supplierCurrency ? { supplierCurrency } : {}),
+      ...(supplierStock !== undefined ? { supplierStock } : {}),
+      ...(supplierAvailability ? { supplierAvailability } : {}),
+      ...(supplierSyncedAt ? { supplierSyncedAt } : {}),
       updatedAt: new Date().toISOString(),
     };
     const existing = await getRecord<Product>(TABLES.catalogue, String(id));
+    // Supplier provenance and source-cost fields are admin-only metadata. Keep
+    // existing values when older product-edit forms omit these new fields.
+    const supplierId = ['xclusiveplugs','surepluglogs','manual'].includes(String(input.supplierId))
+      ? input.supplierId as Product['supplierId'] : existing?.supplierId;
+    const supplierProductId = typeof input.supplierProductId === 'string'
+      ? input.supplierProductId.trim().slice(0,100) : existing?.supplierProductId;
+    const supplierCost = input.supplierCost !== undefined
+      ? Number(input.supplierCost) : existing?.supplierCost;
+    const supplierCurrency = typeof input.supplierCurrency === 'string'
+      ? input.supplierCurrency.trim().toUpperCase().slice(0,3) : existing?.supplierCurrency;
+    const supplierStock = input.supplierStock !== undefined
+      ? Number(input.supplierStock) : existing?.supplierStock;
+    const supplierAvailability = ['available','unavailable','unknown'].includes(String(input.supplierAvailability))
+      ? input.supplierAvailability as Product['supplierAvailability'] : existing?.supplierAvailability;
+    const supplierSyncedAt = typeof input.supplierSyncedAt === 'string'
+      ? input.supplierSyncedAt.slice(0,40) : existing?.supplierSyncedAt;
+    if ((supplierId && !['xclusiveplugs','surepluglogs','manual'].includes(supplierId)) ||
+        (supplierProductId && supplierProductId.length > 100) ||
+        (supplierCost !== undefined && (!Number.isFinite(supplierCost) || supplierCost < 0 || supplierCost > 100000000)) ||
+        (supplierCurrency && !/^[A-Z]{3}$/.test(supplierCurrency)) ||
+        (supplierStock !== undefined && (!Number.isInteger(supplierStock) || supplierStock < 0 || supplierStock > 100000000)) ||
+        (supplierAvailability && !['available','unavailable','unknown'].includes(supplierAvailability))) {
+      response.status(400).json({ error: 'Check the supplier, source product ID, source cost, currency and stock values.' });
+      return;
+    }
     // Built-in IDs 1–13 may be saved as catalogue overrides. New product IDs
     // are allocated by the Admin UI above 13, so this also preserves custom IDs.
     if (existing) {
