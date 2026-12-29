@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { getTablesDB, getUserEmailById, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code:number)=>ApiResponse; json:(body:unknown)=>void; setHeader?:(name:string,value:string)=>void };
 type Promo = StoredRecord & { code:string; codeType:string; rewardKobo:number; minimumDepositKobo:number; usageCount:number; usageLimit?:number|null; active:boolean; expiresAt?:string|null; ownerId?:string|null; createdAt:string };
@@ -29,7 +29,9 @@ export default async function handler(request:Request,response:ApiResponse){
     if(request.method==='GET'){
       const rows=await listRecords<Promo>(TABLES.promoCodes);
       rows.sort((a,b)=>String(b.createdAt??'').localeCompare(String(a.createdAt??'')));
-      response.status(200).json({codes:rows.map(({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt})=>({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt}))});
+      const claims=await listRecords<StoredRecord & {codeId:string;code:string;userId:string;depositReference:string;depositAmountKobo:number;rewardKobo:number;status:string;createdAt:string}>(TABLES.promoClaims);
+      const report=await Promise.all(claims.map(async claim=>({id:claim.id,code:claim.code,userId:claim.userId,email:await getUserEmailById(claim.userId),depositReference:claim.depositReference,depositAmountKobo:claim.depositAmountKobo,rewardKobo:claim.rewardKobo,status:claim.status,createdAt:claim.createdAt})));
+      response.status(200).json({codes:rows.map(({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt})=>({id,code,codeType,rewardKobo,minimumDepositKobo,usageCount,usageLimit,active,expiresAt,ownerId,createdAt})),claims:report});
       return;
     }
     if(request.method!=='POST'){response.status(405).json({error:'Method not allowed.'});return;}
