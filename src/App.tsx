@@ -69,6 +69,7 @@ type Product = {
   warranty?: string;
   supplierId?: 'xclusiveplugs' | 'surepluglogs' | 'manual';
   supplierProductId?: string;
+  pricingPending?: boolean;
 };
 
 const defaultProducts: Product[] = [
@@ -797,9 +798,9 @@ function App() {
                       <div className="product-category">{product.category.toUpperCase()}</div>
                       <h3>{product.name}</h3>
                       {product.description && <p className="lx-product-description">{product.description}</p>}
-                      <div className="lx-product-pricing"><strong>{money(product.price)}</strong></div>
+                      <div className="lx-product-pricing"><strong>{product.pricingPending ? 'Pricing being confirmed' : money(product.price)}</strong></div>
                       <div className={'lx-stock-label '+(stock===0?'is-out':stock<=3?'is-low':'is-available')}>{stock===0?'Out of Stock':stock+' available'}</div>
-                      <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();if(stock>0)setSelectedProduct(product);}}>{stock<1?'Out of Stock':'Buy Now'}</button>
+                      <button type="button" className="lx-product-buy" disabled={stock<1 || product.pricingPending===true} onClick={event => {event.stopPropagation();if(stock>0 && !product.pricingPending)setSelectedProduct(product);}}>{product.pricingPending?'Purchasing unavailable':stock<1?'Out of Stock':'Buy Now'}</button>
                     </div>
                   </article>;
                 })}
@@ -1104,8 +1105,8 @@ function App() {
           <section className="lx-service-panel lx-product-panel" role="dialog" aria-modal="true" aria-labelledby="lx-product-title" onClick={event => event.stopPropagation()}>
             <button className="lx-panel-close" type="button" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X size={20}/></button>
             <span className="lx-panel-eyebrow">PRODUCT DETAILS</span>{catalogueAppearance.showProductName!==false && <h2 id="lx-product-title">{selectedProduct.name}</h2>}{catalogueAppearance.showDescription!==false && <p>{selectedProduct.description}</p>}
-            {catalogueAppearance.showPrice!==false && <div className="lx-product-price">{money(selectedProduct.price)}{catalogueAppearance.showOldPrice!==false && selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>}
-            {catalogueAppearance.showBuyButton!==false && (selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">{catalogueAppearance.outOfStockText||'Out of stock'}</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); navigateCustomer('cart'); }}>{catalogueAppearance.buyButtonText||'Add to cart'} <ShoppingBag size={16}/></button>)}
+            {catalogueAppearance.showPrice!==false && <div className="lx-product-price">{selectedProduct.pricingPending ? 'Pricing being confirmed' : money(selectedProduct.price)}{catalogueAppearance.showOldPrice!==false && selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>}
+            {catalogueAppearance.showBuyButton!==false && (selectedProduct.pricingPending ? <span className="product-out-of-stock">Purchasing unavailable while pricing is confirmed</span> : selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">{catalogueAppearance.outOfStockText||'Out of stock'}</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); navigateCustomer('cart'); }}>{catalogueAppearance.buyButtonText||'Add to cart'} <ShoppingBag size={16}/></button>)}
           </section>
         </div>
       )}
