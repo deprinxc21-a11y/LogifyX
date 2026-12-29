@@ -519,6 +519,20 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     }catch(e){setMessage(e instanceof Error?e.message:'Promo codes could not be created.');}
     finally{setPromoAdminBusy(false);}
   };
+  const editPromoCode = async (promo:any) => {
+    const reward=window.prompt('Reward in whole Naira (₦):',String(Math.round(Number(promo.rewardKobo)/100)));
+    if(reward===null)return;
+    const minimum=window.prompt('Minimum deposit in whole Naira (₦):',String(Math.round(Number(promo.minimumDepositKobo)/100)));
+    if(minimum===null)return;
+    const limit=window.prompt('Usage limit (leave blank for unlimited):',promo.usageLimit==null?'':String(promo.usageLimit));
+    if(limit===null)return;
+    const rewardKobo=Math.round(Number(reward)*100),minimumDepositKobo=Math.round(Number(minimum)*100);
+    if(!Number.isSafeInteger(rewardKobo)||rewardKobo<1||!Number.isSafeInteger(minimumDepositKobo)||minimumDepositKobo<0||(limit.trim()&&!Number.isSafeInteger(Number(limit)))){setMessage('One or more promo settings are invalid.');return;}
+    setPromoAdminBusy(true);
+    try{await api.post('/api/admin/promo-codes',{action:'update',id:promo.id,rewardKobo,minimumDepositKobo,usageLimit:limit.trim()?Number(limit):null});setMessage('Promo code updated.');await loadPromoAdmin();}
+    catch(e){setMessage(e instanceof Error?e.message:'Promo code could not be updated.');}
+    finally{setPromoAdminBusy(false);}
+  };
   const changePromoStatus = async (id:string,action:'activate'|'deactivate') => {
     setPromoAdminBusy(true);
     try{await api.post('/api/admin/promo-codes',{action,id});await loadPromoAdmin();}
@@ -1555,7 +1569,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
           <button type="button" style={styles.button} disabled={promoAdminBusy} onClick={()=>void savePromoAdmin(true)}>Generate bulk codes</button>
         </div>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:24,flexWrap:'wrap',gap:10}}><h3>Codes ({promoAdminCodes.length})</h3><button type="button" style={{...styles.button,background:'#b58d47',color:'#102746'}} onClick={exportPromoCodes}>Export CSV</button></div>
-        {promoAdminBusy&&!promoAdminCodes.length?<p>Loading promo codes…</p>:<div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr>{['Code','Reward','Min. deposit','Usage','Expiry','Status','Action'].map(x=><th key={x} style={{textAlign:'left',padding:9,borderBottom:'1px solid #e5e7eb'}}>{x}</th>)}</tr></thead><tbody>{promoAdminCodes.map(code=><tr key={code.id}><td style={{padding:9,borderBottom:'1px solid #eef0f3'}}><b>{code.code}</b><small style={{display:'block',color:'#64748b'}}>{code.codeType}</small></td><td>{naira(code.rewardKobo)}</td><td>{naira(code.minimumDepositKobo)}</td><td>{code.usageCount||0}/{code.usageLimit??'∞'}</td><td>{code.expiresAt?new Date(code.expiresAt).toLocaleDateString():'Never'}</td><td>{code.active?'Active':'Inactive'}</td><td><button type="button" disabled={promoAdminBusy} onClick={()=>void changePromoStatus(code.id,code.active?'deactivate':'activate')}>{code.active?'Deactivate':'Activate'}</button></td></tr>)}</tbody></table></div>}
+        {promoAdminBusy&&!promoAdminCodes.length?<p>Loading promo codes…</p>:<div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr>{['Code','Reward','Min. deposit','Usage','Expiry','Status','Action'].map(x=><th key={x} style={{textAlign:'left',padding:9,borderBottom:'1px solid #e5e7eb'}}>{x}</th>)}</tr></thead><tbody>{promoAdminCodes.map(code=><tr key={code.id}><td style={{padding:9,borderBottom:'1px solid #eef0f3'}}><b>{code.code}</b><small style={{display:'block',color:'#64748b'}}>{code.codeType}</small></td><td>{naira(code.rewardKobo)}</td><td>{naira(code.minimumDepositKobo)}</td><td>{code.usageCount||0}/{code.usageLimit??'∞'}</td><td>{code.expiresAt?new Date(code.expiresAt).toLocaleDateString():'Never'}</td><td>{code.active?'Active':'Inactive'}</td><td><button type="button" disabled={promoAdminBusy} onClick={()=>void editPromoCode(code)}>Edit</button> <button type="button" disabled={promoAdminBusy} onClick={()=>void changePromoStatus(code.id,code.active?'deactivate':'activate')}>{code.active?'Deactivate':'Activate'}</button></td></tr>)}</tbody></table></div>}
         <h3 style={{marginTop:28}}>Verified promo claims ({promoAdminClaims.length})</h3>
         <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr>{['Code','Customer','Deposit','Reward','Date','Reference'].map(x=><th key={x} style={{textAlign:'left',padding:9,borderBottom:'1px solid #e5e7eb'}}>{x}</th>)}</tr></thead><tbody>{promoAdminClaims.map(claim=><tr key={claim.id}><td style={{padding:9}}>{claim.code}</td><td>{claim.email||claim.userId}</td><td>{naira(claim.depositAmountKobo)}</td><td>{naira(claim.rewardKobo)}</td><td>{claim.createdAt?new Date(claim.createdAt).toLocaleString():'—'}</td><td>{claim.depositReference}</td></tr>)}</tbody></table></div>
       </section>
