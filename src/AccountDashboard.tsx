@@ -36,6 +36,9 @@ const styles = {
 };
 export default function AccountDashboard({ user, onClose, initialTab = 'dashboard', onOpenService, initialSupportMessage = '' }: { user: AccountUser; onClose: () => void; initialTab?: 'dashboard' | 'orders' | 'wallet' | 'support'; onOpenService?: (title: string) => void; initialSupportMessage?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [numberOrders, setNumberOrders] = useState<any[]>([]);
+  const [numberOrdersBusy, setNumberOrdersBusy] = useState(false);
+  const [numberOrderMessages, setNumberOrderMessages] = useState<Record<string,string>>({});
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [esimOrders, setEsimOrders] = useState<CustomerEsimOrder[]>([]);
   const [esimOrdersBusy, setEsimOrdersBusy] = useState(false);
@@ -316,10 +319,12 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       }
       if (!adminAllowed) {
         // Customer-only data must never delay the administrator dashboard.
-        const customerTasks = await Promise.allSettled([api.get('/api/account'), api.get('/api/esimtrade/orders'), api.get('/api/support/tickets'), api.get('/api/products'), api.get('/api/xclusiveplugs/logs-orders'), api.get('/api/xclusiveplugs/boost-orders'), api.get('/api/wallet')]);
-        const [accountResult, esimResult, supportResult, productsResult, logsResult, boostResult, walletResult] = customerTasks;
+        const customerTasks = await Promise.allSettled([api.get('/api/account'), api.get('/api/esimtrade/orders'), api.get('/api/support/tickets'), api.get('/api/products'), api.get('/api/xclusiveplugs/logs-orders'), api.get('/api/xclusiveplugs/boost-orders'), api.get('/api/wallet'), api.get('/api/numbers/orders')]);
+        const [accountResult, esimResult, supportResult, productsResult, logsResult, boostResult, walletResult, numberOrdersResult] = customerTasks;
         if (accountResult.status === 'fulfilled') setOrders(accountResult.value.data.orders ?? []); else { setOrders([]); setMessage('Account history could not be loaded. Please refresh and try again.'); }
         if (esimResult.status === 'fulfilled') setEsimOrders(Array.isArray(esimResult.value.data?.orders) ? esimResult.value.data.orders : []); else setEsimOrders([]);
+        if (numberOrdersResult.status === 'fulfilled') setNumberOrders(Array.isArray(numberOrdersResult.value.data?.orders) ? numberOrdersResult.value.data.orders : []); else setNumberOrders([]);
+        setNumberOrdersBusy(false);
         setEsimOrdersBusy(false);
         if (supportResult.status === 'fulfilled') setSupportTickets(supportResult.value.data.tickets ?? []); else setSupportTickets([]);
         if (productsResult.status === 'fulfilled') setProductCatalog(productsResult.value.data.products ?? []); else setProductCatalog([]);
@@ -1332,6 +1337,23 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
             <button type="button" style={{...styles.button,marginTop:8}} onClick={()=>{setSelectedOrder(null);navigateToTab('support');setSupportQuestion('I need help with order '+selectedOrder.id+'.');}}>Contact support about this order</button>
           </section>
         </div>}
+        <h3 style={{ marginTop: 26, color: '#172940' }}>SMS Number orders</h3>
+        {numberOrdersBusy ? <p>Loading number orders…</p> : numberOrders.length ? numberOrders.map((order:any) => {
+          const status = String(order.status || 'processing').toLowerCase();
+          const canCancel = !!order.number && !order.code && String(order.paymentStatus || '').toLowerCase() === 'provider_pending' && !/^(completed|complete|success|successful|cancelled|canceled|expired|refunded|released|failed|provider_failed|cancel_pending)$/i.test(status);
+          return <article key={order.id} style={{border:'1px solid #e5eaf0',borderRadius:12,padding:14,marginTop:10}}>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><b>{order.service || 'SMS activation'}{order.country ? ' · '+order.country : ''}</b><strong>{naira(Math.round(Number(order.priceNaira||0)*100))}</strong></div>
+            <small style={{display:'block',color:'#778397',marginTop:5}}>Order {order.id} · {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Date unavailable'}</small>
+            <div style={{marginTop:7,fontSize:12,fontWeight:800,color:['released','refunded','cancelled','provider_failed'].includes(status)?'#16804a':'#9a7428'}}>{status.replaceAll('_',' ').toUpperCase()}</div>
+            {order.number && <p style={{margin:'8px 0 3px'}}>Number: <b>{order.number}</b></p>}
+            {order.code && <p style={{margin:'4px 0'}}>Verification code: <b style={{fontSize:18}}>{order.code}</b></p>}
+            {status==='released' && <small style={{display:'block',color:'#16804a',marginTop:7}}>The reserved amount was returned to your LogifyX wallet. This was a reservation release, not a separate refund of a completed supplier charge.</small>}
+            {canCancel && <button type="button" disabled={busy} style={{...styles.button,marginTop:9,background:'#fff',color:'#9a3b32',border:'1px solid #e7c9c5',padding:'7px 10px',fontSize:12}} onClick={async()=>{if(!window.confirm('Cancel this number activation? The supplier must confirm cancellation before the reserved amount is returned.'))return;setBusy(true);setNumberOrderMessages(current=>({...current,[order.id]:''}));try{const result=await api.post('/api/numbers/cancel',{orderId:order.id});setNumberOrderMessages(current=>({...current,[order.id]:result.data?.message||'Cancellation status updated.'}));const refreshed=await api.get('/api/numbers/orders');setNumberOrders(Array.isArray(refreshed.data?.orders)?refreshed.data.orders:[]);const wallet=await api.get('/api/wallet');setWalletBalance(Number(wallet.data?.balanceKobo)||0);setWalletReservedKobo(Number(wallet.data?.reservedKobo)||0);setWalletTransactions(Array.isArray(wallet.data?.transactions)?wallet.data.transactions:[]);}catch(error){setNumberOrderMessages(current=>({...current,[order.id]:error instanceof Error?error.message:'Cancellation could not be completed safely.'}));}finally{setBusy(false);}}}>Cancel number</button>}
+            {numberOrderMessages[order.id] && <small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{numberOrderMessages[order.id]}</small>}
+            <button type="button" style={{...styles.button,marginTop:8,background:'#fff',color:'#14243a',border:'1px solid #d8e0e9',padding:'7px 10px',fontSize:12}} onClick={()=>setMessage('SMS order '+order.id+' · '+status.replaceAll('_',' ')+(order.number?' · Number '+order.number:'')+(order.code?' · Code '+order.code:''))}>View details</button>
+          </article>;
+        }) : <p style={{color:'#778397'}}>No SMS number orders yet. Your purchases will appear here.</p>}
+        <button type="button" style={{...styles.button,marginTop:14,background:'#fff',color:'#14243a',border:'1px solid #d8e0e9'}} disabled={numberOrdersBusy} onClick={async()=>{setNumberOrdersBusy(true);try{const result=await api.get('/api/numbers/orders');setNumberOrders(Array.isArray(result.data?.orders)?result.data.orders:[]);}catch{setMessage('Number order history could not be refreshed.');}finally{setNumberOrdersBusy(false);}}}><RefreshCw size={15}/> Refresh number orders</button>
         <h3 style={{ marginTop: 26, color: '#172940' }}>eSIM orders</h3>
         {esimOrdersBusy ? <p>Loading eSIM orders…</p> : esimOrders.length ? esimOrders.map(order => {
           const delivery = order.delivery ?? {};
