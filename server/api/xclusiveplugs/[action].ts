@@ -63,6 +63,10 @@ export default async function handler(request: Request, response: ApiResponse) {
   // through the documented server_id=2 catalogue contract.
   if (action === 'sms-countries' || action === 'sms-services') {
     const serverId = url.searchParams.get('server_id') || '1';
+    if (serverId === '2' && process.env.XCLUSIVEPLUGS_SERVER_2_ENABLED !== 'true') {
+      response.status(503).json({ code: 'SERVER_2_NOT_READY', error: 'Server 2 is still undergoing verification. Please use Server 1.' });
+      return;
+    }
     if (!/^[1-9]\d{0,3}$/.test(serverId)) {
       response.status(400).json({ error: 'Invalid SMS server selection.' });
       return;
