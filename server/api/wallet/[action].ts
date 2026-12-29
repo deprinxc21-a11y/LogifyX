@@ -1,4 +1,5 @@
 import { ID } from 'node-appwrite';
+import { createHmac } from 'node:crypto';
 import { getAuthenticatedUser, getRecord, getTablesDB, createRecord, listRecords, TABLES, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
@@ -38,6 +39,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     if (action === 'bank-transfer-submit' || action === 'bank-submit') {
       const amount = Number(body.amount);
       const transferReference = typeof body.transferReference === 'string' ? body.transferReference.trim() : '';
+      const promoCode = typeof body.promoCode === 'string' ? body.promoCode.trim().toUpperCase() : '';
       if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5000000) {
         response.status(400).json({ error: 'Enter an amount between ₦100 and ₦5,000,000.' }); return;
       }
@@ -45,12 +47,35 @@ export default async function handler(request: Request, response: ApiResponse) {
         response.status(400).json({ error: 'Enter the transfer reference shown on your bank receipt.' }); return;
       }
       await ensureWallet(user.$id);
+      let promoIdentity: Record<string,string> = {};
+      if (promoCode) {
+        if (!/^[A-Z0-9-]{3,24}$/.test(promoCode)) { response.status(400).json({error:'Enter a valid promo code.'}); return; }
+        const promos = await listRecords<StoredRecord & {code:string;active:boolean;expiresAt?:string|null;minimumDepositKobo:number;usageCount:number;usageLimit?:number|null;ownerId?:string|null}>(TABLES.promoCodes);
+        const promo = promos.find(item=>String(item.code).toUpperCase()===promoCode);
+        if (!promo) { response.status(400).json({error:'This promo code is invalid.'}); return; }
+        if (promo.active!==true) { response.status(400).json({error:'This promo code is inactive.'}); return; }
+        if (promo.expiresAt && Date.parse(promo.expiresAt)<=Date.now()) { response.status(400).json({error:'This promo code has expired.'}); return; }
+        if (promo.ownerId && promo.ownerId!==user.$id) { response.status(400).json({error:'This promo code is not assigned to this account.'}); return; }
+        if (amount*100 < Number(promo.minimumDepositKobo||0)) { response.status(400).json({error:'Your deposit is below this promo code’s minimum.'}); return; }
+        if (promo.usageLimit!=null && Number(promo.usageCount||0)>=Number(promo.usageLimit)) { response.status(400).json({error:'This promo code has reached its usage limit.'}); return; }
+        const secret=process.env.APPWRITE_API_KEY;
+        if(!secret) throw new Error('Promo eligibility service is unavailable.');
+        const email=String(user.email??'').trim().toLowerCase();
+        const phone=String(user.phone??'').replace(/[^0-9+]/g,'');
+        const emailHash=email?createHmac('sha256',secret).update('email:'+email).digest('hex'):'';
+        const phoneHash=phone?createHmac('sha256',secret).update('phone:'+phone).digest('hex'):'';
+        const claims=await listRecords<StoredRecord & {userId:string;emailHash?:string;phoneHash?:string}>(TABLES.promoClaims);
+        if(claims.some(claim=>claim.userId===user.$id || (emailHash&&claim.emailHash===emailHash) || (phoneHash&&claim.phoneHash===phoneHash))){
+          response.status(400).json({error:'This account has already used a first-deposit promotion.'}); return;
+        }
+        promoIdentity={emailHash,phoneHash};
+      }
       const reference = 'lxwb' + ID.unique().replace(/-/g, '');
       const now = new Date().toISOString();
       await createRecord(TABLES.topups, reference, {
         userId: user.$id, email: user.email ?? '', amountKobo: amount * 100, currency: 'NGN',
         paymentMethod: 'opay_bank_transfer', transferReference, status: 'awaiting_verification',
-        createdAt: now,
+        ...(promoCode ? { promoCode, ...promoIdentity } : {}), createdAt: now,
       });
       response.status(201).json({ submitted: true, reference, status: 'awaiting_verification', amountKobo: amount * 100 });
       return;
