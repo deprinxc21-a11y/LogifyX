@@ -98,7 +98,7 @@ export default async function handler(request: Request, response: Response) {
           description, imageUrl: imageUrl || old.imageUrl || '',
           supplierCost: cost, ...(currencyKnown ? { supplierCurrency: currency } : {}),
           supplierStock: stock, supplierAvailability, supplierSyncedAt: now,
-          published: old.published !== false, pricingPending: old.pricingPending === true || !(currencyKnown && currency === 'NGN' && markupConfigured && cost > 0), supplierHidden: old.supplierHidden === true,
+          published: old.published !== false, pricingPending: old.pricingPending === true || !(Number(old.price) > 0), supplierHidden: old.supplierHidden === true,
         }, undefined, { supplierId: 'surepluglogs', supplierProductId: old.supplierProductId });
         updated++;
       }
