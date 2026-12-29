@@ -93,7 +93,7 @@ export default function StorefrontManagementCentre(){
     if(!row.supplierProductId)errors.push('Supplier product ID required');if(!row.name)errors.push('Name required');if(!row.category)errors.push('Category required');
     if(!Number.isFinite(cost)||cost<0)errors.push('Invalid source cost');if(!/^[A-Z]{3}$/.test(row.supplierCurrency))errors.push('Invalid ISO currency');
     if(!Number.isInteger(stock)||stock<0)errors.push('Stock must be a non-negative integer');if(!['available','unavailable','unknown'].includes(row.supplierAvailability))errors.push('Invalid availability');
-    if(!Number.isFinite(retail)||retail<=0)errors.push('Retail price must be greater than zero');if(row.imageUrl&&!/^https:/i.test(row.imageUrl))errors.push('Image URL must use HTTPS');
+    if(!Number.isFinite(retail)||retail<=0)errors.push('Retail price must be greater than zero');if(row.imageUrl){try{if(new URL(row.imageUrl).protocol!=='https:')errors.push('Image URL must use HTTPS');}catch{errors.push('Invalid image URL');}}
     if(row.supplierProductId){if(seen.has(key))errors.push('Duplicate ID in this CSV');seen.add(key);if(products.some(p=>p.supplierId===supplierCsvSource&&String(p.supplierProductId||'').trim().toLowerCase()===row.supplierProductId.toLowerCase()))errors.push('Product already exists for this supplier');}
     return {data:row,errors};
    });
