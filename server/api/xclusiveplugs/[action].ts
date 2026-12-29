@@ -58,9 +58,9 @@ export default async function handler(request: Request, response: ApiResponse) {
   };
   const upstreamUrl = new URL(BASE_URL + paths[action]);
 
-  // XclusivePlugs SMS catalogues are server-specific. Forward the same
-  // LogifyX server selection for both countries and services, defaulting safely
-  // to Server 1; Server 2 remains visible but disabled in the storefront.
+  // XclusivePlugs SMS catalogues are server-specific. Forward the selected
+  // LogifyX server ID for both countries and services; Server 2 is enabled
+  // through the documented server_id=2 catalogue contract.
   if (action === 'sms-countries' || action === 'sms-services') {
     const serverId = url.searchParams.get('server_id') || '1';
     if (!/^[1-9]\d{0,3}$/.test(serverId)) {
