@@ -32,7 +32,9 @@ function validConfig(input: unknown) {
 const stamp = () => new Date().toISOString();
 
 async function writePublished(payload: string, versionId: string, now: string) {
-  const before = await getRecord(TABLE, PUBLISHED_ID);
+  let before: StoredRecord | null;
+  try { before = await getRecord(TABLE, PUBLISHED_ID); }
+  catch { return { confirmed:false, unchanged:false }; }
   try {
     if (before) await updateRecord(TABLE, PUBLISHED_ID, { payload, kind:'published', status:'published', updatedAt:now });
     else await createRecord(TABLE, PUBLISHED_ID, { payload, kind:'published', status:'published', createdAt:now, updatedAt:now });
