@@ -1,0 +1,174 @@
+{
+  "exportType": "logifyx-homepage-banner-records",
+  "exportedAt": "2026-12-30",
+  "source": {
+    "provider": "Appwrite TablesDB",
+    "projectId": "6b18735400303227e97f",
+    "databaseId": "logifyx",
+    "tableId": "logifyx_banners"
+  },
+  "note": "Exact seven banner rows returned by tables_db_list_rows. The order field has a tie at 3; this export preserves it. Storage binaries are not included.",
+  "records": [
+    {
+      "recordId": "0441d940b90d466db312095e",
+      "sequence": 18,
+      "status": "active",
+      "createdAt": "2026-12-23T08:54:19.082+00:00",
+      "updatedAt": "2026-12-23T08:54:19.082+00:00",
+      "permissions": [
+        "read(\"any\")"
+      ],
+      "payload": {
+        "id": "0441d940b90d466db312095e",
+        "title": "",
+        "description": "",
+        "imageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2b8c370005267181b5/view?project=6b18735400303227e97f",
+        "alt": "Homepage banner",
+        "buttonText": "Shop Now",
+        "destinationUrl": "https://www.logifyx.xyz/",
+        "active": true,
+        "order": 3,
+        "updatedAt": "2026-12-23T08:54:18.910Z",
+        "createdAt": "2026-12-23T08:54:19.019Z"
+      }
+    },
+    {
+      "recordId": "309c483303b9441e8b2494bd",
+      "sequence": 20,
+      "status": "active",
+      "createdAt": "2026-12-23T11:19:56.834+00:00",
+      "updatedAt": "2026-12-23T11:19:56.834+00:00",
+      "permissions": [
+        "read(\"any\")"
+      ],
+      "payload": {
+        "id": "309c483303b9441e8b2494bd",
+        "title": "",
+        "description": "",
+        "imageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae580030eaa6838d/view?project=6b18735400303227e97f",
+        "alt": "Homepage banner",
+        "buttonText": "Shop Now",
+        "destinationUrl": "https://www.logifyx.xyz/",
+        "active": true,
+        "order": 1,
+        "updatedAt": "2026-12-23T11:19:56.663Z",
+        "createdAt": "2026-12-23T11:19:56.775Z"
+      }
+    },
+    {
+      "recordId": "79c8dcf290754d9283f00dee",
+      "sequence": 21,
+      "status": "active",
+      "createdAt": "2026-12-23T11:20:10.930+00:00",
+      "updatedAt": "2026-12-23T11:20:10.930+00:00",
+      "permissions": [
+        "read(\"any\")"
+      ],
+      "payload": {
+        "id": "79c8dcf290754d9283f00dee",
+        "title": "",
+        "description": "",
+        "imageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae6700068936e2ee/view?project=6b18735400303227e97f",
+        "alt": "Homepage banner",
+        "buttonText": "Shop Now",
+        "destinationUrl": "https://www.logifyx.xyz/",
+        "active": true,
+        "order": 2,
+        "updatedAt": "2026-12-23T11:20:10.755Z",
+        "createdAt": "2026-12-23T11:20:10.869Z"
+      }
+    },
+    {
+      "recordId": "7a0b23b9b7d649aaa911b536",
+      "sequence": 22,
+      "status": "active",
+      "createdAt": "2026-12-23T11:20:59.301+00:00",
+      "updatedAt": "2026-12-23T11:20:59.301+00:00",
+      "permissions": [
+        "read(\"any\")"
+      ],
+      "payload": {
+        "id": "7a0b23b9b7d649aaa911b536",
+        "title": "",
+        "description": "",
+        "imageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae96000fdbb54cdf/view?project=6b18735400303227e97f",
+        "alt": "Homepage banner",
+        "buttonText": "Shop Now",
+        "destinationUrl": "https://www.logifyx.xyz/",
+        "active": true,
+        "order": 3,
+        "updatedAt": "2026-12-23T11:20:59.127Z",
+        "createdAt": "2026-12-23T11:20:59.242Z"
+      }
+    },
+    {
+      "recordId": "3e13b9123dc246dfaee7566b",
+      "sequence": 23,
+      "status": "active",
+      "createdAt": "2026-12-23T11:21:16.486+00:00",
+      "updatedAt": "2026-12-23T11:21:16.486+00:00",
+      "permissions": [
+        "read(\"any\")"
+      ],
+      "payload": {
+        "id": "3e13b9123dc246dfaee7566b",
+        "title": "",
+        "description": "",
+        "imageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baea70005f56019f3/view?project=6b18735400303227e97f",
+        "alt": "Homepage banner",
+        "buttonText": "Shop Now",
+        "destinationUrl": "https://www.logifyx.xyz/",
+        "active": true,
+        "order": 4,
+        "updatedAt": "2026-12-23T11:21:16.309Z",
+        "createdAt": "2026-12-23T11:21:16.430Z"
+      }
+    },
+    {
+      "recordId": "42bcc107f69241a682e6e8b4",
+      "sequence": 24,
+      "status": "active",
+      "createdAt": "2026-12-23T11:21:29.875+00:00",
+      "updatedAt": "2026-12-23T11:21:29.875+00:00",
+      "permissions": [
+        "read(\"any\")"
+      ],
+      "payload": {
+        "id": "42bcc107f69241a682e6e8b4",
+        "title": "",
+        "description": "",
+        "imageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baeb200256df34c2e/view?project=6b18735400303227e97f",
+        "alt": "Homepage banner",
+        "buttonText": "Shop Now",
+        "destinationUrl": "https://www.logifyx.xyz/",
+        "active": true,
+        "order": 5,
+        "updatedAt": "2026-12-23T11:21:29.696Z",
+        "createdAt": "2026-12-23T11:21:29.811Z"
+      }
+    },
+    {
+      "recordId": "0f8e5e292d2b4b13a8dc0924",
+      "sequence": 25,
+      "status": "active",
+      "createdAt": "2026-12-23T11:25:29.959+00:00",
+      "updatedAt": "2026-12-23T11:25:29.959+00:00",
+      "permissions": [
+        "read(\"any\")"
+      ],
+      "payload": {
+        "id": "0f8e5e292d2b4b13a8dc0924",
+        "title": "",
+        "description": "",
+        "imageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bafa40000ed9401ae/view?project=6b18735400303227e97f",
+        "alt": "Homepage banner",
+        "buttonText": "Shop Now",
+        "destinationUrl": "https://www.logifyx.xyz/",
+        "active": true,
+        "order": 6,
+        "updatedAt": "2026-12-23T11:25:29.781Z",
+        "createdAt": "2026-12-23T11:25:29.899Z"
+      }
+    }
+  ]
+}
