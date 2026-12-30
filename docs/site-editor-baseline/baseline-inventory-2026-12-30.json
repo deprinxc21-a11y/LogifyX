@@ -6,11 +6,11 @@
   "baselineCommit": "94babc7140143069cf8d97fa1a5cfdc2e3601f67",
   "productionMainUntouched": true,
   "scopeAndLimitations": [
+    "Seven homepage banner image binaries are archived in Git with SHA-256 checksums at docs/site-editor-baseline/banner-media/; the manifest records Appwrite file IDs, sizes and hashes.",
     "This is a source-and-data inventory export, not a claim that every page or asset has been migrated into an editor.",
     "Seven banner rows are fully exported separately in banner-records-2026-12-30.json.",
     "The official logo binary remains preserved in the Git baseline at public/logifyx-official.png; no second binary copy was created.",
     "The existing downloadable catalogue appearance snapshot is a separate partial export.",
-    "Seven homepage banner image binaries are archived in Git with SHA-256 checksums at docs/site-editor-baseline/banner-media/; the manifest records Appwrite file IDs, sizes and hashes.",
     "The six CMS page migration records are inventoried in cms-page-migration-2026-12-30.json. Page body migration is not marked complete where authoritative source copy is absent."
   ],
   "sourceFiles": {
@@ -196,43 +196,50 @@
         "fileId": "6b2b8c370005267181b5",
         "bucketId": "logifyx_product_images",
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2b8c370005267181b5/view?project=6b18735400303227e97f",
-        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+        "binaryBackupStatus": "Archived in Git at docs/site-editor-baseline/banner-media/6b2b8c370005267181b5.jpg",
+        "sha256": "23f61ea754a6b892ca2806e6c8deaa83848749e95d06d6704d3d47e35ac9d672"
       },
       {
         "fileId": "6b2bae580030eaa6838d",
         "bucketId": "logifyx_product_images",
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae580030eaa6838d/view?project=6b18735400303227e97f",
-        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+        "binaryBackupStatus": "Archived in Git at docs/site-editor-baseline/banner-media/6b2bae580030eaa6838d.jpg",
+        "sha256": "fa3390777c83c9ed63b4c758ef427c1008372c9d7c72336efa9f0e037574a35a"
       },
       {
         "fileId": "6b2bae6700068936e2ee",
         "bucketId": "logifyx_product_images",
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae6700068936e2ee/view?project=6b18735400303227e97f",
-        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+        "binaryBackupStatus": "Archived in Git at docs/site-editor-baseline/banner-media/6b2bae6700068936e2ee.jpg",
+        "sha256": "9263bede4de078b85aaa8f0a6b17d266b8a760d6ae693b1ea60ea1581c521148"
       },
       {
         "fileId": "6b2bae96000fdbb54cdf",
         "bucketId": "logifyx_product_images",
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae96000fdbb54cdf/view?project=6b18735400303227e97f",
-        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+        "binaryBackupStatus": "Archived in Git at docs/site-editor-baseline/banner-media/6b2bae96000fdbb54cdf.jpg",
+        "sha256": "fa3390777c83c9ed63b4c758ef427c1008372c9d7c72336efa9f0e037574a35a"
       },
       {
         "fileId": "6b2baea70005f56019f3",
         "bucketId": "logifyx_product_images",
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baea70005f56019f3/view?project=6b18735400303227e97f",
-        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+        "binaryBackupStatus": "Archived in Git at docs/site-editor-baseline/banner-media/6b2baea70005f56019f3.jpg",
+        "sha256": "f45ef4837e45727691eba9b58944d28ed28998ee5b81dd9dbb10b33ab6bda456"
       },
       {
         "fileId": "6b2baeb200256df34c2e",
         "bucketId": "logifyx_product_images",
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baeb200256df34c2e/view?project=6b18735400303227e97f",
-        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+        "binaryBackupStatus": "Archived in Git at docs/site-editor-baseline/banner-media/6b2baeb200256df34c2e.jpg",
+        "sha256": "c794aebe75d529db8457cca411a81b7223c2c26275e6dd3f17553b7a2ab6c7b4"
       },
       {
         "fileId": "6b2bafa40000ed9401ae",
         "bucketId": "logifyx_product_images",
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bafa40000ed9401ae/view?project=6b18735400303227e97f",
-        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+        "binaryBackupStatus": "Archived in Git at docs/site-editor-baseline/banner-media/6b2bafa40000ed9401ae.jpg",
+        "sha256": "62b0edf34f48c9a79c1a271c5dfc2c7d11780941fc6de661ee299f5386acd9b3"
       }
     ],
     "archivePath": "docs/site-editor-baseline/banner-media/",
