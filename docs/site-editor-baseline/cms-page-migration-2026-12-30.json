@@ -1,0 +1,102 @@
+{
+  "exportType": "logifyx-cms-page-migration-inventory",
+  "exportedAt": "2026-12-30",
+  "repository": "deprinxc21-a11y/LogifyX",
+  "branch": "feature/admin-site-editor",
+  "appwrite": {
+    "projectId": "6b18735400303227e97f",
+    "databaseId": "logifyx",
+    "tableId": "logifyx_site_content",
+    "existingRowCount": 0,
+    "verifiedColumns": [
+      "payload",
+      "kind",
+      "status",
+      "createdAt",
+      "updatedAt"
+    ]
+  },
+  "migrationPolicy": {
+    "draftsPrivate": true,
+    "publishedRowsSeparate": true,
+    "immutableVersionSnapshots": true,
+    "doNotInventMissingLegalOrPolicyCopy": true,
+    "customerDataAndTransactionsOutOfScope": true
+  },
+  "records": [
+    {
+      "type": "About",
+      "slug": "about",
+      "sourceEvidence": [
+        "src/App.tsx navigation anchor #about",
+        "Quick-link Learn About copy: 'Learn more about LogifyX, our services, advertising and promotions.'"
+      ],
+      "sourceContentStatus": "partial-copy-only",
+      "migrationStatus": "inventory-recorded-content-not-yet-migrated",
+      "draftRecordId": "page-about-draft",
+      "publishedRecordId": "page-about-live",
+      "versionPrefix": "page-about-ver-",
+      "notes": "No complete About page body or verified route/page record found. Preserve existing site copy; do not invent company claims."
+    },
+    {
+      "type": "Contact",
+      "slug": "contact",
+      "sourceEvidence": [
+        "src/App.tsx navigation anchor #footer",
+        "Site Editor currently displays read-only support@logifyx.xyz"
+      ],
+      "sourceContentStatus": "partial-contact-reference-only",
+      "migrationStatus": "inventory-recorded-content-not-yet-migrated",
+      "draftRecordId": "page-contact-draft",
+      "publishedRecordId": "page-contact-live",
+      "versionPrefix": "page-contact-ver-",
+      "notes": "Footer content and verified contact channels must be captured before migration; do not assume the displayed support address is the full contact page."
+    },
+    {
+      "type": "FAQ",
+      "slug": "faq",
+      "sourceEvidence": [
+        "src/App.tsx Ask Questions quick-link copy: 'Browse answers to common questions or send your question to the LogifyX support team.'"
+      ],
+      "sourceContentStatus": "summary-copy-only",
+      "migrationStatus": "inventory-recorded-content-not-yet-migrated",
+      "draftRecordId": "page-faq-draft",
+      "publishedRecordId": "page-faq-live",
+      "versionPrefix": "page-faq-ver-",
+      "notes": "No verified question-and-answer set found in the repository. Do not fabricate policy or service answers."
+    },
+    {
+      "type": "Terms",
+      "slug": "terms",
+      "sourceEvidence": [],
+      "sourceContentStatus": "not-found-in-repository",
+      "migrationStatus": "blocked-on-authoritative-source-copy",
+      "draftRecordId": "page-terms-draft",
+      "publishedRecordId": "page-terms-live",
+      "versionPrefix": "page-terms-ver-",
+      "notes": "Legal terms must be sourced from the approved current legal text; do not generate replacement terms."
+    },
+    {
+      "type": "Privacy",
+      "slug": "privacy",
+      "sourceEvidence": [],
+      "sourceContentStatus": "not-found-in-repository",
+      "migrationStatus": "blocked-on-authoritative-source-copy",
+      "draftRecordId": "page-privacy-draft",
+      "publishedRecordId": "page-privacy-live",
+      "versionPrefix": "page-privacy-ver-",
+      "notes": "Privacy notice must be sourced from the approved current notice and checked against actual data handling; do not invent disclosures."
+    },
+    {
+      "type": "Refund",
+      "slug": "refund",
+      "sourceEvidence": [],
+      "sourceContentStatus": "not-found-in-repository",
+      "migrationStatus": "blocked-on-authoritative-source-copy",
+      "draftRecordId": "page-refund-draft",
+      "publishedRecordId": "page-refund-live",
+      "versionPrefix": "page-refund-ver-",
+      "notes": "Refund policy must reflect approved fulfilment, payment and wallet rules; do not invent eligibility or timelines."
+    }
+  ]
+}

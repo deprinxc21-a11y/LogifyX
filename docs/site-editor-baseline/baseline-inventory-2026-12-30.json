@@ -8,9 +8,10 @@
   "scopeAndLimitations": [
     "This is a source-and-data inventory export, not a claim that every page or asset has been migrated into an editor.",
     "Seven banner rows are fully exported separately in banner-records-2026-12-30.json.",
-    "Banner image binaries are not archived in this Git commit; only Appwrite storage file IDs and URLs are recorded.",
     "The official logo binary remains preserved in the Git baseline at public/logifyx-official.png; no second binary copy was created.",
-    "The existing downloadable catalogue appearance snapshot is a separate partial export."
+    "The existing downloadable catalogue appearance snapshot is a separate partial export.",
+    "Seven homepage banner image binaries are archived in Git with SHA-256 checksums at docs/site-editor-baseline/banner-media/; the manifest records Appwrite file IDs, sizes and hashes.",
+    "The six CMS page migration records are inventoried in cms-page-migration-2026-12-30.json. Page body migration is not marked complete where authoritative source copy is absent."
   ],
   "sourceFiles": {
     "src/App.tsx": {
@@ -185,7 +186,7 @@
   ],
   "bannerRecordExport": "docs/site-editor-baseline/banner-records-2026-12-30.json",
   "mediaArchive": {
-    "binaryCopiesStored": false,
+    "binaryCopiesStored": true,
     "officialLogo": {
       "pathInGitBaseline": "public/logifyx-official.png",
       "gitBlobSha": "29db698cb369522c15daa9bfebf418b7a9b921a3"
@@ -233,7 +234,11 @@
         "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bafa40000ed9401ae/view?project=6b18735400303227e97f",
         "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
       }
-    ]
+    ],
+    "archivePath": "docs/site-editor-baseline/banner-media/",
+    "checksumManifest": "docs/site-editor-baseline/banner-media/manifest.sha256.json",
+    "checksumAlgorithm": "SHA-256",
+    "archivedFileCount": 7
   },
   "footer": {
     "logo": "/logifyx-official.png",
@@ -330,33 +335,83 @@
   "cmsPages": [
     {
       "type": "About",
+      "slug": "about",
       "editableRecordVerified": false,
-      "status": "Not verified; migration outstanding"
+      "sourceContentStatus": "partial-copy-only",
+      "migrationStatus": "inventory-recorded-content-not-yet-migrated",
+      "sourceEvidence": [
+        "src/App.tsx navigation anchor #about",
+        "Quick-link Learn About copy: 'Learn more about LogifyX, our services, advertising and promotions.'"
+      ],
+      "draftRecordId": "page-about-draft",
+      "publishedRecordId": "page-about-live",
+      "versionPrefix": "page-about-ver-",
+      "notes": "No complete About page body or verified route/page record found. Preserve existing site copy; do not invent company claims."
     },
     {
       "type": "Contact",
+      "slug": "contact",
       "editableRecordVerified": false,
-      "status": "Not verified; migration outstanding"
+      "sourceContentStatus": "partial-contact-reference-only",
+      "migrationStatus": "inventory-recorded-content-not-yet-migrated",
+      "sourceEvidence": [
+        "src/App.tsx navigation anchor #footer",
+        "Site Editor currently displays read-only support@logifyx.xyz"
+      ],
+      "draftRecordId": "page-contact-draft",
+      "publishedRecordId": "page-contact-live",
+      "versionPrefix": "page-contact-ver-",
+      "notes": "Footer content and verified contact channels must be captured before migration; do not assume the displayed support address is the full contact page."
     },
     {
       "type": "FAQ",
+      "slug": "faq",
       "editableRecordVerified": false,
-      "status": "Not verified; migration outstanding"
+      "sourceContentStatus": "summary-copy-only",
+      "migrationStatus": "inventory-recorded-content-not-yet-migrated",
+      "sourceEvidence": [
+        "src/App.tsx Ask Questions quick-link copy: 'Browse answers to common questions or send your question to the LogifyX support team.'"
+      ],
+      "draftRecordId": "page-faq-draft",
+      "publishedRecordId": "page-faq-live",
+      "versionPrefix": "page-faq-ver-",
+      "notes": "No verified question-and-answer set found in the repository. Do not fabricate policy or service answers."
     },
     {
       "type": "Terms",
+      "slug": "terms",
       "editableRecordVerified": false,
-      "status": "Not verified; migration outstanding"
+      "sourceContentStatus": "not-found-in-repository",
+      "migrationStatus": "blocked-on-authoritative-source-copy",
+      "sourceEvidence": [],
+      "draftRecordId": "page-terms-draft",
+      "publishedRecordId": "page-terms-live",
+      "versionPrefix": "page-terms-ver-",
+      "notes": "Legal terms must be sourced from the approved current legal text; do not generate replacement terms."
     },
     {
       "type": "Privacy",
+      "slug": "privacy",
       "editableRecordVerified": false,
-      "status": "Not verified; migration outstanding"
+      "sourceContentStatus": "not-found-in-repository",
+      "migrationStatus": "blocked-on-authoritative-source-copy",
+      "sourceEvidence": [],
+      "draftRecordId": "page-privacy-draft",
+      "publishedRecordId": "page-privacy-live",
+      "versionPrefix": "page-privacy-ver-",
+      "notes": "Privacy notice must be sourced from the approved current notice and checked against actual data handling; do not invent disclosures."
     },
     {
       "type": "Refund",
+      "slug": "refund",
       "editableRecordVerified": false,
-      "status": "Not verified; migration outstanding"
+      "sourceContentStatus": "not-found-in-repository",
+      "migrationStatus": "blocked-on-authoritative-source-copy",
+      "sourceEvidence": [],
+      "draftRecordId": "page-refund-draft",
+      "publishedRecordId": "page-refund-live",
+      "versionPrefix": "page-refund-ver-",
+      "notes": "Refund policy must reflect approved fulfilment, payment and wallet rules; do not invent eligibility or timelines."
     }
   ],
   "hero": {
