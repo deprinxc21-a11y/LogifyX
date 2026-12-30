@@ -1,0 +1,54 @@
+{
+  "archiveType": "logifyx-homepage-banner-media",
+  "exportedAt": "2026-12-30",
+  "source": {
+    "provider": "Appwrite Storage",
+    "projectId": "6b18735400303227e97f",
+    "bucketId": "logifyx_product_images"
+  },
+  "checksumAlgorithm": "SHA-256",
+  "files": [
+    {
+      "fileId": "6b2b8c370005267181b5",
+      "path": "banner-media/6b2b8c370005267181b5.jpg",
+      "sizeBytes": 345239,
+      "sha256": "23f61ea754a6b892ca2806e6c8deaa83848749e95d06d6704d3d47e35ac9d672"
+    },
+    {
+      "fileId": "6b2bae580030eaa6838d",
+      "path": "banner-media/6b2bae580030eaa6838d.jpg",
+      "sizeBytes": 186723,
+      "sha256": "fa3390777c83c9ed63b4c758ef427c1008372c9d7c72336efa9f0e037574a35a"
+    },
+    {
+      "fileId": "6b2bae6700068936e2ee",
+      "path": "banner-media/6b2bae6700068936e2ee.jpg",
+      "sizeBytes": 156778,
+      "sha256": "9263bede4de078b85aaa8f0a6b17d266b8a760d6ae693b1ea60ea1581c521148"
+    },
+    {
+      "fileId": "6b2bae96000fdbb54cdf",
+      "path": "banner-media/6b2bae96000fdbb54cdf.jpg",
+      "sizeBytes": 186723,
+      "sha256": "fa3390777c83c9ed63b4c758ef427c1008372c9d7c72336efa9f0e037574a35a"
+    },
+    {
+      "fileId": "6b2baea70005f56019f3",
+      "path": "banner-media/6b2baea70005f56019f3.jpg",
+      "sizeBytes": 143377,
+      "sha256": "f45ef4837e45727691eba9b58944d28ed28998ee5b81dd9dbb10b33ab6bda456"
+    },
+    {
+      "fileId": "6b2baeb200256df34c2e",
+      "path": "banner-media/6b2baeb200256df34c2e.jpg",
+      "sizeBytes": 180024,
+      "sha256": "c794aebe75d529db8457cca411a81b7223c2c26275e6dd3f17553b7a2ab6c7b4"
+    },
+    {
+      "fileId": "6b2bafa40000ed9401ae",
+      "path": "banner-media/6b2bafa40000ed9401ae.jpg",
+      "sizeBytes": 169260,
+      "sha256": "62b0edf34f48c9a79c1a271c5dfc2c7d11780941fc6de661ee299f5386acd9b3"
+    }
+  ]
+}
