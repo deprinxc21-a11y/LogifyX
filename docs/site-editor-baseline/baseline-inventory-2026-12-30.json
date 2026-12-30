@@ -468,13 +468,13 @@
       },
       {
         "label": "About",
-        "destination": "/about",
-        "behavior": "route/content not verified as editable CMS"
+        "destination": "#about",
+        "behavior": "scroll to #about section"
       },
       {
         "label": "Contact",
-        "destination": "#customer-care",
-        "behavior": "opens Support panel"
+        "destination": "#footer",
+        "behavior": "scroll to footer section"
       }
     ],
     "signedInItems": [
@@ -486,6 +486,6 @@
       "Sign In"
     ],
     "mobileBehavior": "Responsive navigation menu; preserve existing storefront behavior.",
-    "note": "Destinations reflect current App.tsx behavior where verified. About destination is recorded as an identified destination requiring route/CMS verification before implementation; do not infer an editable page record."
+    "note": "Exact labels, order, and destinations copied from the current src/App.tsx header JSX. Signed-in and signed-out actions are conditional."
   }
 }
