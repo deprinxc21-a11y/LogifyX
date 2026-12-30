@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" width="256" height="256" viewBox="0 0 256 256">
+  <title>LogifyX</title>
+  <desc>LogifyX brand mark: a gold shopping bag with a white check on a deep navy background.</desc>
+  <rect x="0" y="0" width="256" height="256" fill="#061337"/>
+  <path d="M64 94 L192 94 L204 218 L52 218 Z" fill="#0B2A62" stroke="#F5C242" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M91 96 C91 38 165 38 165 96" fill="none" stroke="#F5C242" stroke-width="11" stroke-linecap="round"/>
+  <path d="M82 151 L111 151 L126 128 L151 128 L119 183 L82 183 Z" fill="#FFFFFF"/>
+  <path d="M127 180 L146 199 L183 151" fill="none" stroke="#F5C242" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

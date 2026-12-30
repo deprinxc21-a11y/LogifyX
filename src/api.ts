@@ -14,7 +14,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw Object.assign(new Error('This service is temporarily unavailable. Please check back or chat with us on WhatsApp.'), { status: response.status, data });
+    const code = String(data?.code || data?.reason || `HTTP_${response.status}`);
+    const message = String(data?.error || data?.message || `Request failed (${code}). Please try again.`);
+    const error = Object.assign(new Error(message), { status: response.status, data, code, path, method });
+    console.error('[LogifyX API]', { method, path, status: response.status, code, message });
+    throw error;
   }
   return { data } as ApiResponse<T>;
 }
@@ -24,7 +28,10 @@ async function download(path: string): Promise<Blob> {
   const response = await fetch(path, { headers: jwt ? { Authorization: `Bearer ${jwt}` } : {} });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error('This service is temporarily unavailable. Please check back or chat with us on WhatsApp.');
+    const code = String(data?.code || data?.reason || `HTTP_${response.status}`);
+    const message = String(data?.error || data?.message || `Download failed (${code}).`);
+    console.error('[LogifyX API download]', { path, status: response.status, code, message });
+    throw Object.assign(new Error(message), { status: response.status, data, code, path });
   }
   return response.blob();
 }

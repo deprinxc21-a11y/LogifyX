@@ -2,9 +2,9 @@ name: LogifyX build validation
 
 on:
   push:
-    branches: [main, vercel-function-consolidation]
+    branches: [main, vercel-function-consolidation, feat/logifyx-storefront-management-centre, release/storefront-management-centre, release/logifyx-consolidated-production]
   pull_request:
-    branches: [main]
+    branches: [main, release/storefront-management-centre]
   workflow_dispatch:
 
 permissions:
@@ -24,5 +24,7 @@ jobs:
         run: npm install --no-package-lock
       - name: Type-check API routes
         run: npm run typecheck:api
+      - name: Compile server API (same command used by Vercel)
+        run: npx tsc --project tsconfig.server-api.build.json
       - name: Build frontend
         run: npm run build

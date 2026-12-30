@@ -20,13 +20,14 @@ export default async function handler(request:Request,response:ApiResponse) {
         id:row.id,userId:row.userId,status:row.status,amountKobo:Number(row.amountKobo)||0,
         productName:String(row.details?.productName??'Social Media Logs'),
         categoryId:Number(row.details?.categoryId)||null,quantity:Number(row.details?.quantity)||0,
+        supplierExpectedTotalKobo:Number.isFinite(Number(row.details?.supplierUnitPriceNaira)) && Number(row.details?.supplierUnitPriceNaira)>0 && Number.isSafeInteger(Number(row.details?.quantity)) && Number(row.details?.quantity)>0 ? Math.round(Number(row.details?.supplierUnitPriceNaira)*100)*Number(row.details?.quantity) : null,
         providerOrderId:row.providerOrderId??null,createdAt:row.createdAt??null,updatedAt:row.updatedAt??null,
         hasEncryptedDelivery:typeof (row as any).deliveryCiphertext==='string',
         failureReason:typeof (row as any).failureReason==='string'?(row as any).failureReason:null,
       }));
     const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();
     if(!apiKey){response.status(503).json({error:'XclusivePlugs provider is not configured.'});return;}
-    const upstream=await fetch('https://www.xclusiveplugs.com/api/v1/logs/orders',{method:'GET',headers:{Accept:'application/json',Authorization:'Bearer '+apiKey},cache:'no-store',signal:AbortSignal.timeout(15000)});
+    const upstream=await fetch('https://api.xclusiveplugs.com/api/v1/logs/orders',{method:'GET',headers:{Accept:'application/json',Authorization:'Bearer '+apiKey},cache:'no-store',signal:AbortSignal.timeout(15000)});
     let supplierPayload:any;
     try { supplierPayload=await upstream.json(); } catch { response.status(502).json({error:'Supplier order history returned an invalid response.'});return; }
     if(!upstream.ok || supplierPayload?.success===false){response.status(502).json({error:'Supplier order history could not be loaded. Local pending orders are not changed.'});return;}

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
-import AccountDashboard from './AccountDashboard';
-import ServicePanel from './ServicePanel';
+const AccountDashboard = lazy(() => import('./AccountDashboard'));
+const ServicePanel = lazy(() => import('./ServicePanel'));
 import {
   ArrowRight,
   BadgeCheck,
@@ -35,13 +35,18 @@ import {
   Instagram,
   History,
   LifeBuoy,
+  MessageCircle,
   Globe,
+  Home,
   Radio,
   Shield,
   Clock3,
 } from 'lucide-react';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
+
+// Customer checkout uses the single LogifyX-approved OPay account, not provider-supplied bank details.
+const OPAY_BANK = { bankName: 'OPay', accountName: 'TIMOTHY CHISOM OGUGBUAJA', accountNumber: '6111768308' };
 
 type LogsCategory = { id:number; name:string; description?:string; image?:string|null; price:string; currency?:string; available_quantity:number; parent_category?:{id:number;name:string} };
 type LogsParentCategory = { id:number; name:string; description?:string; image?:string|null; available_categories_count?:number };
@@ -60,6 +65,11 @@ type Product = {
   imageUrl?: string;
   published?: boolean;
   availableStock?: number;
+  duration?: string;
+  warranty?: string;
+  supplierId?: 'xclusiveplugs' | 'surepluglogs' | 'manual';
+  supplierProductId?: string;
+  pricingPending?: boolean;
 };
 
 const defaultProducts: Product[] = [
@@ -241,10 +251,16 @@ const quickLinks = [
   { title: 'Temporary SMS', description: 'Receive temporary SMS codes', icon: Radio, detail: 'Choose a supported country and service to request a temporary SMS number.' },
   { title: 'Rentals', description: 'Rent virtual services on demand', icon: Clock3, detail: 'Explore longer-term virtual number rental options.' },
   { title: 'Proxies', description: 'Secure proxies for browsing', icon: Shield, detail: 'Explore proxy locations and connection options.' },
+  { title: 'Website Design', description: 'Custom Websites • Landing Pages', icon: Globe, detail: 'Explore LogifyX website design services for business websites and landing pages. Contact our team to discuss your project, requirements and quotation.' },
+  { title: 'Online Store Setup', description: 'E-commerce • WhatsApp Store', icon: ShoppingBag, detail: 'Explore LogifyX online store setup for e-commerce and WhatsApp storefronts. Contact our team to discuss your products, store requirements and quotation.' },
+  { title: 'Business Verification', description: 'Verified Badge • CAC Check', icon: BadgeCheck, detail: 'Explore LogifyX business verification assistance, verified badge guidance and CAC checks. Contact our team to discuss eligibility and requirements.' },
 ];
 
 function App() {
-  const [products, setProducts] = useState<Product[]>(defaultProducts);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState('');
+  const [catalogueAppearance, setCatalogueAppearance] = useState<Record<string, any>>({"background":"white","cardSize":"compact","desktopColumns":4,"mobileColumns":2,"cardStyle":"rounded","imageSize":"medium","layout":"grid","showDescription":true,"showRatings":true,"showBadges":true,"buttonColor":"green"});
   const [logsLoading] = useState(false);
   const [logsError] = useState('');
   const [category, setCategory] = useState('All products');
@@ -259,9 +275,19 @@ function App() {
   const [pendingOrder, setPendingOrder] = useState<{ reference: string; amount: number; bank: { bankName: string; accountName: string; accountNumber: string } } | null>(null);
   const [transferReference, setTransferReference] = useState('');
   const [accountUser, setAccountUser] = useState<{ userId: string; email?: string; name?: string; role?: string } | null>(null);
+  const [authResolved, setAuthResolved] = useState(false);
+  const [adminAllowed, setAdminAllowed] = useState(false);
+  const isAdminPath = (path: string) => path === '/admin' || path.startsWith('/admin/');
+  const [adminRoute, setAdminRoute] = useState(() => isAdminPath(window.location.pathname));
+  const [adminAccessLoading, setAdminAccessLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
+  type CustomerRoute = 'home' | 'catalogue' | 'cart' | 'orders' | 'account';
+  const routeFromPath = (path: string): CustomerRoute => path === '/catalogue' ? 'catalogue' : path === '/cart' ? 'cart' : path === '/orders' ? 'orders' : path === '/account' ? 'account' : 'home';
+  const [customerRoute, setCustomerRoute] = useState<CustomerRoute>(() => routeFromPath(window.location.pathname));
+  const [accountInitialTab, setAccountInitialTab] = useState<'dashboard'|'orders'>('dashboard');
   const [walletTab, setWalletTab] = useState(false);
   const [supportTab, setSupportTab] = useState(false);
+  const [initialSupportMessage, setInitialSupportMessage] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authName, setAuthName] = useState('');
@@ -271,6 +297,8 @@ function App() {
   const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
   const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const authSubmitLock = useRef(false);
   const [recoveryMode, setRecoveryMode] = useState<'request' | 'complete' | null>(null);
   const [recoveryTokenId, setRecoveryTokenId] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -280,38 +308,95 @@ function App() {
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
 
+  const navigateCustomer = (route: CustomerRoute, replace = false) => {
+    const path = route === 'home' ? '/' : `/${route}`;
+    if (window.location.pathname !== path) {
+      if (replace) window.history.replaceState({ logifyxCustomerRoute: route }, '', path);
+      else window.history.pushState({ logifyxCustomerRoute: route }, '', path);
+    }
+    setCustomerRoute(route); setCartOpen(route === 'cart');
+    setAccountOpen((route === 'orders' || route === 'account') && Boolean(accountUser));
+    setAccountInitialTab(route === 'orders' ? 'orders' : 'dashboard');
+    setWalletTab(false); setSupportTab(false); setMobileOpen(false); setActiveQuickLink(null);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if ((route === 'orders' || route === 'account') && !accountUser) { setAuthMode('signin'); setAuthError('Please sign in to continue'); setAuthOpen(true); }
+    else if (route === 'orders' || route === 'account') setAuthOpen(false);
+  };
+
   useEffect(() => {
-    const syncRoute = () => setSocialLogsPage(window.location.pathname === '/social-logs');
+    const routeTitles: Record<string, string> = {
+      '/social-logs': 'Social Logs',
+      '/website-design': 'Website Design',
+      '/online-store': 'Online Store Setup',
+      '/business-verification': 'Business Verification',
+    };
+    const syncRoute = () => {
+      const path = window.location.pathname;
+      setSocialLogsPage(path === '/social-logs'); setAdminRoute(isAdminPath(path));
+      if (['/','/catalogue','/cart','/orders','/account'].includes(path)) {
+        const route = routeFromPath(path);
+        setCustomerRoute(route); setCartOpen(route === 'cart');
+        setAccountOpen((route === 'orders' || route === 'account') && Boolean(accountUser));
+        setAccountInitialTab(route === 'orders' ? 'orders' : 'dashboard');
+        if (authResolved && (route === 'orders' || route === 'account') && !accountUser) { setAuthMode('signin'); setAuthError('Please sign in to continue'); setAuthOpen(true); }
+        else if (authResolved && accountUser && (route === 'orders' || route === 'account')) setAuthOpen(false);
+        setWalletTab(false); setSupportTab(false);
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
+      const title = routeTitles[window.location.pathname];
+      if (title) setActiveQuickLink(quickLinks.find(item => item.title === title) ?? null);
+      else setActiveQuickLink(null);
+    };
     window.addEventListener('popstate', syncRoute);
-    if (window.location.pathname === '/social-logs') setActiveQuickLink(quickLinks.find(item => item.title === 'Social Logs') ?? null);
+    syncRoute();
     return () => window.removeEventListener('popstate', syncRoute);
-  }, []);
+  }, [accountUser?.userId, authResolved]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
   const [activeBanner, setActiveBanner] = useState(0);
 
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
-    getCurrentUser().then(setAccountUser).catch(() => setAccountUser(null));
+    api.get('/api/catalogue-appearance').then(({ data }) => { if (data?.settings) { setCatalogueAppearance(current => ({ ...current, ...data.settings })); if (['featured','az','za','rating'].includes(data.settings.sort)) setSort(data.settings.sort); } }).catch(() => {});
+    getCurrentUser().then(user => { setAccountUser(user); setAuthResolved(true); }).catch(() => { setAccountUser(null); setAuthResolved(true); });
     api.get('/api/products').then(({ data }) => {
-      if (Array.isArray(data.products)) setProducts(data.products.map((item: Record<string, unknown>) => {
-        const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
-        return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
-      }));
-    }).catch(() => setProducts(defaultProducts));
+      if (Array.isArray(data.products)) {
+        setProducts(data.products.map((item: Record<string, unknown>) => {
+          const base = defaultProducts.find(product => product.id === Number(item.id)) ?? defaultProducts[0];
+          return { ...base, ...item, id: Number(item.id), price: Number(item.price), oldPrice: Number(item.oldPrice) || undefined, icon: base.icon } as Product;
+        }));
+        setProductsError('');
+      } else setProductsError('The catalogue response was incomplete.');
+    }).catch(() => { setProducts([]); setProductsError('The catalogue could not be loaded. Please refresh to try again.'); }).finally(() => setProductsLoading(false));
   }, []);
 
   useEffect(() => {
-    if (homepageBanners.length < 2) return;
+    let active = true;
+    if (adminRoute) setAdminAccessLoading(true);
+    if (!adminRoute && !accountUser) {
+      setAdminAllowed(false);
+      return () => { active = false; };
+    }
+    // Ask the server to validate the existing Appwrite session immediately.
+    // Do not wait for the separate client-side user-profile lookup on /admin.
+    api.get('/api/admin/access')
+      .then(({ data }) => { if (active) setAdminAllowed(data?.allowed === true); })
+      .catch(() => { if (active) setAdminAllowed(false); })
+      .finally(() => { if (active && adminRoute) setAdminAccessLoading(false); });
+    return () => { active = false; };
+  }, [accountUser?.userId, adminRoute]);
+
+  useEffect(() => {
+    if (homepageBanners.length < 2) { setActiveBanner(0); return; }
     const timer = window.setInterval(() => setActiveBanner(current => (current + 1) % homepageBanners.length), 5000);
     return () => window.clearInterval(timer);
   }, [homepageBanners.length]);
 
-  const openAccount = async () => {
-    if (accountUser) { setAccountOpen(true); return; }
-    setAuthMode('signin');
-    setAuthOpen(true);
+  const moveBanner = (direction: -1 | 1) => {
+    setActiveBanner(current => (current + direction + homepageBanners.length) % homepageBanners.length);
   };
+
+  const openAccount = async () => { navigateCustomer('account'); };
 
   const purchaseSocialLog = async (product: { id:number; name:string; price:number; category:string }) => {
     if (!accountUser) {
@@ -335,13 +420,9 @@ function App() {
     throw new Error(data?.error || 'The purchase could not be confirmed. Please check your order history before trying again.');
   };
 
-  const handleSignOut = async () => {
-    try {
+  const handleSignOut = async () => {    try {
       await signOut();
       setAccountUser(null);
-      // Clear any in-memory Social Logs credentials before another account can use this browser session.
-      setLogsDelivery(null);
-      setLogsPurchaseNotice('');
       setAccountOpen(false);
       setWalletTab(false);
       setSupportTab(false);
@@ -363,20 +444,64 @@ function App() {
       .catch(() => setNotice('We could not confirm this payment yet. Please try again shortly.'))
       .finally(() => window.history.replaceState({}, '', window.location.pathname + window.location.hash));
   }, []);
-  const submitAuth = async (event: React.FormEvent) => {    event.preventDefault();
+  const submitAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (authSubmitLock.current) return;
+    authSubmitLock.current = true;
     setAuthBusy(true);
+    setAuthError('');
+    const mode = authMode;
+    const timeout = new Promise<never>((_, reject) => {
+      window.setTimeout(() => reject(Object.assign(new Error('Authentication timed out. Check your connection and try again.'), { code: 'AUTH_TIMEOUT' })), 20000);
+    });
     try {
-      const user = authMode === 'signup'
-        ? await signUp(authName, authEmail, authPassword)
-        : await signIn(authEmail, authPassword);
+      const authRequest = mode === 'signup'
+        ? signUp(authName, authEmail, authPassword)
+        : signIn(authEmail, authPassword);
+      const user = await Promise.race([authRequest, timeout]);
+      if (mode === 'signup') {
+        // Send the welcome email only after Appwrite has successfully created
+        // the account and issued the authenticated session/JWT. Email failure
+        // must never undo or block a successful registration.
+        void api.post('/api/auth/welcome', {}).then(({ data }) => {
+          console.info('[LogifyX welcome email] Provider accepted registration email', {
+            status: data?.status,
+            providerMessageIdPresent: Boolean(data?.providerMessageId),
+          });
+        }).catch((emailError) => {
+          console.warn('[LogifyX welcome email] Registration succeeded but email could not be sent', {
+            status: (emailError as { status?: number })?.status,
+            code: (emailError as { code?: string })?.code,
+          });
+        });
+      }
       setAccountUser(user);
       setAuthOpen(false);
       setAuthPassword('');
+      setAuthError('');
       setAccountOpen(true);
-      setNotice(authMode === 'signup' ? 'Your LogifyX account has been created.' : 'You are signed in.');
+      setNotice(mode === 'signup' ? 'Your LogifyX account has been created.' : 'You are signed in.');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Authentication failed. Please check your details.');
+      const err = error as { message?: string; code?: number | string; type?: string; response?: unknown };
+      console.error('[LogifyX auth] Sign-in request failed', { mode, code: err?.code, type: err?.type, message: err?.message, response: err?.response });
+      const code = String(err?.type || err?.code || '').toLowerCase();
+      const raw = String(err?.message || '').toLowerCase();
+      let message = 'We could not sign you in. Please try again.';
+      if (code.includes('invalid_credentials') || code.includes('user_invalid_credentials') || code === '401' || raw.includes('invalid credentials') || raw.includes('invalid password')) {
+        message = 'Incorrect email or password. Check your details and try again.';
+      } else if (code === 'auth_timeout' || raw.includes('timed out') || raw.includes('timeout')) {
+        message = 'Network is taking too long. Check your connection and try again.';
+      } else if (raw.includes('network') || raw.includes('failed to fetch') || raw.includes('load failed')) {
+        message = 'Network error. Check your connection and try again.';
+      } else if (Number(err?.code) >= 500 || raw.includes('service unavailable')) {
+        message = 'Login service is temporarily unavailable. Please try again shortly.';
+      } else if (err?.message && !/appwrite|request failed|general_/i.test(err.message)) {
+        message = err.message;
+      }
+      setAuthError(message);
+      setNotice(message);
     } finally {
+      authSubmitLock.current = false;
       setAuthBusy(false);
     }
   };
@@ -433,8 +558,8 @@ function App() {
         email,
         items: cartItems.map(product => ({ id: product.id, quantity: cart[product.id] })),
       });
-      if (!data.reference || !data.bank || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
-      setPendingOrder(data);
+      if (!data.reference || !Number.isSafeInteger(data.amount)) throw new Error('Order details were not returned. Please try again.');
+      setPendingOrder({ reference: data.reference, amount: data.amount, bank: OPAY_BANK });
       setTransferReference('');
       setNotice('Order created. Transfer the exact amount to the OPay account shown below.');
     } catch (error) {
@@ -465,107 +590,235 @@ function App() {
     }
   };
 
-  const categories = useMemo(() => [{ name: 'All products', icon: ShoppingBag, count: String(products.length).padStart(2, '0') }, ...Array.from(new Set(products.map(p => p.category))).map(name => ({ name, icon: Box, count: String(products.filter(p => p.category === name).length).padStart(2, '0') }))], [products]);
+  const publishedProducts = useMemo(() => {
+     const disabledIds = (catalogueAppearance.disabledProductIds || []).map(String);
+     const disabledCategories = (catalogueAppearance.disabledCategories || []).map((value: string) => String(value).trim().toLowerCase());
+     return products.filter(product => product &&
+       product.published !== false &&
+       !disabledIds.includes(String(product.id)) &&
+       !(product.category && disabledCategories.includes(String(product.category).trim().toLowerCase())) &&
+       (catalogueAppearance.showOutOfStock !== false || Number(product.availableStock || 0) > 0)
+     );
+   }, [products, catalogueAppearance.disabledProductIds, catalogueAppearance.disabledCategories, catalogueAppearance.showOutOfStock]);
+  const categories = useMemo(() => { const names = Array.from(new Set(publishedProducts.map(p => p.category).filter(Boolean))); const preferred = Array.isArray(catalogueAppearance.categoryOrder) ? catalogueAppearance.categoryOrder.map(String) : String(catalogueAppearance.categoryOrder || '').split(',').map((name:string) => name.trim()).filter(Boolean); names.sort((a,b) => { const ai=preferred.findIndex((name:string)=>name.toLowerCase()===String(a).toLowerCase()); const bi=preferred.findIndex((name:string)=>name.toLowerCase()===String(b).toLowerCase()); return (ai<0?Number.MAX_SAFE_INTEGER:ai)-(bi<0?Number.MAX_SAFE_INTEGER:bi) || String(a).localeCompare(String(b)); }); return [{ name: 'All products', icon: ShoppingBag, count: String(publishedProducts.length).padStart(2, '0') }, ...names.map(name => ({ name, icon: Box, count: String(publishedProducts.filter(p => p.category === name).length).padStart(2, '0') }))]; }, [publishedProducts, catalogueAppearance.categoryOrder]);
 
   const filtered = useMemo(() => {
-    let list = products.filter(
-      p => p.published !== false &&
-        (category === 'All products' || p.category === category) &&
-        (p.name.toLowerCase().includes(query.toLowerCase()) ||
-          p.description.toLowerCase().includes(query.toLowerCase()))
+    const term = String(query || '').trim().toLocaleLowerCase();
+    let list = publishedProducts.filter(p =>
+      (category === 'All products' || p.category === category) &&
+      (!term || String(p.name || '').toLocaleLowerCase().includes(term) ||
+        String(p.description || '').toLocaleLowerCase().includes(term))
     );
+    if (sort === 'featured') list = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
     if (sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'za') list = [...list].sort((a, b) => b.name.localeCompare(a.name));
-    if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
+    if (sort === 'rating') list = [...list].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     return list;
-  }, [category, query, sort]);
+  }, [publishedProducts, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-  const cartItems = products.filter(p => cart[p.id]);
+  const cartItems = publishedProducts.filter(p => cart[p.id]);
   const subtotal = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
 
   const addToCart = (id: number) => {
+    const product=products.find(item=>item.id===id);
+    const stock=Math.max(0,Number(product?.availableStock)||0);
+    if(!product){setNotice('This product is unavailable.');return;}
+    if(product.pricingPending===true || !Number.isFinite(Number(product.price)) || Number(product.price)<=0){setNotice('Pricing is being confirmed. This product cannot be purchased yet.');return;}
+    if(stock<1){setNotice('This product is out of stock.');return;}
+    if((cart[id]||0)>=stock){setNotice('Only '+stock+' unit(s) are currently available.');return;}
     setCart(current => ({ ...current, [id]: (current[id] || 0) + 1 }));
     setNotice('Added to your bag');
     window.setTimeout(() => setNotice(''), 1800);
   };
 
   const changeQty = (id: number, amount: number) => {
+    const stock=Math.max(0,Number(products.find(item=>item.id===id)?.availableStock)||0);
     setCart(current => {
-      const next = { ...current, [id]: (current[id] || 0) + amount };
+      const next = { ...current, [id]: Math.min(stock,(current[id] || 0) + amount) };
       if (next[id] <= 0) delete next[id];
       return next;
     });
   };
 
-  return (
-    <div className="site-shell">
+  if (adminRoute) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#071326', color: '#172b49', padding: 'clamp(16px, 3vw, 36px)' }}>
+        <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20, color: '#fff' }}>
+            <strong style={{ letterSpacing: 1 }}>LOGIFYX · ADMINISTRATION</strong>
+            <a href='/' style={{ color: '#f2c66d', fontWeight: 700, textDecoration: 'none' }}>← Return to storefront</a>
+          </div>
+          {adminAccessLoading ? (
+            <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 28 }}>Verifying administrator access…</section>
+          ) : adminAllowed && accountUser ? (
+            <Suspense fallback={<section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading full administrator dashboard…</section>}>
+              <AccountDashboard
+                user={accountUser}
+                initialTab="dashboard"
+                onClose={() => { window.history.pushState({}, '', '/'); setAdminRoute(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}
+                onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAdminRoute(false); setActiveQuickLink(service); } }}
+              />
+            </Suspense>
+          ) : adminAllowed ? (
+            <section role='status' style={{ background: '#fff', borderRadius: 14, padding: 20 }}>Loading administrator profile…</section>
+          ) : (
+            <section style={{ maxWidth: 520, margin: '8vh auto', background: '#fff', borderRadius: 16, padding: 28, boxShadow: '0 18px 60px #0003' }}>
+              <h1 style={{ marginTop: 0, color: '#102746' }}>Administrator access</h1>
+              <p style={{ color: '#526176', lineHeight: 1.6 }}>Sign in with your LogifyX administrator account. The server verifies administrator access; a customer account alone cannot open this centre.</p>
+              {!accountUser ? (
+                <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  <label style={{ display: 'grid', gap: 6 }}>Email address<input type='email' autoComplete='username' value={authEmail} onChange={event => setAuthEmail(event.target.value)} required /></label>
+                  <label style={{ display: 'grid', gap: 6 }}>Password<input type='password' autoComplete='current-password' value={authPassword} onChange={event => setAuthPassword(event.target.value)} required /></label>
+                  {authError && <p role='alert' style={{ color: '#b42318' }}>{authError}</p>}
+                  <button type='submit' disabled={authBusy} className='button button-gold'>{authBusy ? 'Signing in…' : 'Sign in securely'}</button>
+                </form>
+              ) : (
+                <p role='alert' style={{ color: '#b42318' }}>This signed-in account is not authorised to access the management centre.</p>
+              )}
+              <button type='button' onClick={() => { setAdminAccessLoading(true); api.get('/api/admin/access').then(({ data }) => setAdminAllowed(data?.allowed === true)).catch(() => setAdminAllowed(false)).finally(() => setAdminAccessLoading(false)); }} style={{ marginTop: 12, padding: '10px 14px', border: '1px solid #d6deea', borderRadius: 9, background: '#fff', cursor: 'pointer' }}>Check access again</button>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
 
-      <div className="announcement"><span><ShieldCheck size={14}/> Secure • Fast • Reliable</span><span className="announcement-right">{accountUser ? <><button onClick={openAccount}><UserRound size={14}/> Account</button><i>|</i><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button></> : <><button onClick={() => {setAuthMode('signin');setAuthOpen(true);}}><UserRound size={14}/> Sign In</button><i>|</i><button onClick={() => {setAuthMode('signup');setAuthOpen(true);}}>Register</button></>}</span></div>
-      <header className="header lx-approved-header">
-        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); setMobileOpen(false); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><img src="/logifyx-logo.svg" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
+  return (
+    <div className={`site-shell customer-page-${customerRoute}`}>
+
+      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <button onClick={() => {setAuthMode('signup');setAuthError('');setAuthOpen(true);}}>Register</button>}</span></div>}
+      {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
+        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-official.png" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
-          <a className="nav-home" href="#home" onClick={() => setMobileOpen(false)}>Home</a>
+          <a className="nav-home" href="/" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a>
           <a href="#categories" onClick={() => setMobileOpen(false)}>Services⌄</a>
           <a href="#shop" onClick={() => setMobileOpen(false)}>Shop⌄</a>
           <a href="#customer-care" onClick={() => setMobileOpen(false)}>Support</a>
           <a href="#about" onClick={() => setMobileOpen(false)}>About</a>
           <a href="#footer" onClick={() => setMobileOpen(false)}>Contact</a>
+          {accountUser ? <><button type="button" onClick={() => navigateCustomer('orders')}>Orders</button><button type="button" onClick={() => navigateCustomer('account')}>Account</button><button type="button" onClick={() => { setMobileOpen(false); void handleSignOut(); }}>Sign Out</button></> : <button type="button" onClick={() => { setMobileOpen(false); setAuthMode('signin'); setAuthError(''); setAuthOpen(true); }}>Sign In</button>}
         </nav>
         <div className="header-actions">
-          <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>
-          <button className="bag-button" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag size={18}/><b>{cartCount}</b></button>
-          <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
+          {catalogueAppearance.showSearch!==false && <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>}
+          {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => navigateCustomer("cart")}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
+          {catalogueAppearance.showAccountLink!==false && <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
             <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
-          </button>
+          </button>}
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>
-      </header>
+      </header>}
       <main>
-        <section className="storefront-overview" id="home">
-          <div className="approved-hero">
+        <section className="storefront-overview" id="home" style={{display:"flex",flexDirection:"column"}}>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
+          {catalogueAppearance.showHero!==false && <div className="approved-hero">
             <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO</div>
-              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>Your Trusted Digital Marketplace</h2>
-              <p>Get the best digital services, fast, secure<br/> and reliable — all in one place.</p>
+              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>{catalogueAppearance.heroTitle || 'Your Trusted Digital Marketplace'}</h2>
+              <p>{catalogueAppearance.heroSubtitle || 'Get the best digital services, fast, secure and reliable — all in one place.'}</p>
+              <button type="button" className="button button-gold" onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{catalogueAppearance.heroButtonText || 'Explore catalogue'} <ArrowRight size={16}/></button>
               
-              <a className="welcome-cta" href="#shop">Shop Now <ArrowRight size={18}/></a>
+    
             </div>
             <div className="approved-hero-art" aria-label="Digital shopping illustration">
               <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div>
               <div className="hero-cart"><ShoppingBag size={150}/><span className="hero-app app-instagram">◎</span><span className="hero-app app-facebook">f</span><span className="hero-app app-google">G</span><span className="hero-app app-discord">◉</span><span className="hero-app app-mail"><Package size={27}/></span></div>
               <div className="hero-deal-seal">✦<b>BEST<br/>DEALS</b><small>ALWAYS</small></div>
             </div>
+          </div>}
+          {catalogueAppearance.showHero!==false && <div className="hero-dots"><b/><i/><i/></div>}
           </div>
-          <div className="hero-dots"><b/><i/><i/></div>
-          {homepageBanners.length > 0 && <section className="lx-ad-slider" aria-label="LogifyX promotions">
-            <div className="lx-ad-track" style={{ transform: `translateX(-${activeBanner * 100}%)` }}>
-              {homepageBanners.map((banner, index) => <a className="lx-ad-slide" key={banner.id} href={banner.destinationUrl || '#categories'} aria-label={banner.title} style={{ background: ['linear-gradient(115deg,#08183f,#1a3c82 65%,#c18b20)','linear-gradient(115deg,#13204a,#5a337d 65%,#b68a2b)','linear-gradient(115deg,#071c39,#14606b 65%,#c18b20)','linear-gradient(115deg,#101b45,#7a3b4e 65%,#d49a25)'][index % 4] }}>
-                {banner.imageUrl && <img src={banner.imageUrl} alt={banner.alt || banner.title} />}
-                <div className="lx-ad-copy"><span>LOGIFYX FEATURED OFFER</span><h2>{banner.title}</h2>{banner.description && <p>{banner.description}</p>}<b>{banner.buttonText || 'Explore now'} <ArrowRight size={16}/></b></div>
-              </a>)}
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("featured")}}>
+          {catalogueAppearance.showFeaturedOffers!==false && homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
+            <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFERS</h2><span aria-hidden="true"/></div>
+            <div className="lx-slider-v2-viewport">
+              <div className="lx-slider-v2-track" style={{ transform: `translate3d(-${activeBanner * 100}%,0,0)` }}>
+                {homepageBanners.map((banner, index) => <a className="lx-slider-v2-slide" key={banner.id} href={banner.destinationUrl || "#customer-care"} aria-label={`Open ${banner.title || "LogifyX featured offer"}`} aria-hidden={index !== activeBanner} tabIndex={index === activeBanner ? 0 : -1}>
+                  <img src={banner.imageUrl.startsWith("/") ? new URL(banner.imageUrl, window.location.origin).href : banner.imageUrl} alt={banner.alt || banner.title || "LogifyX featured offer"} loading={index === activeBanner ? "eager" : "lazy"} decoding="async" />
+                </a>)}
+              </div>
+              {homepageBanners.length > 1 && <>
+                <button type="button" className="lx-slider-v2-arrow lx-slider-v2-prev" aria-label="Previous banner" onClick={() => moveBanner(-1)}>‹</button>
+                <button type="button" className="lx-slider-v2-arrow lx-slider-v2-next" aria-label="Next banner" onClick={() => moveBanner(1)}>›</button>
+                <div className="lx-slider-v2-dots" aria-label="Choose featured banner">
+                  {homepageBanners.map((banner, index) => <button type="button" key={banner.id} aria-label={`Show banner ${index + 1}`} aria-current={index === activeBanner ? "true" : undefined} className={index === activeBanner ? "is-active" : ""} onClick={() => setActiveBanner(index)} />)}
+                </div>
+              </>}
             </div>
-            {homepageBanners.length > 1 && <><button className="lx-ad-arrow prev" onClick={() => setActiveBanner(i => (i - 1 + homepageBanners.length) % homepageBanners.length)} aria-label="Previous banner">‹</button><button className="lx-ad-arrow next" onClick={() => setActiveBanner(i => (i + 1) % homepageBanners.length)} aria-label="Next banner">›</button><div className="lx-ad-dots">{homepageBanners.map((banner,i)=><button key={banner.id} className={i===activeBanner?'active':''} onClick={()=>setActiveBanner(i)} aria-label={`Show banner ${i+1}`}/>)}</div></>}
           </section>}
-          <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
+          </div>
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("quickLinks")}}>
+          {catalogueAppearance.showQuickLinks!==false && catalogueAppearance.quickLinksEnabled!==false && <section className="lx-quick-links" aria-labelledby="lx-quick-links-title">
             <div className="lx-quick-heading"><h2 id="lx-quick-links-title">Quick Links</h2><p>Access all tools and services quickly</p></div>
-            <div className="lx-quick-grid">{quickLinks.map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} onClick={() => {
+            <div className="lx-quick-grid" style={{
+              display:'grid',
+              gridTemplateColumns:catalogueAppearance.quickLinksLayout==='grid-5'?'repeat(5,minmax(0,1fr))':'repeat(4,minmax(0,1fr))',
+              overflowX:undefined,
+              gap:Number(catalogueAppearance.quickLinksGap??12),
+            }}>{quickLinks.filter(item => !(Array.isArray(catalogueAppearance.hiddenBuiltInQuickLinks) && catalogueAppearance.hiddenBuiltInQuickLinks.includes(item.title))).map(item => { const Icon = item.icon; return <button className="lx-quick-card" key={item.title} style={{
+              flex:undefined,
+              minHeight:catalogueAppearance.quickLinksSize==='large'?100:catalogueAppearance.quickLinksSize==='small'?64:80,
+              borderRadius:catalogueAppearance.quickLinksShape==='circle'?999:catalogueAppearance.quickLinksShape==='pill'?999:catalogueAppearance.quickLinksShape==='square'?4:Number(catalogueAppearance.quickLinksRadius??14),
+              background:catalogueAppearance.quickLinksBackground||undefined,color:catalogueAppearance.quickLinksText||undefined,
+              borderColor:catalogueAppearance.quickLinksBorder||undefined,
+              fontSize:Number(catalogueAppearance.quickLinksTextSize??13),
+            }} onClick={() => {
               if (item.title === 'Social Logs') { window.history.pushState({}, '', '/social-logs'); setSocialLogsPage(true); setActiveQuickLink(item); window.scrollTo({ top: 0, behavior: 'instant' }); return; }
               if (['Number History','Order History','Account History'].includes(item.title)) {
                 if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); }
                 return;
               }
               setActiveQuickLink(item);
-            }}><span className="lx-quick-icon"><Icon size={19}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}</div>
-          </section>
+            }}><span className="lx-quick-icon"><Icon size={Number(catalogueAppearance.quickLinksIconSize??19)}/></span><span className="lx-quick-copy"><b>{item.title}</b><small>{item.description}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></button>; })}{(Array.isArray(catalogueAppearance.quickLinks)?catalogueAppearance.quickLinks:[]).filter((link:any)=>link&&link.enabled!==false&&link.name&&link.url).map((link:any)=><a className="lx-quick-card" key={link.id||link.name} style={{
+                flex:catalogueAppearance.quickLinksLayout==='horizontal'?'0 0 220px':undefined,
+                minHeight:catalogueAppearance.quickLinksSize==='large'?100:catalogueAppearance.quickLinksSize==='small'?64:80,
+                borderRadius:catalogueAppearance.quickLinksShape==='circle'?999:catalogueAppearance.quickLinksShape==='pill'?999:catalogueAppearance.quickLinksShape==='square'?4:Number(catalogueAppearance.quickLinksRadius??14),
+                background:catalogueAppearance.quickLinksBackground||undefined,color:catalogueAppearance.quickLinksText||undefined,
+                borderColor:catalogueAppearance.quickLinksBorder||undefined,
+                fontSize:Number(catalogueAppearance.quickLinksTextSize??13),
+              }} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.imageUrl&&/^https:\/\//i.test(String(link.imageUrl))?<img src={link.imageUrl} alt="" loading="lazy" style={{width:Number(catalogueAppearance.quickLinksIconSize??28),height:Number(catalogueAppearance.quickLinksIconSize??28),objectFit:"contain",borderRadius:6}}/>:(link.icon||"✦")}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
+          </section>}
+          </div>
+          {products.some(product => product.supplierId === 'surepluglogs' && product.published !== false) && <div className="lx-home-section lx-sureplug-storefront" aria-labelledby="lx-sureplug-products-title">
+            <section className="shop-section lx-catalogue-dark" style={{paddingTop:24,paddingBottom:28}}>
+              <div className="section-heading">
+                <div>
+                  <div className="eyebrow dark-eyebrow"><span /> MORE DIGITAL ACCOUNTS</div>
+                  <h2 id="lx-sureplug-products-title">Digital Accounts &amp; Products</h2>
+                  <p>Explore more digital products, all in one place.</p>
+                </div>
+                <div className="catalog-note">SUREPLUGLOGS <b>{products.filter(product => product.supplierId === 'surepluglogs' && product.published !== false).length} PRODUCTS</b></div>
+              </div>
+              <div className="product-grid">
+                {products.filter(product => product.supplierId === 'surepluglogs' && product.published !== false).map(product => {
+                  const Icon = product.icon || Package;
+                  const stock = Math.max(0, Number(product.availableStock) || 0);
+                  return <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
+                    <div className="lx-product-image-box">
+                      {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>}
+                    </div>
+                    <div className="product-info lx-catalogue-info">
+                      <div className="product-category">{product.category.toUpperCase()}</div>
+                      <h3>{product.name}</h3>
+                      {product.description && <p className="lx-product-description">{product.description}</p>}
+                      <div className="lx-product-pricing"><strong>{product.pricingPending ? 'Pricing being confirmed' : money(product.price)}</strong></div>
+                      <div className={'lx-stock-label '+(stock===0?'is-out':stock<=3?'is-low':'is-available')}>{stock===0?'Out of Stock':stock+' available'}</div>
+                      <button type="button" className="lx-product-buy" disabled={stock<1 || product.pricingPending===true} onClick={event => {event.stopPropagation();if(stock>0 && !product.pricingPending)setSelectedProduct(product);}}>{product.pricingPending?'Purchasing unavailable':stock<1?'Out of Stock':'Buy Now'}</button>
+                    </div>
+                  </article>;
+                })}
+              </div>
+            </section>
+          </div>}
+          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("extraServices")}}>
           
-          <div className="approved-section-heading" id="categories"><h2>Shop by Category</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
+          {catalogueAppearance.showExtraServices!==false && <><div className="approved-section-heading" id="categories"><h2>Explore Our Extra Services</h2><a href="#shop">View All Categories <ArrowRight size={15}/></a></div>
           <div className="approved-category-grid">
-            <button onClick={() => {setCategory("Creative tools");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-creative"><Globe/></span><b>Creative Tools</b><small>Canva Pro · CapCut Pro</small></button>
-            <button onClick={() => {setCategory("Productivity");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-productivity"><Code2/></span><b>Productivity</b><small>Microsoft 365</small></button>
-            <button onClick={() => {setCategory("Streaming");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-streaming"><Headphones/></span><b>Streaming</b><small>Spotify · YouTube</small></button>
-            <button onClick={() => {setCategory("Telegram Premium");document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});}}><span className="category-art art-telegram"><Radio/></span><b>Premium Gifts</b><small>Telegram Premium</small></button>
+            <a href="/website-design" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/website-design'); setActiveQuickLink(quickLinks.find(item => item.title === 'Website Design')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-creative"><Globe/></span><b>Website Design</b><small>Custom Websites • Landing Pages</small></a>
+            <a href="/online-store" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/online-store'); setActiveQuickLink(quickLinks.find(item => item.title === 'Online Store Setup')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-productivity"><ShoppingBag/></span><b>Online Store Setup</b><small>E-commerce • WhatsApp Store</small></a>
+            <a href="/business-verification" onClick={(event) => { event.preventDefault(); window.history.pushState({}, '', '/business-verification'); setActiveQuickLink(quickLinks.find(item => item.title === 'Business Verification')!); window.scrollTo({ top: 0, behavior: 'instant' }); }}><span className="category-art art-streaming"><BadgeCheck/></span><b>Business Verification</b><small>Verified Badge • CAC Check</small></a>
+          </div></>}
           </div>       </section>
-        <section className="trust-strip lx-approved-features" id="benefits">
+        <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices","trustStrip"]).indexOf("trustStrip")}}>{catalogueAppearance.showTrustStrip!==false && <section className="trust-strip lx-approved-features" id="benefits">
           <div>
             <ShieldCheck />
             <span>
@@ -594,9 +847,46 @@ function App() {
               <small>We're here to help</small>
             </span>
           </div>
-        </section>
+        </section>}</div>
 
-        <section className="shop-section" id="shop">
+        <section className={`shop-section lx-catalogue-dark lx-catalogue-bg-${catalogueAppearance.background} lx-catalogue-size-${catalogueAppearance.cardSize} lx-catalogue-card-${catalogueAppearance.cardStyle} lx-catalogue-image-${catalogueAppearance.imageSize} lx-catalogue-layout-${catalogueAppearance.layout} lx-catalogue-button-${catalogueAppearance.buttonColor} ${catalogueAppearance.showDescription ? '' : 'lx-hide-description'} ${catalogueAppearance.showRatings ? '' : 'lx-hide-rating'} ${catalogueAppearance.showBadges ? '' : 'lx-hide-badges'} ${catalogueAppearance.showSearch===false?'lx-hide-search':''} ${catalogueAppearance.showCategories===false?'lx-hide-categories':''}`} id="shop" style={{
+          '--lx-catalogue-columns': catalogueAppearance.desktopColumns ?? 4,
+          '--lx-catalogue-tablet-columns': catalogueAppearance.tabletColumns ?? 3,
+          '--lx-catalogue-mobile-columns': catalogueAppearance.mobileColumns ?? 2,
+          '--lx-store-page-bg': catalogueAppearance.pageBackground || '#071326',
+          '--lx-store-card-bg': catalogueAppearance.cardBackground || '#ffffff',
+          '--lx-store-card-border': catalogueAppearance.cardBorder || '#e5eaf1',
+          '--lx-store-product-name': catalogueAppearance.productName || '#172b49',
+          '--lx-store-description': catalogueAppearance.descriptionColor || '#667085',
+          '--lx-store-price': catalogueAppearance.priceColor || '#16834a',
+          '--lx-store-header-bg': catalogueAppearance.headerBackground || '#07111f',
+          '--lx-store-header-text': catalogueAppearance.headerText || '#f8fafc',
+          '--lx-store-search-bg': catalogueAppearance.searchBackground || '#101d2e',
+          '--lx-store-category-active': catalogueAppearance.categoryActive || '#d9a52f',
+          '--lx-store-category-inactive': catalogueAppearance.categoryInactive || '#142338',
+          '--lx-store-out-bg': catalogueAppearance.outOfStockBackground || '#e7eaf0',
+          '--lx-store-badge-bg': catalogueAppearance.badgeBackground || '#f6ca58',
+          '--lx-store-footer-bg': catalogueAppearance.footerBackground || '#071a35',
+          '--lx-store-buy-bg': catalogueAppearance.buyBackground || '#16834a',
+          '--lx-store-buy-text': catalogueAppearance.buyText || '#ffffff',
+          '--lx-store-old-price': catalogueAppearance.oldPriceColor || '#8293a8',
+          '--lx-store-buy-radius': (catalogueAppearance.buyButtonRadius ?? 9) + 'px',
+          '--lx-store-bottom-bg': catalogueAppearance.bottomNavBackground || '#07111f',
+          '--lx-store-bottom-text': catalogueAppearance.bottomNavText || '#9fb0c5',
+          '--lx-store-bottom-active': catalogueAppearance.bottomNavActive || '#63e28f',
+          '--lx-store-card-radius': (catalogueAppearance.cardRadius ?? 16) + 'px',
+          '--lx-store-card-gap': (catalogueAppearance.cardGap ?? 14) + 'px',
+          '--lx-store-card-padding': (catalogueAppearance.cardPadding ?? 14) + 'px',
+          '--lx-store-image-height': (catalogueAppearance.imageHeight ?? 150) + 'px',
+          '--lx-store-title-size': (catalogueAppearance.productTitleSize ?? 15) + 'px',
+          '--lx-store-card-min-height': catalogueAppearance.cardHeight === 'short' ? '280px' : catalogueAppearance.cardHeight === 'tall' ? '390px' : '330px',
+          '--lx-store-image-ratio': catalogueAppearance.imageRatio === '16:9' ? '16 / 9' : catalogueAppearance.imageRatio === '4:3' ? '4 / 3' : catalogueAppearance.imageRatio === 'wide' ? '2 / 1' : '1 / 1'
+        } as React.CSSProperties}>
+          {!catalogueAppearance.storeEnabled ? (
+            <div className="empty-state"><Package size={28}/><h3>Store temporarily unavailable</h3><p>{catalogueAppearance.maintenanceMessage || "Our store is being updated. Please check back shortly."}</p></div>
+          ) : !catalogueAppearance.catalogueEnabled ? (
+            <div className="empty-state"><Package size={28}/><h3>Catalogue temporarily unavailable</h3><p>{catalogueAppearance.maintenanceMessage || "The catalogue is temporarily unavailable."}</p></div>
+          ) : <>
           <div className="section-heading">
             <div>
               <div className="eyebrow dark-eyebrow">
@@ -610,30 +900,30 @@ function App() {
               </p>
             </div>
             <div className="catalog-note">
-              THE CATALOGUE <b>08 LISTINGS</b>
+              THE CATALOGUE <b>{String(publishedProducts.length).padStart(2, '0')} LISTINGS</b>
             </div>
           </div>
           <div className="shop-layout">
-            <aside className="sidebar">
+            <aside className="sidebar" style={{display:catalogueAppearance.showCategories===false?"none":undefined}}>
               <div className="side-title">
                 SHOP BY CATEGORIES <span>+</span>
               </div>
-              {categories.map(item => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.name}
-                    className={
-                      category === item.name ? 'category active' : 'category'
-                    }
-                    onClick={() => setCategory(item.name)}
-                  >
-                    <Icon size={17} />
-                    <span>{item.name}</span>
-                    <small>{item.count}</small>
-                  </button>
-                );
-              })}
+              <div className={`lx-category-options lx-category-layout-${['chips','grid','list','horizontal-scroll'].includes(catalogueAppearance.categoryLayout) ? catalogueAppearance.categoryLayout : 'list'}`}>
+                {categories.map(item => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.name}
+                      className={category === item.name ? 'category active' : 'category'}
+                      onClick={() => setCategory(item.name)}
+                    >
+                      <Icon size={17} />
+                      <span>{item.name}</span>
+                      <small>{item.count}</small>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="sidebar-promo">
                 <div className="promo-star">✳</div>
                 <b>
@@ -644,23 +934,23 @@ function App() {
                 <p>
                   Explore resources designed to move your next project forward.
                 </p>
-                <a href="#shop">
-                  Browse all <ArrowRight size={14} />
+                <a href="#shop">                  Browse all <ArrowRight size={14} />
                 </a>
               </div>
             </aside>
             <div className="catalog">
               <div className="catalog-toolbar">
-                <label className="search-box">
+                <label className="search-box" style={{display:catalogueAppearance.showSearch===false?"none":undefined}}>
                   <Search size={18} />
                   <input
                     id="product-search"
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    placeholder="Search subscriptions and services..."
+                    placeholder="Search products..."
                   />
                   <kbd>⌕</kbd>
                 </label>
+                <label className="lx-mobile-filter" aria-label="Filter products" style={{display:catalogueAppearance.showCategories===false?"none":undefined}}><Filter size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option value="All products">Filter products</option>{categories.filter(item=>item.name!=='All products').map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14}/></label>
                 <label className="sort-box">
                   <Filter size={15} />
                   <span>Sort:</span>
@@ -675,47 +965,43 @@ function App() {
                   <ChevronDown size={14} />
                 </label>
               </div>
-              <div className="results-line">
-                <span>
-                  SHOWING <b>{filtered.length.toString().padStart(2, '0')}</b>{' '}
-                  PRODUCTS
-                </span>
-                <span>{category.toUpperCase()}</span>
-
+              <div className="results-line lx-catalogue-results">
+                <span>Showing <b>{filtered.length}</b> of <b>{publishedProducts.length}</b> products</span>
+                <span>Sort: {sort === 'featured' ? 'Featured' : sort === 'az' ? 'Name A–Z' : sort === 'za' ? 'Name Z–A' : 'Top rated'}</span>
               </div>
-              {filtered.length ? (
+              {productsLoading ? (
+                <div className="empty-state"><Package size={28}/><h3>Loading catalogue…</h3><p>Fetching the latest published products.</p></div>
+              ) : productsError ? (
+                <div className="empty-state"><Package size={28}/><h3>Catalogue unavailable</h3><p>{productsError}</p></div>
+              ) : filtered.length ? (
                 <div className="product-grid">
                   {filtered.map((product, index) => {
                     const Icon = product.icon;
+                    const stock = Math.max(0, Number(product.availableStock) || 0);
+                    const discount = product.oldPrice && product.oldPrice > product.price ? Math.round((product.oldPrice - product.price) / product.oldPrice * 100) : 0;
                     return (
-                      <article className="product-card" key={product.id}>
-                        <div
-                          className={'product-visual visual-' + product.tone}
-                        >
-                          <span className="product-tag">{product.tag}</span>
-                          {product.badge && (
-                            <span className="product-badge">
-                              {product.badge}
-                            </span>
-                          )}
-                          {product.imageUrl ? <img src={product.imageUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }} /> : <div className="visual-symbol">
-                            <Icon size={43} strokeWidth={1.15} />
-                          </div>}
-                          <span className="visual-index">
-                            LX / 0{index + 1}
-                          </span>
+                      <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
+                        <div className="lx-product-image-box">
+                          {catalogueAppearance.showBadges!==false && product.badge && <span className="product-badge lx-product-admin-badge">{product.badge}</span>}
+                          {catalogueAppearance.showProductImage!==false && (product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="lx-product-placeholder"><Icon size={42} strokeWidth={1.2}/></div>)}
                         </div>
-                        <div className="product-info">
-                          <div className="product-category">
-                            {product.category.toUpperCase()}{' '}
-                            <span>
-                              <Star size={12} fill="currentColor" />{' '}
-                              {product.rating}
-                            </span>
+                        <div className="product-info lx-catalogue-info">
+                          {catalogueAppearance.showCategory!==false && <div className="product-category">{product.category.toUpperCase()}</div>}
+                          {catalogueAppearance.showProductName!==false && <h3>{product.name}</h3>}
+                          {catalogueAppearance.showDuration!==false && product.duration && <div className="lx-product-duration">{product.duration}</div>}
+                          {catalogueAppearance.showWarranty!==false && product.warranty && <div className="lx-product-warranty">{product.warranty}</div>}
+                          {catalogueAppearance.showDescription!==false && <p className="lx-product-description">{product.description}</p>}
+                          {catalogueAppearance.showRatings!==false && Number(product.rating) > 0 && <div className="lx-product-rating" aria-label={'Rated '+product.rating+' out of 5'}><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</div>}
+                          <div className="lx-product-pricing" style={{display:catalogueAppearance.showPrice===false?"none":undefined}}>
+                            <strong>{money(product.price)}</strong>
+                            {catalogueAppearance.showOldPrice!==false && product.oldPrice && product.oldPrice > product.price && <><del>{money(product.oldPrice)}</del><span className="lx-discount">{discount}% OFF</span></>}
                           </div>
-                          <h3>{product.name}</h3>
-                          <p>{product.description}</p>
-                          <div className="product-bottom lx-product-bottom"><button type="button" className="lx-view-details" onClick={() => setSelectedProduct(product)} aria-label={`View details for ${product.name}`}>View details <ArrowRight size={14}/></button></div>
+                          {catalogueAppearance.showQuantity!==false && catalogueAppearance.stockDisplay!=='hidden' && <div className={'lx-stock-label '+(stock===0?'is-out':stock<=Number(catalogueAppearance.lowStockLevel||3)?'is-low':'is-available')}>
+                            {stock===0?(catalogueAppearance.outOfStockText||'Out of Stock'):catalogueAppearance.stockDisplay==='in-stock'?'In Stock':catalogueAppearance.stockDisplay==='low-stock'?(stock<=Number(catalogueAppearance.lowStockLevel||3)?'Only '+stock+' left':'In Stock'):stock+' available'}
+                          </div>}
+                          {catalogueAppearance.showBuyButton!==false && <button type="button" className="lx-product-buy" disabled={stock<1} onClick={event => {event.stopPropagation();if(stock>0)setSelectedProduct(product);}}>
+                            {stock<1?(catalogueAppearance.notifyMeText||catalogueAppearance.outOfStockText||'Out of Stock'):(catalogueAppearance.buyButtonText||'Buy Now')}
+                          </button>}
                         </div>
                       </article>
                     );
@@ -725,7 +1011,7 @@ function App() {
                 <div className="empty-state">
                   <Search size={28} />
                   <h3>No matching products</h3>
-                  <p>Try another search or choose a different category.</p>
+                  <p>{catalogueAppearance.emptyCatalogueMessage || 'Try another search or choose a different category.'}</p>
                   <button
                     onClick={() => {
                       setQuery('');
@@ -742,44 +1028,61 @@ function App() {
               </div>
             </div>
           </div>
+          </>}
+
         </section>
 
       </main>
+      {Boolean(accountUser) && !adminAllowed && !adminRoute && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+        <button type="button" className={customerRoute==='home'?'active':''} aria-current={customerRoute==='home'?'page':undefined} onClick={()=>navigateCustomer('home')}><Home size={18}/><small>Home</small></button>
+        <button type="button" className={customerRoute==='catalogue'?'active':''} aria-current={customerRoute==='catalogue'?'page':undefined} onClick={()=>navigateCustomer('catalogue')}><Package size={18}/><small>Catalogue</small></button>
+        <button type="button" className={customerRoute==='cart'?'active':''} aria-current={customerRoute==='cart'?'page':undefined} onClick={()=>navigateCustomer('cart')}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
+        {accountUser ? <><button type="button" className={customerRoute==='orders'?'active':''} aria-current={customerRoute==='orders'?'page':undefined} onClick={()=>navigateCustomer('orders')}><History size={18}/><small>Orders</small></button><button type="button" className={customerRoute==='account'?'active':''} aria-current={customerRoute==='account'?'page':undefined} onClick={()=>navigateCustomer('account')}><UserRound size={18}/><small>Account</small></button></> : <button type="button" onClick={()=>{setAuthMode('signin');setAuthError('');setAuthOpen(true);}}><UserRound size={18}/><small>Sign In</small></button>}
+      </nav>}
 
-
-        <section className="lx-customer-care" id="customer-care"><div><span>CUSTOMER CARE</span><h2>Customer Care - Ads and Promotions</h2><p>Need assistance, want to learn more, or have a question about LogifyX? Our team is ready to help.</p></div><div className="lx-care-actions"><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Get Help</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Learn more about LogifyX',detail:'LogifyX brings digital tools and services together in one organised marketplace. Explore the quick links and catalogue to learn what is available.'})}>Learn About</button><button onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'Ask our team a question',detail:'Send your question to the LogifyX support team. Sign in to continue to account support.'})}>Ask Questions</button><button onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Chat with Us</button></div></section>
-      <footer id="footer" className="lx-site-footer">
+        <section className="lx-customer-care" id="customer-care">
+        <div className="lx-care-heading">
+          <div className="lx-care-ornament" aria-hidden="true"><span></span><i><Headphones size={28}/></i><span></span></div>
+          <h2>Customer Care - Ads and Promotions</h2>
+          <p>Need help with an ad, a promotion, or your order? Our team is here to<br className="lx-care-desktop-break"/> make shopping, selling and support on LogifyX simple and stress-free.</p>
+        </div>
+        <div className="lx-care-actions">
+          <button type="button" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}><i><LifeBuoy size={30}/></i><span><b>Get Help</b><small>Instant support &amp; answers</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Guides, ads & promotions',detail:'Learn more about LogifyX, our services, advertising and promotions. Explore the marketplace or contact our team for guidance.'})}><i><BookOpen size={30}/></i><span><b>Learn About</b><small>Guides, ads &amp; promotions</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'FAQs and quick replies',detail:'Browse answers to common questions or send your question to the LogifyX support team. Sign in to continue to account support.'})}><i><MessageCircle size={30}/></i><span><b>Ask Questions</b><small>FAQs and quick replies</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+          <button type="button" onClick={() => { setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}><i className="lx-care-chat-icon"><Headphones size={30}/><em></em></i><span><b>Chat with Us</b><small>Talk to our care team</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
+        </div>
+      </section>
+      {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
-            <a className="brand footer-brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-              <span className="brand-mark">L<span>.</span></span>
-              <span className="brand-word">LOGIFY<span>X</span><small>DIGITAL MARKETPLACE</small></span>
+            <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+              <img src="/logifyx-official.png" alt="LogifyX" />
             </a>
-            <p>Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.</p>
-            <span className="lx-footer-location">Built for customers in Nigeria <b>·</b> Prices in ₦ Naira</span>
+            <p>{catalogueAppearance.footerDescription || 'Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.'}</p>
+            {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.some((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||'')))&&<nav className="lx-footer-links" aria-label="Social media">{catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>}
           </div>
-          <nav className="lx-footer-links" aria-label="Shop links">
+          <nav className="lx-footer-links" aria-label="Explore">
             <h3>Explore</h3>
             <a href="#home">Home</a>
             <a href="#categories">Services</a>
             <a href="#shop">Marketplace</a>
             <a href="#social-logs">LogifyX Catalogue</a>
           </nav>
-          <nav className="lx-footer-links" aria-label="Customer support links">
+          <nav className="lx-footer-links" aria-label="Customer care">
             <h3>Customer care</h3>
             <a href="#customer-care">Get support</a>
+             <a href="mailto:support@logifyx.xyz">support@logifyx.xyz</a>
             <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Contact our team</a>
-            <a href="#footer" onClick={() => { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}>My account</a>
+            <a href="/account" onClick={event => { event.preventDefault(); navigateCustomer('account'); }}>My account</a>
           </nav>
         </div>
-        <div className="lx-footer-bottom">
-          <span>© 2026 LogifyX. All rights reserved.</span>
-          <span>Secure shopping <b>·</b> Made for what’s next ✳</span>
-        </div>
-      </footer>
+        <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
+      </footer>}
 
       {activeQuickLink && (
-        <ServicePanel
+        <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading service catalogue…</section>}><ServicePanel
+          key={activeQuickLink.title}
           isPage={socialLogsPage && activeQuickLink.title === 'Social Logs'}
           isLoggedIn={Boolean(accountUser)}
           onPurchaseLogs={purchaseSocialLog}
@@ -791,20 +1094,21 @@ function App() {
             if (accountUser) { setWalletTab(false); setSupportTab(false); setAccountOpen(true); }
             else { setAuthMode('signin'); setAuthOpen(true); }
           }}
-          onSupport={() => {
+          onSupport={(serviceType) => {
+            if (serviceType) setInitialSupportMessage('Hello LogifyX team, I am interested in ' + activeQuickLink.title + ': ' + serviceType + '. Please share the requirements and quotation.');
             setActiveQuickLink(null); setWalletTab(false); setSupportTab(true);
             if (accountUser) setAccountOpen(true);
             else { setAuthMode('signin'); setAuthOpen(true); }
           }}
-        />
+        /></Suspense>
       )}
       {selectedProduct && (
         <div className="drawer-backdrop lx-panel-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}>
           <section className="lx-service-panel lx-product-panel" role="dialog" aria-modal="true" aria-labelledby="lx-product-title" onClick={event => event.stopPropagation()}>
             <button className="lx-panel-close" type="button" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X size={20}/></button>
-            <span className="lx-panel-eyebrow">PRODUCT DETAILS</span><h2 id="lx-product-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p>
-            <div className="lx-product-price">{money(selectedProduct.price)}{selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>
-            {selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">Out of stock</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); setCartOpen(true); }}>Add to cart <ShoppingBag size={16}/></button>}
+            <span className="lx-panel-eyebrow">PRODUCT DETAILS</span>{catalogueAppearance.showProductName!==false && <h2 id="lx-product-title">{selectedProduct.name}</h2>}{catalogueAppearance.showDescription!==false && <p>{selectedProduct.description}</p>}
+            {catalogueAppearance.showPrice!==false && <div className="lx-product-price">{selectedProduct.pricingPending ? 'Pricing being confirmed' : money(selectedProduct.price)}{catalogueAppearance.showOldPrice!==false && selectedProduct.oldPrice ? <del>{money(selectedProduct.oldPrice)}</del> : null}</div>}
+            {catalogueAppearance.showBuyButton!==false && (selectedProduct.pricingPending ? <span className="product-out-of-stock">Purchasing unavailable while pricing is confirmed</span> : selectedProduct.availableStock === undefined || Number(selectedProduct.availableStock) < 1 ? <span className="product-out-of-stock">{catalogueAppearance.outOfStockText||'Out of stock'}</span> : <button className="lx-panel-primary" onClick={() => { addToCart(selectedProduct.id); setSelectedProduct(null); navigateCustomer('cart'); }}>{catalogueAppearance.buyButtonText||'Add to cart'} <ShoppingBag size={16}/></button>)}
           </section>
         </div>
       )}
@@ -831,15 +1135,16 @@ function App() {
             ) : (
               <>
                 <form onSubmit={submitAuth} style={{ display: 'grid', gap: 12 }}>
+                  {authError && <p role="alert" aria-live="assertive" style={{ margin: 0, padding: '11px 13px', borderRadius: 10, border: '1px solid #f0c4c4', background: '#fff4f4', color: '#a32626', fontSize: 13, lineHeight: 1.45 }}>{authError}</p>}
                   {authMode === 'signup' && <input required autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} placeholder="Full name" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />}
-                  <input required type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
-                  <div className="lx-password-field"><input required type={showAuthPassword ? 'text' : 'password'} {...(authMode === 'signup' ? { minLength: 8 } : {})} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder={authMode === 'signin' ? "Password" : "Password (at least 8 characters)"} /><button type="button" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} onClick={() => setShowAuthPassword(value => !value)}>{showAuthPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
+                  <input required type="email" autoComplete="email" value={authEmail} onChange={event => { setAuthError(''); setAuthEmail(event.target.value); }} placeholder="Email address" style={{ padding: 13, border: '1px solid #d8e0e9', borderRadius: 10 }} />
+                  <div className="lx-password-field"><input required type={showAuthPassword ? 'text' : 'password'} {...(authMode === 'signup' ? { minLength: 8 } : {})} autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => { setAuthError(''); setAuthPassword(event.target.value); }} placeholder={authMode === 'signin' ? "Password" : "Password (at least 8 characters)"} /><button type="button" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} onClick={() => setShowAuthPassword(value => !value)}>{showAuthPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
                   {authMode === 'signin' && <button type="button" onClick={() => setRecoveryMode('request')} style={{ justifySelf: 'end', border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>Forgot password?</button>}
                   <button disabled={authBusy} type="submit" style={{ padding: 14, border: 0, borderRadius: 10, background: '#102746', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
                 </form>
                 <p style={{ textAlign: 'center', color: '#68778b', fontSize: 13, margin: '18px 0 0' }}>
                   {authMode === 'signin' ? 'New to LogifyX?' : 'Already have an account?'}{' '}
-                  <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
+                  <button type="button" onClick={() => { setAuthError(''); setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); }} style={{ border: 0, background: 'none', color: '#a77b32', fontWeight: 700, cursor: 'pointer' }}>{authMode === 'signin' ? 'Create account' : 'Sign in'}</button>
                 </p>
               </>
             )}
@@ -868,14 +1173,14 @@ function App() {
           </section>
         </div>
       )}
-      {accountOpen && accountUser && <AccountDashboard user={accountUser} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountUser?.email?.trim().toLowerCase() === 'deprinxc21@gmail.com' ? 'storefront' : 'dashboard'} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); }} />}
+      {accountOpen && accountUser && <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading your account…</section>}><AccountDashboard key={accountInitialTab} user={accountUser} initialSupportMessage={initialSupportMessage} initialTab={supportTab ? 'support' : walletTab ? 'wallet' : accountInitialTab} onOpenService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) { setAccountOpen(false); setWalletTab(false); setSupportTab(false); setActiveQuickLink(service); } }} onClose={() => { setAccountOpen(false); setWalletTab(false); setSupportTab(false); navigateCustomer('home'); }} /></Suspense>}
       {notice && (
         <div className="toast">
           <Check size={16} /> {notice}
         </div>
       )}
       {cartOpen && (
-        <div className="drawer-backdrop" onClick={() => setCartOpen(false)}>
+        <div className="drawer-backdrop" onClick={() => navigateCustomer('catalogue')}>
           <aside className="cart-drawer" onClick={e => e.stopPropagation()}>
             <div className="drawer-head">
               <div>
@@ -884,7 +1189,7 @@ function App() {
                   Shopping bag <i>({cartCount})</i>
                 </h2>
               </div>
-              <button aria-label="Close bag" onClick={() => setCartOpen(false)}>
+              <button aria-label="Close bag" onClick={() => navigateCustomer('catalogue')}>
                 <X />
               </button>
             </div>
@@ -949,24 +1254,13 @@ function App() {
             ) : (
               <div className="cart-empty">
                 <BadgeCheck size={36} style={{ color: accountUser ? "#198754" : "#8793a4" }} />
-                {accountUser ? (
-                  <>
-                    <h3>You're successfully signed in{accountUser.name ? `, ${accountUser.name}` : ''}.</h3>
-                    <p>Your LogifyX account is active. Your shopping bag is currently empty.</p>
-                    <span className="cart-signed-in" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 20, background: "#eaf7ef", color: "#187344", fontSize: 11, fontWeight: 800 }}><Check size={14} /> Signed in{accountUser.email ? ` as ${accountUser.email}` : ''}</span>
-                  </>
-                ) : (
-                  <>
-                    <h3>Your bag is waiting.</h3>
-                    <p>Add something useful to get started.</p>
-                  </>                )}
+                <>
+                  <h3>Your shopping bag is empty.</h3>
+                  <p>Add a product to your bag to see its quantity, total and checkout options here.</p>
+                </>
                 <button
                   className="button button-gold"
-                  onClick={() => {
-                    setCartOpen(false);
-                    document
-                      .getElementById('shop')
-                      ?.scrollIntoView({ behavior: 'smooth' });                  }}
+                  onClick={() => navigateCustomer('catalogue')}
                 >
                   Explore products
                 </button>

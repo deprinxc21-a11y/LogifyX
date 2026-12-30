@@ -1,9 +1,9 @@
+import { getRecord, TABLES } from '../_lib/appwrite.js';
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
 const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
-const SERVER_ID = '1';
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 const money = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
-const retailPrice = (value: unknown) => { const cost=money(value); const margin=Math.max(0,Math.min(99.99,money(process.env.NUMBERS_MARGIN_PERCENT ?? process.env.NUMBERS_MARKUP_PERCENT ?? 30))); return cost>0 ? Math.ceil(cost/(1-margin/100)) : 0; };
+const retailPrice = (value: unknown, markup: number) => { const cost=money(value); return cost>0 ? Math.ceil(cost*(1+markup/100)) : 0; };
 const failure = (reason: string, message: string, extra: Record<string, unknown> = {}) => ({ available: false, reason, message, servers: [], alternatives: [], ...extra });
 
 export default async function handler(request: Request, response: ApiResponse) {
@@ -13,6 +13,10 @@ export default async function handler(request: Request, response: ApiResponse) {
   const country = url.searchParams.get('country')?.trim() || '';
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
+  const serverId = url.searchParams.get('serverId') === '2' || url.searchParams.get('server') === 'logifyx:2' ? '2' : '1';
+  const marginRecord = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers').catch(() => null);
+  const marginPercent = marginRecord?.scope === 'numbers_margin' ? Number(marginRecord.marginPercent) : 35;
+  if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) { response.status(200).json(failure('PRICING_NOT_CONFIGURED', 'Number pricing is being configured. Please try again later.')); return; }
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) { response.status(200).json(failure('PROVIDER_DOWN', 'Number provider is not configured. Please try again later.')); return; }
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` };
@@ -28,12 +32,12 @@ export default async function handler(request: Request, response: ApiResponse) {
     return payload;
   };
   try {
-    const countriesPayload: any = await getJson('/numbers/countries?server_id=' + SERVER_ID);
+    const countriesPayload: any = await getJson('/numbers/countries' + (serverId === '2' ? '?server_id=2' : ''));
     const countries = Array.isArray(countriesPayload?.data) ? countriesPayload.data : [];
     const countryRow = countries.find((row: any) => String(row.id) === country || normalize(row.short) === normalize(country) || normalize(row.name) === normalize(country));
     if (!countryRow) { response.status(200).json(failure('NO_STOCK', 'This country is not currently supported by the number provider.', { country, service })); return; }
 
-    const servicesPayload: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)));
+    const servicesPayload: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(countryRow.id)));
     const serviceRows = Array.isArray(servicesPayload?.data) ? servicesPayload.data : [];
     const serviceRow = serviceRows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
     if (!serviceRow) {
@@ -41,15 +45,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const candidate of countries) {
         if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
         try {
-          const list: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)));
+          const list: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'This service is not listed for the selected country right now.', {
@@ -58,22 +62,22 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    const quotePath = '/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id));
+    const quotePath = '/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id));
     const quote: any = await getJson(quotePath);
     if (quote.__outOfStock) {
       const alternatives: any[] = [];
       for (const candidate of countries) {
         if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
         try {
-          const list: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)));
+          const list: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => normalize(row.service_name) === normalize(serviceRow.service_name) || String(row.service_id) === String(serviceRow.service_id));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip an unavailable alternative; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
@@ -89,15 +93,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const candidate of countries) {
         if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
         try {
-          const list: any = await getJson('/numbers/services?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)));
+          const list: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => normalize(row.service_name) === normalize(serviceRow.service_name) || String(row.service_id) === String(serviceRow.service_id));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?server_id=' + SERVER_ID + '&country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
-          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price) });
+          if (stock > 0) alternatives.push({ id: String(candidate.id), name: String(candidate.name), stock, price: retailPrice(d.price, marginPercent) });
         } catch { /* skip unavailable alternatives; never invent stock */ }
       }
       response.status(200).json(failure('NO_STOCK', 'No numbers are available for this country and service right now.', {
@@ -111,23 +115,24 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(200).json(failure('PROVIDER_DOWN', 'The provider returned an invalid live price. Please try again later.'));
       return;
     }
-    const customerPrice = retailPrice(providerPrice);
+    const customerPrice = retailPrice(providerPrice, marginPercent);
     response.status(200).json({
       available: true, reason: null, country: countryRow.name, countryId: String(countryRow.id),
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
       servers: [
-        { id: 'logifyx:1', provider: 'logifyx', name: 'LogifyX Server 1', serverId: 1, available: true, enabled: true, stock: count, price: customerPrice, currency: 'NGN', speed: 'Instant', successRate: null },
-        { id: 'logifyx:2', provider: 'logifyx', name: 'LogifyX Server 2', serverId: 2, available: false, enabled: false, disabled: true, stock: 0, price: null, currency: 'NGN', status: 'unavailable', message: 'Service not available at the moment. Please try again later.' }
+        { id: 'logifyx:1', provider: 'logifyx', name: 'LogifyX Server 1', serverId: 1, available: serverId === '1', enabled: serverId === '1', disabled: serverId !== '1', stock: serverId === '1' ? count : 0, price: serverId === '1' ? customerPrice : null, currency: 'NGN', speed: 'Instant', successRate: null },
+        { id: 'logifyx:2', provider: 'logifyx', name: 'LogifyX Server 2', serverId: 2, available: serverId === '2', enabled: serverId === '2', disabled: serverId !== '2', stock: serverId === '2' ? count : 0, price: serverId === '2' ? customerPrice : null, currency: 'NGN', speed: 'Instant', successRate: null }
       ],
-      selectedServerId: 'logifyx:1', count, price: customerPrice, currency: 'NGN',
+      selectedServerId: 'logifyx:' + serverId, count, price: customerPrice, currency: 'NGN',
       alternatives: []
     });
   } catch (error: any) {
     const message = String(error?.message || '');
     const code = String(error?.code || '').toUpperCase();
     const lowBalance = /insufficient|low.?balance|wallet.*(low|insufficient)|balance.*(low|insufficient)|not enough balance/i.test(message) || ['LOW_BALANCE','INSUFFICIENT_BALANCE'].includes(code);
-    response.status(200).json(failure(lowBalance ? 'LOW_BALANCE' : 'PROVIDER_DOWN',
-      lowBalance ? 'This service is temporarily unavailable. Please try another server or try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
-      { retryable: !lowBalance }));
+    console.error('[LogifyX number availability]', { message, code, status: Number(error?.status)||0 });
+    response.status(lowBalance ? 200 : 502).json(failure(lowBalance ? 'LOW_BALANCE' : (code || 'PROVIDER_DOWN'),
+      lowBalance ? 'The provider wallet cannot cover this request. Please try again later.' : 'The number provider is temporarily unavailable. Please try again shortly.',
+      { retryable: !lowBalance, providerStatus: Number(error?.status)||null, providerCode: code || null }));
   }
 }

@@ -40,9 +40,32 @@ export default async function handler(request:Request,response:ApiResponse) {
       const order=await getRecord<StoredRecord>(TABLES.providerOrders,reference);
       if(!order || order.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
       if(order.userId!==user.$id) { response.status(403).json({error:'This payment request belongs to another account.'}); return; }
-      if(order.paymentStatus!=='awaiting_customer_transfer') { response.status(409).json({error:'This payment request has already been submitted or processed.'}); return; }
+      if(order.paymentStatus!=='awaiting_customer_transfer' ||
+        (typeof order.transferReference==='string' && order.transferReference.trim())) {
+        response.status(409).json({error:'A transfer reference has already been submitted or this payment request has been processed.'}); return;
+      }
       const now=new Date().toISOString();
-      await updateRecord(TABLES.providerOrders,reference,{status:'awaiting_verification',paymentStatus:'awaiting_verification',transferReference,transferSubmittedAt:now,updatedAt:now});
+      const db=getTablesDB();
+      const tx=await db.createTransaction({ttl:60});
+      try {
+        await updateRecord(TABLES.providerOrders,reference,{
+          status:'awaiting_verification',paymentStatus:'awaiting_verification',
+          transferReference,transferSubmittedAt:now,updatedAt:now,
+        },tx.$id,{
+          kind:'esim',userId:user.$id,status:order.status,
+          paymentStatus:'awaiting_customer_transfer',transferReference:order.transferReference,
+          updatedAt:order.updatedAt,
+        });
+        await db.updateTransaction({transactionId:tx.$id,commit:true});
+      } catch(error) {
+        try { await db.updateTransaction({transactionId:tx.$id,rollback:true}); } catch {}
+        const latest=await getRecord<StoredRecord>(TABLES.providerOrders,reference);
+        if(!latest || latest.paymentStatus!=='awaiting_customer_transfer' ||
+          (typeof latest.transferReference==='string' && latest.transferReference.trim())) {
+          response.status(409).json({error:'A transfer reference has already been submitted or this payment request has been processed.'}); return;
+        }
+        throw error;
+      }
       response.status(200).json({submitted:true,paymentStatus:'awaiting_verification',message:'Transfer reference submitted. Your eSIM will only be ordered after LogifyX independently confirms the payment.'});
       return;
     }
@@ -66,7 +89,10 @@ export default async function handler(request:Request,response:ApiResponse) {
     if(!plansResponse.ok) { response.status(502).json({error:'The eSIM supplier could not validate this package. Please try again.'}); return; }
     const payload=await plansResponse.json() as any;
     const raw=payload?.data??payload;
-    const plans=Array.isArray(raw)?raw:Array.isArray(raw?.plans)?raw.plans:[];
+    const sourceRows=Array.isArray(raw)?raw:Array.isArray(raw?.plans)?raw.plans:raw?[raw]:[];
+    const plans=sourceRows.flatMap((row:any)=>Array.isArray(row?.packageList)
+      ? row.packageList.map((item:any)=>({...item,locationName:item.locationName??item.locationNetworkList?.[0]?.locationName??row.locationName??row.name,locationCode:item.locationCode??item.location??row.locationCode??''}))
+      : [row]);
     const plan=plans.find((item:any)=>String(item.slug??'')===slug);
     if(!plan) { response.status(409).json({error:'This eSIM package is no longer available. Refresh the catalogue.'}); return; }
 
@@ -76,9 +102,9 @@ export default async function handler(request:Request,response:ApiResponse) {
       response.status(409).json({error:'A valid supplier price is not available for this package.'}); return;
     }
     const margin= saved?.kind==='esim_pricing_settings' && Number.isFinite(Number(saved.marginPercent))
-      ? Math.min(99.99,Math.max(0,Number(saved.marginPercent))) : 25;
+      ? Math.min(99.99,Math.max(0,Number(saved.marginPercent))) : 35;
     const supplierFunds=await checkEsimTradeSupplierFunds(supplierPrice,{product:String(plan.name??plan.packageName??slug),orderReference:'eSIM payment intent'});
-    if(!supplierFunds.sufficient){response.status(503).json({error:'The eSIM supplier wallet cannot cover this package. Please try again later.'});return;}
+    if(!supplierFunds.sufficient){response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',error:'The eSIM supplier wallet cannot cover this package. Please try again later.'});return;}
     const rate=await getRate(saved?.kind==='esim_pricing_settings'?saved:null);
     const amountNgn=Math.ceil((supplierPrice*rate)/(1-margin/100));
     const amountKobo=amountNgn*100;
@@ -111,6 +137,7 @@ export default async function handler(request:Request,response:ApiResponse) {
       message:'Transfer the exact amount using the OPay details. Your eSIM will not be ordered until LogifyX independently confirms your payment.',
     });
   } catch(error) {
+    console.error('[LogifyX eSIM payment intent]', error);
     const message=error instanceof Error?error.message:'Unable to create the eSIM payment request.';
     const status=message.toLowerCase().includes('authentication')?401:500;
     response.status(status).json({error:status===401?'Please sign in to continue.':message});

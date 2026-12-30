@@ -1,4 +1,4 @@
-import { getAuthenticatedUser } from '../_lib/appwrite.js';
+import { getRecord, TABLES } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 const BASE='https://api.xclusiveplugs.com/api/v1';
@@ -8,7 +8,6 @@ export default async function handler(request:Request,response:ApiResponse) {
   response.setHeader?.('Cache-Control','private, no-store, max-age=0');
   if(request.method!=='GET'){response.status(405).json({error:'Method not allowed.'});return;}
   try {
-    await getAuthenticatedUser(request);
     const url=new URL(request.url, 'https://logifyx.invalid');
     const serviceId=url.searchParams.get('serviceId')?.trim()??'';
     const quantity=Number(url.searchParams.get('quantity'));
@@ -33,9 +32,10 @@ export default async function handler(request:Request,response:ApiResponse) {
       response.status(409).json({error:'The selected service price or quantity limits have changed. Refresh and try again.'});return;
     }
     const supplierCostKobo=Math.round(rate*quantity/1000*100);
-    const marginPercent=Number(process.env.BOOST_MARGIN_PERCENT??process.env.BOOST_MARKUP_PERCENT??30);
-    if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>=100)throw new Error('Pricing is temporarily unavailable.');
-    const amountKobo=Math.ceil(supplierCostKobo/(1-marginPercent/100));
+    const savedMargin=await getRecord<any>(TABLES.providerOrders,'pc_margin_boost').catch(()=>null);
+    const marginPercent=savedMargin?.scope==='boost_margin'?Number(savedMargin.marginPercent):35;
+    if(!Number.isFinite(marginPercent)||marginPercent<0||marginPercent>99.99)throw new Error('Pricing is temporarily unavailable.');
+    const amountKobo=Math.ceil(supplierCostKobo*(1+marginPercent/100));
     if(!Number.isSafeInteger(amountKobo)||amountKobo<=0)throw new Error('Pricing is temporarily unavailable.');
     response.status(200).json({serviceId,serviceName:String(service.service_name??''),quantity,amountNaira:amountKobo/100,currency:'NGN'});
   } catch(error) {

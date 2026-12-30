@@ -1,5 +1,5 @@
 import { checkXclusiveSupplierFunds } from '../_lib/supplier-alerts.js';
-import { getAuthenticatedUser } from '../_lib/appwrite.js';
+import { getAuthenticatedUser, getRecord, TABLES } from '../_lib/appwrite.js';
 import {
   reserveProviderOrder,
   markProviderPending,
@@ -11,7 +11,7 @@ import {
 } from '../_lib/provider-wallet.js';
 
 type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name: string, value: string) => void; json: (body: unknown) => void };
-const BASE_URL = 'https://www.xclusiveplugs.com/api/v1';
+const BASE_URL = 'https://api.xclusiveplugs.com/api/v1';
 
 function unwrap(value: any) {
   return value?.data && typeof value.data === 'object' ? value.data : value;
@@ -63,6 +63,14 @@ export default async function handler(request: Request, response: ApiResponse) {
     return;
   }
 
+  // Validate the delivery-encryption secret before reserving funds or dispatching
+  // to the supplier. Otherwise a successful supplier purchase could become
+  // unrecoverable if credentials cannot be encrypted for customer delivery.
+  if (!/^[a-f0-9]{64}$/i.test(process.env.LOGS_DELIVERY_ENCRYPTION_KEY?.trim() ?? '')) {
+    response.status(503).json({ error: 'Secure Social Logs delivery is not configured yet. No wallet funds were reserved.' });
+    return;
+  }
+
   let supplierAttemptStarted = false;
   try {
     // Always re-read live supplier price and stock; never trust browser prices.
@@ -82,7 +90,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
     const category = unwrap(categoryPayload);
     // Enforce the same product-level restriction server-side; category labels alone are not used.
-    const accountAccessListing = /\b(?:accounts?|passwords?|credentials?|cookies?|sessions?|tokens?|inboxes?|mail access|email access|mail password|2fa|otp code|full access|uid\s*\|\s*pass)\b|\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,40}\b(?:logins?|access|credentials?)\b|\b(?:activated|dating)\b.{0,30}\b(?:facebook|instagram|tiktok|twitter|x)\b/i;
+    const accountAccessListing = /\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b.{0,60}\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b|\b(?:logs?|accounts?|logins?|passwords?|credentials?|cookies?|sessions?|tokens?|2fa|otp|full access|mail access)\b.{0,60}\b(?:facebook|instagram|tiktok|twitter|x|telegram|discord|snapchat|linkedin|hotmail|gmail|outlook|icloud|yahoo|twitch)\b/i;
     if (accountAccessListing.test(String(category?.name ?? '') + ' ' + String(category?.description ?? ''))) {
       response.status(403).json({ error: 'This listing is not eligible for purchase through LogifyX.' });
       return;
@@ -95,10 +103,16 @@ export default async function handler(request: Request, response: ApiResponse) {
       response.status(409).json({ error: 'This product does not have enough available stock.' });
       return;
     }
-    // LogifyX Social Logs retail price includes the approved 35% margin.
-    // Round to the nearest whole Naira so the storefront and wallet charge match.
+    // Use the Admin-saved Social Logs markup; never trust a browser-supplied price.
+    const logsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_logs');
+    // Preserve the previously approved 35% Social Logs markup until Admin saves a replacement.
+    const marginPercent = logsMargin?.scope === 'logs_margin' ? Number(logsMargin.marginPercent) : 35;
+    if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 500) {
+      response.status(503).json({ error: 'Social Logs pricing is not configured yet.' });
+      return;
+    }
     const supplierTotalKobo = supplierUnitPriceKobo * quantity;
-    const retailUnitPriceNaira = Math.round((supplierUnitPriceKobo / 100) * 1.35);
+    const retailUnitPriceNaira = Math.round((supplierUnitPriceKobo / 100) * (1 + marginPercent / 100));
     const retailUnitPriceKobo = ngnKobo(retailUnitPriceNaira);
     const customerTotalKobo = retailUnitPriceKobo * quantity;
     if (!Number.isSafeInteger(supplierTotalKobo) || !Number.isSafeInteger(customerTotalKobo)) {
@@ -106,7 +120,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     }
 
     const supplierFunds=await checkXclusiveSupplierFunds(supplierTotalKobo,{product:String(category?.name??'Social Logs'),orderReference:idempotencyKey});
-    if(!supplierFunds.sufficient){response.status(503).json({error:'The supplier wallet cannot cover this order. Your LogifyX wallet was not charged.'});return;}
+    if(!supplierFunds.sufficient){response.status(503).json({code:'SUPPLIER_INSUFFICIENT_FUNDS',reason:'SUPPLIER_INSUFFICIENT_FUNDS',error:'This service is temporarily unavailable. Your LogifyX wallet has not been charged. Please try again shortly.'});return;}
 
     const reservation = await reserveProviderOrder({
       id: idempotencyKey,
@@ -119,7 +133,7 @@ export default async function handler(request: Request, response: ApiResponse) {
         quantity,
         supplierUnitPriceNaira: supplierUnitPriceKobo / 100,
         unitPriceNaira: retailUnitPriceNaira,
-        profitMarginPercent: 35,
+        profitMarginPercent: marginPercent,
         currency: 'NGN',
       },
     });
@@ -177,7 +191,7 @@ export default async function handler(request: Request, response: ApiResponse) {
     // (including idempotency conflicts) remain held for reconciliation.
     const supplierErrorCode = String(payload?.code ?? payload?.error?.code ?? '').toUpperCase();
     const definitiveNoPurchase = upstream.status >= 400 && upstream.status < 500 &&
-      ['INSUFFICIENT_BALANCE', 'VALIDATION_FAILED', 'CATEGORY_NOT_FOUND', 'CATEGORY_UNAVAILABLE', 'INSUFFICIENT_STOCK'].includes(supplierErrorCode);
+      ['INSUFFICIENT_BALANCE', 'VALIDATION_FAILED', 'LOG_CATEGORY_NOT_FOUND', 'OUT_OF_STOCK', 'CATEGORY_NOT_FOUND', 'CATEGORY_UNAVAILABLE', 'INSUFFICIENT_STOCK'].includes(supplierErrorCode);
     if (definitiveNoPurchase) {
       await markProviderFailed(idempotencyKey, 'Supplier explicitly rejected the order before purchase.');
       await releaseProviderReservation(idempotencyKey, 'Supplier returned a documented pre-purchase rejection.');
@@ -241,10 +255,15 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
     const message = error instanceof Error ? error.message : '';
-    const status = message.toLowerCase().includes('insufficient') ? 402 :
+    console.error('[LogifyX Social Logs purchase]', error);
+    const balanceKobo = Number((error as any)?.balanceKobo);
+    const requiredKobo = Number((error as any)?.requiredKobo);
+    const lowBalance = (error as any)?.code === 'LOW_BALANCE' || message.toLowerCase().includes('insufficient');
+    const status = lowBalance ? 402 :
       message.toLowerCase().includes('already associated') || message.toLowerCase().includes('finalized') ? 409 : 500;
     response.status(status).json({
-      error: status === 402 ? 'Your wallet balance is insufficient.' :
+      ...(lowBalance ? { code: 'LOW_BALANCE', reason: 'LOW_BALANCE', balanceKobo, requiredKobo, balanceNaira: balanceKobo / 100, requiredNaira: requiredKobo / 100 } : {}),
+      error: lowBalance ? 'Insufficient wallet balance.' :
         status === 409 ? 'This purchase reference has already been used. Check your order history.' :
         'Social Logs purchase could not be completed.',
     });

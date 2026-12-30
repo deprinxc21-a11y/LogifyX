@@ -12,10 +12,77 @@ export default async function handler(request: Request, response: Res) {
       const records = (await listRecords<PriceRecord>(TABLES.providerOrders))
         .filter(x => x.kind === 'price_control')
         .map(x => ({ ...x, profit: Math.max(0, Number(x.sellingPrice) - Number(x.supplierCost)) }));
-      response.status(200).json({ products: records });
+      const margin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers');
+      const boostMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_boost');
+      const rentalsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_rentals');
+      const logsMargin = await getRecord<any>(TABLES.providerOrders, 'pc_margin_logs');
+      response.status(200).json({ products: records, numbersMarginPercent: margin?.scope === 'numbers_margin' ? Number(margin.marginPercent) : 35, boostMarginPercent: boostMargin?.scope === 'boost_margin' ? Number(boostMargin.marginPercent) : 35, rentalsMarginPercent: rentalsMargin?.scope === 'rentals_margin' ? Number(rentalsMargin.marginPercent) : null, logsMarginPercent: logsMargin?.scope === 'logs_margin' ? Number(logsMargin.marginPercent) : 35 });
       return;
     }
     const body = await request.json() as Record<string, unknown>;
+    if (request.method === 'POST' && body.scope === 'numbers_margin') {
+      const marginPercent = Number(body.marginPercent);
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) {
+        response.status(400).json({ error: 'Enter a profit margin between 0% and 99.99%.' });
+        return;
+      }
+      const id = 'pc_margin_numbers';
+      const now = new Date().toISOString();
+      const existing = await getRecord<any>(TABLES.providerOrders, id);
+      const record = { id, userId: 'admin', kind: 'num_marg', scope: 'numbers_margin', marginPercent, createdAt: String(existing?.createdAt || now), updatedAt: now };
+      if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) } });
+      else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: now, updatedAt: now, payload: JSON.stringify(record) } });
+      response.status(200).json({ numbersMarginPercent: marginPercent });
+      return;
+    }
+    if (request.method === 'POST' && body.scope === 'logs_margin') {
+      const marginPercent = Number(body.marginPercent);
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 500) {
+        response.status(400).json({ error: 'Enter a Social Logs markup between 0% and 500%.' });
+        return;
+      }
+      const id = 'pc_margin_logs';
+      const now = new Date().toISOString();
+      const existing = await getRecord<any>(TABLES.providerOrders, id);
+      const record = { id, userId: 'admin', kind: 'logs', scope: 'logs_margin', marginPercent, createdAt: String(existing?.createdAt || now), updatedAt: now };
+      const data = { userId: 'admin', kind: 'logs', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) };
+      if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      response.status(200).json({ logsMarginPercent: marginPercent });
+      return;
+    }
+    if (request.method === 'POST' && body.scope === 'rentals_margin') {
+      const marginPercent = Number(body.marginPercent);
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) {
+        response.status(400).json({ error: 'Enter a profit margin between 0% and 99.99%.' });
+        return;
+      }
+      const id = 'pc_margin_rentals';
+      const now = new Date().toISOString();
+      const existing = await getRecord<any>(TABLES.providerOrders, id);
+      const record = { id, userId: 'admin', kind: 'rent_marg', scope: 'rentals_margin', marginPercent, createdAt: String(existing?.createdAt || now), updatedAt: now };
+      const data = { userId: 'admin', kind: 'rent_marg', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) };
+      if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      response.status(200).json({ rentalsMarginPercent: marginPercent });
+      return;
+    }
+    if (request.method === 'POST' && body.scope === 'boost_margin') {
+      const marginPercent = Number(body.marginPercent);
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) {
+        response.status(400).json({ error: 'Enter a profit margin between 0% and 99.99%.' });
+        return;
+      }
+      const id = 'pc_margin_boost';
+      const now = new Date().toISOString();
+      const existing = await getRecord<any>(TABLES.providerOrders, id);
+      const record = { id, userId: 'admin', kind: 'boost_marg', scope: 'boost_margin', marginPercent, createdAt: String(existing?.createdAt || now), updatedAt: now };
+      const data = { userId: 'admin', kind: 'boost_marg', status: 'active', amountKobo: 0, createdAt: record.createdAt, updatedAt: now, payload: JSON.stringify(record) };
+      if (existing) await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      else await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data });
+      response.status(200).json({ boostMarginPercent: marginPercent });
+      return;
+    }
     if (request.method === 'POST') {
       const productName = String(body.productName ?? '').trim();
       const supplierName = String(body.supplierName ?? '').trim();
@@ -30,6 +97,24 @@ export default async function handler(request: Request, response: Res) {
       const record = { id, userId: 'admin', kind: 'price_control', status: 'pending', amountKobo: 0, productName, supplierName, supplierCost, sellingPrice, profit: Math.max(0, sellingPrice - supplierCost), availability: body.availability === 'out_of_stock' ? 'out_of_stock' : 'in_stock', hidden: false, createdAt: now, updatedAt: now };
       await getTablesDB().createRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'price_control', status: 'pending', amountKobo: 0, createdAt: now, updatedAt: now, payload: JSON.stringify(record) } });
       response.status(201).json({ product: record });
+      return;
+    }
+    if (request.method === 'PATCH' && body.scope === 'numbers_margin') {
+      const marginPercent = Number(body.marginPercent);
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) {
+        response.status(400).json({ error: 'Enter a profit margin between 0% and 99.99%.' });
+        return;
+      }
+      const id = 'pc_margin_numbers';
+      const current = await getRecord<any>(TABLES.providerOrders, id);
+      if (!current || current.scope !== 'numbers_margin') {
+        response.status(404).json({ error: 'Save the number profit margin before updating it.' });
+        return;
+      }
+      const now = new Date().toISOString();
+      const record = { ...current, marginPercent, updatedAt: now };
+      await getTablesDB().updateRow({ databaseId: 'logifyx', tableId: TABLES.providerOrders, rowId: id, data: { userId: 'admin', kind: 'num_marg', status: 'active', amountKobo: 0, createdAt: String(current.createdAt), updatedAt: now, payload: JSON.stringify(record) } });
+      response.status(200).json({ numbersMarginPercent: marginPercent });
       return;
     }
     if (request.method === 'PATCH') {

@@ -1,12 +1,12 @@
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { checkEsimTradeSupplierFunds } from '../_lib/supplier-alerts.js';
-import { getRecord, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
+import { DATABASE_ID, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, updateRecord, type StoredRecord } from '../_lib/appwrite.js';
 
 type ApiResponse = { status:(code:number)=>ApiResponse; setHeader?:(name:string,value:string)=>void; json:(body:unknown)=>void };
 type EsimPayment = StoredRecord & {
   kind?:string; userId?:string; status?:string; paymentStatus?:string; transferReference?:string;
   amountKobo?:number; details?:Record<string,any>; supplierOrderStatus?:string; providerOrderId?:string;
-  updatedAt?:string;
+  createdAt?:string; updatedAt?:string;
 };
 const BASE_URL=(process.env.ESIMTRADE_BASE_URL||'https://api.esimtrade.com/api/v1').replace(/\/+$/,'');
 
@@ -27,6 +27,64 @@ function safeError(status:number,payload:any):string {
   if(status===404) return 'The selected eSIM plan is no longer available.';
   if(status===409) return 'The supplier reported an idempotency conflict. Check the supplier order before retrying.';
   return typeof payload?.error==='string'?payload.error.slice(0,220):'The supplier could not complete this eSIM order.';
+}
+
+/** Atomically claim the right to submit one eSIM supplier order.
+ * Competing transactions stage against the same row; Appwrite rejects the
+ * stale commit so only one request can proceed to the external supplier call.
+ */
+async function claimSupplierOrder(reference:string,row:EsimPayment,adminEmail?:string):Promise<void> {
+  const db=getTablesDB();
+  const tx=await db.createTransaction({ttl:60});
+  const now=new Date().toISOString();
+  const next={...row,supplierOrderStatus:'submitting',supplierOrderAttemptedAt:now,
+    supplierOrderAttemptedBy:adminEmail||'admin',updatedAt:now};
+  const data={
+    payload:JSON.stringify(next),
+    ...(typeof next.userId==='string'?{userId:next.userId}:{}),
+    ...(typeof next.status==='string'?{status:next.status}:{}),
+    ...(typeof next.kind==='string'?{kind:next.kind}:{}),
+    ...(Number.isSafeInteger(next.amountKobo)?{amountKobo:next.amountKobo}:{}),
+    ...(typeof next.providerOrderId==='string'?{providerOrderId:next.providerOrderId.slice(0,100)}:{}),
+    ...(typeof next.createdAt==='string'?{createdAt:next.createdAt}:{}),
+    updatedAt:now,
+  };
+  try {
+    await db.updateRow({databaseId:DATABASE_ID,tableId:TABLES.providerOrders,rowId:reference,data,transactionId:tx.$id});
+    const stagedAgainst=await getRecord<EsimPayment>(TABLES.providerOrders,reference);
+    if(!stagedAgainst||stagedAgainst.kind!=='esim'||stagedAgainst.paymentStatus!=='confirmed_manually'||
+      stagedAgainst.supplierOrderStatus==='ordered'||stagedAgainst.supplierOrderStatus==='delivered'||
+      stagedAgainst.supplierOrderStatus==='submitting'||stagedAgainst.updatedAt!==row.updatedAt) {
+      throw new Error('The eSIM order changed before supplier submission could be secured. Refresh its status.');
+    }
+    await db.updateTransaction({transactionId:tx.$id,commit:true});
+  } catch(error) {
+    try { await db.updateTransaction({transactionId:tx.$id,rollback:true}); } catch {}
+    throw new Error('The eSIM supplier submission could not be safely claimed. Refresh the order status before retrying.');
+  }
+}
+
+async function reviewCustomerPayment(
+  reference:string,row:EsimPayment,action:'confirm_payment'|'reject_payment',adminEmail:string,now:string,
+):Promise<void> {
+  if(row.kind!=='esim'||row.paymentStatus!=='awaiting_verification'||!row.transferReference) {
+    throw new Error('This eSIM payment is not awaiting verification.');
+  }
+  const db=getTablesDB();
+  const tx=await db.createTransaction({ttl:60});
+  try {
+    await updateRecord(TABLES.providerOrders,reference,action==='confirm_payment'
+      ? {status:'payment_confirmed',paymentStatus:'confirmed_manually',paidAt:now,confirmedBy:adminEmail,updatedAt:now}
+      : {status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:adminEmail,updatedAt:now},
+      tx.$id,{
+        kind:'esim',userId:row.userId,status:row.status,paymentStatus:'awaiting_verification',
+        transferReference:row.transferReference,updatedAt:row.updatedAt,
+      });
+    await db.updateTransaction({transactionId:tx.$id,commit:true});
+  } catch(error) {
+    try { await db.updateTransaction({transactionId:tx.$id,rollback:true}); } catch {}
+    throw new Error('This eSIM payment changed during review. Refresh the queue and verify the original transfer reference.');
+  }
 }
 
 async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:string) {
@@ -63,8 +121,7 @@ async function placeSupplierOrder(reference:string,row:EsimPayment,adminEmail?:s
     throw new Error('The eSIMTrade supplier wallet cannot cover this package. No supplier order was placed.');
   }
 
-  const now=new Date().toISOString();
-  await updateRecord(TABLES.providerOrders,reference,{supplierOrderStatus:'submitting',supplierOrderAttemptedAt:now,supplierOrderAttemptedBy:adminEmail||'admin',updatedAt:now});
+  await claimSupplierOrder(reference,row,adminEmail);
   const body=JSON.stringify({slug,qty:1,idempotencyKey:reference});
   let upstream:globalThis.Response|null=null;
   let payload:any=null;
@@ -142,20 +199,18 @@ export default async function handler(request:Request,response:ApiResponse) {
     if(!row||row.kind!=='esim') { response.status(404).json({error:'eSIM payment request not found.'}); return; }
     const now=new Date().toISOString();
     if(action==='reject_payment') {
-      if(row.paymentStatus!=='awaiting_verification'||!row.transferReference) { response.status(409).json({error:'This eSIM payment is not awaiting verification.'}); return; }
-      await updateRecord(TABLES.providerOrders,reference,{status:'payment_rejected',paymentStatus:'rejected',rejectedAt:now,rejectedBy:admin.email,updatedAt:now});
+      await reviewCustomerPayment(reference,row,'reject_payment',admin.email,now);
       response.status(200).json({updated:true,paymentStatus:'rejected'}); return;
     }
     if(action==='confirm_payment') {
-      if(row.paymentStatus!=='awaiting_verification'||!row.transferReference) { response.status(409).json({error:'This eSIM payment is not awaiting verification.'}); return; }
-      await updateRecord(TABLES.providerOrders,reference,{status:'payment_confirmed',paymentStatus:'confirmed_manually',paidAt:now,confirmedBy:admin.email,updatedAt:now});
+      await reviewCustomerPayment(reference,row,'confirm_payment',admin.email,now);
       response.status(200).json({updated:true,paymentStatus:'confirmed_manually',supplierOrderCreated:false,message:'Payment confirmed. Supplier funds have not been spent; place the supplier order as a separate approved action.'}); return;
     }
     const result=await placeSupplierOrder(reference,row,admin.email);
     response.status(200).json(result);
   } catch(error) {
     const message=error instanceof Error?error.message:'Unable to process eSIM payment review.';
-    const status=message.includes('Administrator')?403:message.toLowerCase().includes('authentication')?401:message.includes('locked outside Production')?403:message.includes('not configured')?503:message.includes('cannot cover')?503:message.includes('increased')||message.includes('no longer valid')?409:message.includes('already in progress')?409:500;
+    const status=message.includes('Administrator')?403:message.toLowerCase().includes('authentication')?401:message.includes('locked outside Production')?403:message.includes('not configured')?503:message.includes('cannot cover')?503:message.includes('increased')||message.includes('no longer valid')?409:message.includes('already in progress')||message.includes('changed during review')?409:500;
     response.status(status).json({error:status===500?'Unable to process eSIM payment review.':message});
   }
 }

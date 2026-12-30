@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { getRecord, getTablesDB, TABLES, type StoredRecord } from './appwrite.js';
+import { getRecord, getTablesDB, getUserEmailById, TABLES, type StoredRecord } from './appwrite.js';
 
 const DATABASE_ID = 'logifyx';
 const PROVIDER_TABLE = TABLES.providerOrders;
@@ -79,7 +79,7 @@ export async function reserveProviderOrder(input: {
 }): Promise<ProviderOrder> {
   const id = safeId(input.id);
   if (!Number.isSafeInteger(input.amountKobo) || input.amountKobo <= 0) throw new Error('Invalid reservation amount.');
-  await ensureCustomerWallet(input.userId);
+  const wallet = await ensureCustomerWallet(input.userId);
   const existing = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
   if (existing) {
     const existingDetails = JSON.stringify(existing.details ?? {});
@@ -92,6 +92,10 @@ export async function reserveProviderOrder(input: {
       throw new Error('This provider order reference has already been finalized.');
     }
     return existing;
+  }
+  const availableKobo = Math.max(0, Number(wallet.balanceKobo) || 0);
+  if (availableKobo < input.amountKobo) {
+    throw Object.assign(new Error('Insufficient wallet balance.'), { code: 'LOW_BALANCE', balanceKobo: availableKobo, requiredKobo: input.amountKobo });
   }
 
   const now = new Date().toISOString();
@@ -156,6 +160,10 @@ export async function captureProviderReservation(idValue: string, providerOrderI
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== order.status || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before capture could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     return next;
   } catch (error) {
@@ -189,7 +197,11 @@ export async function releaseProviderReservation(idValue: string, reason: string
       databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'f' + id,
       data: ledgerData({
         userId: order.userId, type: 'provider_finalization_release', amountKobo: order.amountKobo,
-        reference: id, description: reason.slice(0, 240), status: 'successful', createdAt: now,
+        reference: id, orderId: String(order.providerOrderId || id),
+        productName: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')),
+        customerDescription: `Refund for Order ${String(order.providerOrderId || id)} - ${String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs'))} could not be delivered`,
+        refundNotification: { title: 'Your refund has been added', orderId: String(order.providerOrderId || id), product: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')), amountKobo: order.amountKobo, reason: reason.slice(0,240), destination: 'LogifyX wallet', createdAt: now },
+        description: reason.slice(0, 240), status: 'successful', createdAt: now,
       }),
       transactionId: tx.$id,
     });
@@ -202,7 +214,27 @@ export async function releaseProviderReservation(idValue: string, reason: string
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== order.status || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before release could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    // Best-effort customer confirmation; wallet credit is already committed.
+    const email = String(order.details?.email || order.details?.customerEmail || await getUserEmailById(order.userId) || '').trim();
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.RESEND_FROM_EMAIL?.trim();
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && apiKey && from) {
+      const product = String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs'));
+      const orderReference = String(order.providerOrderId || id);
+      const amount = (order.amountKobo / 100).toLocaleString('en-NG', { style:'currency', currency:'NGN' });
+      const wallet = await getRecord<StoredRecord & { balanceKobo:number }>(TABLES.wallets, order.userId);
+      const balance = ((Number(wallet?.balanceKobo)||0)/100).toLocaleString('en-NG', { style:'currency', currency:'NGN' });
+      const esc = (value:string) => value.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch));
+      try {
+        const mail = await fetch('https://api.resend.com/emails', { method:'POST', headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'}, body:JSON.stringify({from,to:[email],subject:'Your LogifyX refund has been processed',html:`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940"><h2>Your refund has been added to your LogifyX wallet</h2><p>We could not complete your order, so the amount below has been returned to your wallet.</p><table style="border-collapse:collapse;width:100%"><tr><td>Order ID</td><td>${esc(orderReference)}</td></tr><tr><td>Product</td><td>${esc(product)}</td></tr><tr><td>Amount refunded</td><td>${esc(amount)}</td></tr><tr><td>Reason</td><td>${esc(reason.slice(0,240))}</td></tr><tr><td>New wallet balance</td><td>${esc(balance)}</td></tr><tr><td>Refund destination</td><td>LogifyX wallet</td></tr></table></div>`}),signal:AbortSignal.timeout(10000)});
+        if(!mail.ok) console.error('[LogifyX refund email] Resend rejected message with HTTP '+mail.status);
+      } catch(mailError) { console.error('[LogifyX refund email] Delivery attempt failed:',mailError instanceof Error?mailError.name:'unknown'); }
+    } else console.warn('[LogifyX refund email] Email not sent: customer email or Resend configuration is unavailable.');
     return next;
   } catch (error) {
     try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
@@ -240,6 +272,10 @@ export async function markProviderPending(idValue: string): Promise<boolean> {
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'reserved' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before dispatch could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
     return true;
   } catch (error) {
@@ -262,11 +298,83 @@ export async function saveLogsDeliveryCiphertext(idValue: string, deliveryCipher
     throw new Error('Social Logs order is not awaiting delivery finalization.');
   }
   const next = { ...order, deliveryCiphertext, ...(providerOrderId ? { providerOrderId } : {}), updatedAt: new Date().toISOString() };
-  await getTablesDB().updateRow({
-    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
-    data: rowPayload(next),
-  });
-  return next;
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    // Recheck changes that may have committed between the initial read and
+    // transaction staging; later changes are rejected by commit conflict checks.
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before delivery could be saved.');
+    }
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status !== 'provider_pending') {
+      throw new Error('The provider order was finalized before delivery could be saved.');
+    }
+    if (latest.deliveryCiphertext === deliveryCiphertext) return latest;
+    throw error;
+  }
+}
+
+/** Persist SMS delivery/status metadata only while its reservation is pending.
+ * Uses an Appwrite transaction and rejects stale/finalized writes.
+ */
+export async function saveSmsPendingState(idValue: string, patch: {
+  deliveryCiphertext?: string;
+  providerOrderId?: string;
+  details?: Record<string, unknown>;
+}) {
+  const id = safeId(idValue);
+  if (patch.deliveryCiphertext !== undefined &&
+      (!patch.deliveryCiphertext.startsWith('v1.') || patch.deliveryCiphertext.length > 200000)) {
+    throw new Error('Invalid encrypted SMS delivery payload.');
+  }
+  const order = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+  if (!order || order.kind !== 'sms' || !['provider_pending', 'captured'].includes(order.status)) {
+    throw new Error('SMS order is no longer eligible for a supplier status update.');
+  }
+  const now = new Date().toISOString();
+  const next = {
+    ...order,
+    ...(patch.deliveryCiphertext !== undefined ? { deliveryCiphertext: patch.deliveryCiphertext } : {}),
+    ...(patch.providerOrderId !== undefined ? { providerOrderId: patch.providerOrderId } : {}),
+    ...(patch.details !== undefined ? { details: { ...(order.details || {}), ...patch.details } } : {}),
+    updatedAt: now,
+  };
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.kind !== 'sms' ||
+        stagedAgainst.status !== order.status || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The SMS order changed before its update could commit.');
+    }
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!latest || latest.status !== order.status) {
+      throw new Error('The SMS order changed state concurrently; its latest state was preserved.');
+    }
+    const sameDelivery = patch.deliveryCiphertext === undefined || latest.deliveryCiphertext === patch.deliveryCiphertext;
+    const sameProvider = patch.providerOrderId === undefined || latest.providerOrderId === patch.providerOrderId;
+    const sameDetails = patch.details === undefined || Object.entries(patch.details).every(([key,value]) => latest.details?.[key] === value);
+    if (sameDelivery && sameProvider && sameDetails) return latest;
+    throw error;
+  }
 }
 
 /** Mark a provider attempt definitively rejected before releasing the reservation. */
@@ -277,11 +385,33 @@ export async function markProviderFailed(idValue: string, reason: string) {
   if (order.status === 'provider_failed') return order;
   if (order.status !== 'provider_pending') throw new Error('Only a pending provider attempt can be marked failed.');
   const next = { ...order, status: 'provider_failed', failureReason: reason.slice(0, 240), updatedAt: new Date().toISOString() };
-  await getTablesDB().updateRow({
-    databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
-    data: rowPayload(next),
-  });
-  return next;
+  const db = getTablesDB();
+  const tx = await db.createTransaction({ ttl: 60 });
+  try {
+    // Stage against the row version read above. Appwrite rejects the commit if
+    // capture/refund changed this row after the read, preventing a stale failure
+    // write from overwriting a successful capture.
+    await db.updateRow({
+      databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
+      data: rowPayload(next), transactionId: tx.$id,
+    });
+    // Catch a transition that committed after the initial read but before
+    // this write was staged. A later race is rejected by commit conflict checks.
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'provider_pending' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before the failure transition could commit.');
+    }
+    await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    return next;
+  } catch (error) {
+    try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
+    const latest = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (latest?.status === 'provider_failed') return latest;
+    if (latest?.status === 'captured' || latest?.status === 'released' || latest?.status === 'refunded') {
+      throw new Error('The provider order was finalized concurrently; its successful state was preserved.');
+    }
+    throw error;
+  }
 }
 
 /**
@@ -335,7 +465,11 @@ export async function refundCapturedProviderReservation(idValue: string, reason:
       databaseId: DATABASE_ID, tableId: TABLES.ledger, rowId: 'r' + id,
       data: ledgerData({
         userId: order.userId, type: 'provider_cancellation_refund', amountKobo: order.amountKobo,
-        reference: id, description: reason.slice(0, 240), status: 'successful', createdAt: now,
+        reference: id, orderId: String(order.providerOrderId || id),
+        productName: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')),
+        customerDescription: `Refund for Order ${String(order.providerOrderId || id)} - ${String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs'))} could not be delivered`,
+        refundNotification: { title: 'Your refund has been added', orderId: String(order.providerOrderId || id), product: String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs')), amountKobo: order.amountKobo, reason: reason.slice(0,240), destination: 'LogifyX wallet', createdAt: now },
+        description: reason.slice(0, 240), status: 'successful', createdAt: now,
       }),
       transactionId: tx.$id,
     });
@@ -348,7 +482,32 @@ export async function refundCapturedProviderReservation(idValue: string, reason:
       databaseId: DATABASE_ID, tableId: PROVIDER_TABLE, rowId: id,
       data: rowPayload(next), transactionId: tx.$id,
     });
+    // Verify the order is still the exact captured version before committing
+    // the wallet credit. This closes the read-to-stage race with a concurrent
+    // release/refund transition; later races are rejected by Appwrite conflicts.
+    const stagedAgainst = await getRecord<ProviderOrder>(PROVIDER_TABLE, id);
+    if (!stagedAgainst || stagedAgainst.status !== 'captured' || stagedAgainst.updatedAt !== order.updatedAt) {
+      throw new Error('The provider order changed before its refund could commit.');
+    }
     await db.updateTransaction({ transactionId: tx.$id, commit: true });
+    // Send only after the refund transaction commits. Email failure never reverses a wallet credit.
+    const email = String(order.details?.email || order.details?.customerEmail || '').trim();
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.RESEND_FROM_EMAIL?.trim();
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && apiKey && from) {
+      const product = String(order.details?.serviceName || order.details?.productName || (order.kind === 'sms' ? 'Buy Numbers' : order.kind === 'smm' ? 'Boost Socials' : 'Social Logs'));
+      const orderReference = String(order.providerOrderId || id);
+      const amount = (order.amountKobo / 100).toLocaleString('en-NG', { style: 'currency', currency: 'NGN' });
+      const wallet = await getRecord<StoredRecord & { balanceKobo:number }>(TABLES.wallets, order.userId);
+      const balance = ((Number(wallet?.balanceKobo)||0)/100).toLocaleString('en-NG', { style:'currency', currency:'NGN' });
+      const esc = (value:string) => value.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch));
+      try {
+        const mail = await fetch('https://api.resend.com/emails', { method:'POST', headers:{ Authorization:'Bearer '+apiKey, 'Content-Type':'application/json' }, body:JSON.stringify({ from, to:[email], subject:'Your LogifyX refund has been processed', html:`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172940"><h2>Your refund has been added to your LogifyX wallet</h2><p>We could not complete your order, so the amount below has been returned to your wallet.</p><table style="border-collapse:collapse;width:100%"><tr><td>Order ID</td><td>${esc(orderReference)}</td></tr><tr><td>Product</td><td>${esc(product)}</td></tr><tr><td>Amount refunded</td><td>${esc(amount)}</td></tr><tr><td>Reason</td><td>${esc(reason.slice(0,240))}</td></tr><tr><td>New wallet balance</td><td>${esc(balance)}</td></tr><tr><td>Refund destination</td><td>LogifyX wallet</td></tr></table><p>Sign in to LogifyX to view your wallet transaction history.</p></div>` }), signal:AbortSignal.timeout(10000) });
+        if (!mail.ok) console.error('[LogifyX refund email] Resend rejected message with HTTP '+mail.status);
+      } catch (mailError) { console.error('[LogifyX refund email] Delivery attempt failed:', mailError instanceof Error ? mailError.name : 'unknown'); }
+    } else {
+      console.warn('[LogifyX refund email] Email not sent: customer email or Resend configuration is unavailable.');
+    }
     return next;
   } catch (error) {
     try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}

@@ -1,9 +1,12 @@
 import { Query, Users } from 'node-appwrite';
-import { getAdminClient, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { createRecord, getAdminClient, getRecord, getTablesDB, listRecords, requireAdmin, TABLES, type StoredRecord } from '../_lib/appwrite.js';
+import { summarizeWallet } from '../_lib/wallet-summary.js';
 
-type ApiResponse = { status: (code: number) => ApiResponse; json: (body: unknown) => void };
+type ApiResponse = { status: (code: number) => ApiResponse; setHeader?: (name:string,value:string)=>void; json: (body: unknown) => void };
 
 export default async function handler(request: Request, response: ApiResponse) {
+  response.setHeader?.('Cache-Control','private, no-store, max-age=0');
+  response.setHeader?.('Vary','Authorization');
   try {
     const admin = await requireAdmin(request);
     const usersApi = new Users(getAdminClient());
@@ -17,14 +20,23 @@ export default async function handler(request: Request, response: ApiResponse) {
         users.push(...page.users);
         if (users.length >= page.total || page.users.length < 100) break;
       }
-      const wallets = await listRecords<StoredRecord>(TABLES.wallets);
+      const [wallets, ledgerRows, providerRows] = await Promise.all([
+        listRecords<StoredRecord>(TABLES.wallets),
+        listRecords<StoredRecord>(TABLES.ledger),
+        listRecords<StoredRecord>(TABLES.providerOrders),
+      ]);
       const walletByUser = new Map(wallets.map(wallet => [wallet.userId, Number(wallet.balanceKobo) || 0]));
+      const ledgerByUser = new Map<string, StoredRecord[]>();
+      const providerByUser = new Map<string, StoredRecord[]>();
+      for (const row of ledgerRows) { const key=String(row.userId||''); if(key){const rows=ledgerByUser.get(key)||[];rows.push(row);ledgerByUser.set(key,rows);} }
+      for (const row of providerRows) { const key=String(row.userId||''); if(key){const rows=providerByUser.get(key)||[];rows.push(row);providerByUser.set(key,rows);} }
       const result = users
         .filter(user => !search || String(user.email || '').toLowerCase().includes(search) || String(user.name || '').toLowerCase().includes(search) || user.$id.toLowerCase().includes(search))
         .map(user => ({
           id: user.$id, email: user.email || '', name: user.name || '',
           status: Boolean(user.status), registration: user.registration || null,
           lastSignIn: user.accessedAt || null, walletBalanceKobo: walletByUser.get(user.$id) || 0,
+          ...(() => { const summary=summarizeWallet(ledgerByUser.get(user.$id)||[],providerByUser.get(user.$id)||[]); const balance=walletByUser.get(user.$id)||0; const delta=summary.depositsKobo+summary.adjustmentCreditsKobo-summary.adjustmentDebitsKobo-(balance+summary.reservedKobo+summary.spentKobo-summary.refundsKobo); return {...summary,reconciliationDeltaKobo:delta,reconciliationStatus:delta===0?'reconciled':'needs_review'}; })(),
           phone: user.phone || '',
         }));
       response.status(200).json({ users: result, total: pageSafeTotal(users.length) });
@@ -57,19 +69,17 @@ export default async function handler(request: Request, response: ApiResponse) {
       }
       const amountKobo = Math.abs(amountNaira) * 100;
       const wallet = await getRecord<StoredRecord & { balanceKobo: number }>(TABLES.wallets, userId);
-      if (!wallet) {
-        response.status(404).json({ error: 'This customer has no wallet record yet.' });
-        return;
-      }
-      const current = Number(wallet.balanceKobo) || 0;
-      if (amountNaira < 0 && current < amountKobo) {
-        response.status(409).json({ error: 'The debit exceeds the customer’s available wallet balance.' });
+      const current = wallet ? Number(wallet.balanceKobo) || 0 : 0;
+      if (amountNaira < 0 && (!wallet || current < amountKobo)) {
+        response.status(409).json({ error: wallet
+          ? 'The debit exceeds the customer’s available wallet balance.'
+          : 'This customer has no wallet balance to debit. Use a positive amount to create and fund the wallet.' });
         return;
       }
       const db = getTablesDB();
       const now = new Date().toISOString();
       const transaction = await db.createTransaction({ ttl: 60 });
-      const ledgerId = 'admin_' + crypto.randomUUID().replace(/-/g, '');
+      const ledgerId = 'admin_' + crypto.randomUUID().replace(/-/g, '').slice(0, 29);
       try {
         await db.createRow({
           databaseId: 'logifyx', tableId: TABLES.ledger, rowId: ledgerId,
@@ -83,7 +93,14 @@ export default async function handler(request: Request, response: ApiResponse) {
           },
           transactionId: transaction.$id,
         });
-        if (amountNaira > 0) {
+        if (!wallet && amountNaira > 0) {
+          // Create the wallet and its opening credit in the same transaction.
+          // A concurrent first-time adjustment will conflict on the userId row,
+          // rolling back its ledger entry rather than applying a duplicate credit.
+          await createRecord(TABLES.wallets, userId, {
+            userId, balanceKobo: amountKobo, createdAt: now, updatedAt: now,
+          }, transaction.$id);
+        } else if (amountNaira > 0) {
           await db.incrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, transactionId: transaction.$id });
         } else {
           await db.decrementRowColumn({ databaseId: 'logifyx', tableId: TABLES.wallets, rowId: userId, column: 'balanceKobo', value: amountKobo, min: 0, transactionId: transaction.$id });
