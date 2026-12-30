@@ -1,0 +1,438 @@
+{
+  "exportType": "logifyx-site-editor-baseline",
+  "exportDate": "2026-12-30",
+  "repository": "deprinxc21-a11y/LogifyX",
+  "branch": "feature/admin-site-editor",
+  "baselineCommit": "94babc7140143069cf8d97fa1a5cfdc2e3601f67",
+  "productionMainUntouched": true,
+  "scopeAndLimitations": [
+    "This is a source-and-data inventory export, not a claim that every page or asset has been migrated into an editor.",
+    "Seven banner rows are fully exported separately in banner-records-2026-12-30.json.",
+    "Banner image binaries are not archived in this Git commit; only Appwrite storage file IDs and URLs are recorded.",
+    "The official logo binary remains preserved in the Git baseline at public/logifyx-official.png; no second binary copy was created.",
+    "The existing downloadable catalogue appearance snapshot is a separate partial export."
+  ],
+  "sourceFiles": {
+    "src/App.tsx": {
+      "blobSha": "152d20300f62efc91b3f6bbb4102cf7d2f8dbc59"
+    },
+    "src/StorefrontManagementCentre.tsx": {
+      "blobSha": "84b5d8b42dd986eddd83eae26f6c2757d493f976"
+    },
+    "public/logifyx-official.png": {
+      "gitBlobSha": "29db698cb369522c15daa9bfebf418b7a9b921a3",
+      "note": "Official logo retained in Git baseline."
+    }
+  },
+  "appwrite": {
+    "projectId": "6b18735400303227e97f",
+    "databaseId": "logifyx",
+    "tableId": "logifyx_banners",
+    "appearanceRecordId": "catalogue-appearance",
+    "appearanceRecordCreatedAt": "2026-12-26T11:37:53.205+00:00",
+    "appearanceRecordUpdatedAt": "2026-12-27T20:09:47.699+00:00"
+  },
+  "quickLinks": [
+    {
+      "order": 1,
+      "name": "Buy Numbers",
+      "description": "Get virtual numbers instantly",
+      "detail": "Choose a country and service to request a virtual number for SMS verification.",
+      "destination": "Opens Buy Numbers service panel"
+    },
+    {
+      "order": 2,
+      "name": "Boost Socials",
+      "description": "Grow followers and engagement",
+      "detail": "Explore social media promotion options for Instagram, TikTok, YouTube and more.",
+      "destination": "Opens Boost Socials service panel"
+    },
+    {
+      "order": 3,
+      "name": "Social Logs",
+      "description": "Explore approved digital services",
+      "detail": "Browse LogifyX-reviewed digital services and subscriptions.",
+      "destination": "Opens Social Logs service panel"
+    },
+    {
+      "order": 4,
+      "name": "Support",
+      "description": "Get help from our team",
+      "detail": "Contact LogifyX support and follow up on a question or order.",
+      "destination": "Opens Support service panel"
+    },
+    {
+      "order": 5,
+      "name": "Telegram Stars",
+      "description": "Manage Telegram star credits",
+      "detail": "Explore Telegram Stars options and availability.",
+      "destination": "Opens Telegram Stars service panel"
+    },
+    {
+      "order": 6,
+      "name": "eSIM",
+      "description": "Activate eSIM instantly",
+      "detail": "Choose a supported destination and explore available eSIM plans.",
+      "destination": "Opens eSIM service panel"
+    },
+    {
+      "order": 7,
+      "name": "Temporary SMS",
+      "description": "Receive temporary SMS codes",
+      "detail": "Choose a supported country and service to request a temporary SMS number.",
+      "destination": "Opens Temporary SMS service panel"
+    },
+    {
+      "order": 8,
+      "name": "Rentals",
+      "description": "Rent virtual services on demand",
+      "detail": "Explore longer-term virtual number rental options.",
+      "destination": "Opens Rentals service panel"
+    },
+    {
+      "order": 9,
+      "name": "Proxies",
+      "description": "Secure proxies for browsing",
+      "detail": "Explore proxy locations and connection options.",
+      "destination": "Opens Proxies service panel"
+    },
+    {
+      "order": 10,
+      "name": "Website Design",
+      "description": "Custom Websites • Landing Pages",
+      "detail": "Explore LogifyX website design services for business websites and landing pages. Contact our team to discuss your project, requirements and quotation.",
+      "destination": "Opens Website Design service panel"
+    },
+    {
+      "order": 11,
+      "name": "Online Store Setup",
+      "description": "E-commerce • WhatsApp Store",
+      "detail": "Explore LogifyX online store setup for e-commerce and WhatsApp storefronts. Contact our team to discuss your products, store requirements and quotation.",
+      "destination": "Opens Online Store Setup service panel"
+    },
+    {
+      "order": 12,
+      "name": "Business Verification",
+      "description": "Verified Badge • CAC Check",
+      "detail": "Explore LogifyX business verification assistance, verified badge guidance and CAC checks. Contact our team to discuss eligibility and requirements.",
+      "destination": "Opens Business Verification service panel"
+    }
+  ],
+  "banners": [
+    {
+      "order": 3,
+      "recordId": "0441d940b90d466db312095e",
+      "title": "",
+      "destination": "https://www.logifyx.xyz/",
+      "active": true,
+      "imageFileId": "6b2b8c370005267181b5",
+      "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2b8c370005267181b5/view?project=6b18735400303227e97f"
+    },
+    {
+      "order": 1,
+      "recordId": "309c483303b9441e8b2494bd",
+      "title": "",
+      "destination": "https://www.logifyx.xyz/",
+      "active": true,
+      "imageFileId": "6b2bae580030eaa6838d",
+      "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae580030eaa6838d/view?project=6b18735400303227e97f"
+    },
+    {
+      "order": 2,
+      "recordId": "79c8dcf290754d9283f00dee",
+      "title": "",
+      "destination": "https://www.logifyx.xyz/",
+      "active": true,
+      "imageFileId": "6b2bae6700068936e2ee",
+      "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae6700068936e2ee/view?project=6b18735400303227e97f"
+    },
+    {
+      "order": 3,
+      "recordId": "7a0b23b9b7d649aaa911b536",
+      "title": "",
+      "destination": "https://www.logifyx.xyz/",
+      "active": true,
+      "imageFileId": "6b2bae96000fdbb54cdf",
+      "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae96000fdbb54cdf/view?project=6b18735400303227e97f"
+    },
+    {
+      "order": 4,
+      "recordId": "3e13b9123dc246dfaee7566b",
+      "title": "",
+      "destination": "https://www.logifyx.xyz/",
+      "active": true,
+      "imageFileId": "6b2baea70005f56019f3",
+      "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baea70005f56019f3/view?project=6b18735400303227e97f"
+    },
+    {
+      "order": 5,
+      "recordId": "42bcc107f69241a682e6e8b4",
+      "title": "",
+      "destination": "https://www.logifyx.xyz/",
+      "active": true,
+      "imageFileId": "6b2baeb200256df34c2e",
+      "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baeb200256df34c2e/view?project=6b18735400303227e97f"
+    },
+    {
+      "order": 6,
+      "recordId": "0f8e5e292d2b4b13a8dc0924",
+      "title": "",
+      "destination": "https://www.logifyx.xyz/",
+      "active": true,
+      "imageFileId": "6b2bafa40000ed9401ae",
+      "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bafa40000ed9401ae/view?project=6b18735400303227e97f"
+    }
+  ],
+  "bannerRecordExport": "docs/site-editor-baseline/banner-records-2026-12-30.json",
+  "mediaArchive": {
+    "binaryCopiesStored": false,
+    "officialLogo": {
+      "pathInGitBaseline": "public/logifyx-official.png",
+      "gitBlobSha": "29db698cb369522c15daa9bfebf418b7a9b921a3"
+    },
+    "bannerImages": [
+      {
+        "fileId": "6b2b8c370005267181b5",
+        "bucketId": "logifyx_product_images",
+        "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2b8c370005267181b5/view?project=6b18735400303227e97f",
+        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+      },
+      {
+        "fileId": "6b2bae580030eaa6838d",
+        "bucketId": "logifyx_product_images",
+        "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae580030eaa6838d/view?project=6b18735400303227e97f",
+        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+      },
+      {
+        "fileId": "6b2bae6700068936e2ee",
+        "bucketId": "logifyx_product_images",
+        "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae6700068936e2ee/view?project=6b18735400303227e97f",
+        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+      },
+      {
+        "fileId": "6b2bae96000fdbb54cdf",
+        "bucketId": "logifyx_product_images",
+        "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bae96000fdbb54cdf/view?project=6b18735400303227e97f",
+        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+      },
+      {
+        "fileId": "6b2baea70005f56019f3",
+        "bucketId": "logifyx_product_images",
+        "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baea70005f56019f3/view?project=6b18735400303227e97f",
+        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+      },
+      {
+        "fileId": "6b2baeb200256df34c2e",
+        "bucketId": "logifyx_product_images",
+        "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2baeb200256df34c2e/view?project=6b18735400303227e97f",
+        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+      },
+      {
+        "fileId": "6b2bafa40000ed9401ae",
+        "bucketId": "logifyx_product_images",
+        "storageUrl": "https://fra.cloud.appwrite.io/v1/storage/buckets/logifyx_product_images/files/6b2bafa40000ed9401ae/view?project=6b18735400303227e97f",
+        "binaryBackupStatus": "Not separately downloaded; original remains in Appwrite Storage"
+      }
+    ]
+  },
+  "footer": {
+    "logo": "/logifyx-official.png",
+    "description": "Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.",
+    "columns": [
+      {
+        "name": "Explore",
+        "links": [
+          {
+            "name": "Home",
+            "destination": "#home"
+          },
+          {
+            "name": "Services",
+            "destination": "#categories"
+          },
+          {
+            "name": "Marketplace",
+            "destination": "#shop"
+          },
+          {
+            "name": "LogifyX Catalogue",
+            "destination": "#social-logs"
+          }
+        ]
+      },
+      {
+        "name": "Customer care",
+        "links": [
+          {
+            "name": "Get support",
+            "destination": "#customer-care"
+          },
+          {
+            "name": "support@logifyx.xyz",
+            "destination": "mailto:support@logifyx.xyz"
+          },
+          {
+            "name": "Contact our team",
+            "destination": "#customer-care (opens Support panel)"
+          },
+          {
+            "name": "My account",
+            "destination": "/account"
+          }
+        ]
+      }
+    ],
+    "socialLinks": [],
+    "copyright": "© 2026 LOGIFYX. ALL RIGHTS RESERVED."
+  },
+  "routes": [
+    {
+      "path": "/",
+      "identified": true
+    },
+    {
+      "path": "/catalogue",
+      "identified": true
+    },
+    {
+      "path": "/cart",
+      "identified": true
+    },
+    {
+      "path": "/orders",
+      "identified": true
+    },
+    {
+      "path": "/account",
+      "identified": true
+    },
+    {
+      "path": "/social-logs",
+      "identified": true
+    },
+    {
+      "path": "/website-design",
+      "identified": true
+    },
+    {
+      "path": "/online-store",
+      "identified": true
+    },
+    {
+      "path": "/business-verification",
+      "identified": true
+    },
+    {
+      "path": "/admin",
+      "identified": true
+    }
+  ],
+  "cmsPages": [
+    {
+      "type": "About",
+      "editableRecordVerified": false,
+      "status": "Not verified; migration outstanding"
+    },
+    {
+      "type": "Contact",
+      "editableRecordVerified": false,
+      "status": "Not verified; migration outstanding"
+    },
+    {
+      "type": "FAQ",
+      "editableRecordVerified": false,
+      "status": "Not verified; migration outstanding"
+    },
+    {
+      "type": "Terms",
+      "editableRecordVerified": false,
+      "status": "Not verified; migration outstanding"
+    },
+    {
+      "type": "Privacy",
+      "editableRecordVerified": false,
+      "status": "Not verified; migration outstanding"
+    },
+    {
+      "type": "Refund",
+      "editableRecordVerified": false,
+      "status": "Not verified; migration outstanding"
+    }
+  ],
+  "hero": {
+    "eyebrow": "WELCOME TO",
+    "brandWordmark": "LOGIFYX",
+    "headline": "Your Trusted Digital Marketplace",
+    "subtitle": "Get the best digital services, fast, secure and reliable — all in one place.",
+    "primaryButton": {
+      "text": "Explore catalogue",
+      "destination": "#shop",
+      "className": "button button-gold"
+    },
+    "illustrationBaseline": {
+      "component": "approved-hero-art",
+      "ariaLabel": "Digital shopping illustration",
+      "children": [
+        "hero-orbit.orbit-one",
+        "hero-orbit.orbit-two",
+        "hero-cart (ShoppingBag icon size 150)",
+        "hero-app.app-instagram (◎)",
+        "hero-app.app-facebook (f)",
+        "hero-app.app-google (G)",
+        "hero-app.app-discord (◉)",
+        "hero-app.app-mail (Package icon size 27)",
+        "hero-deal-seal (✦, BEST DEALS, ALWAYS)"
+      ],
+      "requirement": "Preserve this JSX illustration exactly as the default Site Editor hero. Image upload is optional replacement only; do not force image-only hero."
+    }
+  },
+  "homepageSectionOrder": [
+    "hero",
+    "featured",
+    "quickLinks",
+    "extraServices",
+    "trustStrip"
+  ],
+  "announcement": {
+    "defaultText": "Secure • Fast • Reliable",
+    "visibleUnlessShowAnnouncementFalse": true
+  },
+  "themeSnapshot": {
+    "pageBackground": "#071326",
+    "headerBackground": "#0B1D36",
+    "headerText": "#FFFFFF",
+    "cardBackground": "#FFFFFF",
+    "cardBorder": "#E5EAF1",
+    "productName": "#172B49",
+    "descriptionColor": "#667085",
+    "priceColor": "#c2c2c2",
+    "buyBackground": "#d6d6d6",
+    "buyText": "#FFFFFF",
+    "buttonColor": "navy",
+    "footerBackground": "#0B1D36"
+  },
+  "contrastNote": "Original priceColor #c2c2c2 is preserved as baseline and is low contrast on white (~1.78:1). Do not silently alter it; show a separately proposed readable value in preview for approval. buyBackground #d6d6d6 is overridden by current navy button styling.",
+  "adminEditorRequirements": {
+    "sevenSections": [
+      "Header",
+      "Hero",
+      "Homepage Sections",
+      "Announcement Bar",
+      "Footer",
+      "Theme/Colours",
+      "Pages"
+    ],
+    "layout": "Left controls and right live preview with mobile/desktop toggle",
+    "workflow": [
+      "live local preview",
+      "save draft",
+      "publish",
+      "discard",
+      "undo/rollback"
+    ],
+    "draftVisibility": "Drafts must never be customer-visible; public read endpoint returns published config only.",
+    "history": "Immutable version snapshots with publisher and timestamp; restore creates a new version.",
+    "security": "Server-side admin-only writes and draft reads; verify anonymous and customer requests are rejected.",
+    "release": "Do not change production main until user tests and approves Preview."
+  }
+}
