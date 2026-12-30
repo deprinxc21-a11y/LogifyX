@@ -5,6 +5,7 @@ import { Storage, ID, Permission, Role } from 'appwrite';
 import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search, UserRound } from 'lucide-react';
 import './customer-dashboard-polish.css';
 import StorefrontManagementCentre from './StorefrontManagementCentre';
+import SiteEditor from './SiteEditor';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
@@ -155,7 +156,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre' | 'catalogueAppearance' | 'promos'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre' | 'catalogueAppearance' | 'siteEditor' | 'promos'>(initialTab);
   const tabHistoryRef = useRef<typeof tab[]>([]);
   const navigateToTab = (nextTab: typeof tab) => {
     if (nextTab === tab) return;
@@ -1155,7 +1156,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {[
           ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
           ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Customers'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
-          ['__label__','','MARKETPLACE'],['storefront','▤','Products'],['catalogueAppearance','▦','Catalogue Manager'],['admin','◇','Stock / Files'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
+          ['__label__','','MARKETPLACE'],['storefront','▤','Products'],['catalogueAppearance','▦','Catalogue Manager'],['siteEditor','✎','Site Editor'],['admin','◇','Stock / Files'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
           ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['__label__','','PAYMENTS & FINANCE'],['payments','▣','Orders'],['promos','％','Promo Codes'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
           ['__label__','','CONFIGURATION'],['logsPrice','◇','Settings']
@@ -1536,6 +1537,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {banners.length?banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt="Homepage banner"/><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>):<div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'catalogueAppearance' && admin && <StorefrontManagementCentre />}
+      {tab === 'siteEditor' && admin && <SiteEditor />}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
         <p style={{ color: '#778397' }}>Create new listings or edit an existing product. Drafts can stay hidden at ₦0 until you set a price. Publish only after confirming you can lawfully and reliably supply the product. Use a public HTTPS image link for the product image.</p>
