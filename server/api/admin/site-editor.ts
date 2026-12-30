@@ -87,7 +87,7 @@ export default async function handler(request: Request, response: Response) {
       const payload = JSON.stringify({ config, updatedAt:now, updatedBy:admin.email ?? admin.$id, baseVersionId:published.versionId });
       if (existing) await updateRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', updatedAt:now });
       else await createRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', createdAt:now, updatedAt:now });
-      response.status(200).json({ rebased:true, draft:{ config, updatedAt:now, baseVersionId:published.versionId, stale:false } }); return;
+      response.status(200).json({ rebased:true, draft:{ config, updatedAt:now, baseVersionId:published.versionId, stale:false }, published:{versionId:published.versionId} }); return;
     }
     if (action === 'saveDraft') {
       const config = validConfig(body.config);
