@@ -12,6 +12,8 @@ import adminResendTest from '../server/api/admin/resend-test.js';
 import adminAccess from '../server/api/admin/access.js';
 import adminBanners from '../server/api/admin/banners.js';
 import adminCatalogueAppearance from '../server/api/admin/catalogue-appearance.js';
+import adminSiteEditor from '../server/api/admin/site-editor.js';
+import siteConfig from '../server/api/site-config.js';
 import catalogueAppearance from '../server/api/catalogue-appearance.js';
 import banners from '../server/api/banners.js';
 import bannerImage from '../server/api/banner-image.js';
@@ -106,6 +108,8 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p, method) => p === '/api/admin/resend-test' && method === 'POST', handler: adminResendTest },
   { match: (p) => p === '/api/admin/banners', handler: adminBanners },
   { match: (p) => p === '/api/admin/catalogue-appearance', handler: adminCatalogueAppearance },
+  { match: (p) => p === '/api/admin/site-editor', handler: adminSiteEditor },
+  { match: (p) => p === '/api/site-config', handler: siteConfig },
   { match: (p) => p === '/api/catalogue-appearance', handler: catalogueAppearance },
   { match: (p) => p === '/api/banners', handler: banners },
   { match: (p, method) => p === '/api/banner-image' && method === 'GET', handler: bannerImage },
