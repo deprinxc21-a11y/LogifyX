@@ -77,6 +77,18 @@ export default async function handler(request: Request, response: Response) {
     const body = await request.json() as Record<string, unknown>;
     const action = String(body.action ?? '');
     const now = stamp();
+    if (action === 'rebaseDraft') {
+      const published = parse(await getRecord(TABLE, PUBLISHED_ID));
+      if (!published || typeof published.versionId !== 'string') {
+        response.status(409).json({ error:'No verified published version is available to rebase this draft. The existing draft was left unchanged.' }); return;
+      }
+      const config = validConfig(published.config);
+      const existing = await getRecord(TABLE, DRAFT_ID);
+      const payload = JSON.stringify({ config, updatedAt:now, updatedBy:admin.email ?? admin.$id, baseVersionId:published.versionId });
+      if (existing) await updateRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', updatedAt:now });
+      else await createRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', createdAt:now, updatedAt:now });
+      response.status(200).json({ rebased:true, draft:{ config, updatedAt:now, baseVersionId:published.versionId, stale:false } }); return;
+    }
     if (action === 'saveDraft') {
       const config = validConfig(body.config);
       const existing = await getRecord(TABLE, DRAFT_ID);
