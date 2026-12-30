@@ -2,34 +2,44 @@
 
 Reviewed: 2026-12-30  
 Branch: `feature/admin-site-editor`  
-Scope: source review only; no live write, publish, or restore was performed.
+Scope: source review; no live write, publish, or restore was performed.
 
 ## Storage layout
 
-The Appwrite TablesDB table `logifyx_site_content` exists in database `logifyx`. Its schema is `payload` (longtext), `kind`, `status`, `createdAt`, and `updatedAt`. The table currently has **zero rows**. Its description says it is server-only and has no public or user table permissions.
-
-The current handler uses one table with three distinct record roles:
+Appwrite TablesDB database `logifyx`, table `logifyx_site_content`, with fields `payload`, `kind`, `status`, `createdAt`, and `updatedAt`.
 
 - `site-editor-draft` / `kind=draft`: mutable private working copy.
-- `site-editor-live` / `kind=published`: mutable pointer to the current published configuration.
-- `ver-<24 hex chars>` / `kind=version`: append-only snapshot created at publish/restore time.
+- `site-editor-live` / `kind=published`: current published pointer.
+- `ver-<24 hex chars>` / `kind=version`: immutable historical snapshot.
 
-Draft and published configurations are separate records even though they share one table. The public endpoint is separate and is intended to return only the published configuration; the admin handler reads draft, published and version history after `requireAdmin`.
+These are separate records in one server-only table. Public configuration reads must expose only the published record.
 
-## Publish and rollback behavior in code
+## Version history UI
 
-- Saving a draft updates only the draft row (or creates it); it does not update the published row.
-- Publishing creates a new immutable version row, then updates the published pointer row.
-- Restoring validates the version ID, reads that immutable snapshot, creates a new version labelled as restored from the selected version, then updates the published pointer. It does not rewrite the historical version being restored.
-- The draft is not deleted or automatically synchronized after publish/restore; a pre-existing draft can therefore remain stale and should be clearly distinguished from the live version.
-- Publish is disabled in the current UI pending storefront integration and rollback QA. The UI currently displays only the number of versions, not a usable version selector/restore control.
+The admin editor now renders a version selector listing the timestamp, version ID, label and (when applicable) the source version restored from. Restore requires an explicit browser confirmation naming the selected version ID. The handler validates the ID and record kind, creates a new immutable snapshot, then attempts to update the published pointer. The editor reloads version history and the published pointer after a successful restore.
 
-## Risks / required follow-up
+Publishing remains disabled in the UI and is also rejected server-side with HTTP 423 until storefront integration and Preview rollback QA are completed.
 
-1. Publish and restore are two-step writes without a transaction: if version creation succeeds but the published-row update fails, an orphan snapshot can remain. The live pointer should remain unchanged, but this should be made explicit in logs and the UI.
-2. The handler currently lists only `kind=version`; page-specific CMS history needs its own version kind/query strategy before page rollback is implemented.
-3. The current UI's initial loader used the draft only and ignored an existing published config. The branch fix now falls back to `published.config` when no draft exists; this is source-level only until build and runtime tests pass.
-4. Keep public reads restricted to the published record; never expose draft or version rows through storefront endpoints.
-5. Keep publish disabled until the storefront consumes the published configuration and restore is verified end-to-end.
+## Stale draft handling
 
-No records were created or changed in Appwrite during this review.
+Every saved draft records the published `baseVersionId` it was based on. Admin GET compares this with the current published `versionId` and returns a `stale` flag. A successful restore does not rewrite or delete the draft; the next GET marks it outdated. The UI displays a visible warning and preserves the existing draft. No silent draft refresh or overwrite occurs.
+
+Existing legacy drafts without a `baseVersionId` are conservatively marked stale when a published version exists.
+
+## Snapshot-first write and failure handling
+
+Restore creates the immutable version snapshot first. Only after that succeeds does it attempt to update/create the published pointer. It then reads the published record back and reports success only if the new version ID is confirmed.
+
+If the pointer write errors, the handler reads back the published record:
+- If the old version is still present, it returns HTTP 503 and explicitly says the snapshot exists but the live site was not changed.
+- If the new version is present, the write is treated as confirmed.
+- If the live state cannot be verified, it returns HTTP 503 and says not to assume a live change.
+
+This avoids claiming success based solely on a write call returning. The two writes are still not transactional; a failed pointer write can leave an orphan history snapshot. That is safe for the live pointer but needs operational awareness and log review.
+
+## Remaining verification
+
+- TypeScript/API build and mocked tests are not yet run.
+- Preview restore/rollback has not yet been exercised.
+- Keep publish locked until the Preview rollback test passes and storefront published-config integration is verified.
+- No Appwrite records were modified during this source review.
