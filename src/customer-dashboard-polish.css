@@ -1739,3 +1739,38 @@
  .lx-admin-dashboard .lx-admin-quick-action { flex:1 1 100%; }
  .lx-admin-dashboard .lx-admin-activity-row { grid-template-columns:30px minmax(0,1fr); }
 }
+
+
+/* Admin workspace mobile layout: target the actual admin DOM class names */
+.lx-admin-content { min-width:0!important; width:100%; max-width:100%; box-sizing:border-box; }
+.lx-admin-home { display:block!important; position:relative!important; width:100%; min-width:0!important; max-width:100%; box-sizing:border-box; }
+.lx-admin-content > .lx-admin-panel { display:block!important; position:relative!important; float:none!important; clear:both!important; width:100%!important; max-width:100%!important; min-width:0!important; height:auto!important; margin:0 0 18px!important; box-sizing:border-box!important; overflow:visible; }
+.lx-admin-overview-header { display:flex!important; flex-wrap:wrap!important; align-items:flex-start!important; gap:12px!important; min-width:0!important; }
+.lx-admin-heading-copy { flex:1 1 100%!important; min-width:0!important; }
+.lx-admin-overview-actions { display:flex!important; flex:1 1 100%!important; flex-wrap:wrap!important; align-items:center!important; min-width:0!important; max-width:100%!important; gap:8px!important; }
+.lx-admin-overview-actions > * { min-width:0!important; max-width:100%!important; box-sizing:border-box!important; }
+.lx-admin-quick-action { flex:0 1 auto!important; white-space:normal!important; overflow-wrap:anywhere!important; }
+.lx-admin-metric-grid { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:12px!important; width:100%!important; min-width:0!important; }
+.lx-admin-metric-grid > article { min-width:0!important; max-width:100%!important; box-sizing:border-box!important; overflow-wrap:anywhere!important; }
+.lx-admin-overview-grid { display:grid!important; grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr)!important; align-items:start!important; gap:16px!important; width:100%!important; min-width:0!important; }
+.lx-admin-overview-card { min-width:0!important; max-width:100%!important; width:100%!important; box-sizing:border-box!important; }
+.lx-admin-activity-row { display:grid!important; grid-template-columns:36px minmax(0,1fr)!important; align-items:start!important; gap:6px 10px!important; min-width:0!important; padding:12px 0!important; }
+.lx-admin-activity-row > span { grid-row:1 / span 2; }
+.lx-admin-activity-row > div { min-width:0!important; overflow-wrap:anywhere!important; }
+.lx-admin-activity-row > time,.lx-admin-activity-row > strong { grid-column:2!important; justify-self:start!important; max-width:100%!important; white-space:normal!important; overflow-wrap:anywhere!important; }
+@media(max-width:760px){
+ .lx-admin-content { padding:12px!important; }
+ .lx-admin-content > .lx-admin-panel { margin:0 0 16px!important; padding:14px!important; }
+ .lx-admin-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:9px!important; }
+ .lx-admin-metric-grid > article { padding:12px!important; }
+ .lx-admin-metric-grid > article strong { font-size:clamp(17px,5vw,24px)!important; overflow-wrap:anywhere!important; }
+ .lx-admin-overview-header { flex-direction:column!important; }
+ .lx-admin-overview-actions { display:grid!important; grid-template-columns:minmax(0,1fr) auto!important; width:100%!important; }
+ .lx-admin-overview-actions .lx-admin-search { grid-column:1 / -1!important; width:100%!important; }
+ .lx-admin-overview-actions .lx-admin-quick-action { grid-column:1 / -1!important; width:100%!important; justify-content:center!important; }
+ .lx-admin-overview-grid,.lx-admin-overview-grid.lx-admin-bottom-grid { grid-template-columns:minmax(0,1fr)!important; gap:12px!important; }
+ .lx-admin-overview-card-head { flex-wrap:wrap!important; min-width:0!important; gap:10px!important; }
+ .lx-admin-overview-card-head > div { min-width:0!important; }
+ .lx-admin-chart-wrap { min-width:0!important; max-width:100%!important; overflow-x:auto!important; }
+ .lx-admin-activity-row { grid-template-columns:30px minmax(0,1fr)!important; }
+}
