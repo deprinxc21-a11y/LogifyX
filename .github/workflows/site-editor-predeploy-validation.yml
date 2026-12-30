@@ -1,0 +1,31 @@
+name: Site Editor pre-deploy validation
+
+on:
+  push:
+    branches:
+      - feature/admin-site-editor
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript server build check
+        run: npx tsc --project tsconfig.server-api.build.json
+      - name: API TypeScript check
+        run: npm run typecheck:api
+      - name: Production Vite build
+        run: npm run build
