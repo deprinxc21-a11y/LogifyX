@@ -37,14 +37,11 @@ export default function SiteEditor() {
     if(!window.confirm('Discard the outdated draft and replace it with the current published version? This does not publish or change the live site.'))return;
     setSaving(true); setSaveMessage('');
     try {
-      await api.post('/api/admin/site-editor',{action:'rebaseDraft'});
-      const refreshed=await api.get<{draft?:{config?:Record<string,any>;stale?:boolean};published?:{versionId?:string|null};versions?:Array<{id:string;createdAt:string;label:string;restoredFrom?:string|null}>}>('/api/admin/site-editor');
-      const c=refreshed.data.draft?.config;
+      const result=await api.post<{rebased:boolean;draft:{config?:Record<string,any>;stale?:boolean};published:{versionId?:string|null}}>('/api/admin/site-editor',{action:'rebaseDraft'});
+      const c=result.data.draft?.config;
       if(c){if(typeof c.hero?.headline==='string')setHeadline(c.hero.headline);if(typeof c.hero?.subheadline==='string')setSubheadline(c.hero.subheadline);if(typeof c.hero?.badge==='string')setBadge(c.hero.badge);if(Array.isArray(c.header?.navigation))setNav(c.header.navigation.filter((x:any)=>typeof x==='string'));if(typeof c.announcement?.text==='string')setAnnouncement(c.announcement.text);if(typeof c.footer?.description==='string')setFooter(c.footer.description);if(typeof c.theme?.primary==='string')setPrimary(c.theme.primary);}
-      setDraftStale(Boolean(refreshed.data.draft?.stale));
-      setPublishedVersionId(refreshed.data.published?.versionId??null);
-      setVersions(refreshed.data.versions??[]);
-      setSelectedVersion(refreshed.data.versions?.[0]?.id??'');
+      setDraftStale(Boolean(result.data.draft?.stale));
+      setPublishedVersionId(result.data.published?.versionId??null);
       setDraft(false);
       setSaveMessage('Outdated draft discarded. A fresh private draft now matches the current published version; the live site was not changed.');
     } catch(e) { setSaveMessage(e instanceof Error?e.message:'Draft rebase failed. The existing draft was not intentionally discarded.'); }
