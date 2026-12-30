@@ -71,7 +71,7 @@ export default async function handler(request: Request, response: Response) {
       const publishedData = parse(publishedRow);
       const baseVersionId = typeof draftData?.baseVersionId === 'string' ? draftData.baseVersionId : null;
       const liveVersionId = typeof publishedData?.versionId === 'string' ? publishedData.versionId : null;
-      response.status(200).json({ draft:draftData ? { ...draftData, stale:!!liveVersionId && baseVersionId !== liveVersionId, baseVersionId, currentPublishedVersionId:liveVersionId } : null, published:publishedData, versions:versions.map(v => ({ id:v.id, createdAt:v.createdAt, publisher:v.status, label:parse(v)?.label ?? 'Published version', restoredFrom:parse(v)?.restoredFrom ?? null })) }); return;
+      response.status(200).json({ draft:draftData ? { ...draftData, stale:!!draftData && baseVersionId !== liveVersionId, baseVersionId, currentPublishedVersionId:liveVersionId } : null, published:publishedData, versions:versions.map(v => ({ id:v.id, createdAt:v.createdAt, publisher:v.status, label:parse(v)?.label ?? 'Published version', restoredFrom:parse(v)?.restoredFrom ?? null })) }); return;
     }
     if (request.method !== 'POST') { response.status(405).json({ error:'Method not allowed.' }); return; }
     const body = await request.json() as Record<string, unknown>;
