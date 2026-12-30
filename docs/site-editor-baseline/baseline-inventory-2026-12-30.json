@@ -434,5 +434,58 @@
     "history": "Immutable version snapshots with publisher and timestamp; restore creates a new version.",
     "security": "Server-side admin-only writes and draft reads; verify anonymous and customer requests are rejected.",
     "release": "Do not change production main until user tests and approves Preview."
+  },
+  "headerNavigation": {
+    "source": "src/App.tsx",
+    "sourceOrder": [
+      "Home",
+      "Services⌄",
+      "Shop⌄",
+      "Support",
+      "About",
+      "Contact"
+    ],
+    "items": [
+      {
+        "label": "Home",
+        "destination": "/",
+        "behavior": "navigateCustomer('home')"
+      },
+      {
+        "label": "Services⌄",
+        "destination": "#categories",
+        "behavior": "scroll to Services/category section"
+      },
+      {
+        "label": "Shop⌄",
+        "destination": "#shop",
+        "behavior": "scroll to catalogue/shop section"
+      },
+      {
+        "label": "Support",
+        "destination": "#customer-care",
+        "behavior": "opens Support panel"
+      },
+      {
+        "label": "About",
+        "destination": "/about",
+        "behavior": "route/content not verified as editable CMS"
+      },
+      {
+        "label": "Contact",
+        "destination": "#customer-care",
+        "behavior": "opens Support panel"
+      }
+    ],
+    "signedInItems": [
+      "Orders",
+      "Account",
+      "Sign Out"
+    ],
+    "signedOutItems": [
+      "Sign In"
+    ],
+    "mobileBehavior": "Responsive navigation menu; preserve existing storefront behavior.",
+    "note": "Destinations reflect current App.tsx behavior where verified. About destination is recorded as an identified destination requiring route/CMS verification before implementation; do not infer an editable page record."
   }
 }
