@@ -1715,3 +1715,27 @@
   }
   .lx-customer-dashboard.lx-admin-dashboard .lx-dashboard-welcome { display:none!important; }
 }
+
+
+/* Mobile admin dashboard layout safeguards */
+.lx-admin-dashboard .lx-dashboard-main,
+.lx-admin-dashboard .lx-admin-content,
+.lx-admin-dashboard .lx-admin-home,
+.lx-admin-dashboard .lx-admin-panel { min-width:0; max-width:100%; box-sizing:border-box; }
+.lx-admin-dashboard .lx-admin-panel { position:relative; clear:both; width:100%; margin:0 0 18px!important; overflow-wrap:anywhere; }
+.lx-admin-dashboard .lx-admin-home { position:relative; display:block; width:100%; }
+.lx-admin-dashboard .lx-admin-overview-header { display:flex; flex-wrap:wrap; min-width:0; gap:14px; }
+.lx-admin-dashboard .lx-admin-overview-actions { display:flex; flex:1 1 100%; min-width:0; flex-wrap:wrap; gap:8px; }
+.lx-admin-dashboard .lx-admin-quick-action { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; flex:0 1 auto; }
+.lx-admin-dashboard .lx-admin-activity-row { display:grid; grid-template-columns:36px minmax(0,1fr); gap:8px 10px; align-items:start; min-width:0; padding:12px 0; }
+.lx-admin-dashboard .lx-admin-activity-row>div { min-width:0; overflow-wrap:anywhere; }
+.lx-admin-dashboard .lx-admin-activity-row>time,
+.lx-admin-dashboard .lx-admin-activity-row>strong { grid-column:2; justify-self:start; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+@media(max-width:760px){
+ .lx-admin-dashboard .lx-admin-content { width:100%; min-width:0; padding:12px!important; }
+ .lx-admin-dashboard .lx-admin-overview-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+ .lx-admin-dashboard .lx-admin-overview-card { width:100%; min-width:0; box-sizing:border-box; }
+ .lx-admin-dashboard .lx-admin-overview-actions>* { max-width:100%; min-width:0; }
+ .lx-admin-dashboard .lx-admin-quick-action { flex:1 1 100%; }
+ .lx-admin-dashboard .lx-admin-activity-row { grid-template-columns:30px minmax(0,1fr); }
+}
