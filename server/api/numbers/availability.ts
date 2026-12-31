@@ -14,16 +14,58 @@ export default async function handler(request: Request, response: ApiResponse) {
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
   const serverId = url.searchParams.get('serverId') === '2' || url.searchParams.get('server') === 'logifyx:2' ? '2' : '1';
-  // Server 2 must never be routed through the XclusivePlugs adapter. Its
-  // country/service contract and price/stock response are not yet verified.
-  // Fail closed rather than silently showing Server 1 data as Server 2.
-  if (serverId === '2') {
-    response.status(503).json(failure('SERVER_2_UNAVAILABLE', 'Server 2 is temporarily unavailable while its supplier catalogue is being verified. Please keep Server 2 selected and try again later.'));
-    return;
-  }
   const marginRecord = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers').catch(() => null);
   const marginPercent = marginRecord?.scope === 'numbers_margin' ? Number(marginRecord.marginPercent) : 35;
   if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) { response.status(200).json(failure('PRICING_NOT_CONFIGURED', 'Number pricing is being configured. Please try again later.')); return; }
+  if (serverId === '2') {
+    const key = process.env.SUREPLUGLOGS_API_KEY?.trim();
+    if (!key) { response.status(503).json(failure('PROVIDER_DOWN', 'Server 2 is temporarily unavailable.')); return; }
+    try {
+      const getPayload = async (path: string) => {
+        const upstream = await fetch('https://surepluglogs.com/api/v1/' + path + (path.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(key), { headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12000) });
+        const raw = await upstream.text();
+        if (new TextEncoder().encode(raw).byteLength > 256 * 1024) throw new Error('INVALID_RESPONSE');
+        let data: any; try { data = JSON.parse(raw); } catch { throw new Error('INVALID_RESPONSE'); }
+        const token = typeof data === 'string' ? data.trim() : String(data?.error ?? data?.message ?? '');
+        if (['BAD_KEY','NO_NUMBERS','NO_BALANCE','NO_ACTIVATION'].includes(token.toUpperCase())) throw new Error(token.toUpperCase());
+        if (!upstream.ok || data == null || data?.success === false) throw new Error('INVALID_RESPONSE');
+        return data;
+      };
+      const rows = (value: any): any[] => {
+        if (Array.isArray(value)) return value;
+        if (!value || typeof value !== 'object') return [];
+        for (const k of ['data','result','countries','services','items','results']) { const found = rows(value[k]); if (found.length || Array.isArray(value[k])) return found; }
+        return [];
+      };
+      const val = (row: any, keys: string[]) => { for (const k of keys) if (row?.[k] !== undefined && row?.[k] !== null && String(row[k]).trim() !== '') return row[k]; return undefined; };
+      const countryPayload = await getPayload('countries');
+      const countryRows = rows(countryPayload);
+      const countryRow = countryRows.find((r: any) => ['id','country_id','iso','iso2','iso3','short','code','name','country'].some(k => normalize(r?.[k]) === normalize(country)));
+      if (!countryRow) { response.status(200).json(failure('NO_STOCK', 'This country is not currently supported by Server 2.', { country, serverId: 2 })); return; }
+      const countryId = val(countryRow, ['id','country_id','country']);
+      const countryName = String(val(countryRow, ['name','country_name','country']) ?? country);
+      if (countryId === undefined) throw new Error('SCHEMA_UNVERIFIED');
+      const servicePayload = await getPayload('services?country=' + encodeURIComponent(String(countryId)));
+      const serviceRows = rows(servicePayload);
+      const serviceRow = serviceRows.find((r: any) => ['id','service_id','service','code','name','service_name','title'].some(k => normalize(r?.[k]) === normalize(service)));
+      if (!serviceRow) { response.status(200).json(failure('NO_STOCK', 'This service is not listed for the selected country on Server 2.', { country: countryName, countryId: String(countryId), service, serverId: 2 })); return; }
+      const serviceId = val(serviceRow, ['id','service_id','service','code']);
+      const serviceName = String(val(serviceRow, ['name','service_name','title','service']) ?? service);
+      const rawPrice = val(serviceRow, ['price','cost','rate','amount']);
+      const rawStock = val(serviceRow, ['stock','count','quantity','available_quantity','available']);
+      const currency = String(val(serviceRow, ['currency','currency_code']) ?? '').trim().toUpperCase();
+      const providerPrice = Number(rawPrice), stock = Number(rawStock);
+      if (serviceId === undefined || rawPrice === undefined || rawStock === undefined || !Number.isFinite(providerPrice) || providerPrice <= 0 || !Number.isFinite(stock) || stock < 0 || currency !== 'NGN') throw new Error('SCHEMA_UNVERIFIED');
+      if (stock < 1) { response.status(200).json(failure('NO_STOCK', 'No Server 2 numbers are currently available for this country and service.', { country: countryName, countryId: String(countryId), service: serviceName, serviceId: String(serviceId), serverId: 2 })); return; }
+      const price = retailPrice(providerPrice, marginPercent);
+      response.status(200).json({ available: true, reason: null, country: countryName, countryId: String(countryId), service: serviceName, serviceId: String(serviceId), servers: [{ id: 'logifyx:2', provider: 'logifyx', name: 'LogifyX Server 2', serverId: 2, available: true, enabled: true, disabled: false, stock, price, currency: 'NGN', speed: 'Instant', successRate: null }], selectedServerId: 'logifyx:2', count: stock, price, currency: 'NGN', alternatives: [] });
+    } catch (error: any) {
+      const code = String(error?.message || 'PROVIDER_DOWN').toUpperCase();
+      const reason = code === 'NO_NUMBERS' ? 'NO_STOCK' : code === 'SCHEMA_UNVERIFIED' ? 'PROVIDER_SCHEMA_UNVERIFIED' : code === 'BAD_KEY' ? 'BAD_KEY' : 'PROVIDER_DOWN';
+      response.status(code === 'NO_NUMBERS' ? 200 : 503).json(failure(reason, code === 'NO_NUMBERS' ? 'No Server 2 numbers are currently available.' : code === 'BAD_KEY' ? 'Server 2 authentication failed. Please contact support.' : code === 'SCHEMA_UNVERIFIED' ? 'Server 2 price, currency or stock data could not be verified.' : 'Server 2 availability could not be verified. Please try again shortly.', { serverId: 2, providerCode: ['BAD_KEY','NO_BALANCE','NO_ACTIVATION','NO_NUMBERS'].includes(code) ? code : undefined }));
+    }
+    return;
+  }
   const apiKey = process.env.XCLUSIVEPLUGS_API_KEY?.trim();
   if (!apiKey) { response.status(200).json(failure('PROVIDER_DOWN', 'Number provider is not configured. Please try again later.')); return; }
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` };
