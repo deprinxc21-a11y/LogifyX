@@ -71,7 +71,7 @@ export default async function handler(request:Request,response:ApiResponse){
     await reserveProviderOrder({
       id:key,userId:user.$id,kind:'sms',amountKobo,
       details:{
-        provider:'xclusiveplugs',countryId,serviceId,serverId,
+        provider:'xclusiveplugs',supplier:'xclusiveplugs',server:'logifyx:1',serverId:1,countryId,serviceId,
         serviceName:String(quote.service_name||serviceId),
         countryName:String(quote.country_name||''),
         priceNaira:customerPrice,providerPriceNaira:providerPrice,marginPercent
