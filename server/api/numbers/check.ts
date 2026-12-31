@@ -13,6 +13,40 @@ export default async function handler(request:Request,response:ApiResponse){
  if(!order.providerOrderId){response.status(202).json({status:'pending_reconciliation',message:'The supplier order ID is not available yet.'});return;}
  // Historical SMS records without a provider are XclusivePlugs orders. Never route an unknown provider to the wrong supplier.
  const provider=String(order.details?.provider||'xclusiveplugs').toLowerCase();
+ if(provider==='surepluglogs'){
+  // Read-only documented SurePlugLogs status lookup. No set-status calls and
+  // no wallet capture/release/refund until billing semantics are verified.
+  const apiKey=process.env.SUREPLUGLOGS_API_KEY?.trim();
+  if(!apiKey){response.status(503).json({error:'This number order status service is temporarily unavailable.'});return;}
+  try{
+   const statusUrl=new URL('https://surepluglogs.com/api/v1/status');
+   statusUrl.searchParams.set('api_key',apiKey);
+   statusUrl.searchParams.set('id',String(order.providerOrderId));
+   const upstream=await fetch(statusUrl,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+   const raw=await upstream.text();let payload:any=null;try{payload=JSON.parse(raw)}catch{payload=raw.trim();}
+   if(!upstream.ok||payload==null||/^(BAD_KEY|NO_ACTIVATION|ERROR)$/i.test(String(payload))){
+    response.status(502).json({code:'SUREPLUGLOGS_STATUS_UNVERIFIED',error:'The Server 2 supplier status could not be verified. Your order remains safely recorded.'});return;
+   }
+   const data=typeof payload==='object'?(payload.data??payload.result??payload):{};
+   const token=typeof payload==='string'?payload:String(data.status??data.result??data.message??'');
+   const sms=token.match(/^STATUS_OK\\s*:\\s*(.+)$/i);
+   const code=String(data.code??(sms?sms[1]:'')).trim();
+   const number=String(data.number??data.phone??'').trim();
+   const status=token||'pending';
+   const prior=order.deliveryCiphertext?decryptLogsDelivery(order.deliveryCiphertext) as any:{};
+   const delivery={number:number||String(prior?.number||''),code:code||prior?.code||null,providerOrderId:String(order.providerOrderId)};
+   await saveSmsPendingState(id,{
+    deliveryCiphertext:encryptLogsDelivery(delivery),
+    details:{provider:'surepluglogs',serverId:2,providerStatus:status,supplierStatusCheckedAt:new Date().toISOString(),supplierChargeState:'unverified'}
+   });
+   // Do not infer billing from status/code. Keep the existing wallet state held.
+   response.status(200).json({orderId:id,status,number:delivery.number||null,code:delivery.code,charged:null,timeLeft:Number(data.time_left)||0,refunded:null,serverId:2});
+   return;
+  }catch(error){
+   console.error('[LogifyX SurePlugLogs SMS check]',{localOrderId:id,errorName:error instanceof Error?error.name:'UnknownError'});
+   response.status(502).json({code:'SUREPLUGLOGS_STATUS_FAILED',error:'The Server 2 supplier status could not be checked. Your order remains safely recorded.'});return;
+  }
+ }
  if(provider!=='xclusiveplugs'){response.status(503).json({error:'This order provider is not enabled for status checks yet. Your order remains safely recorded.'});return;}
  const apiKey=process.env.XCLUSIVEPLUGS_API_KEY?.trim();if(!apiKey){response.status(503).json({error:'This service is temporarily unavailable. Please try again later.'});return;}
  try{
