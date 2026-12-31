@@ -15,6 +15,14 @@ export default async function handler(request:Request,response:ApiResponse){
   const serviceId=String(body?.serviceId??'').trim();
   const key=String(body?.idempotencyKey??'').trim();
   const serverId=Number(body?.serverId)===2?2:1;
+  // Deliberately fail closed: never send Server 2 through the Server 1
+  // XclusivePlugs adapter. The SurePlugLogs purchase contract is not verified.
+  // This hard-off guard cannot be enabled by changing a runtime environment flag.
+  const SERVER_2_PURCHASE_ENABLED = false;
+  if (serverId === 2 && !SERVER_2_PURCHASE_ENABLED) {
+    response.status(503).json({ code:'SERVER_2_PURCHASE_DISABLED', error:'Server 2 purchases are temporarily unavailable while the supplier integration is being verified. Your wallet has not been charged.' });
+    return;
+  }
   const clientPrice=Number(body?.customerPrice);
   if(!/^\d+$/.test(countryId)||!serviceId||serviceId.length>40||!/^[A-Za-z0-9_-]{16,32}$/.test(key)){
     response.status(400).json({error:'Select a valid country and service, then try again.'});return;
