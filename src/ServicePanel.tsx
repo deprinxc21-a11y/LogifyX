@@ -148,7 +148,8 @@ function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onR
     {!busy&&!error&&!orders.length&&<p>No number orders yet.</p>}
     {orders.map(order=>{
       const status=String(order.status||'').toLowerCase();
-      const canCancel=!!order.number&&!order.code&&String(order.paymentStatus||'').toLowerCase()==='provider_pending'&&!/^(completed|complete|success|successful|cancelled|canceled|expired|refunded|released|failed|cancel_pending)$/i.test(status);
+      const isServerTwo=Number(order.serverId)===2;
+      const canCancel=!isServerTwo&&!!order.number&&!order.code&&String(order.paymentStatus||'').toLowerCase()==='provider_pending'&&!/^(completed|complete|success|successful|cancelled|canceled|expired|refunded|released|failed|cancel_pending)$/i.test(status);
       return <article key={order.id} style={{border:'1px solid #e1e7ef',borderRadius:13,padding:14,background:'#fff'}}>
         <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
           <strong style={{color:'#102746'}}>{order.service || 'SMS activation'}{order.country ? ' · '+order.country : ''}</strong>
@@ -158,6 +159,7 @@ function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onR
         {order.code&&<p style={{margin:'4px 0'}}>Verification code: <strong style={{fontSize:18,letterSpacing:'.08em'}}>{order.code}</strong></p>}
         <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',fontSize:12,color:'#68778b',marginTop:8}}>
           <span>₦{Number(order.priceNaira||0).toLocaleString('en-NG')}</span>
+          <span>Server {Number(order.serverId)===2?2:1}</span>
           <span>{order.createdAt ? new Date(order.createdAt).toLocaleString() : ''}</span>
         </div>
         {canCancel&&<button type="button" onClick={async()=>{
@@ -174,6 +176,7 @@ function NumberHistory({ isLoggedIn, onRequireLogin }: { isLoggedIn:boolean; onR
         }} disabled={cancelBusyId===order.id} style={{marginTop:10,minHeight:38,border:'1px solid #b42318',borderRadius:8,background:'#fff',color:'#a32121',fontWeight:800,padding:'8px 12px',cursor:'pointer'}}>
           {cancelBusyId===order.id?'Submitting cancellation…':'Cancel number'}
         </button>}
+        {isServerTwo&&<small role="status" style={{display:'block',marginTop:7,color:'#64748b'}}>Cancellation and refunds are temporarily unavailable for Server 2 while its supplier settlement contract is being verified.</small>}
         {cancelMessages[order.id]&&<small role="status" style={{display:'block',marginTop:7,color:'#8a5a16'}}>{cancelMessages[order.id]}</small>}
       </article>;
     })}
