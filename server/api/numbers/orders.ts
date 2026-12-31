@@ -28,7 +28,7 @@ export default async function handler(request:Request,response:ApiResponse) {
             ? String(order.status)
             : String(order.details?.providerStatus || order.status || 'processing'),
           paymentStatus: String(order.status || 'reserved'),
-          serverId: Number(order.details?.serverId) === 2 ? 2 : 1,
+          serverId: Number(order.details?.serverId) === 2 || String(order.details?.provider || '').toLowerCase() === 'surepluglogs' ? 2 : 1,
           number: String(delivery.number || ''),
           code: delivery.code == null ? null : String(delivery.code),
           service: String(order.details?.serviceName || ''),
