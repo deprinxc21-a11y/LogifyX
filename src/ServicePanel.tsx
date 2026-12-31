@@ -285,7 +285,15 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
-    const loadCountries = fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=' + (selectedNumberServerId === 'logifyx:2' ? '2' : '1')).then((data:any) => {
+    setProviderCountries([]);
+    setProviderServices([]);
+    if (selectedNumberServerId === 'logifyx:2') {
+      // Do not call XclusivePlugs for Server 2 and do not reuse Server 1 data.
+      setCatalogueError('Server 2 is temporarily unavailable while its supplier catalogue is being verified.');
+      setCatalogueLoading(false);
+      return () => { active = false; };
+    }
+    const loadCountries = fetchServiceJson('/api/xclusiveplugs/sms-countries?server_id=1').then((data:any) => {
       const rows = Array.isArray(data?.data) ? data.data : Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data?.countries) ? data.data.countries : Array.isArray(data?.data?.services) ? data.data.services : Array.isArray(data) ? data : [];
       return rows.map((row:any) => ({id:String(row.country_id ?? row.id),name:String(row.country_name ?? row.name ?? row.country ?? ''),image:row.image||row.flag||undefined}));
     });
@@ -301,7 +309,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   }, [usesNumberProvider, catalogueRetry, selectedNumberServerId]);
 
   useEffect(() => {
-    if (!usesNumberProvider || !providerCountries.length || !providerCountries.some(item => item.id === country)) return;
+    if (!usesNumberProvider || selectedNumberServerId === 'logifyx:2' || !providerCountries.length || !providerCountries.some(item => item.id === country)) return;
     let active = true;
     setCatalogueLoading(true);
     setCatalogueError('');
