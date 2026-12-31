@@ -14,6 +14,13 @@ export default async function handler(request: Request, response: ApiResponse) {
   const service = url.searchParams.get('service')?.trim() || '';
   if (!country || !service) { response.status(200).json(failure('INVALID_REQUEST', 'Choose a country and service to check availability.')); return; }
   const serverId = url.searchParams.get('serverId') === '2' || url.searchParams.get('server') === 'logifyx:2' ? '2' : '1';
+  // Server 2 must never be routed through the XclusivePlugs adapter. Its
+  // country/service contract and price/stock response are not yet verified.
+  // Fail closed rather than silently showing Server 1 data as Server 2.
+  if (serverId === '2') {
+    response.status(503).json(failure('SERVER_2_UNAVAILABLE', 'Server 2 is temporarily unavailable while its supplier catalogue is being verified. Please keep Server 2 selected and try again later.'));
+    return;
+  }
   const marginRecord = await getRecord<any>(TABLES.providerOrders, 'pc_margin_numbers').catch(() => null);
   const marginPercent = marginRecord?.scope === 'numbers_margin' ? Number(marginRecord.marginPercent) : 35;
   if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 99.99) { response.status(200).json(failure('PRICING_NOT_CONFIGURED', 'Number pricing is being configured. Please try again later.')); return; }
