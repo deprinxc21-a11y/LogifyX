@@ -39,12 +39,12 @@ export default async function handler(request: Request, response: ApiResponse) {
     return payload;
   };
   try {
-    const countriesPayload: any = await getJson('/numbers/countries' + (serverId === '2' ? '?server_id=2' : ''));
+    const countriesPayload: any = await getJson('/numbers/countries' + (false ? '?server_id=2' : ''));
     const countries = Array.isArray(countriesPayload?.data) ? countriesPayload.data : [];
     const countryRow = countries.find((row: any) => String(row.id) === country || normalize(row.short) === normalize(country) || normalize(row.name) === normalize(country));
     if (!countryRow) { response.status(200).json(failure('NO_STOCK', 'This country is not currently supported by the number provider.', { country, service })); return; }
 
-    const servicesPayload: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(countryRow.id)));
+    const servicesPayload: any = await getJson('/numbers/services?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(countryRow.id)));
     const serviceRows = Array.isArray(servicesPayload?.data) ? servicesPayload.data : [];
     const serviceRow = serviceRows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
     if (!serviceRow) {
@@ -52,11 +52,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const candidate of countries) {
         if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
         try {
-          const list: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
+          const list: any = await getJson('/numbers/services?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => String(row.service_id) === service || normalize(row.service_name) === normalize(service));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
@@ -69,18 +69,18 @@ export default async function handler(request: Request, response: ApiResponse) {
       return;
     }
 
-    const quotePath = '/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id));
+    const quotePath = '/numbers/quote?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(countryRow.id)) + '&service_id=' + encodeURIComponent(String(serviceRow.service_id));
     const quote: any = await getJson(quotePath);
     if (quote.__outOfStock) {
       const alternatives: any[] = [];
       for (const candidate of countries) {
         if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
         try {
-          const list: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
+          const list: any = await getJson('/numbers/services?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => normalize(row.service_name) === normalize(serviceRow.service_name) || String(row.service_id) === String(serviceRow.service_id));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
@@ -100,11 +100,11 @@ export default async function handler(request: Request, response: ApiResponse) {
       for (const candidate of countries) {
         if (String(candidate.id) === String(countryRow.id) || alternatives.length >= 3) continue;
         try {
-          const list: any = await getJson('/numbers/services?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
+          const list: any = await getJson('/numbers/services?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)));
           const rows = Array.isArray(list?.data) ? list.data : [];
           const match = rows.find((row: any) => normalize(row.service_name) === normalize(serviceRow.service_name) || String(row.service_id) === String(serviceRow.service_id));
           if (!match) continue;
-          const q: any = await getJson('/numbers/quote?' + (serverId === '2' ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
+          const q: any = await getJson('/numbers/quote?' + (false ? 'server_id=2&' : '') + 'country_id=' + encodeURIComponent(String(candidate.id)) + '&service_id=' + encodeURIComponent(String(match.service_id)));
           if (q.__outOfStock) continue;
           const d = q?.data ?? q;
           const stock = Math.max(0, Number(d.available_quantity) || 0);
@@ -128,7 +128,7 @@ export default async function handler(request: Request, response: ApiResponse) {
       service: serviceRow.service_name, serviceId: String(serviceRow.service_id),
       servers: [
         { id: 'logifyx:1', provider: 'logifyx', name: 'LogifyX Server 1', serverId: 1, available: serverId === '1', enabled: serverId === '1', disabled: serverId !== '1', stock: serverId === '1' ? count : 0, price: serverId === '1' ? customerPrice : null, currency: 'NGN', speed: 'Instant', successRate: null },
-        { id: 'logifyx:2', provider: 'logifyx', name: 'LogifyX Server 2', serverId: 2, available: serverId === '2', enabled: serverId === '2', disabled: serverId !== '2', stock: serverId === '2' ? count : 0, price: serverId === '2' ? customerPrice : null, currency: 'NGN', speed: 'Instant', successRate: null }
+        { id: 'logifyx:2', provider: 'logifyx', name: 'LogifyX Server 2', serverId: 2, available: false, enabled: false, disabled: true, stock: false ? count : 0, price: false ? customerPrice : null, currency: 'NGN', speed: 'Instant', successRate: null }
       ],
       selectedServerId: 'logifyx:' + serverId, count, price: customerPrice, currency: 'NGN',
       alternatives: []
