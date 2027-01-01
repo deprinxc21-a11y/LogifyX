@@ -5,6 +5,7 @@ import { Storage, ID, Permission, Role } from 'appwrite';
 import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search, UserRound } from 'lucide-react';
 import './customer-dashboard-polish.css';
 import StorefrontManagementCentre from './StorefrontManagementCentre';
+import SiteEditor from './SiteEditor';
 
 type HomepageBanner = { id:string; title:string; description:string; imageUrl:string; alt:string; buttonText:string; destinationUrl:string; active:boolean; order:number };
 type AccountUser = { userId: string; email?: string; name?: string; role?: string };
@@ -155,7 +156,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [bannerSaveBusy, setBannerSaveBusy] = useState(false);
   const [bannerImagePreview, setBannerImagePreview] = useState('');
   const [bannerUploadError, setBannerUploadError] = useState('');
-  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre' | 'catalogueAppearance' | 'promos'>(initialTab);
+  const [tab, setTab] = useState<'dashboard' | 'orders' | 'products' | 'admin' | 'assistant' | 'sales' | 'storefront' | 'marketing' | 'support' | 'supportInbox' | 'wallet' | 'payments' | 'esimPayments' | 'walletReviews' | 'users' | 'sms' | 'smm' | 'logs' | 'logsPrice' | 'revenue' | 'finance' | 'banners' | 'profile' | 'providerWallet' | 'emailCentre' | 'catalogueAppearance' | 'siteEditor' | 'promos'>(initialTab);
   const tabHistoryRef = useRef<typeof tab[]>([]);
   const navigateToTab = (nextTab: typeof tab) => {
     if (nextTab === tab) return;
@@ -1121,7 +1122,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     <header className={`lx-customer-topbar${admin ? " lx-admin-topbar" : ""}`} style={{ background: "#0A1628", backgroundColor: "#0A1628", color: "#FFFFFF", borderBottom: "1px solid #243B59" }}>
       {admin && <button type="button" className="lx-admin-sidebar-toggle lx-admin-header-menu" onClick={() => setAdminSidebarOpen(open => !open)} aria-label={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"} title={adminSidebarOpen ? "Hide navigation menu" : "Show navigation menu"}><Menu size={19} /><span>Menu</span></button>}
       <button className="lx-mobile-brand" onClick={() => navigateToTab('dashboard')} aria-label="LogifyX dashboard"><img src="/logifyx-official.png" alt="LogifyX" style={{ width: 154, height: 50, objectFit: "contain", display: "block" }} /></button>
-      {admin&&<div className="lx-admin-header-title"><b>LogifyX Admin</b><span>{tab==='dashboard'?'Dashboard':tab==='catalogueAppearance'?'Catalogue Manager':tab==='storefront'?'Products':tab==='admin'?'Stock / Files':tab==='payments'?'Orders':tab==='users'?'Customers':tab==='promos'?'Promo Codes':tab==='logsPrice'?'Settings':'Management Centre'}</span></div>}
+      {admin&&<div className="lx-admin-header-title"><b>LogifyX Admin</b><span>{tab==='dashboard'?'Dashboard':tab==='catalogueAppearance'?'Catalogue Manager':tab==='storefront'?'Products':tab==='admin'?'Stock / Files':tab==='payments'?'Orders':tab==='users'?'Customers':tab==='promos'?'Promo Codes':tab==='logsPrice'?'Settings':tab==='siteEditor'?'Site Editor':'Management Centre'}</span></div>}
       <div className="lx-customer-top-actions">{admin && <a className="lx-admin-view-storefront" href="/">View Storefront</a>}<span className="lx-customer-email"><button type="button" className="lx-customer-avatar" onClick={() => navigateToTab('profile')} aria-label="Open profile">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Profile" /> : <span>{(user.name || user.email || 'C').trim().split(/\\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')}</span>}</button>{user.email ?? user.name ?? 'Customer account'}</span><button onClick={async () => { try { await signOut(); onClose(); window.location.reload(); } catch { setMessage('Sign out could not be completed. Please try again.'); } }}>Log out <ArrowLeft size={15} /></button></div>
     </header>
     <div className="lx-customer-dashboard-layout">
@@ -1155,7 +1156,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {[
           ['__label__','','OVERVIEW'],['dashboard','▦','Dashboard'],
           ['__label__','','CUSTOMERS & COMMUNICATION'],['users','♧','Customers'],['supportInbox','☏','Support'],['emailCentre','✉','Email Centre'],
-          ['__label__','','MARKETPLACE'],['storefront','▤','Products'],['catalogueAppearance','▦','Catalogue Manager'],['admin','◇','Stock / Files'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
+          ['__label__','','MARKETPLACE'],['storefront','▤','Products'],['catalogueAppearance','▦','Catalogue Manager'],['siteEditor','✎','Site Editor'],['admin','◇','Stock / Files'],['banners','▧','Advertisement Banners'],['marketing','✧','Marketing Assistant'],
           ['__label__','','SUPPLIER OPERATIONS'],['providerWallet','₦','Provider Wallet'],['sms','▤','SMS Panel Control'],['smm','⌘','SMM Panel Control'],['logs','▤','Logs Control'],
           ['__label__','','PAYMENTS & FINANCE'],['payments','▣','Orders'],['promos','％','Promo Codes'],['esimPayments','▣','eSIM Payment Verification'],['walletReviews','⇄','Wallet Transfers'],['revenue','▥','Revenue'],['finance','▤','Finance and Treasury'],['sales','▥','Stock Forecast'],
           ['__label__','','CONFIGURATION'],['logsPrice','◇','Settings']
@@ -1536,6 +1537,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
         {banners.length?banners.map(item=><article key={item.id} className="lx-banner-row"><img src={item.imageUrl} alt="Homepage banner"/><button type="button" style={{...styles.button,background:'#fff0f0',color:'#b42318'}} disabled={bannerSaveBusy} onClick={()=>void deleteBanner(item.id)}>Delete</button></article>):<div className="lx-admin-empty">No banners have been saved yet.</div>}
       </section>}
       {tab === 'catalogueAppearance' && admin && <StorefrontManagementCentre />}
+      {tab === 'siteEditor' && admin && <SiteEditor />}
       {tab === 'storefront' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Storefront management</h2>
         <p style={{ color: '#778397' }}>Create new listings or edit an existing product. Drafts can stay hidden at ₦0 until you set a price. Publish only after confirming you can lawfully and reliably supply the product. Use a public HTTPS image link for the product image.</p>
