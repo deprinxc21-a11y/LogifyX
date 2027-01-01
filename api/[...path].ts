@@ -10,9 +10,11 @@ import adminUpload from '../server/api/admin/[upload].js';
 import resendStatus from '../server/api/admin/resend-status.js';
 import adminResendTest from '../server/api/admin/resend-test.js';
 import adminAccess from '../server/api/admin/access.js';
+import adminSiteEditor from '../server/api/admin/site-editor.js';
 import adminBanners from '../server/api/admin/banners.js';
 import adminCatalogueAppearance from '../server/api/admin/catalogue-appearance.js';
 import catalogueAppearance from '../server/api/catalogue-appearance.js';
+import siteConfig from '../server/api/site-config.js';
 import banners from '../server/api/banners.js';
 import bannerImage from '../server/api/banner-image.js';
 import adminAi from '../server/api/admin/ai/[...path].js';
@@ -100,6 +102,8 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/account/ai-support', handler: accountAiSupport },
   { match: (p) => p.startsWith('/api/account/download/') && p.split('/').length === 6, handler: accountDownload },
   { match: (p) => p === '/api/admin/access', handler: adminAccess },
+  { match: (p) => p === '/api/admin/site-editor', handler: adminSiteEditor },
+  { match: (p) => p === '/api/site-config', handler: siteConfig },
   { match: (p) => p === '/api/admin/promo-codes', handler: adminPromoCodes },
   { match: (p) => p === '/api/promo/personal', handler: personalPromo },
   { match: (p) => p === '/api/admin/resend-status', handler: resendStatus },
