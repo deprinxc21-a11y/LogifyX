@@ -124,3 +124,11 @@
 .lx-featured-banner-prev{left:-1px}.lx-featured-banner-next{right:-1px}
 @media(max-width:650px){.lx-featured-offers-restored{margin:16px auto}.lx-featured-offers-restored-heading{gap:8px}.lx-featured-offers-restored-heading h2{font-size:14px}.lx-featured-banner-arrow{width:34px;height:34px}.lx-featured-banner-arrow svg{width:19px;height:19px}}
 @media(prefers-reduced-motion:reduce){.lx-featured-banner-track{transition:none}}
+
+/* Keep the image's natural ratio while the first banner establishes the shared carousel frame. */
+.lx-featured-banner{overflow:visible}
+.lx-featured-banner-track{overflow:hidden;border-radius:16px}
+.lx-featured-banner-slide{height:auto}
+.lx-featured-banner-slide img{width:100%;height:auto;display:block;object-fit:contain;border-radius:16px}
+.lx-featured-banner-prev{left:-17px}.lx-featured-banner-next{right:-17px}
+@media(max-width:650px){.lx-featured-banner-prev{left:-12px}.lx-featured-banner-next{right:-12px}}
