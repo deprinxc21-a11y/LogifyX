@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import './approved-homepage.css';
-import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, MessageCircle, ShieldCheck, Smartphone, Radio, Clock3, Instagram, Star, ShoppingBag, BadgeCheck, Zap, Menu, Search, Bell } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, MessageCircle, ShieldCheck, Smartphone, Radio, Clock3, Instagram, Star, ShoppingBag, BadgeCheck, Zap, Menu, Search, Bell, Headphones, BookOpen, LifeBuoy } from 'lucide-react';
 
 type Banner = {id:string;title:string;description:string;imageUrl:string;alt:string;buttonText:string;destinationUrl:string;active:boolean;order:number};
 type Props = { banners: Banner[]; activeBanner:number; onBannerChange:(index:number)=>void; onService:(title:string)=>void; onFundWallet:()=>void; socialLinks:any[] };
@@ -37,8 +37,48 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
   <section id="lx-services" className="lx-approved-services"><header><h2>Everything LogifyX Does</h2><p>One wallet. Every digital service you need.</p></header><div>{services.map(([name,desc,benefits,icon])=>{const Icon=iconFor(icon);const serviceTitle=name==='Number Rentals'?'Rentals':name==='Online Store'?'Online Store Setup':name;return <article key={name}><span className="lx-approved-service-icon"><Icon size={23}/></span><h3>{name}</h3><p>{desc}</p><ul>{benefits.map(x=><li key={x}><Check size={15}/>{x}</li>)}</ul><footer><b>View pricing</b><span><button onClick={()=>onService(serviceTitle)}>Buy</button><button className="learn" onClick={()=>onService(serviceTitle)}>Learn More</button></span></footer></article>})}</div></section>
   <section className="lx-approved-activity"><article><h2><i/>Live Deposits</h2><p className="lx-approved-demo-note">Sample preview activity — not verified live transactions.</p>{['Ch***ke','Ada***a','Em***a','Olu***e','Chi***i'].map((n,i)=><div key={n}><span><b>{n}</b><small>sample deposit activity · {i+1} mins ago</small></span><strong>+₦{[5000,2500,10000,3000,7500][i].toLocaleString('en-NG')}</strong></div>)}</article><article><h2><i/>Live Purchases</h2><p className="lx-approved-demo-note">Sample preview activity — not verified live orders.</p>{['Ife***u','Chi***e','Tob***a','Ada***e','Kun***i'].map((n,i)=><div key={n}><span><b>{n}</b><small>bought {['USA Virtual Number','eSIM Plan','Social Logs','Proxy Access','Temporary SMS'][i]} · {i+2} mins ago</small></span><strong className="purchase">Purchased</strong></div>)}</article></section>
   <section className="lx-approved-testimonials"><h2>What Nigerians Are Saying</h2><p className="lx-approved-demo-note">Illustrative sample reviews — not verified customer endorsements.</p><div>{[['“Easy to navigate and the service options are clear.”','Sample customer'],['“I like having different digital services in one place.”','Sample customer'],['“The checkout steps are straightforward.”','Sample customer']].map(([quote,by])=><article key={quote}><div>★★★★★</div><p>{quote}</p><b>{by}</b></article>)}</div></section>
-  <section id="lx-faq" className="lx-approved-faq"><h2>Frequently Asked Questions</h2>{faqs.map(([q,a],i)=><article key={q}><button aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}>{q}<ChevronDown className={faqOpen===i?'open':''}/></button>{faqOpen===i&&<p>{a}</p>}</article>)}</section>
   <section className="lx-approved-cta"><h2>Ready to get started?</h2><p>Explore digital services designed to make your next step simple.</p><button onClick={()=>onFundWallet()}>Create Free Account <ArrowRight size={17}/></button></section>
+  <section className="lx-approved-faq" id="lx-faq"><h2>Frequently Asked Questions</h2>{faqs.map(([q,a],i)=><article key={q}><button aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}>{q}<ChevronDown className={faqOpen===i?'open':''}/></button>{faqOpen===i&&<p>{a}</p>}</article>)}</section>
+  <section className="lx-customer-care-promo" aria-labelledby="lx-care-title">
+   <div className="lx-care-trust"><div><ShieldCheck/><b>Secure shopping</b></div><div><Zap/><b>Digital convenience</b></div><div><BadgeCheck/><b>Curated selection</b></div><div><Headphones/><b>Helpful support</b></div></div>
+   <div className="lx-care-panel">
+    <span className="lx-care-eyebrow">WE’RE HERE TO HELP</span>
+    <h2 id="lx-care-title">Customer Care – Ads and Promotions</h2>
+    <p>Need help with an ad, a promotion, or your order? Our team is here to make shopping, selling and support on LogifyX simple and stress-free.</p>
+    <div className="lx-care-cards">
+     <button onClick={()=>onService('Support')}><span><LifeBuoy/></span><strong>Get Help</strong><small>Instant support and order assistance</small><ArrowRight/></button>
+     <button onClick={()=>document.getElementById('lx-faq')?.scrollIntoView({behavior:'smooth',block:'start'})}><span><BookOpen/></span><strong>Learn About</strong><small>Guides, ads and promotions</small><ArrowRight/></button>
+     <button onClick={()=>{setFaqOpen(4);document.getElementById('lx-faq')?.scrollIntoView({behavior:'smooth',block:'center'});}}><span><MessageCircle/></span><strong>Ask Questions</strong><small>FAQs and quick answers</small><ArrowRight/></button>
+     <button onClick={()=>onService('Support')}><span className="lx-care-chat-icon"><Headphones/><i/></span><strong>Chat with Us</strong><small>Talk to our care team</small><ArrowRight/></button>
+    </div>
+   </div>
+  </section>
+
+  <style>{`
+   .lx-customer-care-promo{width:min(1180px,calc(100% - 32px));margin:28px auto 34px}
+   .lx-care-trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#0A1F44;color:#fff;border-radius:16px 16px 0 0;padding:18px 14px}
+   .lx-care-trust>div{min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border-right:1px solid #ffffff55}
+   .lx-care-trust>div:last-child{border:0}.lx-care-trust svg{width:27px;height:27px;color:#FFC400;stroke-width:2.2}
+   .lx-care-trust b{font-size:14px;line-height:1.2}
+   .lx-care-panel{position:relative;overflow:hidden;padding:clamp(24px,4vw,48px);border:1px solid #d9e2ee;border-radius:0 0 22px 22px;background:radial-gradient(ellipse at 82% 10%,#1b365b 0,transparent 42%),linear-gradient(135deg,#071831,#10294b 58%,#08182f);color:#fff;box-shadow:0 18px 42px #0a1f4420}
+   .lx-care-panel:before,.lx-care-panel:after{content:"";position:absolute;width:320px;height:320px;border:1px solid #ffc40022;border-radius:50%;pointer-events:none}
+   .lx-care-panel:before{right:-150px;top:-210px}.lx-care-panel:after{left:-240px;bottom:-260px}
+   .lx-care-eyebrow{display:block;text-align:center;color:#FFC400;font-size:11px;font-weight:900;letter-spacing:.18em;margin-bottom:10px}
+   .lx-care-panel h2{position:relative;margin:0 auto 14px;max-width:700px;text-align:center;font-size:clamp(25px,3.5vw,38px);line-height:1.12;letter-spacing:-.025em}
+   .lx-care-panel>p{position:relative;max-width:760px;margin:0 auto 28px;text-align:center;color:#d8e2f0;font-size:clamp(14px,1.7vw,18px);line-height:1.65}
+   .lx-care-cards{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:850px;margin:0 auto}
+   .lx-care-cards>button{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) 20px;grid-template-rows:auto auto;align-items:center;column-gap:14px;min-height:132px;padding:20px;border:1px solid #f8df9a;border-radius:19px;background:linear-gradient(135deg,#ffca36,#f0b923);color:#091d3c;text-align:left;box-shadow:0 8px 18px #0002;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+   .lx-care-cards>button:nth-child(2),.lx-care-cards>button:nth-child(3){background:linear-gradient(135deg,#fff0bd,#e9c56f)}
+   .lx-care-cards>button:hover{transform:translateY(-3px);box-shadow:0 13px 24px #0003}
+   .lx-care-cards>button>span{grid-row:1/3;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#0A1F44;color:#FFC400;box-shadow:0 5px 14px #06142c25}
+   .lx-care-cards>button>span svg{width:27px;height:27px;stroke-width:2}
+   .lx-care-cards>button>strong{font-size:clamp(17px,2vw,22px);line-height:1.15}
+   .lx-care-cards>button>small{align-self:start;margin-top:6px;font-size:14px;line-height:1.35;font-weight:650;color:#23334b}
+   .lx-care-cards>button>svg{grid-column:3;grid-row:1/3;width:19px;height:19px}
+   .lx-care-chat-icon{position:relative}.lx-care-chat-icon i{position:absolute;right:3px;top:3px;width:10px;height:10px;border:2px solid #0A1F44;border-radius:50%;background:#28bf82}
+   @media(max-width:600px){.lx-customer-care-promo{width:calc(100% - 24px);margin:18px auto 24px}.lx-care-trust{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0;padding:15px 10px}.lx-care-trust>div{min-height:62px}.lx-care-trust>div:nth-child(2){border-right:0}.lx-care-trust>div:nth-child(3),.lx-care-trust>div:nth-child(4){border-top:1px solid #ffffff35;padding-top:12px}.lx-care-trust b{font-size:12px}.lx-care-panel{padding:25px 16px 20px}.lx-care-panel>p{font-size:14px;margin-bottom:20px}.lx-care-cards{gap:10px}.lx-care-cards>button{grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;min-height:132px;padding:13px 11px;border-radius:15px}.lx-care-cards>button>span{width:42px;height:42px}.lx-care-cards>button>span svg{width:21px;height:21px}.lx-care-cards>button>strong{font-size:16px}.lx-care-cards>button>small{font-size:12px}.lx-care-cards>button>svg{position:absolute;right:10px;bottom:10px;width:16px;height:16px}.lx-care-cards>button>strong,.lx-care-cards>button>small{padding-right:3px}}
+   @media(max-width:360px){.lx-care-panel h2{font-size:23px}.lx-care-cards{grid-template-columns:1fr}.lx-care-cards>button{min-height:104px;grid-template-columns:48px minmax(0,1fr) 18px;padding:14px}.lx-care-cards>button>span{width:46px;height:46px}.lx-care-cards>button>svg{position:static;grid-column:3;grid-row:1/3}}
+  `}</style>
   <footer className="lx-approved-footer"><div className="lx-approved-footer-main"><div><img src="/logifyx-official.png" alt="LogifyX"/><p>Digital Solutions, Made Easy.</p></div><nav><b>Services</b><a href="#lx-services">All Services</a><a href="#shop">Marketplace</a><a href="#shop">Featured Offers</a></nav><nav><b>Company</b><a href="#about">About LogifyX</a><a href="#footer">Contact</a></nav><nav><b>Support</b><a href="#lx-faq">FAQs</a><a href="#footer">Help Centre</a></nav><nav><b>Policies</b><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refund Policy</a></nav></div><div className="lx-approved-social"><b>Follow Us</b>{socialLinks.filter(x=>x&&x.enabled!==false&&/^https:\/\//i.test(String(x.url||''))).map(x=><a key={x.id||x.url} href={x.url} target="_blank" rel="noopener noreferrer">{x.label}</a>)}{!socialLinks.some(x=>x&&x.enabled!==false&&/^https:\/\//i.test(String(x.url||'')))&&<span>Social links coming soon</span>}</div><div className="lx-approved-copyright">© 2027 LogifyX. All rights reserved.</div></footer>
  </div>;
 }
