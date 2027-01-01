@@ -133,3 +133,28 @@
 .lx-featured-banner-slide img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;border-radius:16px}
 .lx-featured-banner-prev{left:-17px}.lx-featured-banner-next{right:-17px}
 @media(max-width:650px){.lx-featured-banner-prev{left:-12px}.lx-featured-banner-next{right:-12px}}
+
+/* Compact premium live activity cards */
+.lx-live-activity-stack{width:calc(100% - 24px);max-width:1180px;margin:18px auto;display:grid;grid-template-columns:1fr;gap:12px}
+.lx-live-card{--lx-live-row-height:45px;position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;width:100%;max-height:215px;padding:10px 12px 11px;border:1px solid #D4AF37;border-radius:20px;background:linear-gradient(145deg,#0b2147 0%,#071633 56%,#06132b 100%);box-shadow:0 12px 24px #06132b35,inset 0 1px 0 #ffffff18;color:#fff;touch-action:pan-y}
+.lx-live-card-header{height:32px;display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.lx-live-card-header img{width:25px;height:25px;object-fit:contain;flex:0 0 25px}
+.lx-live-card-header h2{margin:0;color:#fff;font-size:15px;font-weight:850;letter-spacing:.01em;flex:1}
+.lx-live-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:99px;background:#9f1e2c;color:#fff;font-size:9px;font-weight:900;letter-spacing:.1em;box-shadow:0 3px 9px #0004}
+.lx-live-badge i{width:6px;height:6px;border-radius:50%;background:#ff5361;box-shadow:0 0 0 3px #ffffff20;animation:lx-live-pulse 1.4s ease-in-out infinite}
+.lx-live-viewport{height:calc(var(--lx-live-row-height)*3);overflow:hidden;position:relative;perspective:700px}
+.lx-live-track{display:flex;flex-direction:column;will-change:transform;transition:transform 600ms ease-in-out}
+.lx-live-row,.lx-live-empty{height:var(--lx-live-row-height);min-height:var(--lx-live-row-height);box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid transparent;border-radius:13px;transform:scale(.96);opacity:.55;filter:saturate(.75);transition:transform 600ms ease-in-out,opacity 600ms ease-in-out,filter 600ms ease-in-out,background 600ms ease-in-out,box-shadow 600ms ease-in-out}
+.lx-live-row.is-active{position:relative;z-index:2;transform:scale(1.03);opacity:1;filter:none;border-color:#E8C766;background:linear-gradient(110deg,#18345d,#10284c);box-shadow:0 8px 18px #0007,inset 0 1px 0 #ffffff25}
+.lx-live-row.is-near{opacity:.55;transform:scale(.96)}
+.lx-live-row.is-hidden{opacity:0;transform:scale(.94)}
+.lx-live-avatar{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border-radius:50%;border:1px solid #e8c766;background:linear-gradient(145deg,#f7df9b,#bd8d25);color:#071633;font-size:12px;font-weight:900;box-shadow:0 3px 8px #0005}
+.lx-live-copy{display:grid;gap:2px;min-width:0;flex:1}
+.lx-live-copy b{font-size:11px;line-height:1.1;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lx-live-copy small{font-size:9px;line-height:1.1;color:#c6d2e4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lx-live-value{display:grid;justify-items:end;gap:2px;flex:0 0 auto}
+.lx-live-value strong{font-size:11px;line-height:1.1;color:#48d58a;white-space:nowrap}
+.lx-live-value small{font-size:8px;line-height:1.1;color:#f1d47e;font-weight:800;white-space:nowrap}
+.lx-live-empty{height:var(--lx-live-row-height);opacity:1;transform:none;border-color:#e8c76655;background:#10284c}
+@keyframes lx-live-pulse{50%{opacity:.35;transform:scale(.8)}}
+@media(max-width:650px){.lx-live-activity-stack{width:calc(100% - 24px);margin:14px auto;gap:10px}.lx-live-card{padding:9px 10px 10px}.lx-live-card-header{height:30px;margin-bottom:6px}.lx-live-card-header h2{font-size:14px}.lx-live-row,.lx-live-empty{padding-left:7px;padding-right:7px;gap:7px}.lx-live-copy b{font-size:10px}.lx-live-copy small{font-size:8px}.lx-live-value strong{font-size:10px}}
