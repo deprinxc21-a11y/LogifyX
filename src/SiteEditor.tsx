@@ -63,6 +63,7 @@ export default function SiteEditor() {
     if(!window.confirm('Publish these Site Editor changes to the live LogifyX storefront? A recovery snapshot will be created first.'))return;
     setSaving(true);setSaveMessage('');
     try {
+      await api.post('/api/admin/site-editor',{action:'saveDraft',config});
       const result=await api.post<{published:boolean;versionId:string;snapshotCreated:boolean}>('/api/admin/site-editor',{action:'publish',config});
       if(!result.data?.published||!result.data?.snapshotCreated||!result.data?.versionId)throw new Error('The server did not confirm a snapshot-backed publish.');
       const refreshed=await api.get<{draft?:{stale?:boolean};published?:{versionId?:string};versions?:Array<{id:string;createdAt:string;label:string;restoredFrom?:string|null}>}>('/api/admin/site-editor');
