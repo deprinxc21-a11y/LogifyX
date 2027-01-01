@@ -108,3 +108,19 @@
 .lx-approved-offer-track img{display:block;width:100px;height:82px;max-height:82px;aspect-ratio:auto;flex:0 0 100px;object-fit:cover;object-position:center;background:transparent;border-radius:9px}
 .lx-approved-offer-track>a>span{display:grid;gap:5px;padding:0;min-width:0}
 @media(max-width:760px){.lx-approved-offer-track>a{flex:0 0 min(340px,84vw);width:auto;min-width:0;flex-direction:row}.lx-approved-offer-track img{width:100px;height:82px;max-height:82px;aspect-ratio:auto;flex:0 0 100px}}
+
+/* Exact Featured Offers restoration: original full-width artwork, intrinsic aspect ratio, fixed frame and sliding track. */
+.lx-featured-offers-restored{width:100%;margin:20px auto 18px;padding:0;background:transparent}
+.lx-featured-offers-restored-heading{display:flex;align-items:center;justify-content:center;gap:12px;padding:0 12px}
+.lx-featured-offers-restored-heading>span{height:2px;flex:1;max-width:150px;background:#D4AF37}
+.lx-featured-offers-restored-heading h2{margin:0;color:#0A1F44;font-size:clamp(15px,2.2vw,21px);font-weight:900;letter-spacing:.035em;text-align:center;white-space:nowrap}
+.lx-featured-offers-restored-square{display:block;width:7px;height:7px;margin:7px auto 12px;background:#D4AF37}
+.lx-featured-banner{width:calc(100% - 24px);margin:0 auto;position:relative;overflow:hidden;border-radius:16px;background:#fff;touch-action:pan-y}
+.lx-featured-banner-track{display:flex;width:100%;height:100%;transition:transform .48s cubic-bezier(.22,.61,.36,1);will-change:transform}
+.lx-featured-banner-slide{display:block;flex:0 0 100%;width:100%;min-width:100%;height:100%;overflow:hidden;border-radius:16px}
+.lx-featured-banner-slide img{width:100%;height:100%;display:block;object-fit:contain;object-position:center;border-radius:16px}
+.lx-featured-banner-arrow{position:absolute;z-index:3;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid #e5e7eb;border-radius:50%;background:#fff!important;color:#0A1F44!important;box-shadow:0 3px 12px #0002;cursor:pointer}
+.lx-featured-banner-arrow svg{width:22px;height:22px;stroke-width:2.5}
+.lx-featured-banner-prev{left:-1px}.lx-featured-banner-next{right:-1px}
+@media(max-width:650px){.lx-featured-offers-restored{margin:16px auto}.lx-featured-offers-restored-heading{gap:8px}.lx-featured-offers-restored-heading h2{font-size:14px}.lx-featured-banner-arrow{width:34px;height:34px}.lx-featured-banner-arrow svg{width:19px;height:19px}}
+@media(prefers-reduced-motion:reduce){.lx-featured-banner-track{transition:none}}
