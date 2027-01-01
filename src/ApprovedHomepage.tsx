@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './approved-homepage.css';
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, MessageCircle, ShieldCheck, Smartphone, Radio, Clock3, Instagram, Star, ShoppingBag, BadgeCheck, Zap, Menu, Search, Bell, Headphones, BookOpen, LifeBuoy } from 'lucide-react';
 
@@ -24,9 +24,18 @@ const faqs = [
  ['How can I track my order?','Sign in and open your account order history to review available order updates.'],
  ['How do I contact support?','Use the Support links on this page or contact the LogifyX team from your account.']
 ];
+type CareCard = {title:string;description:string;action:string};
+const defaultCare = {enabled:true,title:'Customer Care – Ads and Promotions',description:'Need help with an ad, a promotion, or your order? Our team is here to make shopping, selling and support on LogifyX simple and stress-free.',cards:[
+ {title:'Get Help',description:'Instant support and order assistance',action:'Support'},
+ {title:'Learn About',description:'Guides, ads and promotions',action:'FAQ'},
+ {title:'Ask Questions',description:'FAQs and quick answers',action:'FAQ'},
+ {title:'Chat with Us',description:'Talk to our care team',action:'Support'}
+] as CareCard[]};
 const iconFor = (name:string) => ({Smartphone,Radio,Clock3,ShieldCheck,Instagram,Globe,Star,ShoppingBag,BadgeCheck} as Record<string,any>)[name] || Zap;
 export default function ApprovedHomepage({banners,activeBanner,onBannerChange,onService,onFundWallet,socialLinks}:Props) {
  const [faqOpen,setFaqOpen]=useState<number|null>(null);
+ const [care,setCare]=useState(defaultCare);
+ useEffect(()=>{let active=true;fetch('/api/site-config',{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():null).then(data=>{const value=data?.config?.homepage?.customerCare;if(!active||!value||typeof value!=='object')return;setCare(current=>({...current,enabled:typeof value.enabled==='boolean'?value.enabled:current.enabled,title:typeof value.title==='string'?value.title:current.title,description:typeof value.description==='string'?value.description:current.description,cards:Array.isArray(value.cards)?value.cards.slice(0,4).map((card:any,i:number)=>({title:typeof card?.title==='string'?card.title:current.cards[i]?.title??'Help',description:typeof card?.description==='string'?card.description:current.cards[i]?.description??'',action:typeof card?.action==='string'?card.action:current.cards[i]?.action??'Support'})):current.cards}));}).catch(()=>{});return()=>{active=false}},[]);
  const scrollShop=()=>document.getElementById('shop')?.scrollIntoView({behavior:'smooth',block:'start'});
  return <div className="lx-approved-home">
   <section className="lx-approved-hero">
@@ -39,21 +48,17 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
   <section className="lx-approved-testimonials"><h2>What Nigerians Are Saying</h2><p className="lx-approved-demo-note">Illustrative sample reviews — not verified customer endorsements.</p><div>{[['“Easy to navigate and the service options are clear.”','Sample customer'],['“I like having different digital services in one place.”','Sample customer'],['“The checkout steps are straightforward.”','Sample customer']].map(([quote,by])=><article key={quote}><div>★★★★★</div><p>{quote}</p><b>{by}</b></article>)}</div></section>
   <section className="lx-approved-cta"><h2>Ready to get started?</h2><p>Explore digital services designed to make your next step simple.</p><button onClick={()=>onFundWallet()}>Create Free Account <ArrowRight size={17}/></button></section>
   <section className="lx-approved-faq" id="lx-faq"><h2>Frequently Asked Questions</h2>{faqs.map(([q,a],i)=><article key={q}><button aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}>{q}<ChevronDown className={faqOpen===i?'open':''}/></button>{faqOpen===i&&<p>{a}</p>}</article>)}</section>
-  <section className="lx-customer-care-promo" aria-labelledby="lx-care-title">
+  {care.enabled&&<section className="lx-customer-care-promo" aria-labelledby="lx-care-title">
    <div className="lx-care-trust"><div><ShieldCheck/><b>Secure shopping</b></div><div><Zap/><b>Digital convenience</b></div><div><BadgeCheck/><b>Curated selection</b></div><div><Headphones/><b>Helpful support</b></div></div>
    <div className="lx-care-panel">
     <span className="lx-care-eyebrow">WE’RE HERE TO HELP</span>
-    <h2 id="lx-care-title">Customer Care – Ads and Promotions</h2>
-    <p>Need help with an ad, a promotion, or your order? Our team is here to make shopping, selling and support on LogifyX simple and stress-free.</p>
+    <h2 id="lx-care-title">{care.title}</h2>
+    <p>{care.description}</p>
     <div className="lx-care-cards">
-     <button onClick={()=>onService('Support')}><span><LifeBuoy/></span><strong>Get Help</strong><small>Instant support and order assistance</small><ArrowRight/></button>
-     <button onClick={()=>document.getElementById('lx-faq')?.scrollIntoView({behavior:'smooth',block:'start'})}><span><BookOpen/></span><strong>Learn About</strong><small>Guides, ads and promotions</small><ArrowRight/></button>
-     <button onClick={()=>{setFaqOpen(4);document.getElementById('lx-faq')?.scrollIntoView({behavior:'smooth',block:'center'});}}><span><MessageCircle/></span><strong>Ask Questions</strong><small>FAQs and quick answers</small><ArrowRight/></button>
-     <button onClick={()=>onService('Support')}><span className="lx-care-chat-icon"><Headphones/><i/></span><strong>Chat with Us</strong><small>Talk to our care team</small><ArrowRight/></button>
+     {care.cards.map((card,i)=><button key={i} onClick={()=>{if(card.action==='FAQ'){document.getElementById('lx-faq')?.scrollIntoView({behavior:'smooth',block:'start'});setFaqOpen(card.title==='Ask Questions'?4:0)}else if(card.action==='Promotions'){document.querySelector('.lx-approved-featured')?.scrollIntoView({behavior:'smooth',block:'start'})}else onService('Support')}}><span>{i===0?<LifeBuoy/>:i===1?<BookOpen/>:i===2?<MessageCircle/>:<span className="lx-care-chat-icon"><Headphones/><i/></span>}</span><strong>{card.title}</strong><small>{card.description}</small><ArrowRight/></button>)}
     </div>
    </div>
-  </section>
-
+  </section>}
   <style>{`
    .lx-customer-care-promo{width:min(1180px,calc(100% - 32px));margin:28px auto 34px}
    .lx-care-trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#0A1F44;color:#fff;border-radius:16px 16px 0 0;padding:18px 14px}
