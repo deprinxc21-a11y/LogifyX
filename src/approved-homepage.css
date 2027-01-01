@@ -101,3 +101,10 @@
 
 /* Admin-configurable hero text layouts; banner CTA copy is not rendered. */
 .lx-approved-hero.lx-hero-text-full{grid-template-columns:1fr!important}.lx-approved-hero.lx-hero-text-full .lx-approved-hero-copy{max-width:100%;width:100%}.lx-approved-hero.lx-hero-text-center{grid-template-columns:1fr!important;text-align:center}.lx-approved-hero.lx-hero-text-center .lx-approved-hero-copy{margin:0 auto}.lx-approved-hero.lx-hero-text-center .lx-approved-actions{justify-content:center}.lx-approved-hero.lx-hero-text-top{grid-template-columns:1fr!important;align-content:start}.lx-approved-hero.lx-hero-text-top .lx-approved-hero-copy{grid-row:1}.lx-approved-hero.lx-hero-text-top .lx-approved-hero-photo{grid-row:2}.lx-approved-hero .lx-approved-hero-copy h1{color:inherit}.lx-approved-hero .lx-approved-hero-copy>p{color:inherit}.lx-approved-offer-track strong{display:none!important}
+
+
+/* Restore the original advertisement/Featured Offers banner sizing and card layout. */
+.lx-approved-offer-track>a{display:flex;flex:0 0 min(340px,84vw);width:auto;min-width:0;flex-direction:row;align-items:center;gap:12px;padding:10px;overflow:visible;border:1px solid #e7ebf1;border-radius:13px;background:#fff}
+.lx-approved-offer-track img{display:block;width:100px;height:82px;max-height:82px;aspect-ratio:auto;flex:0 0 100px;object-fit:cover;object-position:center;background:transparent;border-radius:9px}
+.lx-approved-offer-track>a>span{display:grid;gap:5px;padding:0;min-width:0}
+@media(max-width:760px){.lx-approved-offer-track>a{flex:0 0 min(340px,84vw);width:auto;min-width:0;flex-direction:row}.lx-approved-offer-track img{width:100px;height:82px;max-height:82px;aspect-ratio:auto;flex:0 0 100px}}
