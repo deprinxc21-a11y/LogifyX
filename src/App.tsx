@@ -1057,37 +1057,29 @@ function App() {
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
             <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-              <img src="/logifyx-official.png" alt="LogifyX" />
+              <img src="/logifyx-official.png" alt="LogifyX Digital Marketplace" />
             </a>
-            <p>{catalogueAppearance.footerDescription || 'Subscriptions, digital services and everyday essentials — brought together in one trusted marketplace.'}</p>
-            {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.some((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||'')))&&<nav className="lx-footer-links" aria-label="Social media">{catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>}
+            <p>Built for customers in Nigeria and beyond.</p>
           </div>
           <nav className="lx-footer-links" aria-label="Explore">
             <h3>Explore</h3>
             <a href="#home">Home</a>
-            <a href="#categories">Services</a>
             <a href="#shop">Marketplace</a>
-            <a href="#social-logs">LogifyX Catalogue</a>
-          </nav>
-          <nav className="lx-footer-links" aria-label="Company">
-            <h3>Company</h3>
-            <a href="#about">About LogifyX</a>
-            <a href="#about">How it works</a>
+            <a href="#about">Why LogifyX</a>
             <a href="#customer-care">Contact</a>
           </nav>
-          <nav className="lx-footer-links" aria-label="Support">
-            <h3>Support</h3>
-            <a href="#customer-care">Help Centre</a>
-            <a href="mailto:support@logifyx.xyz">support@logifyx.xyz</a>
-            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Live Chat</a>
-            <a href="/account" onClick={event => { event.preventDefault(); navigateCustomer('account'); }}>My account</a>
+          <nav className="lx-footer-links" aria-label="Customer care">
+            <h3>Customer Care</h3>
+            <a href="#customer-care">Help Center</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'FAQs',description:'Frequently asked questions',detail:'Browse answers to common questions or contact the LogifyX support team for assistance.'})}>FAQs</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Support</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>WhatsApp Us</a>
           </nav>
-          <nav className="lx-footer-links" aria-label="Policies">
-            <h3>Policies</h3>
-            <a href="/terms">Terms of Service</a>
-            <a href="/privacy">Privacy Policy</a>
-            <a href="/refund-policy">Refund Policy</a>
-          </nav>
+        </div>
+        <div className="lx-footer-social">
+          <strong>Follow Us</strong>
+          {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}
+          <span className="lx-footer-tagline">LogifyX — Smart. Secure. Reliable.</span>
         </div>
         <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
       </footer>}
