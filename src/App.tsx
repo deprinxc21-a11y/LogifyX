@@ -22,6 +22,7 @@ import {
   Package,
   Plus,
   Search,
+  Bell,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -701,15 +702,12 @@ function App() {
           <a href="#footer" onClick={() => setMobileOpen(false)}>Contact</a>
           {accountUser ? <><button type="button" onClick={() => navigateCustomer('orders')}>Orders</button><button type="button" onClick={() => navigateCustomer('account')}>Account</button><button type="button" onClick={() => { setMobileOpen(false); void handleSignOut(); }}>Sign Out</button></> : <button type="button" onClick={() => { setMobileOpen(false); setAuthMode('signin'); setAuthError(''); setAuthOpen(true); }}>Sign In</button>}
         </nav>
-        <div className="header-actions">
-          {catalogueAppearance.showSearch!==false && <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>}
-          {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => navigateCustomer("cart")}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
-          {catalogueAppearance.showAccountLink!==false && <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
-            <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
-          </button>}
+        <div className="header-actions lx-approved-header-actions">
+          <button type="button" aria-label="Search services" onClick={() => { document.getElementById("shop")?.scrollIntoView({behavior:"smooth"}); setTimeout(() => document.getElementById("product-search")?.focus(),350); }}><Search size={20}/></button>
+          <button type="button" aria-label="Notifications" onClick={() => setNotice("You are all caught up.")}><Bell size={20}/></button>
+          <button type="button" className="lx-fund-wallet" onClick={() => { if(accountUser){setWalletTab(true);setAccountOpen(true);}else{setAuthMode("signin");setAuthError("Please sign in to fund your wallet.");setAuthOpen(true);} }}>Fund Wallet</button>
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
-        </div>
-      </header>}
+        </div>     </header>}
       <main>
         {customerRoute === 'home' && !activeQuickLink && <ApprovedHomepage
           banners={homepageBanners}
