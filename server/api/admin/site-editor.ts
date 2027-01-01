@@ -31,12 +31,12 @@ function validConfig(input: unknown) {
 }
 const stamp = () => new Date().toISOString();
 
-async function writePublished(payload: string, versionId: string, now: string) {
+async function writePublished(payload: string, versionId: string, now: string, expectedPayload?: unknown) {
   let before: StoredRecord | null;
   try { before = await getRecord(TABLE, PUBLISHED_ID); }
   catch { return { confirmed:false, unchanged:false }; }
   try {
-    if (before) await updateRecord(TABLE, PUBLISHED_ID, { payload, kind:'published', status:'published', updatedAt:now });
+    if (before) await updateRecord(TABLE, PUBLISHED_ID, { payload, kind:'published', status:'published', updatedAt:now }, undefined, expectedPayload === undefined ? undefined : { payload:expectedPayload });
     else await createRecord(TABLE, PUBLISHED_ID, { payload, kind:'published', status:'published', createdAt:now, updatedAt:now });
   } catch (writeError) {
     let observed: StoredRecord | null = null;
@@ -105,7 +105,36 @@ export default async function handler(request: Request, response: Response) {
       response.status(200).json({ saved:true, draft:{ config, updatedAt:now } }); return;
     }
     if (action === 'publish') {
-      response.status(423).json({ error:'Publishing is locked until storefront integration and Preview rollback QA are completed.' }); return;
+      const draftRow = await getRecord(TABLE, DRAFT_ID);
+      const draftData = parse(draftRow);
+      if (!draftData || !draftData.config) { response.status(409).json({ error:'Save a private draft before publishing.' }); return; }
+      const liveRow = await getRecord(TABLE, PUBLISHED_ID);
+      const liveData = parse(liveRow);
+      const liveVersionId = typeof liveData?.versionId === 'string' ? liveData.versionId : null;
+      const baseVersionId = typeof draftData.baseVersionId === 'string' ? draftData.baseVersionId : null;
+      if (baseVersionId !== liveVersionId) { response.status(409).json({ error:'This draft is outdated. It was preserved; rebase it against the latest published version before publishing.' }); return; }
+      const config = validConfig(body.config ?? draftData.config);
+      const newId = 'ver-' + crypto.randomUUID().replace(/-/g,'').slice(0,24);
+      // Preserve the current live version as an immutable recovery point before changing it.
+      if (liveData && liveVersionId) {
+        const priorSnapshotId = liveVersionId.match(/^ver-[a-f0-9]{24}$/) ? liveVersionId : 'ver-' + crypto.randomUUID().replace(/-/g,'').slice(0,24);
+        if (!liveVersionId.match(/^ver-[a-f0-9]{24}$/) || !(await getRecord(TABLE, priorSnapshotId))) {
+          await createRecord(TABLE, priorSnapshotId, { payload:JSON.stringify({ config:validConfig(liveData.config), versionId:liveVersionId, label:'Automatic pre-publish backup', publishedAt:liveData.publishedAt ?? now, publishedBy:liveData.publishedBy ?? 'system' }), kind:'version', status:admin.email ?? admin.$id, createdAt:now });
+        }
+      }
+      const snapshotPayload = JSON.stringify({ config, label:'Published from Site Editor', publishedAt:now, publishedBy:admin.email ?? admin.$id });
+      await createRecord(TABLE, newId, { payload:snapshotPayload, kind:'version', status:admin.email ?? admin.$id, createdAt:now });
+      const publishedPayload = JSON.stringify({ config, versionId:newId, publishedAt:now, publishedBy:admin.email ?? admin.$id });
+      const result = await writePublished(publishedPayload, newId, now, liveRow?.payload);
+      if (!result.confirmed) {
+        response.status(503).json({ error:result.unchanged ? 'Backup snapshot was saved, but publishing did not change the live site. The previous version remains active.' : 'Backup snapshot was saved, but the published state could not be verified. Do not retry until the live version is checked.', snapshotCreated:true, snapshotVersionId:newId, liveState:result.unchanged ? 'unchanged' : 'unverified' }); return;
+      }
+      // Align the stored draft with the newly published version so it is not falsely marked stale.
+      const refreshedDraft = JSON.stringify({ config, updatedAt:now, updatedBy:admin.email ?? admin.$id, baseVersionId:newId });
+      try {
+        if (draftRow) await updateRecord(TABLE, DRAFT_ID, { payload:refreshedDraft, kind:'draft', status:'draft', updatedAt:now }, undefined, { payload:draftRow.payload });
+      } catch { /* publish is already verified; next editor load will detect stale state if this refresh raced */ }
+      response.status(200).json({ published:true, versionId:newId, publishedAt:now, snapshotCreated:true }); return;
     }
     if (action === 'restore') {
       const versionId = String(body.versionId ?? '');
