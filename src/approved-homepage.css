@@ -166,3 +166,13 @@
 .lx-live-row.is-active{width:calc(100% + 8px);margin-left:-4px}
 .lx-live-sample-note{height:12px;margin-top:2px;text-align:center;color:#e8c766;font-size:8px;font-weight:800;letter-spacing:.08em;line-height:12px;text-transform:uppercase}
 @media(max-width:650px){.lx-live-card{height:210px;max-height:210px}.lx-live-sample-note{font-size:8px}}
+
+
+/* Floating LogifyX support actions — storefront only, above mobile navigation. */
+.lx-floating-support{position:fixed;z-index:950;right:20px;bottom:24px;display:flex;flex-direction:column;align-items:stretch;gap:9px}
+.lx-floating-support-chat,.lx-floating-support-whatsapp{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 17px;border:1px solid #E8C766;border-radius:999px;background:linear-gradient(135deg,#10284c,#071633);color:#fff!important;text-decoration:none!important;font:800 13px/1 'DM Sans',sans-serif;letter-spacing:.01em;box-shadow:0 8px 22px #06132b55,inset 0 1px 0 #ffffff22;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.lx-floating-support-chat:hover,.lx-floating-support-whatsapp:hover{transform:translateY(-2px);box-shadow:0 11px 26px #06132b70,inset 0 1px 0 #ffffff22}
+.lx-floating-support-chat svg,.lx-floating-support-whatsapp svg{color:#E8C766;flex:0 0 auto}
+.lx-floating-support-chat:focus-visible,.lx-floating-support-whatsapp:focus-visible{outline:3px solid #FFC107;outline-offset:3px}
+@media(max-width:760px){.lx-floating-support{right:12px;bottom:88px;gap:8px}.lx-floating-support-chat,.lx-floating-support-whatsapp{min-height:43px;padding:0 14px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.lx-floating-support-chat,.lx-floating-support-whatsapp{transition:none}}

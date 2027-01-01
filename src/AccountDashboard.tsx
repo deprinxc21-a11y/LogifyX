@@ -369,6 +369,24 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     } finally { setBusy(false); }
   };
   useEffect(() => { void load(); }, []);
+  // Keep the existing support conversation open as a lightweight live chat:
+  // refresh customer messages and admin replies while the relevant inbox is visible.
+  useEffect(() => {
+    if ((admin && tab !== 'supportInbox') || (!admin && tab !== 'support')) return;
+    let active = true;
+    const refreshConversation = async () => {
+      try {
+        const result = await api.get(admin ? '/api/admin/support/tickets' : '/api/support/tickets');
+        if (!active) return;
+        if (admin) setAdminSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
+        else setSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
+      } catch {
+        // Keep the last successfully loaded messages visible during brief network interruptions.
+      }
+    };
+    const timer = window.setInterval(() => { void refreshConversation(); }, 8000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [admin, tab]);
   useEffect(() => {
     if (admin || tab !== 'wallet') return;
     let active = true;

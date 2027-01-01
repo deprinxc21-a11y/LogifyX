@@ -1240,6 +1240,27 @@ function App() {
           </aside>
         </div>
       )}
+      {!adminRoute && !accountOpen && !authOpen && !activeQuickLink && !cartOpen && (
+        <div className="lx-floating-support" aria-label="LogifyX customer support">
+          <button type="button" className="lx-floating-support-chat" onClick={() => {
+            setWalletTab(false);
+            setSupportTab(true);
+            if (accountUser) setAccountOpen(true);
+            else {
+              setAuthMode('signin');
+              setAuthError('Please sign in to start a live chat with LogifyX support.');
+              setAuthOpen(true);
+            }
+          }}>
+            <Headphones size={19} strokeWidth={2.2} />
+            <span>Live Chat</span>
+          </button>
+          <a className="lx-floating-support-whatsapp" href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer" aria-label="Chat with LogifyX on WhatsApp">
+            <MessageCircle size={19} strokeWidth={2.2} />
+            <span>WhatsApp</span>
+          </a>
+        </div>
+      )}
     </div>
   );
 }
