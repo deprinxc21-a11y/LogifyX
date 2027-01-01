@@ -75,3 +75,6 @@
  .lx-approved-social{padding:9px 14px}
  .lx-approved-copyright{padding:7px 12px!important}
 }
+
+/* Admin-controlled homepage hero image: no hardcoded substitute; empty image means text-only. */
+.lx-approved-hero{background:#0A1F44!important;color:#fff!important}.lx-approved-hero-copy h1,.lx-approved-hero-copy p{color:#fff!important}.lx-approved-hero-photo{background-color:transparent!important;background-size:cover!important;background-repeat:no-repeat!important;min-height:clamp(240px,34vw,440px);width:100%;border-radius:0!important}.lx-approved-hero-photo img,.lx-approved-yellow-disc{display:none!important}@media(max-width:700px){.lx-approved-hero{grid-template-columns:1fr!important}.lx-approved-hero-photo{min-height:260px}}
