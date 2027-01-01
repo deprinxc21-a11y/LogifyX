@@ -79,34 +79,29 @@ export default async function handler(request: Request, response: Response) {
       const supplierAvailability = stock > 0 ? 'available' : 'unavailable';
       if (!old) {
         const id = String(nextId++);
-        const priceCanBePublished = currencyKnown && currency === 'NGN' && markupConfigured && cost > 0;
+        // Import new supplier records privately. An administrator must confirm
+        // the supplier currency and retail price before a listing is published.
         const product: Record<string, any> = {
           id, name: title, category: categoryFor(title, String(item.type ?? '')),
-          description, price: priceCanBePublished ? Math.ceil(cost * (1 + markupPercent / 100)) : 0, imageUrl,
-          published: true, pricingPending: !priceCanBePublished, featured: false, tag: 'DIGITAL PRODUCT',
+          description, price: 0, imageUrl,
+          published: false, pricingPending: true, featured: false, tag: 'DIGITAL PRODUCT',
           supplierId: 'surepluglogs', supplierProductId: ref, supplierCost: cost,
           ...(currencyKnown ? { supplierCurrency: currency } : {}),
           supplierStock: stock, supplierAvailability, supplierSyncedAt: now,
         };
         await createRecord(TABLES.catalogue, id, product);
-        if (!priceCanBePublished) needsCurrency++;
+        needsCurrency++;
         created++;
       } else {
-        // Preserve manually configured retail prices. Repair legacy zero-price records
-        // only when the verified NGN currency and explicit markup are configured.
-        const canPrice = currencyKnown && currency === 'NGN' && markupConfigured && cost > 0;
-        const repairedPrice = canPrice ? Math.ceil(cost * (1 + markupPercent / 100)) : 0;
-        const pricingPending = !canPrice;
+        // Sync supplier facts only. Never overwrite an administrator's retail
+        // price, publication decision, or existing Server 1 catalogue records.
         await updateRecord(TABLES.catalogue, old.id, {
           name: title, category: categoryFor(title, String(item.type ?? '')),
           description, imageUrl: imageUrl || old.imageUrl || '',
           supplierCost: cost, ...(currencyKnown ? { supplierCurrency: currency } : {}),
           supplierStock: stock, supplierAvailability, supplierSyncedAt: now,
-          price: repairedPrice, pricingPending,
-          published: true, supplierHidden: old.supplierHidden === true,
+          supplierHidden: old.supplierHidden === true,
         }, undefined, { supplierId: 'surepluglogs', supplierProductId: old.supplierProductId });
-        if (canPrice) repriced++;
-        else if (pricingPending) needsCurrency++;
         updated++;
       }
     }
@@ -115,7 +110,7 @@ export default async function handler(request: Request, response: Response) {
       created, updated, repriced, excludedRestrictedCredentialListings: excluded,
       invalidSkipped: invalid, needsCurrencyConfiguration: needsCurrency,
       currencyConfigured: currencyKnown, markupConfigured, markupPercent: markupConfigured ? markupPercent : null, syncedAt: now,
-      note: 'Every valid supplier listing is automatically published and repriced at the configured markup on each successful sync. Listings without verified NGN pricing remain unavailable for purchase.' ,
+      note: 'New supplier listings are imported as private drafts. Sync updates supplier cost, stock and descriptive fields only; it never changes existing retail prices or publication decisions.' ,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Catalogue sync failed.';
