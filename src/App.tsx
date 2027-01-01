@@ -391,7 +391,7 @@ function App() {
 
   useEffect(() => {
     if (homepageBanners.length < 2) { setActiveBanner(0); return; }
-    const timer = window.setInterval(() => setActiveBanner(current => (current + 1) % homepageBanners.length), 5000);
+    const timer = window.setInterval(() => setActiveBanner(current => (current + 1) % homepageBanners.length), 6000);
     return () => window.clearInterval(timer);
   }, [homepageBanners.length]);
 
