@@ -96,13 +96,13 @@ export default async function handler(request: Request, response: Response) {
       const currentVersionId = typeof published?.versionId === 'string' ? published.versionId : null;
       const existingDraft = parse(existing);
       const existingBaseVersionId = typeof existingDraft?.baseVersionId === 'string' ? existingDraft.baseVersionId : null;
-      if (existing && existingBaseVersionId !== currentVersionId) {
-        response.status(409).json({ error:'This draft is based on an older published version. It was preserved and not saved over. Reload the editor and use the explicit stale-draft recovery action to continue.' }); return;
+      if (existing && existingBaseVersionId !== currentVersionId && body.rebase !== true) {
+        response.status(409).json({ error:'This draft is based on an older published version. Save again to explicitly rebase your current editor changes as a new private draft; the live site will remain unchanged.' }); return;
       }
       const payload = JSON.stringify({ config, updatedAt:now, updatedBy:admin.email ?? admin.$id, baseVersionId:currentVersionId });
       if (existing) await updateRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', updatedAt:now });
       else await createRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', createdAt:now, updatedAt:now });
-      response.status(200).json({ saved:true, draft:{ config, updatedAt:now } }); return;
+      response.status(200).json({ saved:true, baseVersionId:currentVersionId, draft:{ config, updatedAt:now, baseVersionId:currentVersionId } }); return;
     }
     if (action === 'publish') {
       const draftRow = await getRecord(TABLE, DRAFT_ID);
