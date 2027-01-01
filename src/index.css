@@ -3136,3 +3136,16 @@ body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .lx-admin
  .lx-smc-catalogue-tabs { max-width:100%; }
  .lx-smc-savebar { position:static; }
 }
+
+/* Catalogue Manager: enforce readable navy/gold controls and remove green-on-white text. */
+.lx-smc .lx-smc-content :where(label,b,span,strong,small,p,h3,h4,legend) { color:#eaf2f8!important; }
+.lx-smc .lx-smc-content :where(input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea) { background:#fff!important; color:#172b49!important; border:1px solid #b8c7d8!important; }
+.lx-smc .lx-smc-content :where(input,select,textarea)::placeholder { color:#64748b!important; opacity:1; }
+.lx-smc .lx-smc-content :where(button) { color:#fff; background:#173b5d; border:1px solid #456987; border-radius:9px; font-weight:750; padding:9px 12px; }
+.lx-smc .lx-smc-content :where(a) { color:#f2cf78!important; }
+.lx-smc .lx-smc-content :where(input[type=checkbox]) { accent-color:#d4af37; }
+.lx-smc-catalogue-tabs button { background:#102b45!important; color:#e8f0f7!important; border-color:#426078!important; }
+.lx-smc-catalogue-tabs button.active { background:#d4af37!important; color:#10233d!important; border-color:#f0d477!important; }
+.lx-smc-sidebar button.active { background:#d4af37!important; color:#10233d!important; box-shadow:inset 3px 0 #fff!important; }
+.lx-smc-kicker { color:#f0cf72!important; }
+@media(max-width:760px){.lx-smc-content :where(input,select,textarea,button){font-size:14px;min-height:42px}}
