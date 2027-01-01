@@ -94,18 +94,18 @@ export default async function handler(request: Request, response: Response) {
       } else {
         // Preserve manually configured retail prices. Repair legacy zero-price records
         // only when the verified NGN currency and explicit markup are configured.
-        const canRepairPrice = currencyKnown && currency === 'NGN' && markupConfigured && cost > 0 && !(Number(old.price) > 0);
-        const repairedPrice = canRepairPrice ? Math.ceil(cost * (1 + markupPercent / 100)) : Number(old.price) || 0;
-        const pricingPending = canRepairPrice ? false : (old.pricingPending === true || !(Number(old.price) > 0));
+        const canPrice = currencyKnown && currency === 'NGN' && markupConfigured && cost > 0;
+        const repairedPrice = canPrice ? Math.ceil(cost * (1 + markupPercent / 100)) : 0;
+        const pricingPending = !canPrice;
         await updateRecord(TABLES.catalogue, old.id, {
           name: title, category: categoryFor(title, String(item.type ?? '')),
           description, imageUrl: imageUrl || old.imageUrl || '',
           supplierCost: cost, ...(currencyKnown ? { supplierCurrency: currency } : {}),
           supplierStock: stock, supplierAvailability, supplierSyncedAt: now,
           price: repairedPrice, pricingPending,
-          published: old.published !== false, supplierHidden: old.supplierHidden === true,
+          published: true, supplierHidden: old.supplierHidden === true,
         }, undefined, { supplierId: 'surepluglogs', supplierProductId: old.supplierProductId });
-        if (canRepairPrice) repriced++;
+        if (canPrice) repriced++;
         else if (pricingPending) needsCurrency++;
         updated++;
       }
@@ -115,7 +115,7 @@ export default async function handler(request: Request, response: Response) {
       created, updated, repriced, excludedRestrictedCredentialListings: excluded,
       invalidSkipped: invalid, needsCurrencyConfiguration: needsCurrency,
       currencyConfigured: currencyKnown, markupConfigured, markupPercent: markupConfigured ? markupPercent : null, syncedAt: now,
-      note: 'Eligible listings are published to the storefront automatically. Legacy zero-price products are repriced only when verified NGN currency and the configured markup are available. Existing non-zero retail prices and admin publication choices are preserved.',
+      note: 'Every valid supplier listing is automatically published and repriced at the configured markup on each successful sync. Listings without verified NGN pricing remain unavailable for purchase.' ,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Catalogue sync failed.';
