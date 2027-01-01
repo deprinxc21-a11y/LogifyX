@@ -3238,3 +3238,25 @@ body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .lx-admin
     min-height:66px!important;
   }
 }
+
+
+/* Quick Links tab: readable dark panels, white inputs, and responsive editing rows. */
+.lx-smc .lx-smc-content .lx-smc-quicklinks{width:100%;min-width:0;color:#f8fafc!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks h3,.lx-smc .lx-smc-content .lx-smc-quicklinks h4{color:#fff!important;margin:0 0 10px!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks p{color:#c7d5e4!important;line-height:1.55}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;margin:12px 0 20px!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins label{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important;padding:11px 12px!important;border:1px solid #3b5570!important;border-radius:10px!important;background:#102741!important;color:#f8fafc!important;font-size:13px!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins label span{color:#fff!important;font-weight:700!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins label small{color:#c2d0df!important;font-size:11px!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins input[type=checkbox],.lx-smc .lx-smc-content .lx-smc-quicklinks-row input[type=checkbox]{width:18px!important;height:18px!important;min-height:18px!important;accent-color:#d4af37!important;flex:0 0 auto}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-add{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;align-items:end!important;padding:14px!important;margin-top:16px!important;border:1px solid #3b5570!important;border-radius:12px!important;background:#102741!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-add input:not([type=file]){width:100%!important;min-width:0!important;min-height:44px!important;padding:9px 11px!important;background:#fff!important;color:#172b49!important;border:1px solid #9aabc0!important;border-radius:8px!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-add input::placeholder{color:#64748b!important;opacity:1!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-add label,.lx-smc .lx-smc-content .lx-smc-quicklinks-row label{color:#f8fafc!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-add label small{color:#c2d0df!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-add button,.lx-smc .lx-smc-content .lx-smc-quicklinks-row button{min-height:40px!important;padding:8px 12px!important;background:#d4af37!important;color:#10233d!important;border:1px solid #e8c766!important;border-radius:8px!important;font-weight:800!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:12px!important;align-items:center!important;padding:12px!important;margin-top:9px!important;border:1px solid #3b5570!important;border-radius:11px!important;background:#102741!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-fields{display:grid!important;grid-template-columns:90px repeat(3,minmax(0,1fr))!important;gap:8px!important;min-width:0!important}
+.lx-smc .lx-smc-content .lx-smc-quicklinks-fields input{width:100%!important;min-width:0!important;min-height:42px!important;padding:8px!important;background:#fff!important;color:#172b49!important;border:1px solid #9aabc0!important;border-radius:7px!important}
+@media(max-width:760px){.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins,.lx-smc .lx-smc-content .lx-smc-quicklinks-add{grid-template-columns:minmax(0,1fr)!important}.lx-smc .lx-smc-content .lx-smc-quicklinks-row{grid-template-columns:minmax(0,1fr)!important}.lx-smc .lx-smc-content .lx-smc-quicklinks-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}.lx-smc .lx-smc-content .lx-smc-quicklinks-row>span{justify-content:flex-start!important}}
+@media(max-width:390px){.lx-smc .lx-smc-content .lx-smc-quicklinks-fields{grid-template-columns:minmax(0,1fr)!important}.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins label{align-items:flex-start!important;flex-wrap:wrap!important}.lx-smc .lx-smc-content .lx-smc-quicklinks-builtins label small{margin-left:28px!important}}
