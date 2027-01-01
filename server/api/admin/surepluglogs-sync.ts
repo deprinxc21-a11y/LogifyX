@@ -57,9 +57,9 @@ export default async function handler(request: Request, response: Response) {
     const existing = await listRecords<Product>(TABLES.catalogue);
     const byRef = new Map(existing.filter(p => p.supplierId === 'surepluglogs' && p.supplierProductId).map(p => [String(p.supplierProductId).toLowerCase(), p]));
     let nextId = Math.max(13, ...existing.map(p => Number(p.id) || 0)) + 1;
-    const currency = (process.env.SUREPLUGLOGS_CURRENCY || '').trim().toUpperCase();
+    const currency = (process.env.SUREPLUGLOGS_CURRENCY || 'NGN').trim().toUpperCase();
     const currencyKnown = /^[A-Z]{3}$/.test(currency);
-    const markupRaw = process.env.SUREPLUGLOGS_MARKUP_PERCENT;
+    const markupRaw = process.env.SUREPLUGLOGS_MARKUP_PERCENT ?? '35';
     const markupPercent = markupRaw !== undefined && markupRaw.trim() !== '' ? Number(markupRaw) : Number.NaN;
     const markupConfigured = Number.isFinite(markupPercent) && markupPercent >= 0 && markupPercent <= 500;
     const now = new Date().toISOString();
