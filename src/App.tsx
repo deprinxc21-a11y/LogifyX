@@ -1047,19 +1047,6 @@ function App() {
         {accountUser ? <><button type="button" className={customerRoute==='orders'?'active':''} aria-current={customerRoute==='orders'?'page':undefined} onClick={()=>navigateCustomer('orders')}><History size={18}/><small>Orders</small></button><button type="button" className={customerRoute==='account'?'active':''} aria-current={customerRoute==='account'?'page':undefined} onClick={()=>navigateCustomer('account')}><UserRound size={18}/><small>Account</small></button></> : <button type="button" onClick={()=>{setAuthMode('signin');setAuthError('');setAuthOpen(true);}}><UserRound size={18}/><small>Sign In</small></button>}
       </nav>}
 
-        <section className="lx-customer-care" id="customer-care">
-        <div className="lx-care-heading">
-          <div className="lx-care-ornament" aria-hidden="true"><span></span><i><Headphones size={28}/></i><span></span></div>
-          <h2>Customer Care - Ads and Promotions</h2>
-          <p>Need help with an ad, a promotion, or your order? Our team is here to<br className="lx-care-desktop-break"/> make shopping, selling and support on LogifyX simple and stress-free.</p>
-        </div>
-        <div className="lx-care-actions">
-          <button type="button" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}><i><LifeBuoy size={30}/></i><span><b>Get Help</b><small>Instant support &amp; answers</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
-          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Learn About',description:'Guides, ads & promotions',detail:'Learn more about LogifyX, our services, advertising and promotions. Explore the marketplace or contact our team for guidance.'})}><i><BookOpen size={30}/></i><span><b>Learn About</b><small>Guides, ads &amp; promotions</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
-          <button type="button" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'Ask Questions',description:'FAQs and quick replies',detail:'Browse answers to common questions or send your question to the LogifyX support team. Sign in to continue to account support.'})}><i><MessageCircle size={30}/></i><span><b>Ask Questions</b><small>FAQs and quick replies</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
-          <button type="button" onClick={() => { setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}><i className="lx-care-chat-icon"><Headphones size={30}/><em></em></i><span><b>Chat with Us</b><small>Talk to our care team</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
-        </div>
-      </section>
       {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
