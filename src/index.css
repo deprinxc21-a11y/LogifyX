@@ -3106,3 +3106,33 @@ body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .activity
 body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .activity-status.purple { color:#6941C6 !important; }
 body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-system-card .lx-admin-status-pill { color:#168455 !important; }
 body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .lx-admin-overview-card-head > button { color:#8a6100 !important; }
+
+
+/* LogifyX Catalogue Manager contrast and narrow-screen containment repair. */
+.lx-smc .lx-smc-content label,
+.lx-smc .lx-smc-content label[style],
+.lx-smc .lx-smc-content legend { color:#e3f1e9!important; }
+.lx-smc .lx-smc-content label :where(span,b,small),
+.lx-smc .lx-smc-content label[style] :where(span,b,small) { color:inherit!important; }
+.lx-smc .lx-smc-content :where(h1,h2,h3,h4) { color:#f4fbf7!important; }
+.lx-smc .lx-smc-content :where(p,small,.hint,.description) { color:#b9cec3; }
+.lx-smc .lx-smc-content :where(input,select,textarea) { color:#f4fbf7; }
+.lx-smc .lx-smc-content input::placeholder,
+.lx-smc .lx-smc-content textarea::placeholder { color:#9bb5a7!important; opacity:1; }
+.lx-smc .lx-smc-content :where(button,a) { overflow-wrap:anywhere; }
+@media(max-width:760px) {
+ .lx-smc-header { grid-template-columns:minmax(0,1fr)!important; }
+ .lx-smc-header>div:last-child { display:flex!important; flex-wrap:wrap; min-width:0; }
+ .lx-smc-title { width:100%; }
+ .lx-smc-main { display:block!important; }
+ .lx-smc-content { width:100%; min-width:0; overflow:hidden; }
+ .lx-smc-content [style*="grid-template-columns"] { grid-template-columns:minmax(0,1fr)!important; }
+ .lx-smc-content :where(input,select,textarea,button) { max-width:100%; }
+ .lx-smc-live-preview { position:static!important; width:100%; }
+}
+@media(max-width:390px) {
+ .lx-smc { padding:10px; border-radius:12px; }
+ .lx-smc-title h2 { font-size:20px!important; }
+ .lx-smc-catalogue-tabs { max-width:100%; }
+ .lx-smc-savebar { position:static; }
+}
