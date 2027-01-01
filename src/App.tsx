@@ -716,6 +716,8 @@ function App() {
           onService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }}
           onFundWallet={() => { if (accountUser) { setWalletTab(true); setAccountOpen(true); } else { setAuthMode('signup'); setAuthError(''); setAuthOpen(true); } }}
           socialLinks={Array.isArray(catalogueAppearance.socialLinks) ? catalogueAppearance.socialLinks : []}
+          quickLinks={quickLinks}
+          onQuickLink={(title) => { const item = quickLinks.find(link => link.title === title); if (!item) return; if (title === 'Social Logs') { window.history.pushState({}, '', '/social-logs'); setSocialLogsPage(true); setActiveQuickLink(item); window.scrollTo({ top: 0, behavior: 'instant' }); return; } if (['Number History','Order History','Account History'].includes(title)) { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } return; } setActiveQuickLink(item); }}
         />}
         <section className="storefront-overview" id="home" style={{display:"flex",flexDirection:"column"}}>
           <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
