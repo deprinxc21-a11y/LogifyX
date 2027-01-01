@@ -334,7 +334,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       }
       if (!adminAllowed) {
         // Customer-only data must never delay the administrator dashboard.
-        const customerTasks = await Promise.allSettled([api.get('/api/account'), api.get('/api/esimtrade/orders'), api.get('/api/support/tickets'), api.get('/api/products'), api.get('/api/xclusiveplugs/logs-orders'), api.get('/api/xclusiveplugs/boost-orders'), api.get('/api/wallet'), api.get('/api/numbers/orders')]);
+        const customerTasks = await Promise.allSettled([api.get('/api/account'), api.get('/api/esimtrade/orders'), api.get('/api/support-tickets'), api.get('/api/products'), api.get('/api/xclusiveplugs/logs-orders'), api.get('/api/xclusiveplugs/boost-orders'), api.get('/api/wallet'), api.get('/api/numbers/orders')]);
         const [accountResult, esimResult, supportResult, productsResult, logsResult, boostResult, walletResult, numberOrdersResult] = customerTasks;
         if (accountResult.status === 'fulfilled') setOrders(accountResult.value.data.orders ?? []); else { setOrders([]); setMessage('Account history could not be loaded. Please refresh and try again.'); }
         if (esimResult.status === 'fulfilled') setEsimOrders(Array.isArray(esimResult.value.data?.orders) ? esimResult.value.data.orders : []); else setEsimOrders([]);
@@ -376,7 +376,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     let active = true;
     const refreshConversation = async () => {
       try {
-        const result = await api.get(admin ? '/api/admin/support/tickets' : '/api/support/tickets');
+        const result = await api.get(admin ? '/api/admin/support/tickets' : '/api/support-tickets');
         if (!active) return;
         if (admin) setAdminSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
         else setSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
@@ -937,7 +937,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const sendHumanSupportMessage = async () => {
     if (supportDraft.trim().length < 3) { setMessage('Write a message of at least 3 characters.'); return; }
     setBusy(true);
-    try { await api.post('/api/support/tickets', { message: supportDraft.trim() }); setSupportDraft(''); const result = await api.get('/api/support/tickets'); setSupportTickets(result.data.tickets ?? []); setMessage('Your message has been sent to the LogifyX support team.'); }
+    try { await api.post('/api/support-tickets', { message: supportDraft.trim() }); setSupportDraft(''); const result = await api.get('/api/support-tickets'); setSupportTickets(result.data.tickets ?? []); setMessage('Your message has been sent to the LogifyX support team.'); }
     catch (e) { setMessage(e instanceof Error ? e.message : 'Your support message could not be sent.'); }
     finally { setBusy(false); }
   };

@@ -182,6 +182,8 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p) => p === '/api/xclusiveplugs-order-detail', handler: xclusiveOrderDetail },
   { match: (p, method) => p === '/api/xclusiveplugs-order-action' && (method === 'GET' || method === 'POST'), handler: xclusiveOrderAction },
   { match: (p) => p === '/api/support/tickets', handler: support },
+  // Flat customer-support alias avoids nested-path routing gaps on Vercel.
+  { match: (p) => p === '/api/support-tickets', handler: support },
   { match: (p) => p.startsWith('/api/wallet/topup/'), handler: walletTopup },
   { match: (p, method) => p === '/api/wallet' && method === 'GET', handler: wallet },
   { match: (p, method) => p === '/api/wallet' && method === 'POST', handler: walletAction },
