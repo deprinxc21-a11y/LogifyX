@@ -51,10 +51,12 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
   {banners.length>0&&<section className="lx-featured-offers-restored" aria-label="LogifyX Featured Offers">
    <div className="lx-featured-offers-restored-heading"><span/><h2>LOGIFYX FEATURED OFFERS</h2><span/></div><i className="lx-featured-offers-restored-square" aria-hidden="true"/>
    <div className="lx-featured-banner" style={{aspectRatio:bannerAspectRatio}} onTouchStart={handleBannerTouchStart} onTouchEnd={handleBannerTouchEnd}>
-    <div className="lx-featured-banner-track" style={{transform:`translate3d(-${activeBanner*100}%,0,0)`}}>
-     {banners.map((b,i)=><a key={b.id} className="lx-featured-banner-slide" href={b.destinationUrl||'#shop'} aria-hidden={i!==activeBanner} tabIndex={i===activeBanner?0:-1}>
-      <img src={b.imageUrl} alt={b.alt||b.title||'LogifyX featured offer'} onLoad={event=>{if(i===0){const img=event.currentTarget;if(img.naturalWidth&&img.naturalHeight)setBannerAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`)}}}/>
-     </a>)}
+    <div className="lx-featured-banner-viewport">
+     <div className="lx-featured-banner-track" style={{transform:`translate3d(-${activeBanner*100}%,0,0)`}}>
+      {banners.map((b,i)=><a key={b.id} className="lx-featured-banner-slide" href={b.destinationUrl||'#shop'} aria-hidden={i!==activeBanner} tabIndex={i===activeBanner?0:-1}>
+       <img src={b.imageUrl} alt={b.alt||b.title||'LogifyX featured offer'} onLoad={event=>{if(i===0){const img=event.currentTarget;if(img.naturalWidth&&img.naturalHeight)setBannerAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`)}}}/>
+      </a>)}
+     </div>
     </div>
     {banners.length>1&&<><button type="button" className="lx-featured-banner-arrow lx-featured-banner-prev" aria-label="Previous banner" onClick={()=>onBannerChange((activeBanner-1+banners.length)%banners.length)}><ChevronLeft/></button><button type="button" className="lx-featured-banner-arrow lx-featured-banner-next" aria-label="Next banner" onClick={()=>onBannerChange((activeBanner+1)%banners.length)}><ChevronRight/></button></>}
    </div>
