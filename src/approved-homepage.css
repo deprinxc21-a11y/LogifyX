@@ -55,7 +55,7 @@
 /* Approved January 1 corrections: full-width Featured Offers and compact footer. */
 .lx-approved-offer-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 0 8px}
 .lx-approved-offer-track>a{position:relative;display:flex;flex:0 0 100%;width:100%;min-width:100%;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;border:1px solid #e1e6ed;border-radius:14px;background:#fff;scroll-snap-align:start}
-.lx-approved-offer-track img{display:block;width:100%;height:clamp(190px,30vw,340px);object-fit:contain;object-position:center;background:#fff;border-radius:0}
+.lx-approved-offer-track img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;object-position:center;background:#fff;border-radius:0}
 .lx-approved-offer-track>a>span{display:grid;gap:5px;padding:12px 16px}
 .lx-approved-offer-track small{font-size:14px;line-height:1.4}
 .lx-approved-offer-track strong{font-size:14px}
@@ -68,7 +68,7 @@
 .lx-customer-care-promo{margin-top:20px}
 .lx-care-panel{border-radius:18px}
 @media(max-width:760px){
- .lx-approved-offer-track img{height:clamp(170px,48vw,250px)}
+ .lx-approved-offer-track img{height:auto;max-height:none;aspect-ratio:auto}
  .lx-approved-footer-main{padding:16px 0 10px;gap:12px 10px}
  .lx-approved-footer-main nav{gap:5px}
  .lx-approved-footer-main a{font-size:12px}
