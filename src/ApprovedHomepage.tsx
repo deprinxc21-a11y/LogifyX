@@ -33,6 +33,30 @@ const defaultCare = {enabled:true,title:'Customer Care – Ads and Promotions',d
  {title:'Chat with Us',description:'Talk to our care team',action:'Support'}
 ] as CareCard[]};
 const iconFor = (name:string) => ({Smartphone,Radio,Clock3,ShieldCheck,Instagram,Globe,Star,ShoppingBag,BadgeCheck} as Record<string,any>)[name] || Zap;
+type LiveActivityItem = {id:string;name:string;detail:string;amountKobo:number;createdAt:string;kind:'deposit'|'purchase'};
+function LiveActivityCard({kind,items,delay=0}:{kind:'deposit'|'purchase';items:LiveActivityItem[];delay?:number}) {
+ const [step,setStep]=useState(0); const [paused,setPaused]=useState(false); const [animate,setAnimate]=useState(true); const count=items.length;
+ useEffect(()=>{if(count<2||paused)return;let interval:ReturnType<typeof setInterval>|undefined;const start=setTimeout(()=>{interval=setInterval(()=>{setStep(current=>{const next=current+1;if(next>=count){setTimeout(()=>{setAnimate(false);setStep(0);requestAnimationFrame(()=>requestAnimationFrame(()=>setAnimate(true)));},620);return current;}return next;});},2800);},delay);return()=>{clearTimeout(start);if(interval)clearInterval(interval);};},[count,paused,delay]);
+ const rows=count?[...items,...items,...items].slice(0,count*2+3):[];
+ const money=(v:number)=>'₦'+(v/100).toLocaleString('en-NG',{minimumFractionDigits:0,maximumFractionDigits:2});
+ const ago=(value:string)=>{const t=Date.parse(value);if(!Number.isFinite(t))return 'Recently';const mins=Math.max(0,Math.floor((Date.now()-t)/60000));if(mins<1)return 'Just now';if(mins<60)return mins+' min'+(mins===1?'':'s')+' ago';const hrs=Math.floor(mins/60);if(hrs<24)return hrs+' hr'+(hrs===1?'':'s')+' ago';return Math.floor(hrs/24)+' days ago';};
+ const transform=animate?'translateY(calc((1 - '+(count+step)+') * var(--lx-live-row-height)))':'translateY(calc((1 - '+count+') * var(--lx-live-row-height)))';
+ return <article className="lx-live-card" onPointerDown={()=>setPaused(true)} onPointerUp={()=>setPaused(false)} onPointerCancel={()=>setPaused(false)} onPointerLeave={()=>setPaused(false)} onTouchStart={()=>setPaused(true)} onTouchEnd={()=>setPaused(false)}>
+  <header className="lx-live-card-header"><img src="/logifyx-official.png" alt="LogifyX"/><h2>{kind==='deposit'?'Live Deposits':'Live Purchases'}</h2><span className="lx-live-badge"><i/>LIVE</span></header>
+  <div className="lx-live-viewport" aria-live="polite">
+   {count?<div className="lx-live-track" style={{transform}}>
+    {rows.map((item,i)=>{const active=i===count+step;const relative=i-(count+step);return <div key={item.id+'-'+i} className={'lx-live-row '+(active?'is-active':Math.abs(relative)===1?'is-near':'is-hidden')}>
+      <span className="lx-live-avatar">{item.name.charAt(0).toUpperCase()}</span><span className="lx-live-copy"><b>{item.name}</b><small>{kind==='deposit'?'via Bank Transfer':item.detail} · {ago(item.createdAt)}</small></span><span className="lx-live-value"><strong>{kind==='deposit'?'+':''}{money(item.amountKobo)}</strong><small>{kind==='deposit'?'Success':'Completed'}</small></span>
+    </div>;})}
+   </div>:<div className="lx-live-empty"><span className="lx-live-avatar">L</span><span className="lx-live-copy"><b>Waiting for recent activity</b><small>Verified {kind==='deposit'?'deposits':'completed purchases'} will appear here.</small></span><span className="lx-live-value"><small>—</small></span></div>}
+  </div>
+ </article>;
+}
+function LiveActivitySection(){
+ const [deposits,setDeposits]=useState<LiveActivityItem[]>([]);const [purchases,setPurchases]=useState<LiveActivityItem[]>([]);
+ useEffect(()=>{let active=true;const load=()=>fetch('/api/live-activity',{headers:{accept:'application/json'},cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{if(!active||!data)return;setDeposits(Array.isArray(data.deposits)?data.deposits:[]);setPurchases(Array.isArray(data.purchases)?data.purchases:[]);}).catch(()=>{});void load();const timer=setInterval(load,60000);return()=>{active=false;clearInterval(timer);};},[]);
+ return <section className="lx-live-activity-stack" aria-label="Live customer activity"><LiveActivityCard kind="deposit" items={deposits}/><LiveActivityCard kind="purchase" items={purchases} delay={1400}/></section>;
+}
 export default function ApprovedHomepage({banners,activeBanner,onBannerChange,onService,onQuickLink,onFundWallet,socialLinks,quickLinks,previewConfig}:Props) {
  const [faqOpen,setFaqOpen]=useState<number|null>(null);
  const [bannerAspectRatio,setBannerAspectRatio]=useState<string>('auto');
@@ -63,7 +87,7 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
   </section>}
   <section className="lx-approved-quick-links" aria-labelledby="lx-approved-quick-title"><header><span/><h2 id="lx-approved-quick-title">Quick Links</h2><span/></header><p>Access all tools and services quickly</p><div>{quickLinks.map(item=>{const Icon=item.icon;return <button key={item.title} onClick={()=>onQuickLink(item.title)}><span><Icon size={22}/></span><b>{item.title}</b><small>{item.description}</small><ChevronRight size={17}/></button>})}</div></section>
   <section id="lx-services" className="lx-approved-services"><header><h2>Everything LogifyX Does</h2><p>One wallet. Every digital service you need.</p></header><div>{services.map(([name,desc,benefits,icon])=>{const Icon=iconFor(icon);const serviceTitle=name==='Number Rentals'?'Rentals':name==='Online Store'?'Online Store Setup':name;return <article key={name}><span className="lx-approved-service-icon"><Icon size={23}/></span><h3>{name}</h3><p>{desc}</p><ul>{benefits.map(x=><li key={x}><Check size={15}/>{x}</li>)}</ul><footer><b>View pricing</b><span><button onClick={()=>onService(serviceTitle)}>Buy</button><button className="learn" onClick={()=>onService(serviceTitle)}>Learn More</button></span></footer></article>})}</div></section>
-  <section className="lx-approved-activity"><article><h2><i/>Live Deposits</h2><p className="lx-approved-demo-note">Sample preview activity — not verified live transactions.</p>{['Ch***ke','Ada***a','Em***a','Olu***e','Chi***i'].map((n,i)=><div key={n}><span><b>{n}</b><small>sample deposit activity · {i+1} mins ago</small></span><strong>+₦{[5000,2500,10000,3000,7500][i].toLocaleString('en-NG')}</strong></div>)}</article><article><h2><i/>Live Purchases</h2><p className="lx-approved-demo-note">Sample preview activity — not verified live orders.</p>{['Ife***u','Chi***e','Tob***a','Ada***e','Kun***i'].map((n,i)=><div key={n}><span><b>{n}</b><small>bought {['USA Virtual Number','eSIM Plan','Social Logs','Proxy Access','Temporary SMS'][i]} · {i+2} mins ago</small></span><strong className="purchase">Purchased</strong></div>)}</article></section>
+  <LiveActivitySection />
   <section className="lx-approved-testimonials"><h2>What Nigerians Are Saying</h2><p className="lx-approved-demo-note">Illustrative sample reviews — not verified customer endorsements.</p><div>{[['“Easy to navigate and the service options are clear.”','Sample customer'],['“I like having different digital services in one place.”','Sample customer'],['“The checkout steps are straightforward.”','Sample customer']].map(([quote,by])=><article key={quote}><div>★★★★★</div><p>{quote}</p><b>{by}</b></article>)}</div></section>
   <section className="lx-approved-cta"><h2>Ready to get started?</h2><p>Explore digital services designed to make your next step simple.</p><button onClick={()=>onFundWallet()}>Create Free Account <ArrowRight size={17}/></button></section>
   <section className="lx-approved-faq" id="lx-faq"><h2>Frequently Asked Questions</h2>{faqs.map(([q,a],i)=><article key={q}><button aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}>{q}<ChevronDown className={faqOpen===i?'open':''}/></button>{faqOpen===i&&<p>{a}</p>}</article>)}</section>
