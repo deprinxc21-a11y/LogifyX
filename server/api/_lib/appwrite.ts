@@ -141,6 +141,10 @@ function parseRow(row: Record<string, any>): StoredRecord {
   return {
     ...payload,
     ...columns,
+    // Keep the serialized payload available to callers that parse record.payload.
+    // The expanded fields above are convenient for typed access, but dropping the
+    // raw column made Site Editor (and other payload-backed records) unreadable.
+    payload: typeof row.payload === 'string' ? row.payload : JSON.stringify(payload),
     ...(row.balanceKobo !== undefined ? { balanceKobo: Number(row.balanceKobo) } : {}),
     id: String(row.$id ?? row.id ?? ''),
   };
