@@ -712,18 +712,17 @@ function App() {
       <main>
         <section className="storefront-overview" id="home" style={{display:"flex",flexDirection:"column"}}>
           <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
-          {catalogueAppearance.showHero!==false && <div className="approved-hero">
-            <div className="approved-hero-copy"><div className="storefront-kicker">WELCOME TO</div>
-              <h1>LOGIFY<span className="hero-x">X</span></h1><h2>{catalogueAppearance.heroTitle || 'Your Trusted Digital Marketplace'}</h2>
-              <p>{catalogueAppearance.heroSubtitle || 'Get the best digital services, fast, secure and reliable — all in one place.'}</p>
-              <button type="button" className="button button-gold" onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{catalogueAppearance.heroButtonText || 'Explore catalogue'} <ArrowRight size={16}/></button>
-              
-    
+          {catalogueAppearance.showHero!==false && <div className="approved-hero lx-reference-hero">
+            <div className="approved-hero-copy lx-reference-hero-copy">
+              <h1 className="lx-reference-title">Your Trusted<br/>Digital <em>Marketplace</em></h1>
+              <p>{catalogueAppearance.heroSubtitle || 'Get premium digital products and services at the best prices in Nigeria.'}</p>
+              <div className="lx-reference-hero-actions">
+                <button type="button" className="button button-gold" onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{catalogueAppearance.heroButtonText || 'Explore Marketplace'} <ArrowRight size={16}/></button>
+                <button type="button" className="lx-hero-secondary" onClick={() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Why LogifyX</button>
+              </div>
             </div>
-            <div className="approved-hero-art" aria-label="Digital shopping illustration">
-              <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div>
-              <div className="hero-cart"><ShoppingBag size={150}/><span className="hero-app app-instagram">◎</span><span className="hero-app app-facebook">f</span><span className="hero-app app-google">G</span><span className="hero-app app-discord">◉</span><span className="hero-app app-mail"><Package size={27}/></span></div>
-              <div className="hero-deal-seal">✦<b>BEST<br/>DEALS</b><small>ALWAYS</small></div>
+            <div className="approved-hero-art lx-reference-hero-art">
+              <img src="/CCE911AF-8439-482B-8D47-78D6D3B10063.jpeg" alt="LogifyX customer using digital services on her phone" />
             </div>
           </div>}
           {catalogueAppearance.showHero!==false && <div className="hero-dots"><b/><i/><i/></div>}
@@ -1070,12 +1069,24 @@ function App() {
             <a href="#shop">Marketplace</a>
             <a href="#social-logs">LogifyX Catalogue</a>
           </nav>
-          <nav className="lx-footer-links" aria-label="Customer care">
-            <h3>Customer care</h3>
-            <a href="#customer-care">Get support</a>
-             <a href="mailto:support@logifyx.xyz">support@logifyx.xyz</a>
-            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Contact our team</a>
+          <nav className="lx-footer-links" aria-label="Company">
+            <h3>Company</h3>
+            <a href="#about">About LogifyX</a>
+            <a href="#about">How it works</a>
+            <a href="#customer-care">Contact</a>
+          </nav>
+          <nav className="lx-footer-links" aria-label="Support">
+            <h3>Support</h3>
+            <a href="#customer-care">Help Centre</a>
+            <a href="mailto:support@logifyx.xyz">support@logifyx.xyz</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Live Chat</a>
             <a href="/account" onClick={event => { event.preventDefault(); navigateCustomer('account'); }}>My account</a>
+          </nav>
+          <nav className="lx-footer-links" aria-label="Policies">
+            <h3>Policies</h3>
+            <a href="/terms">Terms of Service</a>
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/refund-policy">Refund Policy</a>
           </nav>
         </div>
         <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
