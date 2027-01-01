@@ -51,7 +51,6 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
   <section className="lx-approved-cta"><h2>Ready to get started?</h2><p>Explore digital services designed to make your next step simple.</p><button onClick={()=>onFundWallet()}>Create Free Account <ArrowRight size={17}/></button></section>
   <section className="lx-approved-faq" id="lx-faq"><h2>Frequently Asked Questions</h2>{faqs.map(([q,a],i)=><article key={q}><button aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}>{q}<ChevronDown className={faqOpen===i?'open':''}/></button>{faqOpen===i&&<p>{a}</p>}</article>)}</section>
   {care.enabled&&<section className="lx-customer-care-promo" aria-labelledby="lx-care-title">
-   <div className="lx-care-trust"><div><ShieldCheck/><b>Secure shopping</b></div><div><Zap/><b>Digital convenience</b></div><div><BadgeCheck/><b>Curated selection</b></div><div><Headphones/><b>Helpful support</b></div></div>
    <div className="lx-care-panel">
     <span className="lx-care-eyebrow">WE’RE HERE TO HELP</span>
     <h2 id="lx-care-title">{care.title}</h2>
