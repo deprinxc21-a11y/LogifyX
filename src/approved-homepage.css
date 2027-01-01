@@ -158,3 +158,11 @@
 .lx-live-empty{height:var(--lx-live-row-height);opacity:1;transform:none;border-color:#e8c76655;background:#10284c}
 @keyframes lx-live-pulse{50%{opacity:.35;transform:scale(.8)}}
 @media(max-width:650px){.lx-live-activity-stack{width:calc(100% - 24px);margin:14px auto;gap:10px}.lx-live-card{padding:9px 10px 10px}.lx-live-card-header{height:30px;margin-bottom:6px}.lx-live-card-header h2{font-size:14px}.lx-live-row,.lx-live-empty{padding-left:7px;padding-right:7px;gap:7px}.lx-live-copy b{font-size:10px}.lx-live-copy small{font-size:8px}.lx-live-value strong{font-size:10px}}
+
+
+/* Live activity refinements: fixed three-row height and explicit demo-data disclosure. */
+.lx-live-card{height:210px;max-height:210px;padding-bottom:7px}
+.lx-live-viewport{height:calc(var(--lx-live-row-height)*3);flex:0 0 calc(var(--lx-live-row-height)*3)}
+.lx-live-row.is-active{width:calc(100% + 8px);margin-left:-4px}
+.lx-live-sample-note{height:12px;margin-top:2px;text-align:center;color:#e8c766;font-size:8px;font-weight:800;letter-spacing:.08em;line-height:12px;text-transform:uppercase}
+@media(max-width:650px){.lx-live-card{height:210px;max-height:210px}.lx-live-sample-note{font-size:8px}}
