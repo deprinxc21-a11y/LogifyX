@@ -33,9 +33,31 @@ const defaultCare = {enabled:true,title:'Customer Care – Ads and Promotions',d
  {title:'Chat with Us',description:'Talk to our care team',action:'Support'}
 ] as CareCard[]};
 const iconFor = (name:string) => ({Smartphone,Radio,Clock3,ShieldCheck,Instagram,Globe,Star,ShoppingBag,BadgeCheck} as Record<string,any>)[name] || Zap;
-type LiveActivityItem = {id:string;name:string;detail:string;amountKobo:number;createdAt:string;kind:'deposit'|'purchase'};
-function LiveActivityCard({kind,items,delay=0}:{kind:'deposit'|'purchase';items:LiveActivityItem[];delay?:number}) {
+type LiveActivityItem = {id:string;name:string;detail:string;amountKobo:number;createdAt:string;kind:'deposit'|'purchase';sample?:boolean};
+const sampleDate=()=>new Date().toISOString();
+const depositSamples:LiveActivityItem[]=[
+ {id:'sample-deposit-a',name:'A***e',detail:'via Bank Transfer',amountKobo:250000,createdAt:sampleDate(),kind:'deposit',sample:true},
+ {id:'sample-deposit-b',name:'M***i',detail:'via Bank Transfer',amountKobo:500000,createdAt:sampleDate(),kind:'deposit',sample:true},
+ {id:'sample-deposit-c',name:'T***a',detail:'via Bank Transfer',amountKobo:1000000,createdAt:sampleDate(),kind:'deposit',sample:true},
+ {id:'sample-deposit-d',name:'K***n',detail:'via Bank Transfer',amountKobo:2000000,createdAt:sampleDate(),kind:'deposit',sample:true},
+ {id:'sample-deposit-e',name:'R***y',detail:'via Bank Transfer',amountKobo:250000,createdAt:sampleDate(),kind:'deposit',sample:true},
+ {id:'sample-deposit-f',name:'B***o',detail:'via Bank Transfer',amountKobo:500000,createdAt:sampleDate(),kind:'deposit',sample:true},
+ {id:'sample-deposit-g',name:'S***e',detail:'via Bank Transfer',amountKobo:1000000,createdAt:sampleDate(),kind:'deposit',sample:true},
+ {id:'sample-deposit-h',name:'J***u',detail:'via Bank Transfer',amountKobo:2000000,createdAt:sampleDate(),kind:'deposit',sample:true}
+];
+const purchaseSamples:LiveActivityItem[]=[
+ {id:'sample-purchase-a',name:'A***e',detail:'USA Virtual Number Purchased',amountKobo:150000,createdAt:sampleDate(),kind:'purchase',sample:true},
+ {id:'sample-purchase-b',name:'M***i',detail:'UK Virtual Number Purchased',amountKobo:250000,createdAt:sampleDate(),kind:'purchase',sample:true},
+ {id:'sample-purchase-c',name:'T***a',detail:'eSIM Plan Purchased',amountKobo:750000,createdAt:sampleDate(),kind:'purchase',sample:true},
+ {id:'sample-purchase-d',name:'K***n',detail:'Social Media Boost Purchased',amountKobo:500000,createdAt:sampleDate(),kind:'purchase',sample:true},
+ {id:'sample-purchase-e',name:'R***y',detail:'USA Virtual Number Purchased',amountKobo:200000,createdAt:sampleDate(),kind:'purchase',sample:true},
+ {id:'sample-purchase-f',name:'B***o',detail:'UK Virtual Number Purchased',amountKobo:300000,createdAt:sampleDate(),kind:'purchase',sample:true},
+ {id:'sample-purchase-g',name:'S***e',detail:'eSIM Plan Purchased',amountKobo:900000,createdAt:sampleDate(),kind:'purchase',sample:true},
+ {id:'sample-purchase-h',name:'J***u',detail:'Social Media Boost Purchased',amountKobo:650000,createdAt:sampleDate(),kind:'purchase',sample:true}
+];
+function LiveActivityCard({kind,items,delay=0,hasSamples=false}:{kind:'deposit'|'purchase';items:LiveActivityItem[];delay?:number;hasSamples?:boolean}) {
  const [step,setStep]=useState(0); const [paused,setPaused]=useState(false); const [animate,setAnimate]=useState(true); const count=items.length;
+ useEffect(()=>{setStep(0);setAnimate(true);},[count]);
  useEffect(()=>{if(count<2||paused)return;let interval:ReturnType<typeof setInterval>|undefined;const start=setTimeout(()=>{interval=setInterval(()=>{setStep(current=>{const next=current+1;if(next>=count){setTimeout(()=>{setAnimate(false);setStep(0);requestAnimationFrame(()=>requestAnimationFrame(()=>setAnimate(true)));},620);return next;}return next;});},2800);},delay);return()=>{clearTimeout(start);if(interval)clearInterval(interval);};},[count,paused,delay]);
  const rows=count?[...items,...items,...items].slice(0,count*2+3):[];
  const money=(v:number)=>'₦'+(v/100).toLocaleString('en-NG',{minimumFractionDigits:0,maximumFractionDigits:2});
@@ -44,18 +66,26 @@ function LiveActivityCard({kind,items,delay=0}:{kind:'deposit'|'purchase';items:
  return <article className="lx-live-card" onPointerDown={()=>setPaused(true)} onPointerUp={()=>setPaused(false)} onPointerCancel={()=>setPaused(false)} onPointerLeave={()=>setPaused(false)} onTouchStart={()=>setPaused(true)} onTouchEnd={()=>setPaused(false)}>
   <header className="lx-live-card-header"><img src="/logifyx-official.png" alt="LogifyX"/><h2>{kind==='deposit'?'Live Deposits':'Live Purchases'}</h2><span className="lx-live-badge"><i/>LIVE</span></header>
   <div className="lx-live-viewport" aria-live="polite">
-   {count?<div className="lx-live-track" style={{transform}}>
+   {count>0?<div className="lx-live-track" style={{transform}}>
     {rows.map((item,i)=>{const active=i===count+step;const relative=i-(count+step);return <div key={item.id+'-'+i} className={'lx-live-row '+(active?'is-active':Math.abs(relative)===1?'is-near':'is-hidden')}>
       <span className="lx-live-avatar">{item.name.charAt(0).toUpperCase()}</span><span className="lx-live-copy"><b>{item.name}</b><small>{kind==='deposit'?'via Bank Transfer':item.detail} · {ago(item.createdAt)}</small></span><span className="lx-live-value"><strong>{kind==='deposit'?'+':''}{money(item.amountKobo)}</strong><small>{kind==='deposit'?'Success':'Completed'}</small></span>
     </div>;})}
    </div>:<div className="lx-live-empty"><span className="lx-live-avatar">L</span><span className="lx-live-copy"><b>Waiting for recent activity</b><small>Verified {kind==='deposit'?'deposits':'completed purchases'} will appear here.</small></span><span className="lx-live-value"><small>—</small></span></div>}
   </div>
+  {hasSamples&&<div className="lx-live-sample-note">Sample Preview</div>}
  </article>;
+}
+function mergeLiveRows(realRows:LiveActivityItem[],samples:LiveActivityItem[]){
+ const unique=[...new Map(realRows.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x])).values()];
+ const real=unique.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+ if(real.length>=8)return {items:real,hasSamples:false};
+ return {items:[...real,...samples.slice(0,Math.max(0,8-real.length))],hasSamples:true};
 }
 function LiveActivitySection(){
  const [deposits,setDeposits]=useState<LiveActivityItem[]>([]);const [purchases,setPurchases]=useState<LiveActivityItem[]>([]);
  useEffect(()=>{let active=true;const load=()=>fetch('/api/live-activity',{headers:{accept:'application/json'},cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{if(!active||!data)return;setDeposits(Array.isArray(data.deposits)?data.deposits:[]);setPurchases(Array.isArray(data.purchases)?data.purchases:[]);}).catch(()=>{});void load();const timer=setInterval(load,60000);return()=>{active=false;clearInterval(timer);};},[]);
- return <section className="lx-live-activity-stack" aria-label="Live customer activity"><LiveActivityCard kind="deposit" items={deposits}/><LiveActivityCard kind="purchase" items={purchases} delay={1400}/></section>;
+ const depositRows=mergeLiveRows(deposits,depositSamples);const purchaseRows=mergeLiveRows(purchases,purchaseSamples);
+ return <section className="lx-live-activity-stack" aria-label="Live customer activity"><LiveActivityCard kind="deposit" items={depositRows.items} hasSamples={depositRows.hasSamples}/><LiveActivityCard kind="purchase" items={purchaseRows.items} delay={1400} hasSamples={purchaseRows.hasSamples}/></section>;
 }
 export default function ApprovedHomepage({banners,activeBanner,onBannerChange,onService,onQuickLink,onFundWallet,socialLinks,quickLinks,previewConfig}:Props) {
  const [faqOpen,setFaqOpen]=useState<number|null>(null);
