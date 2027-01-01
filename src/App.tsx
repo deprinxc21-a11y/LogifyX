@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
+import ApprovedHomepage from './ApprovedHomepage';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 const AccountDashboard = lazy(() => import('./AccountDashboard'));
 const ServicePanel = lazy(() => import('./ServicePanel'));
@@ -710,6 +711,14 @@ function App() {
         </div>
       </header>}
       <main>
+        {customerRoute === 'home' && !activeQuickLink && <ApprovedHomepage
+          banners={homepageBanners}
+          activeBanner={activeBanner}
+          onBannerChange={setActiveBanner}
+          onService={(title) => { const service = quickLinks.find(item => item.title === title); if (service) setActiveQuickLink(service); }}
+          onFundWallet={() => { if (accountUser) { setWalletTab(true); setAccountOpen(true); } else { setAuthMode('signup'); setAuthError(''); setAuthOpen(true); } }}
+          socialLinks={Array.isArray(catalogueAppearance.socialLinks) ? catalogueAppearance.socialLinks : []}
+        />}
         <section className="storefront-overview" id="home" style={{display:"flex",flexDirection:"column"}}>
           <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
           {catalogueAppearance.showHero!==false && <div className="approved-hero lx-reference-hero">
