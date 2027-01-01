@@ -689,15 +689,23 @@ function App() {
     <div className={`site-shell customer-page-${customerRoute}`}>
 
       {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <button onClick={() => {setAuthMode('signup');setAuthError('');setAuthOpen(true);}}>Register</button>}</span></div>}
-      {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header lx-final-header">
-        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-official.png" alt="LogifyX" /></a>
+      {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
+        <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-official.png" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
-          <a href="/" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a><a href="#shop" onClick={() => { setMobileOpen(false); navigateCustomer('catalogue'); }}>Catalogue</a><a href="#categories" onClick={() => setMobileOpen(false)}>Services</a><a href="#about" onClick={() => setMobileOpen(false)}>About</a><a href="#customer-care" onClick={() => setMobileOpen(false)}>Support</a>
+          <a className="nav-home" href="/" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a>
+          <a href="#categories" onClick={() => setMobileOpen(false)}>Services⌄</a>
+          <a href="#shop" onClick={() => setMobileOpen(false)}>Shop⌄</a>
+          <a href="#customer-care" onClick={() => setMobileOpen(false)}>Support</a>
+          <a href="#about" onClick={() => setMobileOpen(false)}>About</a>
+          <a href="#footer" onClick={() => setMobileOpen(false)}>Contact</a>
+          {accountUser ? <><button type="button" onClick={() => navigateCustomer('orders')}>Orders</button><button type="button" onClick={() => navigateCustomer('account')}>Account</button><button type="button" onClick={() => { setMobileOpen(false); void handleSignOut(); }}>Sign Out</button></> : <button type="button" onClick={() => { setMobileOpen(false); setAuthMode('signin'); setAuthError(''); setAuthOpen(true); }}>Sign In</button>}
         </nav>
-        <div className="header-actions"><button className="lx-header-search-icon" aria-label="Search services" onClick={() => document.querySelector<HTMLInputElement>('.header-search input')?.focus()}><Search size={19}/></button>
-          <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>
-          {accountUser ? <button className="lx-header-login" type="button" onClick={() => openAccount()}>Account</button> : <button className="lx-header-login" type="button" onClick={() => { setAuthMode('signin'); setAuthError(''); setAuthOpen(true); }}>Login</button>}
-          {!accountUser ? <button className="lx-header-signup" type="button" onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthOpen(true); }}>Sign Up</button> : <button className="lx-header-signup" type="button" onClick={() => void handleSignOut()}>Sign Out</button>}
+        <div className="header-actions">
+          {catalogueAppearance.showSearch!==false && <label className="header-search"><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); }} placeholder="Search services..." aria-label="Search services"/><Search size={18}/></label>}
+          {catalogueAppearance.showHeaderCart!==false && <button className="bag-button" aria-label="Open cart" onClick={() => navigateCustomer("cart")}><ShoppingBag size={18}/><b>{cartCount}</b></button>}
+          {catalogueAppearance.showAccountLink!==false && <button className="header-account-main" aria-label={accountUser ? "Open customer dashboard" : "Sign in to your account"} onClick={() => { if (accountUser) openAccount(); else { setAuthMode('signin'); setAuthOpen(true); } }}>
+            <UserRound size={20}/><span>{accountUser ? 'Account' : 'Sign In'}</span>
+          </button>}
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>
       </header>}
@@ -1045,18 +1053,37 @@ function App() {
           <button type="button" onClick={() => { setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } }}><i className="lx-care-chat-icon"><Headphones size={30}/><em></em></i><span><b>Chat with Us</b><small>Talk to our care team</small></span><ChevronRight className="lx-care-arrow" size={24}/></button>
         </div>
       </section>
-      {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer lx-final-footer">
-        <div className="lx-footer-cta"><p>Ready to get started? Join thousands of satisfied customers today.</p><button type="button" onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthOpen(true); }}>Create Account <ArrowRight size={17}/></button></div>
+      {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
-          <div className="lx-footer-brand"><a className="lx-footer-logo" href="#home" aria-label="LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer('home'); }}><img src="/logifyx-official.png" alt="LogifyX" /></a><p>Digital Solutions, Made Easy.</p></div>
-          <nav className="lx-footer-links" aria-label="Services"><h3>Services</h3><a href="#shop">Digital Products</a><a href="#categories">Top-Ups</a><a href="#categories">eSIM Services</a><a href="#categories">More Services</a></nav>
-          <nav className="lx-footer-links" aria-label="Company"><h3>Company</h3><a href="#about">About Us</a><a href="#about">Our Mission</a><a href="#about">Careers</a><a href="#customer-care">Contact Us</a></nav>
-          <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="#customer-care">Help Centre</a><a href="#customer-care">FAQs</a><a href="#customer-care">Ticket Support</a></nav>
-          <nav className="lx-footer-links" aria-label="Policies"><h3>Policies</h3><a href="/terms">Terms of Service</a><a href="/refund-policy">Refund Policy</a><a href="/privacy">Privacy Policy</a><a href="/disclaimer">Disclaimer</a></nav>
+          <div className="lx-footer-brand">
+            <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+              <img src="/logifyx-official.png" alt="LogifyX Digital Marketplace" />
+            </a>
+            <p>Built for customers in Nigeria and beyond.</p>
+          </div>
+          <nav className="lx-footer-links" aria-label="Explore">
+            <h3>Explore</h3>
+            <a href="#home">Home</a>
+            <a href="#shop">Marketplace</a>
+            <a href="#about">Why LogifyX</a>
+            <a href="#customer-care">Contact</a>
+          </nav>
+          <nav className="lx-footer-links" aria-label="Customer care">
+            <h3>Customer Care</h3>
+            <a href="#customer-care">Help Center</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'FAQs',description:'Frequently asked questions',detail:'Browse answers to common questions or contact the LogifyX support team for assistance.'})}>FAQs</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Support</a>
+            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>WhatsApp Us</a>
+          </nav>
         </div>
-        <div className="lx-footer-social"><strong>Follow Us</strong><a href="https://x.com/" target="_blank" rel="noopener noreferrer" aria-label="X">𝕏</a><a href="https://instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">◎</a><a href="https://facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">f</a><a href="https://youtube.com/" target="_blank" rel="noopener noreferrer" aria-label="YouTube">▶</a></div>
-        <div className="lx-footer-bottom"><span>© 2026 LogifyX. All rights reserved.</span></div>
+        <div className="lx-footer-social">
+          <strong>Follow Us</strong>
+          {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}
+          <span className="lx-footer-tagline">LogifyX — Smart. Secure. Reliable.</span>
+        </div>
+        <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
       </footer>}
+
       {activeQuickLink && (
         <Suspense fallback={<section role='status' style={{ position: 'fixed', inset: 0, zIndex: 10001, background: '#fff', padding: 24 }}>Loading service catalogue…</section>}><ServicePanel
           key={activeQuickLink.title}
