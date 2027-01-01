@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import './approved-homepage.css';
-import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, MessageCircle, ShieldCheck, Smartphone, Radio, Clock3, Instagram, Star, ShoppingBag, BadgeCheck, Zap, Menu, Search, Bell, Headphones, BookOpen, LifeBuoy } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, MessageCircle, ShieldCheck, Smartphone, Radio, Clock3, Instagram, Facebook, Youtube, Star, ShoppingBag, BadgeCheck, Zap, Menu, Search, Bell, Headphones, BookOpen, LifeBuoy } from 'lucide-react';
 
 type Banner = {id:string;title:string;description:string;imageUrl:string;alt:string;buttonText:string;destinationUrl:string;active:boolean;order:number};
 type QuickLink = {title:string;description:string;icon:any};
@@ -86,6 +86,18 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
    @media(max-width:600px){.lx-customer-care-promo{width:calc(100% - 24px);margin:18px auto 24px}.lx-care-trust{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0;padding:15px 10px}.lx-care-trust>div{min-height:62px}.lx-care-trust>div:nth-child(2){border-right:0}.lx-care-trust>div:nth-child(3),.lx-care-trust>div:nth-child(4){border-top:1px solid #ffffff35;padding-top:12px}.lx-care-trust b{font-size:12px}.lx-care-panel{padding:25px 16px 20px}.lx-care-panel>p{font-size:14px;margin-bottom:20px}.lx-care-cards{gap:10px}.lx-care-cards>button{grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;min-height:104px;padding:11px 9px;border-radius:15px}.lx-care-cards>button>span{width:38px;height:38px}.lx-care-cards>button>span svg{width:21px;height:21px}.lx-care-cards>button>strong{font-size:14px}.lx-care-cards>button>small{font-size:11px}.lx-care-cards>button>svg{position:absolute;right:10px;bottom:10px;width:16px;height:16px}.lx-care-cards>button>strong,.lx-care-cards>button>small{padding-right:3px}}
    @media(max-width:360px){.lx-care-panel h2{font-size:23px}.lx-care-cards{grid-template-columns:1fr}.lx-care-cards>button{min-height:104px;grid-template-columns:48px minmax(0,1fr) 18px;padding:14px}.lx-care-cards>button>span{width:46px;height:46px}.lx-care-cards>button>svg{position:static;grid-column:3;grid-row:1/3}}
   `}</style>
-  <footer className="lx-approved-footer"><div className="lx-approved-footer-main"><div><img src="/logifyx-official.png" alt="LogifyX"/><p>Digital Solutions, Made Easy.</p></div><nav><b>Services</b><a href="#lx-services">All Services</a><a href="#shop">Marketplace</a><a href="#shop">Featured Offers</a></nav><nav><b>Company</b><a href="#about">About LogifyX</a><a href="#footer">Contact</a></nav><nav><b>Support</b><a href="#lx-faq">FAQs</a><a href="#footer">Help Centre</a></nav><nav><b>Policies</b><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refund Policy</a></nav></div><div className="lx-approved-social"><b>Follow Us</b>{socialLinks.filter(x=>x&&x.enabled!==false&&/^https:\/\//i.test(String(x.url||''))).map(x=><a key={x.id||x.url} href={x.url} target="_blank" rel="noopener noreferrer">{x.label}</a>)}{!socialLinks.some(x=>x&&x.enabled!==false&&/^https:\/\//i.test(String(x.url||'')))&&<span>Social links coming soon</span>}</div><div className="lx-approved-copyright">© 2026 LOGIFYX. ALL RIGHTS RESERVED.</div></footer>
+  <footer className="lx-approved-footer" id="footer">
+   <div className="lx-approved-footer-inner">
+    <div className="lx-approved-footer-brand"><img src="/logifyx-official.png" alt="LogifyX"/><p>Digital Solutions, Made Easy.</p></div>
+    <div className="lx-approved-footer-columns">
+     <nav aria-label="Services"><b>SERVICES</b><a href="#lx-services">All Services</a><a href="#shop">Marketplace</a><a href="#shop">Featured Offers</a></nav>
+     <nav aria-label="Company"><b>COMPANY</b><a href="#about">About LogifyX</a><a href="#footer">Contact</a></nav>
+     <nav aria-label="Support"><b>SUPPORT</b><a href="#lx-faq">FAQs</a><a href="#footer">Help Centre</a></nav>
+     <nav aria-label="Policies"><b>POLICIES</b><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refund Policy</a></nav>
+    </div>
+    <div className="lx-approved-social"><b>FOLLOW US</b>{socialLinks.filter(x=>x&&x.enabled!==false&&/^https:\/\//i.test(String(x.url||''))).map(x=>{const label=String(x.label||'').toLowerCase();const Icon=label.includes('instagram')?Instagram:label.includes('facebook')?Facebook:label.includes('youtube')?Youtube:null;return <a className="lx-social-icon" aria-label={x.label} title={x.label} key={x.id||x.url} href={x.url} target="_blank" rel="noopener noreferrer">{Icon?<Icon size={17} strokeWidth={1.8}/>:<span className="lx-social-x">𝕏</span>}</a>})}</div>
+    <div className="lx-approved-copyright">© 2026 LogifyX. All rights reserved.</div>
+   </div>
+  </footer>
  </div>;
 }
