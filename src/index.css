@@ -3153,3 +3153,13 @@ body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .lx-admin
  .lx-site-footer .lx-footer-links h3{font-size:13px!important}
  .lx-site-footer .lx-footer-links a{font-size:12px!important;line-height:1.35}
 }
+
+/* Header bar aligned to the approved navy/gold hero */
+.header.lx-approved-header.lx-catalogue-header{background:#06162d!important;color:#fff!important;border-bottom:1px solid #c49a36!important;box-shadow:0 4px 18px #020b1833!important}
+.lx-catalogue-header .nav a,.lx-catalogue-header .nav button{color:#f6f8fc!important}
+.lx-catalogue-header .nav a:hover,.lx-catalogue-header .nav button:hover{color:#ffc629!important}
+.lx-catalogue-header .header-search{background:#fff!important;border:1px solid #d7deea!important}
+.lx-catalogue-header .header-search input{color:#10233d!important}
+.lx-catalogue-header .header-account-main,.lx-catalogue-header .bag-button{color:#fff!important}
+.lx-catalogue-header .header-account-main:hover{color:#ffc629!important}
+@media(max-width:760px){.lx-catalogue-header .nav{background:#06162d!important;border-top:1px solid #c49a36!important}.lx-catalogue-header .nav a,.lx-catalogue-header .nav button{color:#fff!important}}
