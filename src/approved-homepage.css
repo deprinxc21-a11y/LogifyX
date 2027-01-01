@@ -125,10 +125,11 @@
 @media(max-width:650px){.lx-featured-offers-restored{margin:16px auto}.lx-featured-offers-restored-heading{gap:8px}.lx-featured-offers-restored-heading h2{font-size:14px}.lx-featured-banner-arrow{width:34px;height:34px}.lx-featured-banner-arrow svg{width:19px;height:19px}}
 @media(prefers-reduced-motion:reduce){.lx-featured-banner-track{transition:none}}
 
-/* Keep the image's natural ratio while the first banner establishes the shared carousel frame. */
+/* Featured Offers: clip the moving slides in a stationary viewport so translateX remains visible. */
 .lx-featured-banner{overflow:visible}
-.lx-featured-banner-track{overflow:hidden;border-radius:16px}
-.lx-featured-banner-slide{height:auto}
-.lx-featured-banner-slide img{width:100%;height:auto;display:block;object-fit:contain;border-radius:16px}
+.lx-featured-banner-viewport{width:100%;height:100%;overflow:hidden;border-radius:16px;background:#fff}
+.lx-featured-banner-track{display:flex;width:100%;height:100%;overflow:visible;transition:transform .48s cubic-bezier(.22,.61,.36,1);will-change:transform}
+.lx-featured-banner-slide{display:block;flex:0 0 100%;width:100%;min-width:100%;height:100%;overflow:hidden;border-radius:16px}
+.lx-featured-banner-slide img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;border-radius:16px}
 .lx-featured-banner-prev{left:-17px}.lx-featured-banner-next{right:-17px}
 @media(max-width:650px){.lx-featured-banner-prev{left:-12px}.lx-featured-banner-next{right:-12px}}
