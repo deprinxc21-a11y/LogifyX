@@ -163,7 +163,9 @@ function rowData(record: Record<string, any>) {
     ...(Number.isSafeInteger(record.amountKobo) ? { amountKobo: record.amountKobo } : {}),
     ...(typeof record.providerOrderId === 'string' ? { providerOrderId: record.providerOrderId.slice(0, 100) } : {}),
     ...(typeof record.createdAt === 'string' ? { createdAt: record.createdAt } : {}),
-    ...(typeof record.updatedAt === 'string' ? { updatedAt: record.updatedAt } : {}),
+    // updatedAt remains in the JSON payload; not every Appwrite table defines this column.
+    // Sending it as a typed column makes support-ticket writes fail with Unknown attribute.
+
   };
 }
 
