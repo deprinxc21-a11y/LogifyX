@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import './approved-homepage.css';
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, MessageCircle, ShieldCheck, Smartphone, Radio, Clock3, Instagram, Star, ShoppingBag, BadgeCheck, Zap, Menu, Search, Bell } from 'lucide-react';
 
 type Banner = {id:string;title:string;description:string;imageUrl:string;alt:string;buttonText:string;destinationUrl:string;active:boolean;order:number};
