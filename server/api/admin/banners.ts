@@ -24,16 +24,17 @@ export default async function handler(request: Request, response: Response) {
       const tx = await db.createTransaction({ ttl: 60 });
       try {
         await db.deleteRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: id, transactionId: tx.$id });
-        const latest = await getRecord<Banner>('logifyx_banners', id);
-        if (!latest || JSON.stringify(latest) !== JSON.stringify(existing)) {
-          throw new Error('This banner changed while deletion was being prepared. Reload the banner list and try again.');
-        }
         await db.updateTransaction({ transactionId: tx.$id, commit: true });
       } catch (error) {
         try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
         throw error;
       }
-      response.status(200).json({ deleted: true }); return;
+      // Verify only after commit: reads outside a transaction cannot see staged deletes.
+      const deletedRecord = await getRecord<Banner>('logifyx_banners', id);
+      if (deletedRecord) {
+        response.status(503).json({ error: 'The banner deletion was committed but could not be verified. Reload the banner list before retrying.', committed: true }); return;
+      }
+      response.status(200).json({ deleted: true, verified: true }); return;
     }
     const title = String(input.title ?? '').trim();
     const imageUrl = String(input.imageUrl ?? input.image_url ?? input.image ?? '').trim();
@@ -57,22 +58,24 @@ export default async function handler(request: Request, response: Response) {
     try {
       if (existing) {
         await db.updateRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data, permissions: ['read("any")'], transactionId: tx.$id });
-        const latest = await getRecord<Banner>('logifyx_banners', banner.id);
-        if (!latest || JSON.stringify(latest) !== JSON.stringify(existing)) {
-          throw new Error('This banner changed while it was being saved. Reload it and try again.');
-        }
       } else {
         await db.createRow({ databaseId: DATABASE_ID, tableId: 'logifyx_banners', rowId: banner.id, data, permissions: ['read("any")'], transactionId: tx.$id });
-        if (await getRecord<Banner>('logifyx_banners', banner.id)) {
-          throw new Error('This banner was created by another administrator. Reload the banner list.');
-        }
       }
       await db.updateTransaction({ transactionId: tx.$id, commit: true });
     } catch (error) {
       try { await db.updateTransaction({ transactionId: tx.$id, rollback: true }); } catch {}
       throw error;
     }
-    response.status(200).json({ saved: true, banner });
+    // Verify the committed row, not the pre-commit state visible outside the transaction.
+    const savedRecord = await getRecord<Banner>('logifyx_banners', banner.id);
+    let savedPayload: Record<string, any> | null = null;
+    try { savedPayload = savedRecord?.payload ? JSON.parse(String(savedRecord.payload)) : null; } catch {}
+    if (!savedRecord || !savedPayload || savedPayload.title !== persisted.title ||
+        savedPayload.imageUrl !== persisted.imageUrl || savedPayload.destinationUrl !== persisted.destinationUrl ||
+        savedPayload.active !== persisted.active || Number(savedPayload.order) !== persisted.order) {
+      response.status(503).json({ error: 'The banner write was committed but could not be verified. Reload the banner list before retrying.', committed: true }); return;
+    }
+    response.status(200).json({ saved: true, verified: true, banner });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not process banner request.';
     response.status(message.includes('Administrator') ? 403 : message.includes('Authentication') ? 401 : 500).json({ error: message });
