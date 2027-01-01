@@ -68,6 +68,7 @@ type Product = {
   duration?: string;
   warranty?: string;
   supplierId?: 'xclusiveplugs' | 'surepluglogs' | 'manual';
+  isSurePlugProduct?: boolean;
   supplierProductId?: string;
   pricingPending?: boolean;
 };
@@ -778,7 +779,7 @@ function App() {
               }} href={/^(https:\/\/|\/|#)/i.test(String(link.url))?link.url:"#shop"}><span className="lx-quick-icon">{link.imageUrl&&/^https:\/\//i.test(String(link.imageUrl))?<img src={link.imageUrl} alt="" loading="lazy" style={{width:Number(catalogueAppearance.quickLinksIconSize??28),height:Number(catalogueAppearance.quickLinksIconSize??28),objectFit:"contain",borderRadius:6}}/>:(link.icon||"✦")}</span><span className="lx-quick-copy"><b>{link.name}</b><small>Explore {link.name}</small></span><ChevronRight className="lx-quick-arrow" size={17}/></a>)}</div>
           </section>}
           </div>
-          {products.some(product => product.supplierId === 'surepluglogs' && product.published !== false) && <div className="lx-home-section lx-sureplug-storefront" aria-labelledby="lx-sureplug-products-title">
+          {products.some(product => product.isSurePlugProduct === true && product.published !== false) && <div className="lx-home-section lx-sureplug-storefront" aria-labelledby="lx-sureplug-products-title">
             <section className="shop-section lx-catalogue-dark" style={{paddingTop:24,paddingBottom:28}}>
               <div className="section-heading">
                 <div>
@@ -786,10 +787,10 @@ function App() {
                   <h2 id="lx-sureplug-products-title">Digital Accounts &amp; Products</h2>
                   <p>Explore more digital products, all in one place.</p>
                 </div>
-                <div className="catalog-note">SUREPLUGLOGS <b>{products.filter(product => product.supplierId === 'surepluglogs' && product.published !== false).length} PRODUCTS</b></div>
+                <div className="catalog-note">SUREPLUGLOGS <b>{products.filter(product => product.isSurePlugProduct === true && product.published !== false).length} PRODUCTS</b></div>
               </div>
               <div className="product-grid">
-                {products.filter(product => product.supplierId === 'surepluglogs' && product.published !== false).map(product => {
+                {products.filter(product => product.isSurePlugProduct === true && product.published !== false).map(product => {
                   const Icon = product.icon || Package;
                   const stock = Math.max(0, Number(product.availableStock) || 0);
                   return <article className="product-card lx-catalogue-card" key={product.id} role="button" tabIndex={0} onClick={() => setSelectedProduct(product)} onKeyDown={event => { if(event.key === 'Enter' || event.key === ' '){event.preventDefault();setSelectedProduct(product);}}}>
