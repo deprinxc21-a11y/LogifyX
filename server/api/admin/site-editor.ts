@@ -102,7 +102,16 @@ export default async function handler(request: Request, response: Response) {
       const payload = JSON.stringify({ config, updatedAt:now, updatedBy:admin.email ?? admin.$id, baseVersionId:currentVersionId });
       if (existing) await updateRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', updatedAt:now });
       else await createRecord(TABLE, DRAFT_ID, { payload, kind:'draft', status:'draft', createdAt:now, updatedAt:now });
-      response.status(200).json({ saved:true, baseVersionId:currentVersionId, draft:{ config, updatedAt:now, baseVersionId:currentVersionId } }); return;
+      // A successful write call is not proof of persistence. Read the row back
+      // and compare the complete draft payload before reporting success.
+      const savedRow = await getRecord(TABLE, DRAFT_ID);
+      let savedDraft: Record<string, unknown> | null = null;
+      try { savedDraft = savedRow?.payload ? JSON.parse(String(savedRow.payload)) : null; } catch {}
+      if (!savedDraft || savedDraft.baseVersionId !== currentVersionId ||
+          JSON.stringify(savedDraft.config) !== JSON.stringify(config)) {
+        response.status(503).json({ error:'The draft write was accepted but Appwrite read-back verification failed. The live site was not changed; reload the editor before retrying.', saved:false, persistence:'unverified' }); return;
+      }
+      response.status(200).json({ saved:true, verified:true, baseVersionId:currentVersionId, draft:{ config, updatedAt:now, baseVersionId:currentVersionId } }); return;
     }
     if (action === 'publish') {
       const draftRow = await getRecord(TABLE, DRAFT_ID);
