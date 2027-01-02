@@ -84,7 +84,7 @@ export default function LoadingIntro() {
       <div className="lx-loader-track"><span style={{ width: `${progress}%` }} /></div>
       <div className="lx-loader-benefits">
         <div><span className="lx-loader-benefit-icon">↗</span><b>Fast Delivery</b></div>
-        <div><span className="lx-loader-benefit-icon lx-loader-fb">f</span><b>Facebook Ready</b></div>
+        <div><span className="lx-loader-benefit-icon lx-loader-esim">⌁</span><b>eSIM Ready</b></div>
         <div><span className="lx-loader-benefit-icon">✓</span><b>Secure &amp; Reliable</b></div>
       </div>
     </div>
