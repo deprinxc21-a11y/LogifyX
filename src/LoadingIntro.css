@@ -31,5 +31,5 @@
 @keyframes lx-wheel-spin{to{transform:rotate(360deg)}}
 @keyframes lx-social-bounce{to{translate:0 -8px;rotate:4deg}}
 @keyframes lx-lines{to{transform:translateX(-10px);opacity:.2}}
-@media(max-width:480px){.lx-loader-stage{height:clamp(220px,39vh,290px);margin-top:28px}.lx-loader-scene{width:560px;max-width:none}.lx-loader-benefits{gap:5px;margin-top:13px}.lx-loader-benefits>div{font-size:9px}.lx-loader-brand{top:23px}.lx-loader-progress-copy,.lx-loader-track{width:90vw}}
+@media(max-width:480px){.lx-loader-stage{height:clamp(220px,39vh,290px);margin-top:28px}.lx-loader-scene{width:500px;max-width:none}.lx-loader-benefits{gap:5px;margin-top:13px}.lx-loader-benefits>div{font-size:9px}.lx-loader-brand{top:23px}.lx-loader-progress-copy,.lx-loader-track{width:90vw}}
 @media(prefers-reduced-motion:reduce){.lx-loading-intro *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
