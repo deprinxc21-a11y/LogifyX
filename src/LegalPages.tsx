@@ -124,9 +124,21 @@ const policies = {
     ],
     "ending": "Need help? Contact support on Live Chat or WhatsApp with your order ID."
   }
+  ,
+  "/about": {
+    "title": "About LogifyX",
+    "intro": "Welcome to LogifyX, your trusted digital marketplace for social media accounts, eSIMs, virtual numbers, VPN and other digital products.",
+    "sections": [
+      ["What We Offer", "Social media accounts; eSIMs and virtual numbers; VPN and other digital services; instant delivery after successful payment; a wallet system for fast checkout; and replacement support for invalid products reported within 24 hours."],
+      ["Why Customers Choose LogifyX", "We focus on verified products, clear prices, fast delivery and real support. If anything goes wrong with your order, our support team is available on Live Chat and WhatsApp to help you."],
+      ["Our Promise", "Clear product descriptions, no hidden charges, and honest support. What you see is what you pay for, and what you buy is what we deliver."]
+    ],
+    "ending": "Need help or have a question before buying? Contact us on Live Chat or WhatsApp. We are here to help. LogifyX - Your Trusted Digital Marketplace."
+  }
 } as const;
 export default function LegalPages() {
  const path=typeof window!=='undefined'?window.location.pathname:'/terms';
  const policy=policies[path as keyof typeof policies]||policies['/terms'];
- return <div className="lx-legal-page"><header className="lx-legal-header"><a href="/" aria-label="LogifyX home"><img src="/logifyx-official.png" alt="LogifyX"/></a><a href="/">Back to LogifyX</a></header><main className="lx-legal-card"><div className="lx-legal-kicker">LOGIFYX · POLICIES</div><h1>{policy.title}</h1><p className="lx-legal-updated">Last updated: January 2027</p><p className="lx-legal-intro">{policy.intro}</p><div className="lx-legal-sections">{policy.sections.map((s,i)=><section key={s[0]}><h2><span>{i+1}.</span> {s[0]}</h2><p>{s[1]}</p></section>)}</div><p className="lx-legal-ending">{policy.ending}</p><nav className="lx-legal-switch" aria-label="Legal policies"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav></main><footer className="lx-legal-footer">© 2027 LOGIFYX. ALL RIGHTS RESERVED.</footer></div>;
+ const isAbout=path==='/about';
+ return <div className="lx-legal-page"><header className="lx-legal-header"><a href="/" aria-label="LogifyX home"><img src="/logifyx-official.png" alt="LogifyX"/></a><a href="/">Back to LogifyX</a></header><main className="lx-legal-card"><div className="lx-legal-kicker">{isAbout ? "LOGIFYX · ABOUT US" : "LOGIFYX · POLICIES"}</div><h1>{policy.title}</h1>{!isAbout && <p className="lx-legal-updated">Last updated: January 2027</p>}<p className="lx-legal-intro">{policy.intro}</p><div className="lx-legal-sections">{policy.sections.map((s,i)=><section key={s[0]}><h2><span>{i+1}.</span> {s[0]}</h2><p>{s[1]}</p></section>)}</div><p className="lx-legal-ending">{policy.ending}</p><nav className="lx-legal-switch" aria-label={isAbout ? "About and policies" : "Legal policies"}>{isAbout && <a href="/about">About LogifyX</a>}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav></main><footer className="lx-legal-footer">© 2027 LOGIFYX. ALL RIGHTS RESERVED.</footer></div>;
 }
