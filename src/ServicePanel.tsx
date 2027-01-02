@@ -105,6 +105,21 @@ const socialLogo = (brand:SocialBrand, size=32) => {
     <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.slug==='snapchat'?'000000':brand.color.slice(1)}`} alt="" loading="lazy" style={{position:'relative',width:'100%',height:'100%',objectFit:'contain',filter:brand.slug==='tiktok'?'drop-shadow(-2px -1px #25F4EE) drop-shadow(2px 1px #FE2C55)':'none'}} onError={event=>{event.currentTarget.style.display='none';}}/>
   </span>;
 };
+const socialProductCardDetails = (name:string, description:string) => {
+  const source = name + ' ' + description;
+  const rules:[RegExp,string][] = [
+    [/GMX(?:\\.com)?\\s*Email/i,'GMX Email'],
+    [/Random\\s+Country/i,'Random Country'],
+    [/Full\\s*2FA/i,'Full 2FA'],
+    [/\\b2FA\\b/i,'2FA'],
+    [/\\bEmail\\b/i,'Email']
+  ];
+  const chips = rules.filter(([pattern])=>pattern.test(source)).map(([,label])=>label).filter((label,index,all)=>all.indexOf(label)===index);
+  let title = name;
+  for (const [pattern] of rules) title = title.replace(pattern,' ');
+  title = title.replace(/[|•·,;:_-]+/g,' ').replace(/\\s+/g,' ').trim();
+  return { title:title||name, chips:chips.slice(0,3) };
+};
 const socialProductIcon = (name:string, category:string, image?:string) => {
   const customImage=String(image||'').trim();
   if(customImage && (customImage.toLowerCase().startsWith('https://') || customImage.toLowerCase().startsWith('http://') || customImage.toLowerCase().startsWith('data:image/'))) {
@@ -239,12 +254,12 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState('');
   const [catalogueRetry, setCatalogueRetry] = useState(0);
-  const [logsProducts, setLogsProducts] = useState<Array<{id:number;name:string;price:number;category:string;stock:number;image?:string;description:string;purchasable:boolean;currency:string}>>([]);
+  const [logsProducts, setLogsProducts] = useState<Array<{id:number;name:string;price:number;category:string;stock:number;image?:string;description:string;purchasable:boolean;currency:string;rating?:number}>>([]);
   const [logsCategories, setLogsCategories] = useState<Array<{id:number;name:string;count:number}>>([]);
   const [logsCategory, setLogsCategory] = useState('All services');
   const [logsSearch, setLogsSearch] = useState('');
   const [logsMarginPercent, setLogsMarginPercent] = useState<number | null>(null);
-  const [selectedLogsProduct, setSelectedLogsProduct] = useState<{id:number;name:string;price:number;category:string;stock:number;description:string;purchasable:boolean;currency:string}|null>(null);
+  const [selectedLogsProduct, setSelectedLogsProduct] = useState<{id:number;name:string;price:number;category:string;stock:number;description:string;purchasable:boolean;currency:string;rating?:number}|null>(null);
   const [logsPurchaseBusy, setLogsPurchaseBusy] = useState(false);
   const [logsPurchaseMessage, setLogsPurchaseMessage] = useState('');
   const [selectedCustomServiceType, setSelectedCustomServiceType] = useState('');
@@ -345,14 +360,14 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
       return candidates.find(Array.isArray) || [];
     };
     Promise.allSettled([
-      fetch('/api/xclusiveplugs/logs-parent-categories', { cache: 'no-store' }).then(async r => {
+      fetch('/api/xclusiveplugs-logs-parent-categories', { cache: 'no-store' }).then(async r => {
         const p = await r.json();
         if (!r.ok) throw new Error(p.error || 'Could not load supplier categories.');
         return p;
       }),
       // Supplier documents all=1 as the complete active catalogue, avoiding
       // per-parent page loops and the previous arbitrary 500-page ceiling.
-      fetch('/api/xclusiveplugs/logs-categories', { cache: 'no-store' }).then(async r => {
+      fetch('/api/xclusiveplugs-logs-categories', { cache: 'no-store' }).then(async r => {
         const p = await r.json();
         if (!r.ok) throw new Error(p.error || 'Could not load supplier products.');
         return p;
@@ -402,6 +417,7 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
           description: String(p.description || ''),
           parentId,
           currency,
+          rating: Number.isFinite(Number(p.rating ?? p.average_rating ?? p.averageRating)) && Number(p.rating ?? p.average_rating ?? p.averageRating) > 0 && Number(p.rating ?? p.average_rating ?? p.averageRating) <= 5 ? Number(p.rating ?? p.average_rating ?? p.averageRating) : undefined,
           purchasable: Number(p.id) > 0 && validPrice && validMargin && Number.isFinite(stockValue) && stockValue > 0
         };
       }));
@@ -828,19 +844,21 @@ export default function ServicePanel({ title, detail, onClose, onRequireLogin, o
         })}
         {!visibleCategories.length&&!catalogueLoading&&!catalogueError&&<small style={{padding:12,color:'#68778b'}}>No matching categories.</small>}
       </div>
-      {!catalogueLoading&&logsProducts.length>0&&<div style={{display:'grid',gap:10,marginTop:5}}>
-        <h3 style={{margin:'5px 0 0',fontSize:16,color:'#111'}}>{logsCategory==='All services'?'Available listings':logsCategory}</h3>
-        {visibleProducts.map(product=><article key={product.id} style={{border:'1px solid #e4e9f0',borderRadius:14,padding:15,background:'#fff',display:'flex',flexDirection:'column',minWidth:0}}>
-          <div aria-hidden="true" style={{width:48,height:48,borderRadius:13,background:'#f1f3f6',display:'grid',placeItems:'center',marginBottom:10}}>{socialProductIcon(product.name,product.category,product.image)}</div>
-          <small style={{color:'#a77b32',fontWeight:800,letterSpacing:'.08em'}}>{product.category}</small>
-          <h4 style={{margin:'8px 0',color:'#102746',fontSize:15,flex:1,overflowWrap:'anywhere'}}>{product.name}</h4>
-          <strong style={{display:'block',fontSize:20,color:'#102746',marginBottom:7}}>{product.price>0?'₦'+product.price.toLocaleString('en-NG'):'Price unavailable'}</strong>
-          <small style={{color:'#68778b',marginBottom:12}}>Availability: {product.stock}</small>
-          <div style={{display:'grid',gridTemplateColumns:'1fr',gap:8}}>
-            <button type="button" onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:'1px solid #102746',borderRadius:9,background:'#fff',color:'#102746',fontWeight:800,cursor:'pointer'}}>View product</button>
-            <button type="button" disabled={!product.purchasable} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}} style={{minHeight:42,border:0,borderRadius:9,background:product.purchasable?'linear-gradient(100deg,#ffdc71,#edb32f)':'#e7eaf0',color:'#102746',fontWeight:900,cursor:product.purchasable?'pointer':'not-allowed'}}>{product.purchasable?'Purchase with wallet':'Unavailable for purchase'}</button>
+      {!catalogueLoading&&logsProducts.length>0&&<div className="lx-social-products-wrap">
+        <h3 className="lx-social-products-heading">{logsCategory==='All services'?'Available listings':logsCategory}</h3>
+        <div className="lx-social-products-grid">
+        {visibleProducts.map(product=>{const details=socialProductCardDetails(product.name,product.description);return <article key={product.id} className="lx-social-product-card">
+          <div className="lx-social-product-top">
+            <span className="lx-social-product-icon" aria-hidden="true">{socialProductIcon(product.name,product.category,product.image)}</span>
+            {product.rating ? <span className="lx-social-product-rating" aria-label={'Rated '+product.rating+' out of 5'}>★ {product.rating.toFixed(1)}</span> : <span className="lx-social-product-rating-placeholder" aria-hidden="true"/>}
           </div>
-        </article>)}
+          <h4 className="lx-social-product-title">{details.title}</h4>
+          {details.chips.length>0&&<div className="lx-social-product-chips">{details.chips.map(chip=><span key={chip}>{chip}</span>)}</div>}
+          <strong className="lx-social-product-price">{product.price>0?'₦'+product.price.toLocaleString('en-NG'):'Price unavailable'}</strong>
+          <small className={'lx-social-product-stock '+(product.stock>0?'is-available':'is-empty')}><i/> {product.stock.toLocaleString('en-NG')} available</small>
+          <button type="button" className="lx-social-product-buy" disabled={!product.purchasable} onClick={()=>{setSelectedLogsProduct(product);setLogsPurchaseMessage('');}}>{product.purchasable?'Buy Now':'Unavailable'}</button>
+        </article>;})}
+        </div>
         {!visibleProducts.length&&<p style={{margin:0,padding:14,color:'#68778b',background:'#fff',borderRadius:12}}>No listings match this category or search.</p>}
       </div>}
       {!catalogueLoading&&!logsProducts.length&&!catalogueError&&<div className="lx-provider-status"><ShieldCheck size={18}/><span><b>No eligible listings are currently available</b><small>Refresh later or contact support if you believe a service should be listed.</small></span></div>}
