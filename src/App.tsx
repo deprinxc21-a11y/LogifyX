@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import ApprovedHomepage from './ApprovedHomepage';
+import LegalPages from './LegalPages';
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 const AccountDashboard = lazy(() => import('./AccountDashboard'));
 const ServicePanel = lazy(() => import('./ServicePanel'));
@@ -311,6 +312,7 @@ function App() {
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const [activeQuickLink, setActiveQuickLink] = useState<(typeof quickLinks)[number] | null>(null);
   const [socialLogsPage, setSocialLogsPage] = useState(() => window.location.pathname === '/social-logs');
+  const [legalPath, setLegalPath] = useState(() => window.location.pathname);
 
   const navigateCustomer = (route: CustomerRoute, replace = false) => {
     const path = route === 'home' ? '/' : `/${route}`;
@@ -336,6 +338,7 @@ function App() {
     };
     const syncRoute = () => {
       const path = window.location.pathname;
+      setLegalPath(path);
       setSocialLogsPage(path === '/social-logs'); setAdminRoute(isAdminPath(path));
       if (['/','/catalogue','/cart','/orders','/account'].includes(path)) {
         const route = routeFromPath(path);
@@ -644,6 +647,8 @@ function App() {
       return next;
     });
   };
+
+  if (['/terms','/privacy','/refund-policy'].includes(legalPath)) return <LegalPages />;
 
   if (adminRoute) {
     return (
@@ -1029,25 +1034,10 @@ function App() {
             </a>
             <p>Built for customers in Nigeria and beyond.</p>
           </div>
-          <nav className="lx-footer-links" aria-label="Explore">
-            <h3>Explore</h3>
-            <a href="#home">Home</a>
-            <a href="#shop">Marketplace</a>
-            <a href="#about">Why LogifyX</a>
-            <a href="#customer-care">Contact</a>
-          </nav>
-          <nav className="lx-footer-links" aria-label="Customer care">
-            <h3>Customer Care</h3>
-            <a href="#customer-care">Help Center</a>
-            <a href="#customer-care" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'FAQs',description:'Frequently asked questions',detail:'Browse answers to common questions or contact the LogifyX support team for assistance.'})}>FAQs</a>
-            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Support</a>
-            <a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>WhatsApp Us</a>
-          </nav>
-        </div>
-        <div className="lx-footer-social">
-          <strong>Follow Us</strong>
-          {Array.isArray(catalogueAppearance.socialLinks)&&catalogueAppearance.socialLinks.filter((link:any)=>link&&link.enabled!==false&&/^https:\/\//i.test(String(link.url||''))).map((link:any)=><a key={link.id||link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>)}
-          <span className="lx-footer-tagline">LogifyX — Smart. Secure. Reliable.</span>
+          <nav className="lx-footer-links" aria-label="Services"><h3>Services</h3><a href="#categories">All Services</a><a href="#shop">Marketplace</a><a href="#featured-offers">Featured Offers</a></nav>
+          <nav className="lx-footer-links" aria-label="Company"><h3>Company</h3><a href="#about">About LogifyX</a><a href="#footer">Contact</a></nav>
+          <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="#customer-care" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'FAQs',description:'Frequently asked questions',detail:'Browse answers to common questions or contact the LogifyX support team for assistance.'})}>FAQs</a><a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Help Centre</a></nav>
+          <nav className="lx-footer-links" aria-label="Policies"><h3>Policies</h3><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav>
         </div>
         <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
       </footer>}
