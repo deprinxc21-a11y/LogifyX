@@ -108,16 +108,16 @@ const socialLogo = (brand:SocialBrand, size=32) => {
 const socialProductCardDetails = (name:string, description:string) => {
   const source = name + ' ' + description;
   const rules:[RegExp,string][] = [
-    [/GMX(?:\\.com)?\\s*Email/i,'GMX Email'],
-    [/Random\\s+Country/i,'Random Country'],
-    [/Full\\s*2FA/i,'Full 2FA'],
-    [/\\b2FA\\b/i,'2FA'],
-    [/\\bEmail\\b/i,'Email']
+    [/GMX(?:\.com)?\s*Email/i,'GMX Email'],
+    [/Random\s+Country/i,'Random Country'],
+    [/Full\s*2FA/i,'Full 2FA'],
+    [/\b2FA\b/i,'2FA'],
+    [/\bEmail\b/i,'Email']
   ];
   const chips = rules.filter(([pattern])=>pattern.test(source)).map(([,label])=>label).filter((label,index,all)=>all.indexOf(label)===index);
   let title = name;
   for (const [pattern] of rules) title = title.replace(pattern,' ');
-  title = title.replace(/[|•·,;:_-]+/g,' ').replace(/\\s+/g,' ').trim();
+  title = title.replace(/[|•·,;:_-]+/g,' ').replace(/\s+/g,' ').trim();
   return { title:title||name, chips:chips.slice(0,3) };
 };
 const socialProductIcon = (name:string, category:string, image?:string) => {
