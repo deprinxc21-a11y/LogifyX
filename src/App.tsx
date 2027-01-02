@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import ApprovedHomepage from './ApprovedHomepage';
 import LegalPages from './LegalPages';
+import MarketplacePage from './MarketplacePage';
+
 import { getCurrentUser, signIn, signUp, signOut } from './appwrite';
 const AccountDashboard = lazy(() => import('./AccountDashboard'));
 const ServicePanel = lazy(() => import('./ServicePanel'));
@@ -359,6 +361,7 @@ function App() {
     return () => window.removeEventListener('popstate', syncRoute);
   }, [accountUser?.userId, authResolved]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [moreMarketplace, setMoreMarketplace] = useState(false);
   const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
   const [activeBanner, setActiveBanner] = useState(0);
 
@@ -697,8 +700,8 @@ function App() {
   return (
     <div className={`site-shell customer-page-${customerRoute}`}>
 
-      {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <button onClick={() => {setAuthMode('signup');setAuthError('');setAuthOpen(true);}}>Register</button>}</span></div>}
-      {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
+      {customerRoute !== 'catalogue' && catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <button onClick={() => {setAuthMode('signup');setAuthError('');setAuthOpen(true);}}>Register</button>}</span></div>}
+      {customerRoute !== 'catalogue' && catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-official.png" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
         <nav className={mobileOpen ? 'nav nav-open lx-readable-menu' : 'nav lx-readable-menu'} style={mobileOpen ? { background:'#0A1628', border:'1px solid #D4AF37', borderRadius:14, padding:14, boxShadow:'0 16px 36px rgba(0,0,0,.32)' } : undefined}>
           <a className="nav-home" href="/" style={{color:'#FFFFFF',fontWeight:700}} onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a>
@@ -716,6 +719,20 @@ function App() {
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>     </header>}
       <main>
+        {customerRoute === 'catalogue' ? <MarketplacePage
+          products={publishedProducts}
+          loading={productsLoading}
+          error={productsError}
+          onBuy={(product) => setSelectedProduct(product as Product)}
+          onHome={() => navigateCustomer('home')}
+          onNumbers={() => { const item=quickLinks.find(link=>link.title==='Buy Numbers'); if(item)setActiveQuickLink(item); }}
+          onHistory={() => navigateCustomer('orders')}
+          onWallet={() => { setMoreMarketplace(false); setWalletTab(true); setSupportTab(false); setAccountOpen(true); }}
+          onSupport={() => { setMoreMarketplace(false); setWalletTab(false); setSupportTab(true); if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthError('Please sign in to contact support.');setAuthOpen(true);} }}
+          onAccount={() => { setMoreMarketplace(false); navigateCustomer('account'); }}
+          onSettings={() => { setMoreMarketplace(false); navigateCustomer('account'); }}
+          onLogout={() => void handleSignOut()}
+        /> : <>
         {customerRoute === 'home' && !activeQuickLink && <ApprovedHomepage
           banners={homepageBanners}
           activeBanner={activeBanner}
@@ -1019,15 +1036,15 @@ function App() {
 
         </section>
 
-      </main>
-      {Boolean(accountUser) && !adminAllowed && !adminRoute && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
+      </>}</main>
+      {customerRoute !== 'catalogue' && Boolean(accountUser) && !adminAllowed && !adminRoute && catalogueAppearance.showBottomNav!==false && <nav className="lx-store-bottom-nav" aria-label="Store navigation">
         <button type="button" className={customerRoute==='home'?'active':''} aria-current={customerRoute==='home'?'page':undefined} onClick={()=>navigateCustomer('home')}><Home size={18}/><small>Home</small></button>
         <button type="button" className={customerRoute==='catalogue'?'active':''} aria-current={customerRoute==='catalogue'?'page':undefined} onClick={()=>navigateCustomer('catalogue')}><Package size={18}/><small>Catalogue</small></button>
         <button type="button" className={customerRoute==='cart'?'active':''} aria-current={customerRoute==='cart'?'page':undefined} onClick={()=>navigateCustomer('cart')}><ShoppingBag size={18}/><small>Cart {cartCount>0?'('+cartCount+')':''}</small></button>
         {accountUser ? <><button type="button" className={customerRoute==='orders'?'active':''} aria-current={customerRoute==='orders'?'page':undefined} onClick={()=>navigateCustomer('orders')}><History size={18}/><small>Orders</small></button><button type="button" className={customerRoute==='account'?'active':''} aria-current={customerRoute==='account'?'page':undefined} onClick={()=>navigateCustomer('account')}><UserRound size={18}/><small>Account</small></button></> : <button type="button" onClick={()=>{setAuthMode('signin');setAuthError('');setAuthOpen(true);}}><UserRound size={18}/><small>Sign In</small></button>}
       </nav>}
 
-      {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
+      {customerRoute !== 'catalogue' && catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
             <a className="lx-footer-logo" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); window.history.replaceState(null, "", "#home"); document.getElementById("home")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
