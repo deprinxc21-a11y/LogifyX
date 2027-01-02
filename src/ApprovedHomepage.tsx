@@ -103,13 +103,16 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
   ].map(review=><article className="lx-customer-review-card" key={review.name}><div className="lx-customer-review-stars" aria-label="5 out of 5 stars">★★★★★</div><p>“{review.quote}”</p><b>{review.name}</b><small>{review.city}</small><span className="lx-customer-review-product">{review.product}</span></article>)}</div></section>
   <section className="lx-approved-cta"><h2>Ready to get started?</h2><p>Explore digital services designed to make your next step simple.</p><button onClick={()=>onFundWallet()}>Create Free Account <ArrowRight size={17}/></button></section>
   <section className="lx-approved-faq" id="lx-faq"><h2>Frequently Asked Questions</h2>{faqs.map(([q,a],i)=><article key={q}><button aria-expanded={faqOpen===i} onClick={()=>setFaqOpen(faqOpen===i?null:i)}>{q}<ChevronDown className={faqOpen===i?'open':''}/></button>{faqOpen===i&&<p>{a}</p>}</article>)}</section>
-  {care.enabled&&<section className="lx-customer-care-promo" aria-labelledby="lx-care-title">
+  {care.enabled&&<section className="lx-customer-care-promo" id="help-centre" aria-labelledby="lx-care-title">
    <div className="lx-care-panel">
     <span className="lx-care-eyebrow">WE’RE HERE TO HELP</span>
-    <h2 id="lx-care-title">{care.title}</h2>
-    <p>{care.description}</p>
+    <h2 id="lx-care-title">Customer Care – Ads and Promotions</h2>
+    <p>Need help with an ad, a promotion, or your order? Our team is here to make shopping, selling and support on LogifyX simple and stress-free.</p>
     <div className="lx-care-cards">
-     {care.cards.map((card,i)=><button key={i} onClick={()=>{if(card.action==='FAQ'){document.getElementById('lx-faq')?.scrollIntoView({behavior:'smooth',block:'start'});setFaqOpen(card.title==='Ask Questions'?4:0)}else if(card.action==='Promotions'){document.querySelector('.lx-approved-featured')?.scrollIntoView({behavior:'smooth',block:'start'})}else onService('Support')}}><span>{i===0?<LifeBuoy/>:i===1?<BookOpen/>:i===2?<MessageCircle/>:<span className="lx-care-chat-icon"><Headphones/><i/></span>}</span><strong>{card.title}</strong><small>{card.description}</small><ArrowRight/></button>)}
+     <a href="/about#what-we-offer"><span><BookOpen/></span><strong>Learn About</strong><small>Guides, ads and promotions</small><ArrowRight/></a>
+     <a href="/faqs"><span><LifeBuoy/></span><strong>Ask Questions</strong><small>FAQs and quick answers</small><ArrowRight/></a>
+     <a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Care%20Team%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer"><span><MessageCircle/></span><strong>Chat with Us</strong><small>Talk to our care team</small><ArrowRight/></a>
+     <a href="/about#what-we-offer"><span><BookOpen/></span><strong>Learn About</strong><small>Guides, ads and promotions</small><ArrowRight/></a>
     </div>
    </div>
   </section>}
@@ -126,17 +129,17 @@ export default function ApprovedHomepage({banners,activeBanner,onBannerChange,on
    .lx-care-panel h2{position:relative;margin:0 auto 14px;max-width:700px;text-align:center;font-size:clamp(25px,3.5vw,38px);line-height:1.12;letter-spacing:-.025em}
    .lx-care-panel>p{position:relative;max-width:760px;margin:0 auto 20px;text-align:center;color:#d8e2f0;font-size:clamp(14px,1.7vw,18px);line-height:1.65}
    .lx-care-cards{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:850px;margin:0 auto}
-   .lx-care-cards>button{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) 18px;grid-template-rows:auto auto;align-items:center;column-gap:11px;min-height:104px;padding:14px;border:1px solid #f8df9a;border-radius:19px;background:linear-gradient(135deg,#ffca36,#f0b923);color:#091d3c;text-align:left;box-shadow:0 8px 18px #0002;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
-   .lx-care-cards>button:nth-child(2),.lx-care-cards>button:nth-child(3){background:linear-gradient(135deg,#fff0bd,#e9c56f)}
-   .lx-care-cards>button:hover{transform:translateY(-3px);box-shadow:0 13px 24px #0003}
-   .lx-care-cards>button>span{grid-row:1/3;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#0A1F44;color:#FFC400;box-shadow:0 5px 14px #06142c25}
-   .lx-care-cards>button>span svg{width:27px;height:27px;stroke-width:2}
-   .lx-care-cards>button>strong{font-size:clamp(16px,2vw,20px);line-height:1.15}
-   .lx-care-cards>button>small{align-self:start;margin-top:6px;font-size:14px;line-height:1.35;font-weight:650;color:#23334b}
-   .lx-care-cards>button>svg{grid-column:3;grid-row:1/3;width:19px;height:19px}
+   .lx-care-cards>a{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) 18px;grid-template-rows:auto auto;align-items:center;column-gap:11px;min-height:104px;padding:14px;border:1px solid #f8df9a;border-radius:19px;background:linear-gradient(135deg,#ffca36,#f0b923);color:#091d3c;text-align:left;box-shadow:0 8px 18px #0002;text-decoration:none;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+   .lx-care-cards>a:nth-child(2),.lx-care-cards>a:nth-child(3){background:linear-gradient(135deg,#fff0bd,#e9c56f)}
+   .lx-care-cards>a:hover{transform:translateY(-3px);box-shadow:0 13px 24px #0003}
+   .lx-care-cards>a>span{grid-row:1/3;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#0A1F44;color:#FFC400;box-shadow:0 5px 14px #06142c25}
+   .lx-care-cards>a>span svg{width:27px;height:27px;stroke-width:2}
+   .lx-care-cards>a>strong{font-size:clamp(16px,2vw,20px);line-height:1.15}
+   .lx-care-cards>a>small{align-self:start;margin-top:6px;font-size:14px;line-height:1.35;font-weight:650;color:#23334b}
+   .lx-care-cards>a>svg{grid-column:3;grid-row:1/3;width:19px;height:19px}
    .lx-care-chat-icon{position:relative}.lx-care-chat-icon i{position:absolute;right:3px;top:3px;width:10px;height:10px;border:2px solid #0A1F44;border-radius:50%;background:#28bf82}
-   @media(max-width:600px){.lx-customer-care-promo{width:calc(100% - 24px);margin:18px auto 24px}.lx-care-trust{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0;padding:15px 10px}.lx-care-trust>div{min-height:62px}.lx-care-trust>div:nth-child(2){border-right:0}.lx-care-trust>div:nth-child(3),.lx-care-trust>div:nth-child(4){border-top:1px solid #ffffff35;padding-top:12px}.lx-care-trust b{font-size:12px}.lx-care-panel{padding:25px 16px 20px}.lx-care-panel>p{font-size:14px;margin-bottom:20px}.lx-care-cards{gap:10px}.lx-care-cards>button{grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;min-height:104px;padding:11px 9px;border-radius:15px}.lx-care-cards>button>span{width:38px;height:38px}.lx-care-cards>button>span svg{width:21px;height:21px}.lx-care-cards>button>strong{font-size:14px}.lx-care-cards>button>small{font-size:11px}.lx-care-cards>button>svg{position:absolute;right:10px;bottom:10px;width:16px;height:16px}.lx-care-cards>button>strong,.lx-care-cards>button>small{padding-right:3px}}
-   @media(max-width:360px){.lx-care-panel h2{font-size:23px}.lx-care-cards{grid-template-columns:1fr}.lx-care-cards>button{min-height:104px;grid-template-columns:48px minmax(0,1fr) 18px;padding:14px}.lx-care-cards>button>span{width:46px;height:46px}.lx-care-cards>button>svg{position:static;grid-column:3;grid-row:1/3}}
+   @media(max-width:600px){.lx-customer-care-promo{width:calc(100% - 24px);margin:18px auto 24px}.lx-care-trust{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0;padding:15px 10px}.lx-care-trust>div{min-height:62px}.lx-care-trust>div:nth-child(2){border-right:0}.lx-care-trust>div:nth-child(3),.lx-care-trust>div:nth-child(4){border-top:1px solid #ffffff35;padding-top:12px}.lx-care-trust b{font-size:12px}.lx-care-panel{padding:25px 16px 20px}.lx-care-panel>p{font-size:14px;margin-bottom:20px}.lx-care-cards{gap:10px}.lx-care-cards>a{grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;min-height:104px;padding:11px 9px;border-radius:15px}.lx-care-cards>a>span{width:38px;height:38px}.lx-care-cards>a>span svg{width:21px;height:21px}.lx-care-cards>a>strong{font-size:14px}.lx-care-cards>a>small{font-size:11px}.lx-care-cards>a>svg{position:absolute;right:10px;bottom:10px;width:16px;height:16px}.lx-care-cards>a>strong,.lx-care-cards>a>small{padding-right:3px}}
+   @media(max-width:360px){.lx-care-panel h2{font-size:23px}.lx-care-cards{grid-template-columns:1fr}.lx-care-cards>a{min-height:104px;grid-template-columns:48px minmax(0,1fr) 18px;padding:14px}.lx-care-cards>a>span{width:46px;height:46px}.lx-care-cards>a>svg{position:static;grid-column:3;grid-row:1/3}}
   `}</style>
   <footer className="lx-approved-footer" id="footer">
    <div className="lx-approved-footer-inner">
