@@ -1,0 +1,132 @@
+const policies = {
+  "/terms": {
+    "title": "Terms of Service",
+    "intro": "Welcome to LogifyX. By creating an account, funding your wallet, or buying any product on LogifyX, you agree to these Terms.",
+    "sections": [
+      [
+        "Eligibility",
+        "You must be 18 years or older to use LogifyX. You are responsible for keeping your LogifyX login details safe. Any activity on your account is your responsibility."
+      ],
+      [
+        "Our Products",
+        "LogifyX sells digital products including social media accounts, eSIMs, virtual numbers, VPN and related digital services. Product availability, price and stock can change at any time without notice."
+      ],
+      [
+        "Wallet and Payment",
+        "All purchases are paid from your LogifyX wallet balance. Wallet funding is final once credited. Always confirm product name, type and price before buying. LogifyX is not responsible for purchases made in error after delivery details have been viewed."
+      ],
+      [
+        "Delivery",
+        "Digital products are delivered instantly to your dashboard after successful purchase, unless stated otherwise. It is your responsibility to save your delivery details immediately and change passwords where applicable."
+      ],
+      [
+        "Account Use",
+        "After successful login, how you use any account or product is entirely your responsibility. LogifyX does not guarantee that any third-party platform (Facebook, Instagram, X, TikTok, Telegram, WhatsApp or others) will not restrict, suspend or ban an account based on your activity, IP address, device or usage. Always follow the rules of the platform you are using."
+      ],
+      [
+        "Replacement and Refund",
+        "Replacement and refund are covered under our Refund Policy. Claims must be reported within 24 hours of purchase with valid proof. Fake claims will lead to suspension."
+      ],
+      [
+        "Prohibited Activity",
+        "You must not use LogifyX for fraud, chargeback abuse, fake refund claims, or to harm other users. LogifyX may suspend or permanently ban any account involved in fraud, and wallet balance may be forfeited."
+      ],
+      [
+        "Limitation of Liability",
+        "LogifyX provides products as described at the time of sale. We are not liable for losses caused by third-party platforms, network providers, your device, or your use of a product after delivery. Our maximum liability is limited to the amount you paid for the specific product in question."
+      ],
+      [
+        "Changes to These Terms",
+        "LogifyX may update these Terms at any time. Continued use of the website after changes means you accept the updated Terms."
+      ],
+      [
+        "Contact",
+        "For support, contact us on Live Chat or WhatsApp with your username and order ID."
+      ]
+    ],
+    "ending": "By using LogifyX, you confirm that you have read, understood and agreed to these Terms of Service."
+  },
+  "/privacy": {
+    "title": "Privacy Policy",
+    "intro": "At LogifyX, we respect your privacy. This policy explains what information we collect and how we use it.",
+    "sections": [
+      [
+        "Information We Collect",
+        "When you register and use LogifyX, we may collect your username, email address, phone number, wallet funding records, order history, and support messages. We also collect basic technical information such as device type and IP address for security purposes."
+      ],
+      [
+        "How We Use Your Information",
+        "We use your information to create and manage your account, process wallet funding and orders, deliver digital products, provide customer support, prevent fraud, and improve our services."
+      ],
+      [
+        "Payment Information",
+        "Wallet payments are processed through our payment providers. LogifyX does not store your full bank card details on our servers."
+      ],
+      [
+        "Sharing Your Information",
+        "We do not sell your personal information to third parties. We may share limited information only with payment providers to process transactions, or where required by law."
+      ],
+      [
+        "Cookies",
+        "LogifyX may use cookies to keep you logged in, remember your preferences, and understand how visitors use the website. You can disable cookies in your browser, but some features may not work properly."
+      ],
+      [
+        "Data Security",
+        "We take reasonable steps to protect your account and personal information. You are also responsible for keeping your password safe and not sharing your login details with anyone. LogifyX will never ask for your password on WhatsApp or Live Chat."
+      ],
+      [
+        "Your Rights",
+        "You may contact support to request correction of your account information or deletion of your LogifyX account. Some records, such as order and payment history, may be retained for fraud prevention and legal purposes."
+      ],
+      [
+        "Children",
+        "LogifyX is for users 18 years and above. We do not knowingly collect information from anyone under 18."
+      ],
+      [
+        "Changes to This Policy",
+        "We may update this Privacy Policy at any time. Continued use of LogifyX after changes means you accept the updated policy."
+      ],
+      [
+        "Contact",
+        "For privacy questions, contact us on Live Chat or WhatsApp."
+      ]
+    ],
+    "ending": "By using LogifyX, you agree to this Privacy Policy."
+  },
+  "/refund-policy": {
+    "title": "Refund Policy",
+    "intro": "At LogifyX, we want every customer to buy with confidence. Please read this policy carefully before purchasing.",
+    "sections": [
+      [
+        "Replacement Guarantee",
+        "If any account or product you buy is invalid, has wrong login details, or is dead on arrival, report to support within 24 hours of purchase with screenshot or screen recording as proof. We will replace it with the same type of product. If replacement is not available, we will refund the amount to your LogifyX wallet."
+      ],
+      [
+        "Successful Login",
+        "Once you successfully log in to an account and change the password/email, the sale is complete. LogifyX is not responsible for restrictions, bans, or loss of account caused by your activity, IP address, device, posting, or how you use the account after delivery."
+      ],
+      [
+        "eSIM, Numbers and VPN",
+        "No refund after an eSIM has been activated, a number has been used for verification, or VPN details have been delivered and confirmed working. If the product does not work at all and we cannot fix or replace it, we will refund to your LogifyX wallet."
+      ],
+      [
+        "Wrong Purchase",
+        "If you purchased the wrong product by mistake and have not viewed or used the delivery details, contact support within 1 hour for a wallet refund. Once delivery details have been viewed, no refund will be issued."
+      ],
+      [
+        "Wallet Refunds",
+        "All approved refunds are credited to your LogifyX wallet within 24 hours and can be used to buy any product on LogifyX. Refund to bank account is only available if LogifyX fails to deliver a product completely."
+      ],
+      [
+        "Fraud",
+        "Any attempt to claim refund with fake proof, or after successfully using a product, will lead to account suspension and loss of wallet balance."
+      ]
+    ],
+    "ending": "Need help? Contact support on Live Chat or WhatsApp with your order ID."
+  }
+} as const;
+export default function LegalPages() {
+ const path=typeof window!=='undefined'?window.location.pathname:'/terms';
+ const policy=policies[path as keyof typeof policies]||policies['/terms'];
+ return <div className="lx-legal-page"><header className="lx-legal-header"><a href="/" aria-label="LogifyX home"><img src="/logifyx-official.png" alt="LogifyX"/></a><a href="/">Back to LogifyX</a></header><main className="lx-legal-card"><div className="lx-legal-kicker">LOGIFYX · POLICIES</div><h1>{policy.title}</h1><p className="lx-legal-updated">Last updated: January 2027</p><p className="lx-legal-intro">{policy.intro}</p><div className="lx-legal-sections">{policy.sections.map((s,i)=><section key={s[0]}><h2><span>{i+1}.</span> {s[0]}</h2><p>{s[1]}</p></section>)}</div><p className="lx-legal-ending">{policy.ending}</p><nav className="lx-legal-switch" aria-label="Legal policies"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav></main><footer className="lx-legal-footer">© 2027 LOGIFYX. ALL RIGHTS RESERVED.</footer></div>;
+}
