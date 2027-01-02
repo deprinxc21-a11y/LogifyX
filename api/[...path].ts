@@ -86,7 +86,12 @@ const adminSupportReplyFlat: Handler = async (request, response) => {
   const match = url.pathname.match(/^\/api\/admin-support-ticket-reply\/([^/]+)\/reply$/);
   if (!match) { response.status(404).json({ error: 'Support route not found.' }); return; }
   url.pathname = `/api/admin/support/tickets/${match[1]}/reply`;
-  return adminSupportReply(new Request(url, request), response);
+  const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text();
+  return adminSupportReply(new Request(url, {
+    method: request.method,
+    headers: request.headers,
+    ...(body !== undefined ? { body } : {}),
+  }), response);
 };
 
 const xclusiveAction = (action: string): Handler => async (request, response) => {
