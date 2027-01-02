@@ -81,6 +81,14 @@ type VercelRequest = {
   body?: unknown;
 };
 
+const adminSupportReplyFlat: Handler = async (request, response) => {
+  const url = new URL(request.url);
+  const match = url.pathname.match(/^\/api\/admin-support-ticket-reply\/([^/]+)\/reply$/);
+  if (!match) { response.status(404).json({ error: 'Support route not found.' }); return; }
+  url.pathname = `/api/admin/support/tickets/${match[1]}/reply`;
+  return adminSupportReply(new Request(url, request), response);
+};
+
 const xclusiveAction = (action: string): Handler => async (request, response) => {
   const url = new URL(request.url);
   url.pathname = '/api/xclusiveplugs/' + action;
@@ -135,6 +143,9 @@ const routes: Array<{ match: (path: string, method: string) => boolean; handler:
   { match: (p, method) => p.startsWith('/api/admin/wallet-topups/') && p.split('/').length === 6 && (method === 'GET' || method === 'POST'), handler: adminWalletTopups },
   { match: (p) => p.startsWith('/api/admin/orders/') && (p.endsWith('/approve') || p.endsWith('/reject') || p.endsWith('/refund-approve') || p.endsWith('/refund-reject') || p.endsWith('/refund-payout')) && p.split('/').length === 6, handler: adminOrderAction },
   { match: (p) => p === '/api/admin/support/tickets', handler: adminSupport },
+  // Flat support aliases bypass nested administrator-path rewrites on Vercel.
+  { match: (p) => p === '/api/admin-support-tickets', handler: adminSupport },
+  { match: (p) => /^\/api\/admin-support-ticket-reply\/[^/]+\/reply$/.test(p), handler: adminSupportReplyFlat },
   { match: (p) => p.startsWith('/api/admin/support/tickets/') && p.endsWith('/reply') && p.split('/').length === 7, handler: adminSupportReply },
   { match: (p) => p.startsWith('/api/admin/ai/'), handler: adminAi },
   { match: (p) => p.startsWith('/api/ai/'), handler: ai },
