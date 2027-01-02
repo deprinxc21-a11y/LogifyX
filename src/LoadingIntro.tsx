@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './LoadingIntro.css';
 
 function DeliveryScene() {
@@ -45,12 +45,16 @@ export default function LoadingIntro() {
   const [visible, setVisible] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [progress, setProgress] = useState(0);
+  const shouldShow = useRef<boolean | null>(null);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem('lx-loader-seen-v1')) return;
-      sessionStorage.setItem('lx-loader-seen-v1', '1');
-    } catch { /* Continue without session storage in restricted browsers. */ }
+    if (shouldShow.current === null) {
+      try {
+        shouldShow.current = !sessionStorage.getItem('lx-loader-seen-v1');
+        if (shouldShow.current) sessionStorage.setItem('lx-loader-seen-v1', '1');
+      } catch { shouldShow.current = true; }
+    }
+    if (!shouldShow.current) return;
     setVisible(true);
     const started = Date.now();
     const tick = window.setInterval(() => {
