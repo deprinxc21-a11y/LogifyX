@@ -1,4 +1,14 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+type VercelRequest = {
+  url?: string;
+  method?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  body?: unknown;
+};
+type VercelResponse = {
+  status: (code: number) => VercelResponse;
+  json: (body: unknown) => void;
+};
+
 import handler from '../server/api/admin/support/tickets.js';
 
 export default async function adminSupportTickets(request: VercelRequest, response: VercelResponse) {
