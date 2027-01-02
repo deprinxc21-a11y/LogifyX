@@ -1050,7 +1050,7 @@ function App() {
           <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="/faqs">FAQs</a><a href="/#help-centre">Help Centre</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="#footer" onClick={(event) => { event.preventDefault(); setWalletTab(false); setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthError('Please sign in to start a live chat with LogifyX support.'); setAuthOpen(true); } }}>Live Chat</a></nav>
           <nav className="lx-footer-links" aria-label="Policies"><h3>Policies</h3><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav>
         </div>
-        <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
+        <div className="lx-footer-bottom lx-help-landing"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
       </footer>}
 
       {activeQuickLink && (
