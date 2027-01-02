@@ -37,6 +37,7 @@ import {
   Instagram,
   History,
   LifeBuoy,
+  LayoutDashboard,
   MessageCircle,
   Globe,
   Home,
@@ -693,19 +694,19 @@ function App() {
       {catalogueAppearance.showAnnouncement!==false && <div className="announcement"><span><ShieldCheck size={14}/> {catalogueAppearance.announcementText || 'Secure • Fast • Reliable'}</span><span className="announcement-right">{accountUser ? <><button onClick={() => void handleSignOut()}><LogOut size={14}/> Sign Out</button>{adminAllowed && <><i>|</i><button type="button" onClick={() => { window.history.pushState({}, '', '/admin'); setAdminRoute(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><ShieldCheck size={14}/> Storefront Admin</button></>}</> : <button onClick={() => {setAuthMode('signup');setAuthError('');setAuthOpen(true);}}>Register</button>}</span></div>}
       {catalogueAppearance.showHeader!==false && <header className="header lx-approved-header lx-catalogue-header">
         <a className="brand" href="#home" aria-label="Go to LogifyX homepage" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}><img src="/logifyx-official.png" alt="LogifyX — Your Trusted Digital Marketplace" style={{ display: "block", width: "min(230px, 42vw)", height: 64, objectFit: "contain" }} /></a>
-        <nav className={mobileOpen ? 'nav nav-open' : 'nav'}>
-          <a className="nav-home" href="/" onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a>
-          <a href="#categories" onClick={() => setMobileOpen(false)}>Services⌄</a>
-          <a href="#shop" onClick={() => setMobileOpen(false)}>Shop⌄</a>
-          <a href="#customer-care" onClick={() => setMobileOpen(false)}>Support</a>
-          <a href="#about" onClick={() => setMobileOpen(false)}>About</a>
-          <a href="#footer" onClick={() => setMobileOpen(false)}>Contact</a>
-          {accountUser ? <><button type="button" onClick={() => navigateCustomer('orders')}>Orders</button><button type="button" onClick={() => navigateCustomer('account')}>Account</button><button type="button" onClick={() => { setMobileOpen(false); void handleSignOut(); }}>Sign Out</button></> : <button type="button" onClick={() => { setMobileOpen(false); setAuthMode('signin'); setAuthError(''); setAuthOpen(true); }}>Sign In</button>}
+        <nav className={mobileOpen ? 'nav nav-open lx-readable-menu' : 'nav lx-readable-menu'} style={mobileOpen ? { background:'#0A1628', border:'1px solid #D4AF37', borderRadius:14, padding:14, boxShadow:'0 16px 36px rgba(0,0,0,.32)' } : undefined}>
+          <a className="nav-home" href="/" style={{color:'#FFFFFF',fontWeight:700}} onClick={(event) => { event.preventDefault(); navigateCustomer("home"); }}>Home</a>
+          <a href="#categories" style={{color:'#FFFFFF',fontWeight:700}} onClick={() => setMobileOpen(false)}>Services⌄</a>
+          <a href="#shop" style={{color:'#FFFFFF',fontWeight:700}} onClick={() => setMobileOpen(false)}>Shop⌄</a>
+          <a href="#customer-care" style={{color:'#FFFFFF',fontWeight:700}} onClick={() => setMobileOpen(false)}>Support</a>
+          <a href="#about" style={{color:'#FFFFFF',fontWeight:700}} onClick={() => setMobileOpen(false)}>About</a>
+          <a href="#footer" style={{color:'#FFFFFF',fontWeight:700}} onClick={() => setMobileOpen(false)}>Contact</a>
+          <button type="button" style={{color:'#101B2D',background:'#F2C66D',fontWeight:800,border:'1px solid #D4AF37',borderRadius:10,padding:'11px 14px'}} onClick={() => { setMobileOpen(false); if(accountUser){setWalletTab(true);setAccountInitialTab('dashboard');setAccountOpen(true);}else{setAuthMode('signin');setAuthError('Please sign in to fund your wallet.');setAuthOpen(true);} }}><CreditCard size={17}/> Fund Wallet</button>
         </nav>
         <div className="header-actions lx-approved-header-actions">
           <button type="button" aria-label="Search services" onClick={() => { document.getElementById("shop")?.scrollIntoView({behavior:"smooth"}); setTimeout(() => document.getElementById("product-search")?.focus(),350); }}><Search size={20}/></button>
           <button type="button" aria-label="Notifications" onClick={() => setNotice("You are all caught up.")}><Bell size={20}/></button>
-          <button type="button" className="lx-fund-wallet" onClick={() => { if(accountUser){setWalletTab(true);setAccountOpen(true);}else{setAuthMode("signin");setAuthError("Please sign in to fund your wallet.");setAuthOpen(true);} }}>Fund Wallet</button>
+          <button type="button" className="lx-dashboard-shortcut" aria-label="Dashboard" title="Dashboard" onClick={() => { if(accountUser){setWalletTab(false);setAccountInitialTab('dashboard');setAccountOpen(true);navigateCustomer('account');}else{setAuthMode("signin");setAuthError("Please sign in to access your dashboard.");setAuthOpen(true);} }}><LayoutDashboard size={21}/></button>
           <button className="mobile-menu" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
         </div>     </header>}
       <main>
