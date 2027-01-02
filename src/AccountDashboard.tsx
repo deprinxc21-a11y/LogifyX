@@ -953,7 +953,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const replyToSupportTicket = async (ticketId: string) => {
     if (adminReply.trim().length < 2) { setMessage('Write a reply before sending.'); return; }
     setBusy(true);
-    try { await api.post('/api/admin-support-ticket-reply/' + encodeURIComponent(ticketId) + '/reply', { message: adminReply.trim() }); setAdminReply(''); const result = await api.get('/api/admin-support-tickets'); setAdminSupportTickets(result.data.tickets ?? []); setMessage('Your reply has been sent to the customer.'); }
+    try { await api.post('/api/admin-support-ticket-reply?ticketId=' + encodeURIComponent(ticketId), { message: adminReply.trim() }); setAdminReply(''); const result = await api.get('/api/admin-support-tickets'); setAdminSupportTickets(result.data.tickets ?? []); setMessage('Your reply has been sent to the customer.'); }
     catch (e) { setMessage(e instanceof Error ? e.message : 'The reply could not be sent.'); }
     finally { setBusy(false); }
   };
