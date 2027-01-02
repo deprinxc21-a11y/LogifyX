@@ -648,7 +648,8 @@ function App() {
     });
   };
 
-  if (['/terms','/privacy','/refund-policy','/refund','/about','/help-centre','/contact','/faqs'].includes(legalPath)) return <LegalPages />;
+  const normalizedLegalPath = legalPath.length > 1 ? legalPath.replace(/\/+$/, '') : legalPath;
+  if (['/terms','/privacy','/refund-policy','/refund','/about','/help-centre','/contact','/faqs'].includes(normalizedLegalPath)) return <LegalPages />;
 
   if (adminRoute) {
     return (
