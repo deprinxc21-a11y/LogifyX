@@ -930,7 +930,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const askCustomerSupport = async () => {
     if (supportQuestion.trim().length < 3) { setMessage('Enter your support question first.'); return; }
     setAiBusy(true); setSupportAnswer('');
-    try { const result = await api.post('/api/account/ai-support', { question: supportQuestion.trim() }); setSupportAnswer(result.data.answer ?? 'No answer returned.'); }
+    try { const result = await api.post('/api/account-ai-support', { question: supportQuestion.trim() }); setSupportAnswer(result.data.answer ?? 'No answer returned.'); }
     catch (e) { setSupportAnswer(e instanceof Error ? e.message : 'Customer support unavailable.'); }
     finally { setAiBusy(false); }
   };
