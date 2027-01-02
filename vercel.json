@@ -130,6 +130,18 @@
       "destination": "/api/numbers-cancel"
     },
     {
+      "source": "/terms",
+      "destination": "/"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/"
+    },
+    {
+      "source": "/refund-policy",
+      "destination": "/"
+    },
+    {
       "source": "/catalogue",
       "destination": "/"
     },
