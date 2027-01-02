@@ -1027,6 +1027,17 @@ function App() {
         {accountUser ? <><button type="button" className={customerRoute==='orders'?'active':''} aria-current={customerRoute==='orders'?'page':undefined} onClick={()=>navigateCustomer('orders')}><History size={18}/><small>Orders</small></button><button type="button" className={customerRoute==='account'?'active':''} aria-current={customerRoute==='account'?'page':undefined} onClick={()=>navigateCustomer('account')}><UserRound size={18}/><small>Account</small></button></> : <button type="button" onClick={()=>{setAuthMode('signin');setAuthError('');setAuthOpen(true);}}><UserRound size={18}/><small>Sign In</small></button>}
       </nav>}
 
+      {customerRoute==='home' && !activeQuickLink && !adminRoute && window.location.pathname==='/' && <section id="help-centre" className="lx-help-landing lx-home-help" aria-labelledby="lx-home-help-title">
+        <p className="lx-help-eyebrow">WE’RE HERE TO HELP</p>
+        <h2 id="lx-home-help-title">Customer Care – Ads and Promotions</h2>
+        <p className="lx-help-description">Need help with an ad, a promotion, or your order? Our team is here to make shopping, selling and support on LogifyX simple and stress-free.</p>
+        <div className="lx-help-grid">
+          <a className="lx-help-tile" href="mailto:support@logifyx.xyz?subject=LogifyX%20Order%20Assistance"><span className="lx-help-icon">01</span><strong>Get Help</strong><span>Instant support and order assistance</span></a>
+          <a className="lx-help-tile" href="/about#what-we-offer"><span className="lx-help-icon">02</span><strong>Learn About</strong><span>Guides, ads and promotions</span></a>
+          <a className="lx-help-tile" href="/faqs"><span className="lx-help-icon">03</span><strong>Ask Questions</strong><span>FAQs and quick answers</span></a>
+          <a className="lx-help-tile" href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Care%20Team%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer"><span className="lx-help-icon">04</span><strong>Chat with Us</strong><span>Talk to our care team</span></a>
+        </div>
+      </section>}
       {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
         <div className="lx-footer-main">
           <div className="lx-footer-brand">
@@ -1037,7 +1048,7 @@ function App() {
           </div>
           <nav className="lx-footer-links" aria-label="Services"><h3>Services</h3><a href="#categories">All Services</a><a href="#shop">Marketplace</a><a href="#featured-offers">Featured Offers</a></nav>
           <nav className="lx-footer-links" aria-label="Company"><h3>Company</h3><a href="/about">About LogifyX</a><a href="/contact">Contact</a></nav>
-          <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="/faqs">FAQs</a><a href="/help-centre">Help Centre</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="#footer" onClick={(event) => { event.preventDefault(); setWalletTab(false); setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthError('Please sign in to start a live chat with LogifyX support.'); setAuthOpen(true); } }}>Live Chat</a></nav>
+          <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="/faqs">FAQs</a><a href="/#help-centre">Help Centre</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="#footer" onClick={(event) => { event.preventDefault(); setWalletTab(false); setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthError('Please sign in to start a live chat with LogifyX support.'); setAuthOpen(true); } }}>Live Chat</a></nav>
           <nav className="lx-footer-links" aria-label="Policies"><h3>Policies</h3><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav>
         </div>
         <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
