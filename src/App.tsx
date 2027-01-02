@@ -726,7 +726,7 @@ function App() {
           onQuickLink={(title) => { const item = quickLinks.find(link => link.title === title); if (!item) return; if (title === 'Social Logs') { window.history.pushState({}, '', '/social-logs'); setSocialLogsPage(true); setActiveQuickLink(item); window.scrollTo({ top: 0, behavior: 'instant' }); return; } if (['Number History','Order History','Account History'].includes(title)) { if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthOpen(true); } return; } setActiveQuickLink(item); }}
         />}
         <section className="storefront-overview" id="home" style={{display:"flex",flexDirection:"column"}}>
-          <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
+          <div id="about" className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("hero")}}>
           {catalogueAppearance.showHero!==false && <div className="approved-hero lx-reference-hero">
             <div className="approved-hero-copy lx-reference-hero-copy">
               <h1 className="lx-reference-title">Your Trusted<br/>Digital <em>Marketplace</em></h1>
@@ -743,7 +743,7 @@ function App() {
           {catalogueAppearance.showHero!==false && <div className="hero-dots"><b/><i/><i/></div>}
           </div>
           <div className="lx-home-section" style={{order:(catalogueAppearance.homepageSectionOrder||["hero","featured","quickLinks","extraServices"]).indexOf("featured")}}>
-          {catalogueAppearance.showFeaturedOffers!==false && homepageBanners.length > 0 && <section className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
+          {catalogueAppearance.showFeaturedOffers!==false && homepageBanners.length > 0 && <section id="featured-offers" className="lx-featured-offers lx-slider-v2" aria-label="LogifyX featured offers">
             <div className="lx-featured-heading"><span aria-hidden="true"/><h2>LOGIFYX FEATURED OFFERS</h2><span aria-hidden="true"/></div>
             <div className="lx-slider-v2-viewport">
               <div className="lx-slider-v2-track" style={{ transform: `translate3d(-${activeBanner * 100}%,0,0)` }}>
@@ -1035,8 +1035,8 @@ function App() {
             <p>Built for customers in Nigeria and beyond.</p>
           </div>
           <nav className="lx-footer-links" aria-label="Services"><h3>Services</h3><a href="#categories">All Services</a><a href="#shop">Marketplace</a><a href="#featured-offers">Featured Offers</a></nav>
-          <nav className="lx-footer-links" aria-label="Company"><h3>Company</h3><a href="#about">About LogifyX</a><a href="#footer">Contact</a></nav>
-          <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="#customer-care" onClick={() => setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'FAQs',description:'Frequently asked questions',detail:'Browse answers to common questions or contact the LogifyX support team for assistance.'})}>FAQs</a><a href="#customer-care" onClick={() => setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!)}>Help Centre</a></nav>
+          <nav className="lx-footer-links" aria-label="Company"><h3>Company</h3><a href="#about">About LogifyX</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20would%20like%20to%20make%20an%20enquiry." target="_blank" rel="noopener noreferrer">Contact</a></nav>
+          <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="#footer" onClick={(event) => { event.preventDefault(); setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'FAQs',description:'Frequently asked questions',detail:'Browse answers to common questions or contact the LogifyX support team for assistance.'}); }}>FAQs</a><a href="#footer" onClick={(event) => { event.preventDefault(); setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!); }}>Help Centre</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="#footer" onClick={(event) => { event.preventDefault(); setWalletTab(false); setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthError('Please sign in to start a live chat with LogifyX support.'); setAuthOpen(true); } }}>Live Chat</a></nav>
           <nav className="lx-footer-links" aria-label="Policies"><h3>Policies</h3><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav>
         </div>
         <div className="lx-footer-bottom"><span>{catalogueAppearance.footerCopyright || '© 2026 LOGIFYX. ALL RIGHTS RESERVED.'}</span></div>
