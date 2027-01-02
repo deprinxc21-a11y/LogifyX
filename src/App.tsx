@@ -362,8 +362,20 @@ function App() {
   }, [accountUser?.userId, authResolved]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [moreMarketplace, setMoreMarketplace] = useState(false);
+  const [marketplaceWalletBalance, setMarketplaceWalletBalance] = useState<string>('');
   const [homepageBanners, setHomepageBanners] = useState<HomepageBanner[]>([]);
   const [activeBanner, setActiveBanner] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (!accountUser) { setMarketplaceWalletBalance(''); return; }
+    api.get('/api/wallet').then(({ data }) => {
+      if (!active) return;
+      const kobo = Number(data?.balanceKobo);
+      if (Number.isFinite(kobo) && kobo >= 0) setMarketplaceWalletBalance('₦' + (kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    }).catch(() => { if (active) setMarketplaceWalletBalance(''); });
+    return () => { active = false; };
+  }, [accountUser?.userId]);
 
   useEffect(() => {
     api.get('/api/banners').then(({ data }) => setHomepageBanners(Array.isArray(data.banners) ? data.banners : [])).catch(() => setHomepageBanners([]));
@@ -727,7 +739,7 @@ function App() {
           onHome={() => navigateCustomer('home')}
           onNumbers={() => { const item=quickLinks.find(link=>link.title==='Buy Numbers'); if(item)setActiveQuickLink(item); }}
           onHistory={() => navigateCustomer('orders')}
-          onWallet={() => { setMoreMarketplace(false); setWalletTab(true); setSupportTab(false); setAccountOpen(true); }}
+          onWallet={() => { setMoreMarketplace(false); if(accountUser){setWalletTab(true);setSupportTab(false);setAccountOpen(true);}else{setAuthMode('signin');setAuthError('Please sign in to view your wallet.');setAuthOpen(true);} }}
           onSupport={() => { setMoreMarketplace(false); setWalletTab(false); setSupportTab(true); if(accountUser)setAccountOpen(true);else{setAuthMode('signin');setAuthError('Please sign in to contact support.');setAuthOpen(true);} }}
           onAccount={() => { setMoreMarketplace(false); navigateCustomer('account'); }}
           onSettings={() => { setMoreMarketplace(false); navigateCustomer('account'); }}
