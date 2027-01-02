@@ -134,6 +134,10 @@
       "destination": "/"
     },
     {
+      "source": "/about",
+      "destination": "/"
+    },
+    {
       "source": "/terms",
       "destination": "/"
     },
