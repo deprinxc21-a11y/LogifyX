@@ -1032,10 +1032,9 @@ function App() {
         <h2 id="lx-home-help-title">Customer Care – Ads and Promotions</h2>
         <p className="lx-help-description">Need help with an ad, a promotion, or your order? Our team is here to make shopping, selling and support on LogifyX simple and stress-free.</p>
         <div className="lx-help-grid">
-          <a className="lx-help-tile" href="mailto:support@logifyx.xyz?subject=LogifyX%20Order%20Assistance"><span className="lx-help-icon">01</span><strong>Get Help</strong><span>Instant support and order assistance</span></a>
-          <a className="lx-help-tile" href="/about#what-we-offer"><span className="lx-help-icon">02</span><strong>Learn About</strong><span>Guides, ads and promotions</span></a>
-          <a className="lx-help-tile" href="/faqs"><span className="lx-help-icon">03</span><strong>Ask Questions</strong><span>FAQs and quick answers</span></a>
-          <a className="lx-help-tile" href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Care%20Team%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer"><span className="lx-help-icon">04</span><strong>Chat with Us</strong><span>Talk to our care team</span></a>
+          <a className="lx-help-tile" href="/about#what-we-offer"><span className="lx-help-icon">01</span><strong>Learn About</strong><span>Guides, ads and promotions</span></a>
+          <a className="lx-help-tile" href="/faqs"><span className="lx-help-icon">02</span><strong>Ask Questions</strong><span>FAQs and quick answers</span></a>
+          <a className="lx-help-tile" href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Care%20Team%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer"><span className="lx-help-icon">03</span><strong>Chat with Us</strong><span>Talk to our care team</span></a>
         </div>
       </section>}
       {catalogueAppearance.showFooter!==false && <footer id="footer" className="lx-site-footer">
