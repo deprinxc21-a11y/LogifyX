@@ -157,7 +157,7 @@ const policies = {
 } as const;
 export default function LegalPages() {
  const rawPath=typeof window!=='undefined'?window.location.pathname:'/terms';
- const path=rawPath.length>1?rawPath.replace(/\\/+$/, ''):rawPath;
+ const path=rawPath.length>1?rawPath.replace(/\/+$/, ''):rawPath;
  const isFaq=path==='/faqs';
  const policyPath=path==='/refund'?'/refund-policy':path;
  const policy=(isFaq ? policies['/help-centre'] : policies[policyPath as keyof typeof policies])||policies['/terms'];
