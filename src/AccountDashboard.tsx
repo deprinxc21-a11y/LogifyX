@@ -271,6 +271,15 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [supportDraft, setSupportDraft] = useState('');
   useEffect(() => { if (initialSupportMessage) setSupportDraft(initialSupportMessage); }, [initialSupportMessage]);
   const [adminReply, setAdminReply] = useState('');
+  const supportReplySuggestions = [
+    'Thank you for contacting LogifyX. We are checking this for you and will update you shortly.',
+    'Your payment is being reviewed. Please allow us a little time to confirm the transaction.',
+    'Please share your order ID or payment reference so we can investigate this accurately.',
+    'We have received your request and our team is working on it. We will keep you updated here.',
+    'Your order is currently being processed. We will notify you as soon as there is an update.',
+    'This issue has been resolved. Please refresh your dashboard and check again.',
+    'We are sorry for the inconvenience. Thank you for your patience while we work to resolve this.'
+  ];
   const [imageBusy, setImageBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
   const [digitalFilePath, setDigitalFilePath] = useState('');
@@ -376,7 +385,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
     let active = true;
     const refreshConversation = async () => {
       try {
-        const result = await api.get(admin ? '/api/admin/support/tickets' : '/api/support-tickets');
+        const result = await api.get(admin ? '/api/admin-support-tickets' : '/api/support-tickets');
         if (!active) return;
         if (admin) setAdminSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
         else setSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
@@ -944,7 +953,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const replyToSupportTicket = async (ticketId: string) => {
     if (adminReply.trim().length < 2) { setMessage('Write a reply before sending.'); return; }
     setBusy(true);
-    try { await api.post('/api/admin-support-ticket-reply/' + encodeURIComponent(ticketId) + '/reply', { message: adminReply.trim() }); setAdminReply(''); const result = await api.get('/api/admin/support/tickets'); setAdminSupportTickets(result.data.tickets ?? []); setMessage('Your reply has been sent to the customer.'); }
+    try { await api.post('/api/admin-support-ticket-reply/' + encodeURIComponent(ticketId) + '/reply', { message: adminReply.trim() }); setAdminReply(''); const result = await api.get('/api/admin-support-tickets'); setAdminSupportTickets(result.data.tickets ?? []); setMessage('Your reply has been sent to the customer.'); }
     catch (e) { setMessage(e instanceof Error ? e.message : 'The reply could not be sent.'); }
     finally { setBusy(false); }
   };
@@ -1513,7 +1522,7 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       {tab === 'supportInbox' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Customer Support Inbox</h2><p style={{ color: '#778397' }}>Read customer messages and reply directly. Replies appear in the customer’s dashboard.</p>
         <button style={{ ...styles.button, marginBottom: 16 }} onClick={() => void load()}><RefreshCw size={15} /> Refresh inbox</button>
-        {adminSupportTickets.length ? adminSupportTickets.map(ticket => <div key={ticket.id} className="lx-credential" style={{ marginBottom: 16 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><b>{ticket.customerEmail || 'Customer'}</b><small>{ticket.status.toUpperCase()} · {new Date(ticket.lastMessageAt || ticket.createdAt).toLocaleString()}</small></div>{ticket.messages.map((item, index) => <div key={index} style={{ background: item.sender === 'support' ? '#eef5ff' : '#f7f8fa', padding: 12, borderRadius: 10, marginTop: 8 }}><small>{item.sender === 'support' ? 'You / Support' : 'Customer'} · {new Date(item.createdAt).toLocaleString()}</small><p style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>{item.body}</p></div>)}<textarea style={{ ...styles.input, minHeight: 76 }} value={adminReply} maxLength={1000} onChange={e => setAdminReply(e.target.value)} placeholder="Type your reply to this customer…" /><button style={{ ...styles.button, marginTop: 8 }} disabled={busy} onClick={() => void replyToSupportTicket(ticket.id)}><Send size={14} /> Send reply</button></div>) : <p style={{ color: '#778397' }}>No customer messages have arrived yet.</p>}
+        {adminSupportTickets.length ? adminSupportTickets.map(ticket => <div key={ticket.id} className="lx-credential" style={{ marginBottom: 16 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><b>{ticket.customerEmail || 'Customer'}</b><small>{ticket.status.toUpperCase()} · {new Date(ticket.lastMessageAt || ticket.createdAt).toLocaleString()}</small></div>{ticket.messages.map((item, index) => <div key={index} style={{ background: item.sender === 'support' ? '#eef5ff' : '#f7f8fa', padding: 12, borderRadius: 10, marginTop: 8 }}><small>{item.sender === 'support' ? 'You / Support' : 'Customer'} · {new Date(item.createdAt).toLocaleString()}</small><p style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>{item.body}</p></div>)}<div style={{ marginTop: 14 }}><b style={{ display: 'block', marginBottom: 8, color: '#17263d' }}>Suggested responses</b><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{supportReplySuggestions.map((suggestion, index) => <button key={index} type="button" disabled={busy} onClick={() => setAdminReply(suggestion)} style={{ border: '1px solid #d8dee8', borderRadius: 18, padding: '8px 12px', background: '#f8f9fc', color: '#17263d', cursor: 'pointer', fontSize: 12, textAlign: 'left' }}>{['Acknowledgement','Payment review','Request details','Being handled','Order update','Resolved','Apology'][index]}</button>)}</div></div><label style={{ display: 'block', marginTop: 12, fontWeight: 700, color: '#17263d' }}>Your reply (editable)</label><textarea style={{ ...styles.input, minHeight: 100 }} value={adminReply} maxLength={1000} onChange={e => setAdminReply(e.target.value)} placeholder="Choose a suggested response above or type your own message…" /><button style={{ ...styles.button, marginTop: 8 }} disabled={busy} onClick={() => void replyToSupportTicket(ticket.id)}><Send size={14} /> Send reply</button></div>) : <p style={{ color: '#778397' }}>No customer messages have arrived yet.</p>}
       </section>}
       {tab === 'marketing' && admin && <section style={styles.card}>
         <h2 style={{ marginTop: 0 }}>Marketing Assistant</h2><p style={{ color: '#778397' }}>Create editable campaign copy from published product details using built-in templates. Drafts are never posted automatically.</p>
