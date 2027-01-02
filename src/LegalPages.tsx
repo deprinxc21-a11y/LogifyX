@@ -135,10 +135,30 @@ const policies = {
     ],
     "ending": "Need help or have a question before buying? Contact us on Live Chat or WhatsApp. We are here to help. LogifyX - Your Trusted Digital Marketplace."
   }
+  ,
+  "/help-centre": {
+    "title": "Help Centre",
+    "intro": "Need help? Find quick answers below or contact support on Live Chat / WhatsApp.",
+    "sections": [
+      ["How do I buy on LogifyX?", "Create an account, fund your wallet, choose a product, confirm the price and pay from your wallet. Delivery will show instantly in your dashboard/order history."],
+      ["How do I fund my wallet?", "Go to Wallet > Fund Wallet, enter the amount and complete payment. Your balance will update after successful payment. If payment succeeds but your wallet is not credited after 10 minutes, contact support with payment proof."],
+      ["How fast is delivery?", "Most products are delivered instantly after successful payment, unless the product description says otherwise."],
+      ["Where do I see my purchased product?", "Go to Dashboard > Orders / My Purchases and open the order to view delivery details. Save your details immediately."],
+      ["What if account login is wrong or dead?", "Do not keep trying many times. Take a screenshot or screen recording and report it to support within 24 hours with your order ID for replacement. See our Refund Policy."],
+      ["Can I get a refund to my bank?", "Approved refunds go to your LogifyX wallet. A bank refund is only available if LogifyX completely fails to deliver."],
+      ["I bought the wrong product. What do I do?", "Contact support within 1 hour if you have not viewed the delivery details. Once details are viewed, no refund."],
+      ["How does eSIM / virtual number work?", "Follow the instructions in your order delivery. Make sure your phone supports eSIM before buying. No refund after activation/use."],
+      ["I forgot my password", "Use Forgot Password on the login page. Never share your password with anyone. LogifyX will never ask for your password on WhatsApp or Live Chat."],
+      ["How do I contact support?", "Use Live Chat on the website or WhatsApp support. Always send your username and order ID for faster help."]
+    ],
+    "ending": "Still need help? Contact support on Live Chat or WhatsApp."
+  }
 } as const;
 export default function LegalPages() {
  const path=typeof window!=='undefined'?window.location.pathname:'/terms';
  const policy=policies[path as keyof typeof policies]||policies['/terms'];
  const isAbout=path==='/about';
- return <div className="lx-legal-page"><header className="lx-legal-header"><a href="/" aria-label="LogifyX home"><img src="/logifyx-official.png" alt="LogifyX"/></a><a href="/">Back to LogifyX</a></header><main className="lx-legal-card"><div className="lx-legal-kicker">{isAbout ? "LOGIFYX · ABOUT US" : "LOGIFYX · POLICIES"}</div><h1>{policy.title}</h1>{!isAbout && <p className="lx-legal-updated">Last updated: January 2027</p>}<p className="lx-legal-intro">{policy.intro}</p><div className="lx-legal-sections">{policy.sections.map((s,i)=><section key={s[0]}><h2><span>{i+1}.</span> {s[0]}</h2><p>{s[1]}</p></section>)}</div><p className="lx-legal-ending">{policy.ending}</p><nav className="lx-legal-switch" aria-label={isAbout ? "About and policies" : "Legal policies"}>{isAbout && <a href="/about">About LogifyX</a>}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav></main><footer className="lx-legal-footer">© 2027 LOGIFYX. ALL RIGHTS RESERVED.</footer></div>;
+ const isHelp=path==='/help-centre';
+ useEffect(() => { if (isHelp && window.location.hash === '#faqs') { const timer=window.setTimeout(() => document.getElementById('faqs')?.scrollIntoView({behavior:'smooth',block:'start'}), 80); return () => window.clearTimeout(timer); } }, [isHelp]);
+ return <div className="lx-legal-page"><header className="lx-legal-header"><a href="/" aria-label="LogifyX home"><img src="/logifyx-official.png" alt="LogifyX"/></a><a href="/">Back to LogifyX</a></header><main className="lx-legal-card"><div className="lx-legal-kicker">{isAbout ? "LOGIFYX · ABOUT US" : isHelp ? "LOGIFYX · CUSTOMER SUPPORT" : "LOGIFYX · POLICIES"}</div><h1>{policy.title}</h1>{!isAbout && !isHelp && <p className="lx-legal-updated">Last updated: January 2027</p>}<p className="lx-legal-intro">{policy.intro}</p>{isHelp && <h2 id="faqs" style={{scrollMarginTop:24}}>FAQs</h2>}<div className="lx-legal-sections">{policy.sections.map((s,i)=><section key={s[0]}><h2>{isHelp ? <>{i+1}. {s[0]}</> : <><span>{i+1}.</span> {s[0]}</>}</h2><p>{s[1]}</p></section>)}</div><p className="lx-legal-ending">{policy.ending}</p><nav className="lx-legal-switch" aria-label={isAbout ? "About and policies" : isHelp ? "Help and policies" : "Legal policies"}>{isAbout && <a href="/about">About LogifyX</a>}{isHelp && <a href="/help-centre#faqs">FAQs</a>}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav></main><footer className="lx-legal-footer">© 2027 LOGIFYX. ALL RIGHTS RESERVED.</footer></div>;
 }
