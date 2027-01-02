@@ -156,9 +156,11 @@ const policies = {
   }
 } as const;
 export default function LegalPages() {
- const path=typeof window!=='undefined'?window.location.pathname:'/terms';
+ const rawPath=typeof window!=='undefined'?window.location.pathname:'/terms';
+ const path=rawPath.length>1?rawPath.replace(/\\/+$/, ''):rawPath;
  const isFaq=path==='/faqs';
- const policy=(isFaq ? policies['/help-centre'] : policies[path as keyof typeof policies])||policies['/terms'];
+ const policyPath=path==='/refund'?'/refund-policy':path;
+ const policy=(isFaq ? policies['/help-centre'] : policies[policyPath as keyof typeof policies])||policies['/terms'];
  const isAbout=path==='/about';
  const isHelp=path==='/help-centre';
  const isContact=path==='/contact';
