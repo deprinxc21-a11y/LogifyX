@@ -3467,7 +3467,7 @@ body .lx-customer-dashboard.lx-admin-dashboard .lx-admin-activity-card .lx-admin
    This intentionally overrides the legacy product-card rules above. */
 .shop-section .catalog .product-grid{
   display:grid!important;
-  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
   align-items:stretch!important;
   gap:16px!important;
 }
