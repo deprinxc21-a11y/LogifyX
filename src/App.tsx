@@ -648,7 +648,7 @@ function App() {
     });
   };
 
-  if (['/terms','/privacy','/refund-policy'].includes(legalPath)) return <LegalPages />;
+  if (['/terms','/privacy','/refund-policy','/about'].includes(legalPath)) return <LegalPages />;
 
   if (adminRoute) {
     return (
@@ -1035,7 +1035,7 @@ function App() {
             <p>Built for customers in Nigeria and beyond.</p>
           </div>
           <nav className="lx-footer-links" aria-label="Services"><h3>Services</h3><a href="#categories">All Services</a><a href="#shop">Marketplace</a><a href="#featured-offers">Featured Offers</a></nav>
-          <nav className="lx-footer-links" aria-label="Company"><h3>Company</h3><a href="#about">About LogifyX</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20would%20like%20to%20make%20an%20enquiry." target="_blank" rel="noopener noreferrer">Contact</a></nav>
+          <nav className="lx-footer-links" aria-label="Company"><h3>Company</h3><a href="/about">About LogifyX</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20would%20like%20to%20make%20an%20enquiry." target="_blank" rel="noopener noreferrer">Contact</a></nav>
           <nav className="lx-footer-links" aria-label="Support"><h3>Support</h3><a href="#footer" onClick={(event) => { event.preventDefault(); setActiveQuickLink({...quickLinks.find(x => x.title === 'Support')!,title:'FAQs',description:'Frequently asked questions',detail:'Browse answers to common questions or contact the LogifyX support team for assistance.'}); }}>FAQs</a><a href="#footer" onClick={(event) => { event.preventDefault(); setActiveQuickLink(quickLinks.find(x => x.title === 'Support')!); }}>Help Centre</a><a href="https://wa.me/2348109441124?text=Hello%20LogifyX%20Support%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="#footer" onClick={(event) => { event.preventDefault(); setWalletTab(false); setSupportTab(true); if (accountUser) setAccountOpen(true); else { setAuthMode('signin'); setAuthError('Please sign in to start a live chat with LogifyX support.'); setAuthOpen(true); } }}>Live Chat</a></nav>
           <nav className="lx-footer-links" aria-label="Policies"><h3>Policies</h3><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refund Policy</a></nav>
         </div>
