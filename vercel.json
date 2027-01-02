@@ -130,6 +130,10 @@
       "destination": "/api/numbers-cancel"
     },
     {
+      "source": "/help-centre",
+      "destination": "/"
+    },
+    {
       "source": "/terms",
       "destination": "/"
     },
