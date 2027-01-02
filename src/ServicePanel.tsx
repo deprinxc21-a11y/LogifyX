@@ -107,17 +107,17 @@ const socialLogo = (brand:SocialBrand, size=32) => {
 };
 const socialProductCardDetails = (name:string, description:string) => {
   const source = name + ' ' + description;
-  const rules:[RegExp,string][] = [
-    [/GMX(?:\.com)?\s*Email/i,'GMX Email'],
-    [/Random\s+Country/i,'Random Country'],
-    [/Full\s*2FA/i,'Full 2FA'],
-    [/\b2FA\b/i,'2FA'],
-    [/\bEmail\b/i,'Email']
-  ];
-  const chips = rules.filter(([pattern])=>pattern.test(source)).map(([,label])=>label).filter((label,index,all)=>all.indexOf(label)===index);
-  let title = name;
-  for (const [pattern] of rules) title = title.replace(pattern,' ');
-  title = title.replace(/[|•·,;:_-]+/g,' ').replace(/\s+/g,' ').trim();
+  const chips:string[] = [];
+  if (/GMX(?:\.com)?\s*Email/i.test(source)) chips.push('GMX Email');
+  else if (/\bEmail\b/i.test(source)) chips.push('Email');
+  if (/Random\s+Country/i.test(source)) chips.push('Random Country');
+  if (/Full\s*2FA/i.test(source)) chips.push('Full 2FA');
+  else if (/\b2FA\b/i.test(source)) chips.push('2FA');
+  const title = name
+    .replace(/GMX(?:\.com)?\s*Email|Random\s+Country|Full\s*2FA|\b2FA\b|\bEmail\b/gi,' ')
+    .replace(/[|•·,;:_-]+/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
   return { title:title||name, chips:chips.slice(0,3) };
 };
 const socialProductIcon = (name:string, category:string, image?:string) => {
