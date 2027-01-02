@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { signOut, account as appwriteAccount, client } from './appwrite';
 import { Storage, ID, Permission, Role } from 'appwrite';
-import { ArrowLeft, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search, UserRound } from 'lucide-react';
+import { ArrowLeft, Bell, Inbox, Boxes, Check, Clipboard, Copy, KeyRound, Package, Plus, RefreshCw, ShieldCheck, ShoppingBag, Upload, Wallet, Bot, BarChart3, Send, Home, Headphones, Eye, EyeOff, Globe, Smartphone, Star, Phone, ChartNoAxesCombined, History, LockKeyhole, Menu, Search, UserRound } from 'lucide-react';
 import './customer-dashboard-polish.css';
 import StorefrontManagementCentre from './StorefrontManagementCentre';
 import SiteEditor from './SiteEditor';
@@ -268,6 +268,16 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   const [supportAnswer, setSupportAnswer] = useState('');
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [adminSupportTickets, setAdminSupportTickets] = useState<SupportTicket[]>([]);
+  const [supportInboxLastSeen, setSupportInboxLastSeen] = useState(() => {
+    try { return Number(window.localStorage.getItem('logifyx-support-inbox-last-seen-' + user.userId) || 0); } catch { return 0; }
+  });
+  const unreadSupportCount = adminSupportTickets.reduce((count, ticket) => count + (ticket.messages || []).filter(item => item.sender === 'customer' && new Date(item.createdAt).getTime() > supportInboxLastSeen).length, 0);
+  const openAdminSupportInbox = () => {
+    const now = Date.now();
+    setSupportInboxLastSeen(now);
+    try { window.localStorage.setItem('logifyx-support-inbox-last-seen-' + user.userId, String(now)); } catch {}
+    navigateToTab('supportInbox');
+  };
   const [supportDraft, setSupportDraft] = useState('');
   useEffect(() => { if (initialSupportMessage) setSupportDraft(initialSupportMessage); }, [initialSupportMessage]);
   const [adminReply, setAdminReply] = useState('');
@@ -381,21 +391,29 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
   // Keep the existing support conversation open as a lightweight live chat:
   // refresh customer messages and admin replies while the relevant inbox is visible.
   useEffect(() => {
-    if ((admin && tab !== 'supportInbox') || (!admin && tab !== 'support')) return;
+    if ((!admin && tab !== 'support')) return;
     let active = true;
     const refreshConversation = async () => {
       try {
         const result = await api.get(admin ? '/api/admin-support-tickets' : '/api/support-tickets');
         if (!active) return;
-        if (admin) setAdminSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
-        else setSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
+        if (admin) {
+          const tickets = Array.isArray(result.data?.tickets) ? result.data.tickets : [];
+          setAdminSupportTickets(tickets);
+          if (tab === 'supportInbox') {
+            const now = Date.now();
+            setSupportInboxLastSeen(now);
+            try { window.localStorage.setItem('logifyx-support-inbox-last-seen-' + user.userId, String(now)); } catch {}
+          }
+        } else setSupportTickets(Array.isArray(result.data?.tickets) ? result.data.tickets : []);
       } catch {
         // Keep the last successfully loaded messages visible during brief network interruptions.
       }
     };
+    void refreshConversation();
     const timer = window.setInterval(() => { void refreshConversation(); }, 8000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [admin, tab]);
+  }, [admin, tab, user.userId]);
   useEffect(() => {
     if (admin || tab !== 'wallet') return;
     let active = true;
@@ -2016,6 +2034,11 @@ export default function AccountDashboard({ user, onClose, initialTab = 'dashboar
       </section>}
       {message && <div className="lx-dash-message" role="status">{message}<button onClick={() => setMessage('')}>×</button></div>}
       {!admin && <button onClick={() => void load()} style={{ ...styles.button, background: '#fff', color: '#14243a', border: '1px solid #d8e0e9', display: 'inline-flex', gap: 8, alignItems: 'center' }}><RefreshCw size={15} /> Refresh dashboard</button>}
+      {admin && <button type="button" onClick={openAdminSupportInbox} aria-label={unreadSupportCount ? `Open support inbox, ${unreadSupportCount} unread customer messages` : 'Open support inbox'} style={{ position: 'fixed', right: 22, bottom: 24, zIndex: 120, display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: 54, padding: '0 18px', border: '1px solid #d4af37', borderRadius: 28, background: '#0A1931', color: '#fff', boxShadow: '0 10px 28px rgba(10,25,49,.28)', fontWeight: 800, cursor: 'pointer' }}>
+        <span style={{ position: 'relative', display: 'inline-flex' }}><Inbox size={20}/><Bell size={12} style={{ position: 'absolute', right: -7, top: -6, color: '#ffc107', fill: unreadSupportCount ? '#ffc107' : 'none' }}/></span>
+        <span>Inbox</span>
+        {unreadSupportCount > 0 && <span aria-live="polite" style={{ minWidth: 22, height: 22, padding: '0 6px', display: 'inline-grid', placeItems: 'center', borderRadius: 12, background: '#ffc107', color: '#0A1931', fontSize: 12, fontWeight: 900 }}>{unreadSupportCount > 99 ? '99+' : unreadSupportCount}</span>}
+      </button>}
       </div></main>
     </div>
 
