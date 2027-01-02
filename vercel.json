@@ -138,6 +138,10 @@
       "destination": "/"
     },
     {
+      "source": "/refund",
+      "destination": "/"
+    },
+    {
       "source": "/help-centre",
       "destination": "/"
     },
