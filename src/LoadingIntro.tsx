@@ -13,8 +13,8 @@ function DeliveryScene() {
         <filter id="lx-shadow"><feGaussianBlur stdDeviation="5"/></filter>
       </defs>
       <ellipse cx="315" cy="266" rx="190" ry="12" fill="#0a1931" opacity=".12" filter="url(#lx-shadow)"/>
-      <g className="lx-loader-motion-lines" stroke="#d5a52b" strokeWidth="4" strokeLinecap="round" opacity=".6"><path d="M45 103h38M24 130h54M62 158h27"/></g>
       <g className="lx-loader-unit">
+      <g className="lx-loader-motion-lines" stroke="#d5a52b" strokeWidth="4" strokeLinecap="round" opacity=".6"><path d="M45 103h38M24 130h54M62 158h27"/></g>
       <g className="lx-loader-person">
         <g className="lx-loader-backpack"><path d="M248 104q-18 4-22 24l-3 50q2 12 16 10l27-5 3-65q-3-15-21-14z" fill="#102b52" stroke="#d6ad48" strokeWidth="3"/><path d="M233 133q16-8 30 0v35q-15 8-30 0z" fill="#183e70"/><text x="247" y="156" textAnchor="middle" fill="#f8d46b" fontSize="8" fontWeight="900">LOGIFYX</text></g>
         <g className="lx-loader-legs"><path d="M267 193l-5 42 13 18 22-2-8-14 7-42z" fill="#10213b"/><path d="M292 245q-8 9-3 16l35 1q8-5-1-11l-17-9z" fill="#fff" stroke="#d8dce3" strokeWidth="2"/><path d="M292 196l13 38 18 12 17-8-14-13-7-37z" fill="#18355c"/><path d="M321 239q-3 11 5 14l31-1q8-6-3-12l-14-8z" fill="#fff" stroke="#d8dce3" strokeWidth="2"/></g>
